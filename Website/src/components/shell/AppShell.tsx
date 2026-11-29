@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { PreviewLock } from "@/components/preview/PreviewChrome";
 import type { League, NavIndex } from "@/data/types";
 import { BottomNav } from "./BottomNav";
 import { NavRail } from "./NavRail";
@@ -31,19 +32,21 @@ export function AppShell({ league, nav, standOuts, children }: AppShellProps) {
 
       <TopBar league={league} nav={nav} />
 
-      <div className="flex min-h-0 flex-1">
-        <Suspense fallback={<div className="hidden w-16 shrink-0 border-r border-border bg-inset md:block" />}>
-          <NavRail league={league.id} nav={nav} />
-        </Suspense>
-        <main id="main" className="relative flex min-w-0 flex-1 overflow-hidden">
-          {children}
-        </main>
-        <SidePanel standOuts={standOuts} />
-      </div>
+      <PreviewLock>
+        <div className="flex min-h-0 flex-1">
+          <Suspense fallback={<div className="hidden w-16 shrink-0 border-r border-border bg-inset md:block" />}>
+            <NavRail league={league.id} nav={nav} />
+          </Suspense>
+          <main id="main" className="relative flex min-w-0 flex-1 overflow-hidden">
+            {children}
+          </main>
+          <SidePanel standOuts={standOuts} />
+        </div>
 
-      <Suspense fallback={<div className="h-14 shrink-0 border-t border-border bg-inset md:hidden" />}>
-        <BottomNav league={league.id} nav={nav} />
-      </Suspense>
+        <Suspense fallback={<div className="h-14 shrink-0 border-t border-border bg-inset md:hidden" />}>
+          <BottomNav league={league.id} nav={nav} />
+        </Suspense>
+      </PreviewLock>
     </div>
   );
 }

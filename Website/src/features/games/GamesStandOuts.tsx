@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import { StandOutList } from "@/components/ui/StandOutList";
 import type { SlateDate, SlateGamePlayers } from "@/data/types";
 import { slateStandOuts } from "@/lib/research/standOuts/slate";
+import { defaultSlateDate } from "@/lib/slateDate";
 import { SlateDateStandOuts } from "./SlateDateStandOuts";
-import { defaultSlateDate } from "./slateDate";
 
 interface GamesStandOutsProps {
   league: string;

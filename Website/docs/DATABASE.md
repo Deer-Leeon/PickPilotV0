@@ -823,6 +823,8 @@ Listed for completeness; none of the screens in this project read them yet. See 
 | Player research: play types | same | `player_play_type_split`, `team_rank_snapshot` |
 | Player research: similar players | same | `player_similarity`, `player_game`, `closing_line` |
 | Hit-rate leaders | `/nba/leaders` | `player_game`, `team_game`, `market`, `offer_current`, `prop_grade` |
+| Broadcast hit-rate leaders | `/nba/broadcast/leaders` | Same leader rows as `/nba/leaders`, plus the slate date |
+| Games slate studio | `/nba/studio` | Same slate, roster injuries, and season pace as the matchup |
 | Research slip | everywhere | Browser storage at launch; `slip`, `slip_leg`, `share_snapshot` later |
 
 ### By repository function

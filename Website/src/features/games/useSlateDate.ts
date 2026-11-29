@@ -2,7 +2,7 @@
 
 import { parseAsString, useQueryState } from "nuqs";
 import type { SlateDate } from "@/data/types";
-import { defaultSlateDate } from "./slateDate";
+import { defaultSlateDate } from "@/lib/slateDate";
 
 /**
  * The Games page's selected date, kept in the URL (?date=2026-11-14).

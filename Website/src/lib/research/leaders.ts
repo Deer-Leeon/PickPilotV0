@@ -24,6 +24,61 @@ export interface RankedLeader {
   row: LeaderRow;
 }
 
+export type LeaderWindow = "l5" | "l10" | "season";
+
+/**
+ * The record for one sample window. Season is the stored hit rate.
+ * L5 and L10 count the flags already on the row. An empty window is omitted.
+ */
+export function leaderWindowRecord(row: LeaderRow, window: LeaderWindow): { hits: number; sample: number } | null {
+  if (window === "season") return row.sample > 0 ? { hits: row.hits, sample: row.sample } : null;
+  const flags = window === "l5" ? row.lastFive : row.lastTen;
+  if (flags.length === 0) return null;
+  return { hits: flags.filter(Boolean).length, sample: flags.length };
+}
+
+/** The logged mean minus the line, for the window on screen. Team lines have no mean. */
+export function leaderWindowEdge(row: LeaderRow, window: LeaderWindow): { average: number; delta: number } | null {
+  const average = row.averages?.[window] ?? null;
+  if (average === null || row.line === null) return null;
+  return { average, delta: average - row.line };
+}
+
+/** "+2.7", "-0.4", "0.0". */
+export function formatEdgeDelta(delta: number): string {
+  const tenths = delta.toFixed(1);
+  return delta > 0 ? `+${tenths}` : tenths;
+}
+
+/**
+ * One row per player: the first, which is the best when the list is already ranked.
+ * Team lines all stay.
+ */
+export function bestPerPlayer(rows: readonly LeaderRow[]): LeaderRow[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    if (row.target.kind !== "player") return true;
+    if (seen.has(row.target.playerId)) return false;
+    seen.add(row.target.playerId);
+    return true;
+  });
+}
+
+/** Best window rate first, then the larger sample, then id. Rows with no record sink. */
+export function rankLeaders(rows: readonly LeaderRow[], window: LeaderWindow): LeaderRow[] {
+  return [...rows].sort((a, b) => {
+    const left = leaderWindowRecord(a, window);
+    const right = leaderWindowRecord(b, window);
+    if (!left && !right) return a.id.localeCompare(b.id);
+    if (!left) return 1;
+    if (!right) return -1;
+    const rate = right.hits / right.sample - left.hits / left.sample;
+    if (rate !== 0) return rate;
+    if (right.sample !== left.sample) return right.sample - left.sample;
+    return a.id.localeCompare(b.id);
+  });
+}
+
 /**
  * The board for one category. Expects rows already sorted best first
  * (the repository sorts by hit rate, then sample size).

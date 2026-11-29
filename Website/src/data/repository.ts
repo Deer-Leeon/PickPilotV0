@@ -235,6 +235,13 @@ const LEADER_CATEGORY: Partial<Record<StatId, LeaderCategory>> = {
   PRA: "COMBO",
 };
 
+/** Mean of a window. An empty window is left out. */
+function windowMean(values: readonly number[], count?: number): number | null {
+  const slice = count === undefined ? values : values.slice(-count);
+  if (slice.length === 0) return null;
+  return slice.reduce((sum, value) => sum + value, 0) / slice.length;
+}
+
 /** Props need a real sample and a meaningful line to be ranked. */
 const MIN_LEADER_SAMPLE = 8;
 const MIN_LEADER_MINUTES = 20;
@@ -261,11 +268,9 @@ export async function getLeaders(leagueId: string): Promise<LeaderRow[]> {
     for (const prop of data.props.get(player.id) ?? []) {
       const category = LEADER_CATEGORY[prop.stat];
       if (!category || prop.line < MIN_LEADER_LINE) continue;
-      const results = log.map((game) => getStatValue(game, prop.stat) > prop.line);
-      const hitRate = computeHitRate(
-        log.map((game) => getStatValue(game, prop.stat)),
-        prop.line,
-      );
+      const values = log.map((game) => getStatValue(game, prop.stat));
+      const results = values.map((value) => value > prop.line);
+      const hitRate = computeHitRate(values, prop.line);
       const label = `Over ${prop.line} ${STAT_FAMILIES[prop.stat].shortLabel}`;
       rows.push({
         id: `prop:${player.id}:${prop.stat}:over:${prop.line}`,
@@ -276,11 +281,18 @@ export async function getLeaders(leagueId: string): Promise<LeaderRow[]> {
         headshotKey: player.headshotKey,
         matchupLabel: `${upcoming.isHome ? "vs" : "@"} ${upcoming.opponentAbbr}`,
         propLabel: label,
+        slipShort: "OVER",
+        position: player.position,
+        line: prop.line,
+        averages: { season: windowMean(values), l5: windowMean(values, 5), l10: windowMean(values, 10) },
         slipTitle: `${player.name} ${label}`,
         slipSubtitle: `${hitRate.hits}/${hitRate.total} this season`,
+        gameId: upcoming.gameId,
+        date: upcoming.date,
         hits: hitRate.hits,
         sample: hitRate.total,
         lastFive: results.slice(-5),
+        lastTen: results.slice(-10),
         price: prop.over.price,
         book: prop.over.book,
         grade: prop.grade,
@@ -301,7 +313,9 @@ export async function getLeaders(leagueId: string): Promise<LeaderRow[]> {
       const trendKey: TrendKey = isSpread ? "ats" : "over";
       const raw = data.trends.get(team.abbr)?.[trendKey] ?? [];
       const results = offer.side === "under" ? raw.map((hit) => !hit) : raw;
-      const line = isSpread ? formatSpread(game.markets.spread[offer.side as "away" | "home"].line ?? 0) : "";
+      const spreadLine = isSpread ? game.markets.spread[offer.side as "away" | "home"].line : null;
+      const totalLine = !isSpread && (offer.side === "over" || offer.side === "under") ? game.markets.total[offer.side].line : null;
+      const line = isSpread ? formatSpread(spreadLine ?? 0) : "";
       rows.push({
         id: offer.id,
         kind: "team",
@@ -311,11 +325,18 @@ export async function getLeaders(leagueId: string): Promise<LeaderRow[]> {
         headshotKey: null,
         matchupLabel: isSpread ? `${offer.side === "home" ? "vs" : "@"} ${(offer.side === "home" ? game.away : game.home).team.abbr}` : "Game total",
         propLabel: isSpread ? `${sideTeam.abbr} ${line} Spread` : offer.title,
+        slipShort: isSpread ? line : totalLine === null ? "" : `O ${totalLine}`,
+        position: null,
+        line: isSpread ? spreadLine : totalLine,
+        averages: null,
         slipTitle: offer.slipTitle,
         slipSubtitle: `${offer.trend.wins}-${offer.trend.losses} ${offer.trend.label}`,
+        gameId: game.id,
+        date: game.date,
         hits: offer.trend.wins,
         sample: offer.trend.wins + offer.trend.losses,
         lastFive: results.slice(-5),
+        lastTen: results.slice(-10),
         price: offer.price,
         book: offer.book,
         grade: null,

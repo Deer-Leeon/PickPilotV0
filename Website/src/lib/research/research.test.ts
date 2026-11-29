@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { barFraction, buildTrendScale, lineFraction, niceAxisMax, trendFraction } from "./chart";
+import { TREND_METRICS, barFraction, buildTrendScale, lineFraction, niceAxisMax, studioTrend, trendFraction } from "./chart";
 import { gradeTone } from "./grades";
 import { computeHitRate, formatHitRate, formatSample, isHit } from "./hitRate";
-import { buildStatBarRows, isSoftMatchup, rankToRadarScore } from "./matchup";
+import { buildStatBarRows, isSoftMatchup, rankToRadarScore, softZoneShare } from "./matchup";
 import { formatOdds, formatSpread, impliedProbability, probabilityToAmerican } from "./odds";
 import { average, sampleLabel, takeSample } from "./sample";
 import { summarizeComps } from "./similar";
 import { formatPropLine, formatPropTitle, getStatValue, isDoubleDouble, isStatId } from "./stats";
-import type { TeamStatKey, TeamWindowProfile } from "@/data/types";
+import type { OppRanks, TeamStatKey, TeamWindowProfile } from "@/data/types";
 
 describe("stats", () => {
   const game = { pts: 31, reb: 12, ast: 6, threes: 4 };
@@ -110,6 +110,10 @@ describe("matchup", () => {
     expect(isSoftMatchup(20)).toBe(true);
   });
 
+  it("sums the shot share that falls in soft zones", () => {
+    expect(softZoneShare([{ share: 40, oppRank: 24 }, { share: 30, oppRank: 8 }, { share: 30, oppRank: 20 }])).toBe(70);
+  });
+
   it("maps ranks onto the radar", () => {
     expect(rankToRadarScore(1)).toBe(1);
     expect(rankToRadarScore(30)).toBeCloseTo(0.275, 5);
@@ -175,6 +179,50 @@ describe("chart scales", () => {
     expect(scale.isFavorable(37)).toBe(true);
     expect(scale.isFavorable(34)).toBe(false);
     expect(scale.format(37)).toBe("37m");
+  });
+});
+
+describe("studio trend", () => {
+  const ranks = (dvp: number): OppRanks => ({
+    dvp,
+    pnr: 15,
+    defRtg: 15,
+    pace: 15,
+    iso: 15,
+    transition: 15,
+    ftRate: 15,
+    rebAllowed: 15,
+    zoneAtb3: 15,
+    zoneRim: 15,
+    paintPts: 15,
+    pullUp: 15,
+    catchShoot: 15,
+    corner3: 15,
+  });
+  const game = (dvp: number, min: number, fga: number, usg: number) => ({ oppRanks: ranks(dvp), min, fga, usg });
+  const upcoming = { oppRanks: ranks(1), projectedMin: 36.5, projectedFga: 21.5 };
+
+  it("keeps the classic trend pills and reads a stored defensive rank", () => {
+    expect([...TREND_METRICS]).toEqual(["oppDef", "pnr", "min", "fga", "none"]);
+    const model = studioTrend("oppDef", [game(11, 30, 18, 28), game(24, 34, 16, 22)], [game(11, 30, 18, 28), game(24, 34, 16, 22)], upcoming, "SF");
+    expect(model?.points.map((point) => point.text)).toEqual(["#11", "#24"]);
+    expect(model?.points[0]?.favorable).toBe(false);
+    expect(model?.points[1]?.favorable).toBe(true);
+    expect(model?.tonight?.caption).toBe("#1 Tough");
+    expect(studioTrend("oppDef", [game(11, 30, 18, 28)], [game(11, 30, 18, 28)], { ...upcoming, oppRanks: ranks(30) }, "SF")?.tonight?.caption).toBe("#30 Soft");
+  });
+
+  it("reads a stored usage and leaves tonight off", () => {
+    const model = studioTrend("usg", [game(15, 30, 10, 28)], [game(15, 30, 10, 28)], upcoming, "PF");
+    expect(model?.points[0]).toMatchObject({ text: "28%", favorable: true, fraction: 0.5 });
+    expect(model?.tonight).toBeNull();
+  });
+
+  it("places tonight's minutes from the projected total", () => {
+    const games = [game(15, 30, 18, 20), game(15, 34, 16, 22)];
+    const model = studioTrend("min", games, games, upcoming, "SF");
+    expect(model?.tonight?.text).toBe("36.5m");
+    expect(model?.tonight?.caption).toBe("36.5m");
   });
 });
 

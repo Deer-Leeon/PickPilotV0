@@ -195,6 +195,8 @@ describe("game detail", () => {
     expect(lines.derivatives[0]).toMatchObject({ title: "BOS 1st Half -2.5", price: -110 });
     expect(lines.derivatives[0].trend).toMatchObject({ wins: 9, losses: 3, label: "1H ATS" });
     expect(lines.derivatives[1].title).toBe("1st Quarter Over 56.5");
+    expect(lines.derivatives[2]).toMatchObject({ title: "NYK 1st Half +2.5", price: -110, side: "away" });
+    expect(lines.derivatives[3]).toMatchObject({ title: "1st Quarter Under 56.5", price: -108, side: "under" });
   });
 
   it("has an empty injury report for Philadelphia", async () => {

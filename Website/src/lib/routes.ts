@@ -18,7 +18,31 @@ export const GAME_SECTION_LABELS: Record<GameSection, string> = {
 
 export const routes = {
   games: (league: string, date?: string) => (date ? `/${league}/games?date=${date}` : `/${league}/games`),
-  gamesBroadcast: (league: string) => `/${league}/games/concepts/broadcast`,
+  broadcast: (league: string, gameId?: string) =>
+    gameId ? `/${league}/broadcast?game=${gameId}` : `/${league}/broadcast`,
+  broadcastMatchup: (league: string, gameId?: string) =>
+    gameId ? `/${league}/broadcast/matchup?game=${gameId}` : `/${league}/broadcast/matchup`,
+  broadcastPlayers: (league: string) => `/${league}/broadcast/players`,
+  broadcastLeaders: (league: string) => `/${league}/broadcast/leaders`,
+  studioGames: (league: string, date?: string) => (date ? `/${league}/studio?date=${date}` : `/${league}/studio`),
+  studioMatchup: (league: string, gameId?: string, date?: string) => {
+    const params = new URLSearchParams();
+    if (gameId) params.set("game", gameId);
+    if (date) params.set("date", date);
+    const query = params.toString();
+    return query ? `/${league}/studio/matchup?${query}` : `/${league}/studio/matchup`;
+  },
+  studioPlayers: (league: string, playerId?: string, date?: string, gameId?: string) => {
+    const params = new URLSearchParams();
+    if (playerId) params.set("player", playerId);
+    if (gameId) params.set("game", gameId);
+    if (date) params.set("date", date);
+    const query = params.toString();
+    return query ? `/${league}/studio/players?${query}` : `/${league}/studio/players`;
+  },
+  studioProps: (league: string, date?: string) => (date ? `/${league}/studio/props?date=${date}` : `/${league}/studio/props`),
+  studioLeaders: (league: string, date?: string) =>
+    date ? `/${league}/studio/leaders?date=${date}` : `/${league}/studio/leaders`,
   game: (league: string, gameId: string, section: GameSection = "matchup") => `/${league}/games/${gameId}/${section}`,
   players: (league: string) => `/${league}/players`,
   player: (league: string, playerId: string, options?: { stat?: StatId }) =>

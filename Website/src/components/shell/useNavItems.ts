@@ -18,6 +18,7 @@ export interface NavItem {
 
 /**
  * The four destinations shared by the desktop rail and the phone tab bar.
+ * The PickPilot logo leaves this app for the broadcast map, then the studio, then back.
  * "Matchup" opens the game the user looked at last, or the first game on the slate.
  */
 export function useNavItems(league: string, nav: NavIndex): NavItem[] {

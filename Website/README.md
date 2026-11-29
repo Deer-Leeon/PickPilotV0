@@ -23,6 +23,8 @@ npm run dev        # http://localhost:3000
 | `npm run test` | Unit tests (Vitest) |
 | `npm run check` | Type check, lint and tests together. Run before every commit. |
 
+`NEXT_PUBLIC_PREVIEW=1` is the public sample. The three Games pages stay readable. Opening a game, or any other tab, leaves that page on screen under a blur that says Preview, and nothing there can be clicked. The header shows the word PickPilot and a Classic, Broadcast, and Studio switch. Each choice opens that style's Games page.
+
 ## What is in it
 
 | Stack | Used for |
@@ -41,6 +43,11 @@ Charts (hit-rate bars, trend line, radar, shot map) are hand-written SVG and HTM
 | URL | Screen | Prototype screen |
 | --- | --- | --- |
 | `/nba/games` | Tonight's games with spread, moneyline and total | 1 and 9 |
+| `/nba/broadcast` | Broadcast command center: the night's lines on the left, flights on the map, and the chosen game's card | none |
+| `/nba/broadcast/matchup` | Broadcast matchup: starter strips, then a court, stat bars, the line board, or the injury reports, and the same bottom card | none |
+| `/nba/broadcast/players` | Broadcast props: the roster studio, a half-court of shot zones, or hit rate plotted against the log's distance from the line | none |
+| `/nba/broadcast/leaders` | Broadcast hit-rate leaders: the top three and the ranked board for the slate | none |
+| `/nba/studio` | Games slate studio: face-off cards and a docked research slip | none |
 | `/nba/games/[gameId]/matchup` | Starting lineups and team comparison | 2 |
 | `/nba/games/[gameId]/players` | Both rotations with props and grades | 3 |
 | `/nba/games/[gameId]/lines` | Spread, total, first half and quarter, moneyline | 4 |
@@ -49,13 +56,36 @@ Charts (hit-rate bars, trend line, radar, shot map) are hand-written SVG and HTM
 | `/nba/players/[playerId]` | Player prop research | 5, 6 and 7 |
 | `/nba/leaders` | Hit-rate leaders | 8 |
 
-`/` and `/nba` redirect to `/nba/games`. A game URL without a tab opens Matchup. The redirects are in `next.config.ts`.
+`/` and `/nba` redirect to `/nba/games`. A game URL without a tab opens Matchup. `/nba/games/concepts/broadcast` redirects to `/nba/broadcast`. The redirects are in `next.config.ts`.
+
+The broadcast page is its own command center. It uses the same slate and does not restyle the original research screens. It fills the viewport with its own header and rail. The games page puts every posted line in a board on the left and the flights on the map beside it. A flight runs from the visitor to the home floor, and the card on the map reads the chosen game.
 
 The prototype's "VIEW" dropdown is gone. What it switched between is now a URL, so every state can be linked, bookmarked and reached with the back button:
 
 | URL parameter | Page | Values |
 | --- | --- | --- |
-| `?date=2026-11-14` | Games | A slate date |
+| `?date=2026-11-14` | Games, Broadcast, Studio | A slate date |
+| `?game=nyk-bos` | Studio matchup | The game in front. That date's first game is left out |
+| `?player=josh-hart` | Studio players | The player in front. The first player of the list is left out |
+| `?game=nyk-bos` | Studio players | One game's roster. All games is left out |
+| `?date=2026-11-14` | Studio leaders | A slate date. Tonight is left out |
+| `?game=nyk-bos` | Studio leaders | One game on that date. All games is left out |
+| `?game=min-por` | Broadcast, Broadcast matchup | The matchup in front. Today's first game is left out |
+| `?game=nyk-bos` | Broadcast props | The roster's game. The selected player's game is left out. On Edge Radar, `all` shows every game |
+| `?view=court` | Broadcast props | `studio` (omitted), `court`, `radar` |
+| `?player=josh-hart` | Broadcast props | The player on the log. The best grade on the slate is left out |
+| `?compare=jaylen-brown` | Broadcast props | Court Lab's second player. The positional opponent is left out. `none` clears the slot |
+| `?date=2026-11-14` | Broadcast props | A slate date. Tonight is left out |
+| `?date=2026-11-14` | Broadcast leaders | A slate date. Tonight is left out |
+| `?cat=REB` | Broadcast leaders | `ALL` (omitted), `PTS`, `REB`, `AST`, `3PM`, `COMBO`, `TEAM` |
+| `?game=nyk-bos` | Broadcast leaders | One game on that date. All games is left out |
+| `?window=l10` | Broadcast leaders | `l5`, `l10`, `season` (omitted) |
+| `?q=hart` | Broadcast leaders | The board search. An empty search is left out |
+| `?unique=1` | Broadcast leaders | One edge per player. Off is left out. Team lines stay |
+| `?q=hart` | Broadcast props | The roster search. An empty search is left out |
+| `?stat=RA` | Broadcast props | `ALL` (omitted), `PTS`, `REB`, `AST`, `3PM`, `RA` |
+| `?window=l10` | Broadcast props | `l5`, `l10`, `season` (omitted) |
+| `?sort=grade` | Broadcast props | `slate` (omitted), `grade`, `hitRate` |
 | `?window=l5` | Matchup, Players | `l3`, `l5`, `season` |
 | `?view=bars` | Matchup | `radar`, `bars` |
 | `?dir=home` | Matchup | `away`, `home`: whose offense the stat bars follow |
@@ -90,11 +120,21 @@ src/
     layout.tsx            Fonts, metadata, URL-state adapter
     globals.css           Design tokens and the few global styles
     [league]/
-      layout.tsx          App frame: top bar, rail, bottom tabs, side panel
-      games/              Games board and the four game tabs
-      players/            Player index and player research
-      leaders/            Hit-rate leaders
-      @standouts/         The side panel's content: one file per page URL, plus default.tsx
+      layout.tsx          Passthrough, so a route group can opt out of the shell
+      (app)/              The original app: top bar, rail, bottom tabs, side panel
+        games/            Games board and the four game tabs
+        players/          Player index and player research
+        leaders/          Hit-rate leaders
+        @standouts/       The side panel's content: one file per page URL, plus default.tsx
+      (broadcast)/        Full viewport, no rail and no side panel
+        broadcast/        Broadcast map
+          matchup/        Broadcast matchup court
+      (studio)/           Full viewport studio shell
+        studio/           Games face-off cards and the docked slip
+          matchup/        Positional duels and team lines
+          players/        Player props, shot zones and the L10 log
+          props/          Empty for now
+          leaders/        Empty for now
 
   components/
     ui/                   Building blocks with no knowledge of sports: Button, Card, Badge,
@@ -107,16 +147,20 @@ src/
 
   features/               One folder per part of the product. Components here know the domain.
     games/                Games board: date tabs, game cards, odds cells
+    games-broadcast/      Broadcast command center: the map, the matchup court, and the props studio
+    studio-games/         Games slate studio: its own shell, face-off cards, and docked slip
     game-detail/          Game header and tabs, lineups, radar, stat bars, rotations, lines, injuries
     player-research/      Header, stat strip, hit-rate chart, filter drawer, four lower modules
     leaders/              Leaders board, category filter, table and phone cards
     slip/                 Research slip: store, panel and sheet, add buttons, leg builders
-                          Each feature also has a …StandOuts file: what the side panel shows for its pages.
+                          The original pages each have a …StandOuts file for the side panel.
+                          The broadcast page has no side panel; its finding is the call on the matchup.
 
   lib/
     research/             The maths. Pure functions, no React, fully unit tested.
       standOuts/          What stands out on each page, good and bad. One file per page.
     routes.ts             Every in-app URL is built here
+    slateDate.ts          Which slate date a page opens on
     format.ts             Dates, names, signed numbers
     flash.ts              Lights up the spot on the page a stand-out points at
     cn.ts                 Class-name helper

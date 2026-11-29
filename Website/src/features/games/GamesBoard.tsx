@@ -5,9 +5,9 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { Game, SlateDate } from "@/data/types";
 import { formatWeekdayDate } from "@/lib/format";
+import { defaultSlateDate } from "@/lib/slateDate";
 import { DateTabs } from "./DateTabs";
 import { GameCard } from "./GameCard";
-import { defaultSlateDate } from "./slateDate";
 import { useSlateDate } from "./useSlateDate";
 
 interface GamesBoardViewProps {

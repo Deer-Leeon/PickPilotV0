@@ -4,44 +4,16 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { InsetRow } from "@/components/ui/InsetRow";
-import type { ProfileScope, ShotZoneId, ShotZoneSplit } from "@/data/types";
+import type { ProfileScope, ShotZoneSplit } from "@/data/types";
 import { cn } from "@/lib/cn";
-import { isSoftMatchup } from "@/lib/research/matchup";
+import { READOUTS, ZONE_LABELS, ZONE_SHAPES } from "@/lib/research/courtGeometry";
+import { isSoftMatchup, softZoneShare } from "@/lib/research/matchup";
 import { ScopeToggle } from "./ScopeToggle";
 
 interface ShotZonesProps {
   zones: Record<ProfileScope, ShotZoneSplit[]>;
   opponentAbbr: string;
 }
-
-const ZONE_LABELS: Record<ShotZoneId, { name: string; short: string }> = {
-  atb3: { name: "Above the Break 3", short: "ATB3" },
-  rim: { name: "Restricted Area (Rim)", short: "RIM" },
-  mid: { name: "Mid-Range", short: "MID" },
-  lc3: { name: "Left Corner 3", short: "LC3" },
-  rc3: { name: "Right Corner 3", short: "RC3" },
-  paint: { name: "In The Paint (Non-RA)", short: "PAINT" },
-};
-
-/** Court areas on the 500 x 420 half-court drawing, hoop at the top. Drawn back to front. */
-const ZONE_SHAPES: { zone: ShotZoneId; d: string }[] = [
-  { zone: "atb3", d: "M 10,155 L 76,155 A 195,195 0 0,0 424,155 L 490,155 L 490,410 L 10,410 Z" },
-  { zone: "lc3", d: "M 10,10 H 76 V 155 H 10 Z" },
-  { zone: "rc3", d: "M 424,10 H 490 V 155 H 424 Z" },
-  { zone: "mid", d: "M 76,10 L 170,10 L 170,190 L 330,190 L 330,10 L 424,10 L 424,155 A 195,195 0 0,1 76,155 Z" },
-  { zone: "paint", d: "M 170,10 H 330 V 190 H 170 Z" },
-  { zone: "rim", d: "M 195,10 L 195,55 A 55,55 0 0,0 305,55 L 305,10 Z" },
-];
-
-/** Where each zone's readout sits, and how big it is. */
-const READOUTS: Record<ShotZoneId, { x: number; y: number; w: number; h: number; layout: "wide" | "stacked" | "banner" }> = {
-  rim: { x: 250, y: 72, w: 108, h: 32, layout: "wide" },
-  paint: { x: 250, y: 148, w: 108, h: 30, layout: "wide" },
-  mid: { x: 122, y: 110, w: 88, h: 30, layout: "wide" },
-  lc3: { x: 43, y: 82, w: 54, h: 44, layout: "stacked" },
-  rc3: { x: 457, y: 82, w: 54, h: 44, layout: "stacked" },
-  atb3: { x: 250, y: 310, w: 224, h: 40, layout: "banner" },
-};
 
 const GOOD = "#10b981";
 const BAD = "#ef4444";
@@ -134,7 +106,7 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
 export function ShotZones({ zones, opponentAbbr }: ShotZonesProps) {
   const [scope, setScope] = useState<ProfileScope>("season");
   const splits = zones[scope];
-  const softShare = splits.reduce((sum, split) => (isSoftMatchup(split.oppRank) ? sum + split.share : sum), 0);
+  const softShare = softZoneShare(splits);
   const ordered = [...splits].sort((a, b) => b.share - a.share);
 
   return (

@@ -10,6 +10,11 @@ export function isSoftMatchup(rank: number): boolean {
   return rank >= SOFT_RANK_THRESHOLD;
 }
 
+/** Share of shots, whole percent, that land in zones the opponent defends softly. */
+export function softZoneShare(splits: readonly { share: number; oppRank: number }[]): number {
+  return splits.reduce((sum, split) => (isSoftMatchup(split.oppRank) ? sum + split.share : sum), 0);
+}
+
 /** The mirror of the soft threshold: up to this rank, the opponent is among the toughest. */
 export const TOUGH_RANK_THRESHOLD = 11;
 

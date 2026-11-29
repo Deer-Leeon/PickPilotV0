@@ -38,7 +38,7 @@ export interface Team {
   city: string;
   nickname: string;
   fullName: string;
-  /** Primary brand colour, used for ambient glows only. */
+  /** Primary brand colour. */
   color: string;
   /** Key the media layer turns into a logo URL. */
   logoKey: string | null;
@@ -425,13 +425,27 @@ export interface LeaderRow {
   matchupLabel: string;
   /** "Over 28.5 PTS" or "CLE -7.5 Spread" */
   propLabel: string;
+  /** Button text before the price: "OVER", "-7.5", or "O 231.5". */
+  slipShort: string;
+  /** Player position. Team lines have none. */
+  position: Position | null;
+  /** The prop, spread, or total number. */
+  line: number | null;
+  /** Means of the logged stat for each window. Team trends have none. */
+  averages: { season: number | null; l5: number | null; l10: number | null } | null;
   /** Text for the research slip. */
   slipTitle: string;
   slipSubtitle: string;
+  /** The slate game this prop or line belongs to. */
+  gameId: string;
+  /** Slate date of that game, "2026-11-14". */
+  date: string;
   hits: number;
   sample: number;
   /** Most recent five results, oldest first. */
   lastFive: boolean[];
+  /** Most recent ten results, oldest first. Shorter when the log is shorter. */
+  lastTen: boolean[];
   price: number;
   book: BookId;
   grade: Grade | null;

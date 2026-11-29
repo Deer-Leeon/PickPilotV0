@@ -161,6 +161,12 @@ export function buildGameLines(game: Game, trends: ReadonlyMap<string, TeamTrend
   const halfLine = -toHalfLine(Math.abs(homeSpread) / 2);
   const quarterTotal = toHalfLine((markets.total.over.line ?? 0) / 4);
   const pinned = game.id === "nyk-bos";
+  const dog: "away" | "home" = favourite === "home" ? "away" : "home";
+  const dogTeam = game[dog].team;
+  const halfPrice = pinned ? -110 : rng.pick(DERIVATIVE_PRICES);
+  const halfBook = pinned ? "FD" : rng.pick(BOOKS);
+  const quarterPrice = pinned ? -108 : rng.pick(DERIVATIVE_PRICES);
+  const quarterBook = pinned ? "DK" : rng.pick(BOOKS);
 
   const derivatives: GameLineOffer[] = [
     {
@@ -170,8 +176,8 @@ export function buildGameLines(game: Game, trends: ReadonlyMap<string, TeamTrend
       side: favourite,
       title: `${favouriteTeam.abbr} 1st Half ${formatSpread(halfLine)}`,
       slipTitle: `${favouriteTeam.nickname} 1H ${formatSpread(halfLine)}`,
-      price: pinned ? -110 : rng.pick(DERIVATIVE_PRICES),
-      book: pinned ? "FD" : rng.pick(BOOKS),
+      price: halfPrice,
+      book: halfBook,
       trend: trendRecord((favourite === "away" ? awayTrends : homeTrends).h1Ats, "1H ATS"),
       isBest: false,
     },
@@ -182,9 +188,33 @@ export function buildGameLines(game: Game, trends: ReadonlyMap<string, TeamTrend
       side: "over",
       title: `1st Quarter Over ${quarterTotal}`,
       slipTitle: `${matchup} 1Q Over ${quarterTotal}`,
-      price: pinned ? -108 : rng.pick(DERIVATIVE_PRICES),
-      book: pinned ? "DK" : rng.pick(BOOKS),
+      price: quarterPrice,
+      book: quarterBook,
       trend: trendRecord(homeTrends.q1Over, "1Q O/U"),
+      isBest: false,
+    },
+    {
+      id: `${game.id}:h1_spread:${dog}`,
+      gameId: game.id,
+      market: "h1_spread",
+      side: dog,
+      title: `${dogTeam.abbr} 1st Half ${formatSpread(-halfLine)}`,
+      slipTitle: `${dogTeam.nickname} 1H ${formatSpread(-halfLine)}`,
+      price: halfPrice,
+      book: halfBook,
+      trend: trendRecord((dog === "away" ? awayTrends : homeTrends).h1Ats, "1H ATS"),
+      isBest: false,
+    },
+    {
+      id: `${game.id}:q1_total:under`,
+      gameId: game.id,
+      market: "q1_total",
+      side: "under",
+      title: `1st Quarter Under ${quarterTotal}`,
+      slipTitle: `${matchup} 1Q Under ${quarterTotal}`,
+      price: quarterPrice,
+      book: quarterBook,
+      trend: trendRecord(homeTrends.q1Over, "1Q O/U", true),
       isBest: false,
     },
   ];
