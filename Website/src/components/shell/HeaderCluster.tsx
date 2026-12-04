@@ -6,12 +6,15 @@ import type { PreviewStyle } from "@/lib/preview";
 import { cn } from "@/lib/cn";
 import { PanelButton, SlipCount } from "./PanelButton";
 
-/** The open fill. The size is the same in every style, so the bar does not jump. */
+/**
+ * The open fill. Closed, the button uses the same card shade and height as
+ * the Colors and Styles groups, so the bar stays even when neither is open.
+ */
 function pill(tone: PreviewStyle, open: boolean): string {
   const chosen = tone === "classic" ? "bg-highlight text-highlight-fg" : tone === "broadcast" ? "bg-accent-soft text-accent-fg" : "bg-selected text-selected-fg";
   return cn(
-    "shrink-0 rounded-full px-3 py-1.5 font-semibold whitespace-nowrap transition-colors",
-    open ? chosen : "bg-raised text-fg-soft hover:bg-active hover:text-fg",
+    "inline-flex h-8 shrink-0 items-center rounded-full px-3.5 font-semibold whitespace-nowrap transition-colors",
+    open ? chosen : "bg-card text-fg-soft hover:bg-raised hover:text-fg",
   );
 }
 
