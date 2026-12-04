@@ -1,0 +1,59 @@
+"use client";
+
+import { useRef, useState, type ReactNode } from "react";
+import { useSheetSide } from "@/hooks/useSheetSide";
+import { cn } from "@/lib/cn";
+import { LazySheet } from "./LazySheet";
+
+interface SheetPickerProps {
+  /** What is chosen now, drawn to the left of the button. */
+  summary: ReactNode;
+  actionLabel: string;
+  /** The sheet's heading. */
+  title: string;
+  disabled?: boolean;
+  /** The side the sheet comes from on a wide screen. On a phone it rises from the bottom. */
+  wide?: "left" | "right";
+  className?: string;
+  /** The choices, given a way to close the sheet once one is made. */
+  children: (close: () => void) => ReactNode;
+}
+
+/**
+ * One row naming the current choice, with a button that opens every choice
+ * as a sheet. For a list that would otherwise squeeze or bury the page on a
+ * narrow screen. Focus returns to the button when the sheet closes.
+ */
+export function SheetPicker({ summary, actionLabel, title, disabled = false, wide = "left", className, children }: SheetPickerProps) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const side = useSheetSide(wide);
+  return (
+    <div className={cn("flex items-center gap-3", className)}>
+      <div className="flex min-w-0 flex-1 items-center gap-3">{summary}</div>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+        className="shrink-0 rounded-lg bg-raised px-3 py-1.5 text-label font-semibold text-fg transition-colors hover:bg-active disabled:opacity-50"
+      >
+        {actionLabel}
+      </button>
+      <LazySheet
+        open={open}
+        onOpenChange={setOpen}
+        title={title}
+        side={side}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          trigger.current?.focus();
+        }}
+      >
+        {children(() => setOpen(false))}
+      </LazySheet>
+    </div>
+  );
+}

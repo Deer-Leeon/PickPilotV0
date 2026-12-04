@@ -242,6 +242,8 @@ Index (`team_id`, `ends_on`), index (`player_id`, `starts_on`).
 | `code` | `text` UQ | `FD`, `DK`, `MGM`, `CZR`, `PIN`. Shown next to prices. |
 | `name` | `text` | `FanDuel` |
 | `logo_key` | `text` NULL | |
+| `brand_color` | `text` | Hex fill of the book's tile beside a price |
+| `brand_on_color` | `text` | Hex text colour on that fill, at least 4.5:1 contrast |
 | `deep_link_template` | `text` NULL | |
 | `is_default` | `boolean` | In the default selection for a new visitor |
 | `is_active` | `boolean` | |
@@ -807,24 +809,30 @@ Listed for completeness; none of the screens in this project read them yet. See 
 
 | Screen | Route | Tables |
 | --- | --- | --- |
-| Games board | `/nba/games` | `fixture`, `team`, `team_standing`, `market`, `offer_current`, `sportsbook`, `user_sportsbook` |
+| Games board | `/nba/games` | `fixture`, `team`, `team_standing`, `market`, `offer_current`, `sportsbook`, `user_sportsbook`; `player_availability_current` for each game's out chips (`getGameInjuries` per game on the date) |
 | Game header (all four game tabs) | `/nba/games/[gameId]/…` | `fixture`, `team`, `team_standing`, `venue`, `market`, `offer_current` |
-| Matchup: starting lineups | `…/matchup` | `lineup_version`, `lineup_slot`, `player`, `player_game` (averages), `market`, `offer_current`, `prop_grade`, `player_availability_current` |
-| Matchup: team comparison (radar, stat bars) | `…/matchup` | `team_rank_snapshot` for today's date and the chosen window |
-| Players: rotation tables | `…/players` | `roster_membership`, `lineup_slot`, `player_game`, `market`, `offer_current`, `prop_grade`, `player_availability_current` |
-| Game lines | `…/lines` | `market`, `offer_current`, `team_game` (trend records) |
+| Odds: game lines | `…/odds` | `market`, `offer_current`, `team_game` (trend records) |
+| Lineups: starting lineups and rotation tables | `…/lineups` | One `getGameMatchup` call: `lineup_version`, `lineup_slot`, `roster_membership`, `player`, `player_game` (averages), `market`, `offer_current`, `prop_grade`, `player_availability_current`. Its Stand Outs read the same rotations through `getGamePlayers` |
 | Injuries | `…/injuries` | `player_availability_current`, `availability_event`, `player` |
-| Player props index | `/nba/players` | Same as the rotation tables, for every game on the slate |
+| Team comparison (radar, stat bars) | `…/comparison` | `team_rank_snapshot` for today's date and the chosen window, through `getGameMatchup` |
+| Player props index | `/nba/players` | `getLeague` (an unknown league is not found), then `getSlatePlayers`: the rotation tables' data for every game on the slate, starters and bench apart, each player's featured prop with its Over price, book and grade |
 | Player research: header and stat tabs | `/nba/players/[playerId]` | `player`, `team`, `fixture`, `market`, `offer_current`, `stat_definition` |
-| Player research: chart, stat strip, hit rate | same | `player_game`, `participation`, `team_rank_snapshot` (as of each game date) |
+| Player research: chart and its headline, stat strip, hit rate | same | `player_game`, `participation`, `team_rank_snapshot` (as of each game date). The chart opens on the last 10 games with no trend line |
 | Player research: filter drawer | same | `filter_definition`, `team_rank_snapshot` (tonight's opponent), `player_availability_current` |
 | Player research: shot zones | same | `player_shot_zone_split`, `team_rank_snapshot` |
 | Player research: shot types | same | `player_shot_type_split`, `team_rank_snapshot` |
 | Player research: play types | same | `player_play_type_split`, `team_rank_snapshot` |
 | Player research: similar players | same | `player_similarity`, `player_game`, `closing_line` |
-| Hit-rate leaders | `/nba/leaders` | `player_game`, `team_game`, `market`, `offer_current`, `prop_grade` |
-| Broadcast hit-rate leaders | `/nba/broadcast/leaders` | Same leader rows as `/nba/leaders`, plus the slate date |
-| Games slate studio | `/nba/studio` | Same slate, roster injuries, and season pace as the matchup |
+| Leaders | `/nba/leaders` | `player_game`, `team_game`, `market`, `offer_current`, `prop_grade`. Each row carries its season record and its last five and last ten results (`lastFive`, `lastTen`), from which the L5 and L10 samples (`?window`) are ranked and the Stand Outs worked out, with no further request |
+| Broadcast hit-rate leaders | `/nba/broadcast/leaders` | Same leader rows as `/nba/leaders`, plus the slate date. The chart (`?view=chart`) also needs the night's rotation tables and every rotation player's game log, loaded only for that view |
+| Broadcast players | `/nba/broadcast/players` | The night's rotation tables for the roster, and player research for two players only: the one in front and his compare partner |
+| Studio games | `/nba/studio` | Same as the games board, plus roster injuries; `sportsbook` for the book tiles |
+| Studio matchup | `/nba/studio/matchup` | Same as the starting lineups, rotation tables, team comparison and injuries for the chosen game; `sportsbook` for the book tiles |
+| Studio players | `/nba/studio/players` | Same as player research, for the player in front, and the rotation tables for the roster rail |
+| Studio leaders | `/nba/studio/leaders` | Same leader rows as `/nba/leaders`, plus the slate date and game |
+| Classic frame (book tiles on every price and slip leg) | every Classic page | `sportsbook`, loaded once by the Classic layout (`getSportsbooks`) |
+| Studio frame (rail, context bar, slip logos) | every Studio page | `fixture` and `team` for every slate date; the last game and player in front are browser storage |
+| Classic breadcrumb and Research matchup links | every Classic page | `getNavIndex` (loaded once by the Classic layout); the tab last viewed for each game is browser storage |
 | Research slip | everywhere | Browser storage at launch; `slip`, `slip_leg`, `share_snapshot` later |
 
 ### By repository function
@@ -837,14 +845,15 @@ Every page gets its data through `src/data/repository.ts`. When the API exists, 
 | `getSlateDates` | dates with games | `fixture` |
 | `getSlate` | slate for a date + odds board | `fixture`, `team_standing`, `market`, `offer_current` |
 | `getGame` | one game | `fixture`, `team_standing`, `market`, `offer_current` |
-| `getGameMatchup` | matchup bundle | `lineup_version`, `lineup_slot`, `player_game`, `team_rank_snapshot`, `prop_grade` |
-| `getGamePlayers` | rotation bundle | `roster_membership`, `player_game`, `market`, `offer_current`, `prop_grade` |
+| `getGameMatchup` | matchup bundle, read by Classic's Lineups and Team comparison tabs and Studio's matchup | `lineup_version`, `lineup_slot`, `player_game`, `team_rank_snapshot`, `prop_grade` |
+| `getGamePlayers` | rotation bundle, read by the Lineups tab's Stand Outs | `roster_membership`, `player_game`, `market`, `offer_current`, `prop_grade` |
 | `getGameLines` | game lines bundle | `market`, `offer_current`, `team_game` |
-| `getGameInjuries` | injury report | `player_availability_current`, `availability_event` |
+| `getGameInjuries` | injury report; the Games board also calls it for each game on the date, for the out chips | `player_availability_current`, `availability_event` |
+| `getSportsbooks` | the books with their names and colours, loaded once by the Classic and Studio layouts for the book tiles | `sportsbook` |
 | `getPlayerResearch` | player bundle | `player`, `player_game`, `participation`, `team_rank_snapshot`, the three split tables, `player_similarity`, `closing_line`, `market`, `offer_current` |
 | `getSlatePlayers` | slate-wide rotation bundle | as `getGamePlayers` |
 | `getLeaders` | leaders bundle | `player_game`, `team_game`, `market`, `offer_current` |
-| `getNavIndex` | search and breadcrumb index | `fixture`, `player` |
+| `getNavIndex` | breadcrumb and navigation index: the nights with games (`dates`, as `getSlateDates`), each game with its date and tip time (`startsAt`), each player with their team (`teamAbbr`) and game, and tonight's slate date (`slateDate`) for Classic's Players link | `fixture`, `team`, `roster_membership`, `player` |
 
 The player bundle is the important one. It carries the whole game log with the opponent's ranks as of each date, so every filter, sample change and chart on the player page is calculated in the browser from one cached file, with no further requests.
 
@@ -859,6 +868,7 @@ A number is stored only when it is a fact from a provider or is expensive to reb
 | Box-score stats per game | Stored | `player_game`, `team_game` |
 | Pts+Ast, Pts+Reb, Reb+Ast, Pts+Reb+Ast, double-double | Computed in the browser | `player_game` columns |
 | Hit rate, hits, sample size | Computed in the browser | Game log and the line |
+| The sentence over a player chart ("7 of 10 games over 28.5 points · last 10 · average 29.4") | Computed in the browser | Game log and the line |
 | Stat strip averages and their difference from the season | Computed in the browser | Game log |
 | Filter results and "10/12 Gms" badges | Computed in the browser | Game log, `participation`, rank snapshots |
 | L3, L5 and season averages in lineups and tables | Computed by the worker into the bundle | `player_game` |
@@ -867,7 +877,7 @@ A number is stored only when it is a fact from a provider or is expensive to reb
 | Team record (9-3) | Stored, derived | `team_standing`, rebuilt from `team_game` |
 | Against-the-spread and over/under records | Computed by the worker into the bundle | `team_game` result columns |
 | Spread and total results per game | Stored | `team_game`, graded once against `closing_line` |
-| Best price and the "best line" dot | Computed in the browser | `offer_current` for the user's books |
+| Best price, the "best line" dot and Studio's Best tag | Computed in the browser | `offer_current` for the user's books |
 | Consensus total | Computed | Most common primary line in `offer_current` |
 | Price history | Stored | `offer_change` |
 | Prop grade | Stored | `prop_grade` |
@@ -877,7 +887,7 @@ A number is stored only when it is a fact from a provider or is expensive to reb
 | Play type splits | Stored | Provider feed |
 | Similar-player list | Stored | `player_similarity` |
 | Similar-player results and their summary | Computed by the worker into the bundle | `player_game`, `closing_line` |
-| Hit-rate leaders | Computed by the worker, cached in Redis | `player_game`, `team_game`, `offer_current` |
+| Leaders | Computed by the worker, cached in Redis | `player_game`, `team_game`, `offer_current` |
 | Injury status now | Stored, derived | `player_availability_current` |
 | Rest days | Stored | `team_game.rest_days` |
 | Usage rate | Stored | `player_game.usg_pct` |
@@ -898,7 +908,7 @@ Rules the computed values follow (from the blueprint, tested in `research-engine
 | When | Tables | What they unlock |
 | --- | --- | --- |
 | **Phase 1, Foundation** | `league`, `season`, `venue`, `team`, `player`, `roster_membership`, `sportsbook`, `provider`, `provider_entity_map`, `stat_definition`, `fixture`, `team_game`, `player_game`, `participation`, `team_standing`, `rank_metric`, `team_rank_snapshot` (box-score metrics), `market`, `offer_current`, `offer_change`, `closing_line`, `user_profile`, `user_preferences`, `user_sportsbook` | Ingestion of two NBA seasons, the odds board, sign-in and preferences |
-| **Phase 2, Games** | `lineup_version`, `lineup_slot`, `availability_event`, `player_availability_current`, `share_snapshot`, `ai_overview` | Games board, matchup page, game lines, injuries, slip sharing |
+| **Phase 2, Games** | `lineup_version`, `lineup_slot`, `availability_event`, `player_availability_current`, `share_snapshot`, `ai_overview` | Games board, a game's Odds, Lineups, Injuries and Team comparison tabs, slip sharing |
 | **Phase 3, Players** | `shot_event`, `player_shot_zone_split`, `player_shot_type_split`, `team_rank_snapshot` (zone and shot-type metrics), `filter_definition`, `player_similarity`, `prop_grade` | Player research page with every filter and module |
 | **Phase 4, Pilot** | `projection`, `conversation`, `message`, `usage_counter`, `entitlement` | Pilot, Ask Pilot, subscriptions |
 | **Phase 5, News** | `availability_event` gains corrections and the X stream; `weather_forecast` for later sports | News tab |

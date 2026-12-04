@@ -111,9 +111,9 @@ describe("filter catalog for Tatum vs New York", () => {
   it("names filters for the player, position and opponent", () => {
     const catalog = buildFilterCatalog(ctx);
     const byId = (id: string) => catalog.find((item) => item.id === id)!;
-    expect(byId("dvp").name).toBe("Def vs Position (PF)");
-    expect(byId("h2h").name).toBe("Head-to-Head vs Knicks");
-    expect(byId("home_split").name).toBe("Home Games Only (TD Garden)");
+    expect(byId("dvp").name).toBe("Def vs position (PF)");
+    expect(byId("h2h").name).toBe("Head-to-head vs Knicks");
+    expect(byId("home_split").name).toBe("Home games only (TD Garden)");
     expect(byId("without").name).toBe("Without K. Porzingis");
     expect(byId("zone_atb3").description).toBe("39% of Tatum shots come from above the break");
     expect(byId("zone_c3").description).toBe("15% of Tatum shots come from the corners");

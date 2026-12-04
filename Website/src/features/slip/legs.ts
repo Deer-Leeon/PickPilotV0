@@ -2,6 +2,7 @@ import type { BookId, Game, GameLineOffer, LeaderRow, StatId } from "@/data/type
 import { formatTipTime } from "@/lib/format";
 import { formatSpread } from "@/lib/research/odds";
 import { STAT_FAMILIES } from "@/lib/research/stats";
+import type { SlateMarket, SlateSide } from "@/lib/research/studio/slateCell";
 import { routes } from "@/lib/routes";
 import type { SlipLeg } from "./slipStore";
 
@@ -41,13 +42,13 @@ export function propLeg(input: PropLegInput): SlipLeg {
   };
 }
 
-export type BoardMarket = "spread" | "moneyline" | "total";
-export type BoardSide = "away" | "home" | "over" | "under";
+export type BoardMarket = SlateMarket;
+export type BoardSide = SlateSide;
 
 /** A leg for one cell on a game card. Shares its id with the matching offer on the game lines page. */
 export function boardLeg(league: string, game: Game, market: BoardMarket, side: BoardSide): SlipLeg | null {
   const subtitle = `${matchupLabel(game)} · ${formatTipTime(game.startsAt)}`;
-  const href = routes.game(league, game.id, "lines");
+  const href = routes.game(league, game.id, "odds");
   const base = { id: `${game.id}:${market}:${side}`, subtitle, hits: null, sample: null, href };
 
   if (market === "total" && (side === "over" || side === "under")) {
@@ -67,6 +68,12 @@ export function boardLeg(league: string, game: Game, market: BoardMarket, side: 
   return null;
 }
 
+/** The game behind a game-card leg ("nyk-bos:spread:away"). Prop and offer legs give null. */
+export function boardGameId(legId: string): string | null {
+  const match = /^([^:]+):(spread|moneyline|total):(away|home|over|under)$/.exec(legId);
+  return match?.[1] ?? null;
+}
+
 /** A leg for an offer on the game lines page, with the trend behind it. */
 export function offerLeg(league: string, game: Game, offer: GameLineOffer): SlipLeg {
   return {
@@ -77,7 +84,7 @@ export function offerLeg(league: string, game: Game, offer: GameLineOffer): Slip
     book: offer.book,
     hits: offer.trend.wins,
     sample: offer.trend.wins + offer.trend.losses,
-    href: routes.game(league, game.id, "lines"),
+    href: routes.game(league, game.id, "odds"),
   };
 }
 
@@ -94,6 +101,6 @@ export function leaderLeg(league: string, row: LeaderRow): SlipLeg {
     href:
       row.target.kind === "player"
         ? routes.player(league, row.target.playerId, { stat: row.target.stat })
-        : routes.game(league, row.target.gameId, "lines"),
+        : routes.game(league, row.target.gameId, "odds"),
   };
 }

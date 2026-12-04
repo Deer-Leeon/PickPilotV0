@@ -11,12 +11,13 @@ import type {
   Position,
   PositionGroup,
   SimilarPlayerComp,
+  Sportsbook,
   Team,
   TeamProfile,
   UpcomingGameContext,
 } from "@/data/types";
 import { headshotKeyFor } from "@/data/fixtures/nba/headshots";
-import { NBA, SLATE_DATE, SLATE_DATES } from "@/data/fixtures/nba/league";
+import { NBA, SLATE_DATE, SLATE_DATES, SPORTSBOOKS } from "@/data/fixtures/nba/league";
 import { RANK_PINS, TREND_PINS } from "@/data/fixtures/nba/pins";
 import { NBA_ROSTERS, type BaseAverages, type PlayerSeed } from "@/data/fixtures/nba/rosters";
 import { NBA_INJURIES, NBA_SLATE } from "@/data/fixtures/nba/slate";
@@ -47,6 +48,7 @@ export interface Dataset {
   league: League;
   slateDate: string;
   slateDates: string[];
+  sportsbooks: readonly Sportsbook[];
   /** Keyed by upper-case abbreviation. */
   teams: Map<string, Team>;
   games: Game[];
@@ -343,6 +345,7 @@ function buildDataset(): Dataset {
     league: NBA,
     slateDate: SLATE_DATE,
     slateDates: SLATE_DATES,
+    sportsbooks: SPORTSBOOKS,
     teams,
     games,
     gameByTeam,

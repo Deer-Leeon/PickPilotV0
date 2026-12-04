@@ -77,8 +77,19 @@ describe("buildResearchView", () => {
     expect(view.chart.trend?.points.at(-1)).toMatchObject({ isUpcoming: true, text: "36.5m" });
   });
 
+  it("writes the chart headline for the games on screen, naming the window and counting filters", () => {
+    expect(buildResearchView(tatum, state(), ctx).headline).toMatch(/^8 of 12 games over 28\.5 points · this season · average \d+\.\d$/);
+    const lastTen = buildResearchView(tatum, state({ sample: "l10" }), ctx);
+    expect(lastTen.headline).toMatch(new RegExp(`^${lastTen.hitRate.hits} of 10 games over 28\\.5 points · last 10 · average \\d+\\.\\d$`));
+    const filtered = buildResearchView(tatum, state({ filters: [{ id: "dvp", min: 18, max: 30 }] }), ctx);
+    expect(filtered.headline).toMatch(/^6 of 9 games over 28\.5 points · this season · 1 filter · average \d+\.\d$/);
+    const empty = buildResearchView(tatum, state({ filters: [{ id: "dvp", min: 1, max: 2 }] }), ctx);
+    expect(empty.headline).toBe("No matching games");
+    expect(buildResearchView({ ...tatum, props: [] }, state(), ctx).headline).toBeNull();
+  });
+
   it("has no trend line when it is switched off or no games match", () => {
-    expect(buildResearchView(tatum, state({ trend: "none" }), ctx).chart.trend).toBeNull();
+    expect(buildResearchView(tatum, state({ trend: null }), ctx).chart.trend).toBeNull();
     const empty = buildResearchView(tatum, state({ filters: [{ id: "dvp", min: 1, max: 2 }] }), ctx);
     expect(empty.games).toHaveLength(0);
     expect(empty.hitRate.rate).toBeNull();

@@ -9,7 +9,7 @@ import { buildFilterCatalog, type ActiveFilter } from "@/lib/research/filters";
 import type { SampleWindow } from "@/lib/research/sample";
 import { playerStandOuts } from "@/lib/research/standOuts/player";
 import { buildResearchView, resolveStat } from "@/lib/research/view";
-import { playerParsers } from "./playerParams";
+import { PLAYER_DEFAULTS, playerParsers } from "./playerParams";
 
 interface PlayerStandOutsProps {
   research: PlayerResearch;
@@ -31,15 +31,14 @@ function PlayerStandOutsView({ research, stat: requested, sample, filters }: Vie
   const ctx = useMemo(() => buildFilterContext(research), [research]);
   const catalog = useMemo(() => buildFilterCatalog(ctx), [ctx]);
   const stat = resolveStat(research.props, requested);
-  const view = buildResearchView(research, { stat, sample, filters, trend: "none" }, ctx);
-  return <StandOutList items={playerStandOuts({ research, view, sample, filterCount: filters.length, catalog })} />;
+  const view = buildResearchView(research, { stat, sample, filters, trend: null }, ctx);
+  const key = [stat, sample, ...filters.map((filter) => `${filter.id}:${filter.min}-${filter.max}`)].join("|");
+  return <StandOutList key={key} items={playerStandOuts({ research, view, sample, filterCount: filters.length, catalog })} />;
 }
 
-const NO_FILTERS: ActiveFilter[] = [];
-
-/** What the server renders before the URL can be read: the featured prop over the full season with no filters. */
+/** What the server renders before the URL can be read: the page's defaults. */
 export function PlayerStandOutsFallback(props: PlayerStandOutsProps) {
-  return <PlayerStandOutsView {...props} stat={null} sample="season" filters={NO_FILTERS} />;
+  return <PlayerStandOutsView {...props} stat={PLAYER_DEFAULTS.stat} sample={PLAYER_DEFAULTS.sample} filters={PLAYER_DEFAULTS.filters} />;
 }
 
 /** What stands out on the player page, following the stat, sample and filters in the URL. */

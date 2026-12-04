@@ -3,18 +3,18 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { InjuryReportEntry, RotationPlayer } from "@/data/types";
 import { getGameLines, getGameMatchup, getLeague, getSlate, getSlateDates } from "@/data/repository";
-import { noteNamesPlayer } from "@/features/studio-games/boostMatch";
-import { StudioHold } from "@/features/studio-games/StudioShell";
-import { StudioMatchupScreen } from "@/features/studio-games/StudioMatchupScreen";
-import type { StudioDuelist, StudioMatchupBundle } from "@/features/studio-games/studioDuel";
+import { noteNamesPlayer } from "@/lib/research/studio/boostMatch";
+import { StudioPageSkeleton } from "@/features/studio/shell/StudioSkeletons";
+import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
+import type { StudioDuelist, StudioMatchupBundle } from "@/features/studio/matchup/studioDuel";
 
-export const metadata: Metadata = { title: "Matchup Studio" };
+export const metadata: Metadata = { title: "Matchup" };
 
 type Props = PageProps<"/[league]/studio/matchup">;
 
 export default function StudioMatchupPage({ params }: Props) {
   return (
-    <Suspense fallback={<StudioHold />}>
+    <Suspense fallback={<StudioPageSkeleton />}>
       <Load params={params} />
     </Suspense>
   );

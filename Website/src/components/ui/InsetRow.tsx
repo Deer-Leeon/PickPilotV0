@@ -19,7 +19,7 @@ interface InsetRowProps extends LiHTMLAttributes<HTMLLIElement> {
   layout?: keyof typeof LAYOUTS;
 }
 
-/** A darker rounded row that sits on a card. Its shade alone sets it apart. Use inside a list. */
+/** A lighter rounded row that sits on a card. Its shade alone sets it apart. Use inside a list. */
 export function InsetRow({ density = "roomy", layout = "row", className, ...props }: InsetRowProps) {
-  return <li className={cn("rounded-xl bg-inset", LAYOUTS[layout], DENSITIES[density], className)} {...props} />;
+  return <li className={cn("rounded-xl bg-raised", LAYOUTS[layout], DENSITIES[density], className)} {...props} />;
 }

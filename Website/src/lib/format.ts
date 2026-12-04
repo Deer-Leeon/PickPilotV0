@@ -3,6 +3,8 @@
  * time-zone lookups that could differ between the server and the browser.
  */
 
+import type { SlateDate } from "@/data/types";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -30,6 +32,16 @@ export function formatWeekdayDate(isoDate: string): string {
   return `${WEEKDAYS[weekday]} ${MONTHS[month - 1]} ${day}`;
 }
 
+/** A night of the slate in a date menu: "Tonight", or "Sat Nov 14". */
+export function formatSlateDate(entry: SlateDate): string {
+  return entry.isToday ? "Tonight" : formatWeekdayDate(entry.date);
+}
+
+/** The quieter line under a night in a date menu: "6 games". */
+export function formatGameCount(entry: SlateDate): string {
+  return `${entry.gameCount} ${entry.gameCount === 1 ? "game" : "games"}`;
+}
+
 const easternTime = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
@@ -54,6 +66,11 @@ export function formatRecord(record: { wins: number; losses: number }): string {
 /** 8.1 -> "8.1", 12 -> "12.0" */
 export function formatAverage(value: number): string {
   return value.toFixed(1);
+}
+
+/** "NYK @ BOS" */
+export function formatMatchup(game: { away: { team: { abbr: string } }; home: { team: { abbr: string } } }): string {
+  return `${game.away.team.abbr} @ ${game.home.team.abbr}`;
 }
 
 /** Whole-number percentage: 0.667 -> "67%" */

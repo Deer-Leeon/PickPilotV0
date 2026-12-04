@@ -1,13 +1,15 @@
 import { FAVORABLE_HIT_RATE } from "../hitRate";
 
 /**
- * Stand-outs: the handful of things on a page that are clearly good or
- * clearly bad. Every page has its own function in this folder that reads the
- * data the page already shows and returns a short list, strongest first.
+ * Stand-outs: the handful of things on a page that are clearly a positive or
+ * clearly a concern. Every page has its own function in this folder that
+ * reads the data the page already shows and returns a short list, strongest
+ * first.
  *
- * "Good" favours the Over or is a team strength. "Bad" works against the
- * Over, is a team weakness, or is a player who is unavailable. Anything in
- * between is left out: a stand-out has to be far enough from average to say so.
+ * A positive (tone "good") favours the Over or is a team strength. A concern
+ * (tone "bad") works against the Over, is a team weakness, or is a player who
+ * is unavailable. Anything in between is left out: a stand-out has to be far
+ * enough from average to say so.
  *
  * A stand-out is read at a glance: one figure, who it is about, and a few
  * words on what the figure measures. It also names what it points at on the
@@ -38,8 +40,8 @@ export interface StandOut {
 /** The longest figure the panel has room for. */
 export const FIGURE_MAX_LENGTH = 5;
 
-/** How many good and how many bad stand-outs a page lists. */
-export const STAND_OUT_LIMIT = 4;
+/** How many positives and how many concerns a page keeps. The panel shows a few and folds the rest under "Show more". */
+export const STAND_OUT_LIMIT = 8;
 
 /** A hit rate or trend needs this many results behind it before it is called out. */
 export const MIN_STAND_OUT_SAMPLE = 5;

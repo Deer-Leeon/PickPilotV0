@@ -16,8 +16,21 @@ interface SegmentedControlProps<T extends string> {
   /** "mono" for numeric or code-like labels (L5, '26-'27), "sans" for words. */
   font?: "mono" | "sans";
   size?: "sm" | "md";
+  /**
+   * "vertical" stacks the choices as a menu, each the full width.
+   * "vertical@lg" is a row in a narrow container and the stack from its `@lg` up.
+   */
+  orientation?: "horizontal" | "vertical" | "vertical@lg";
+  /** Drops the shaded track, so a parent can hold this control inside a larger group. */
+  bare?: boolean;
   className?: string;
 }
+
+const LAYOUT = {
+  horizontal: "inline-flex items-center",
+  vertical: "flex flex-col items-stretch gap-0.5",
+  "vertical@lg": "inline-flex items-center @lg:flex @lg:flex-col @lg:items-stretch @lg:gap-0.5",
+} as const;
 
 /** A small set of mutually exclusive choices, shown as one darker pill with the active choice filled. */
 export function SegmentedControl<T extends string>({
@@ -27,13 +40,16 @@ export function SegmentedControl<T extends string>({
   onChange,
   font = "mono",
   size = "sm",
+  orientation = "horizontal",
+  bare = false,
   className,
 }: SegmentedControlProps<T>) {
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn("inline-flex shrink-0 select-none items-center rounded-lg bg-inset p-[5px]", className)}
+      aria-orientation={orientation === "vertical@lg" ? undefined : orientation}
+      className={cn("shrink-0 select-none", bare ? LAYOUT[orientation] : cn("rounded-lg bg-inset p-[5px]", LAYOUT[orientation]), className)}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -46,9 +62,11 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               "whitespace-nowrap rounded-md transition",
-              size === "sm" ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs",
+              size === "sm" ? "px-2.5 py-1 text-label" : "px-3 py-1.5 text-xs",
               font === "mono" ? "font-mono" : "font-medium",
-              active ? "bg-active font-semibold text-fg shadow-sm" : "text-fg-muted hover:text-fg-soft",
+              orientation === "vertical" && "text-left",
+              orientation === "vertical@lg" && "@lg:text-left",
+              active ? "bg-selected font-semibold text-selected-fg shadow-sm" : "text-fg-muted hover:text-fg-soft",
             )}
           >
             {option.label}

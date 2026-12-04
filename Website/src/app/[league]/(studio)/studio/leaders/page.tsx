@@ -2,16 +2,16 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getLeaders, getLeague, getSlate, getSlateDates } from "@/data/repository";
-import { StudioLeadersScreen } from "@/features/studio-games/StudioLeadersScreen";
-import { StudioHold } from "@/features/studio-games/StudioShell";
+import { StudioLeadersScreen } from "@/features/studio/leaders/StudioLeadersScreen";
+import { StudioPageSkeleton } from "@/features/studio/shell/StudioSkeletons";
 
-export const metadata: Metadata = { title: "Leaders Studio" };
+export const metadata: Metadata = { title: "Leaders" };
 
 type Props = PageProps<"/[league]/studio/leaders">;
 
 export default function StudioLeadersPage({ params }: Props) {
   return (
-    <Suspense fallback={<StudioHold />}>
+    <Suspense fallback={<StudioPageSkeleton />}>
       <Load params={params} />
     </Suspense>
   );

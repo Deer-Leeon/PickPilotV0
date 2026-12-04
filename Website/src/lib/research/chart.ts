@@ -29,15 +29,17 @@ export function lineFraction(line: number, axisMax: number): number {
 
 // --- Trend-line overlay ----------------------------------------------------
 
-export const TREND_METRICS = ["oppDef", "pnr", "min", "fga", "none"] as const;
+/** The classic chart's optional trend lines. None is on at first: off is null. */
+export const TREND_METRICS = ["oppDef", "pnr", "min", "fga"] as const;
 export type TrendMetric = (typeof TREND_METRICS)[number];
 
-export const TREND_METRIC_LABELS: Record<TrendMetric, string> = {
-  oppDef: "Opp Def",
-  pnr: "PnR",
-  min: "MIN",
-  fga: "FGA",
-  none: "Off",
+/** What both designs call each number that can be added to the chart. */
+export const TREND_LABELS: Record<TrendMetric | "usg", string> = {
+  oppDef: "Opponent defense",
+  pnr: "Pick-and-roll defense",
+  min: "Minutes",
+  fga: "Shot attempts",
+  usg: "Usage",
 };
 
 export interface TrendPointSource {
@@ -46,7 +48,7 @@ export interface TrendPointSource {
   fga: number;
 }
 
-export function trendValue(game: TrendPointSource, metric: Exclude<TrendMetric, "none">): number {
+export function trendValue(game: TrendPointSource, metric: TrendMetric): number {
   switch (metric) {
     case "oppDef":
       return game.oppRanks.dvp;
@@ -60,8 +62,8 @@ export function trendValue(game: TrendPointSource, metric: Exclude<TrendMetric, 
 }
 
 export interface TrendScale {
-  metric: Exclude<TrendMetric, "none">;
-  /** Legend text, e.g. "Opp Def vs PF". */
+  metric: TrendMetric;
+  /** Legend text, e.g. "Opponent defense vs PF". */
   label: string;
   isRank: boolean;
   min: number;
@@ -80,7 +82,7 @@ export interface TrendScale {
  * season average.
  */
 export function buildTrendScale(
-  metric: Exclude<TrendMetric, "none">,
+  metric: TrendMetric,
   values: readonly number[],
   seasonAverage: number,
   position: MatchupPosition,
@@ -88,7 +90,7 @@ export function buildTrendScale(
   if (metric === "oppDef" || metric === "pnr") {
     return {
       metric,
-      label: metric === "oppDef" ? `Opp Def vs ${position}` : "Opp PnR Def",
+      label: metric === "oppDef" ? `${TREND_LABELS.oppDef} vs ${position}` : TREND_LABELS.pnr,
       isRank: true,
       min: 1,
       max: 30,
@@ -101,7 +103,7 @@ export function buildTrendScale(
   const { min, max } = numericRange(values, seasonAverage);
   return {
     metric,
-    label: metric === "min" ? "Minutes Played" : "Field Goal Attempts",
+    label: metric === "min" ? "Minutes played" : TREND_LABELS.fga,
     isRank: false,
     min,
     max,
@@ -131,16 +133,9 @@ export function trendFraction(value: number, scale: Pick<TrendScale, "min" | "ma
 // Usage is a studio pill only. It stays off TREND_METRICS so the classic chart
 // does not grow a new control.
 
-export const STUDIO_TRENDS = ["none", "oppDef", "min", "fga", "usg"] as const;
+/** The optional overlays. None is on at first: off is null. */
+export const STUDIO_TRENDS = ["oppDef", "min", "fga", "usg"] as const;
 export type StudioTrend = (typeof STUDIO_TRENDS)[number];
-
-export const STUDIO_TREND_LABELS: Record<StudioTrend, string> = {
-  none: "Off",
-  oppDef: "Opp Def",
-  min: "MIN",
-  fga: "FGA",
-  usg: "USG%",
-};
 
 export interface StudioTrendGame {
   oppRanks: OppRanks;
@@ -170,7 +165,7 @@ export interface StudioTrendModel {
 
 /** Trend points for the studio log. An empty sample is left out. */
 export function studioTrend(
-  metric: Exclude<StudioTrend, "none">,
+  metric: StudioTrend,
   games: readonly StudioTrendGame[],
   season: readonly StudioTrendGame[],
   upcoming: StudioTrendUpcoming,

@@ -23,6 +23,8 @@ export function useMediaQuery(query: string): boolean {
 
 /** Breakpoints, matching Tailwind's defaults. */
 export const MEDIA = {
+  /** From here up a sheet slides in from the side; below it is a phone and sheets rise from the bottom. */
+  sm: "(min-width: 640px)",
   md: "(min-width: 768px)",
   lg: "(min-width: 1024px)",
   xl: "(min-width: 1280px)",

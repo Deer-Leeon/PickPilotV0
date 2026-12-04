@@ -33,12 +33,6 @@ export const GamesIcon = (props: IconProps) => (
   </Icon>
 );
 
-export const MatchupIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-  </Icon>
-);
-
 export const PropsIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -48,12 +42,6 @@ export const PropsIcon = (props: IconProps) => (
 export const LeadersIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-  </Icon>
-);
-
-export const MapIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
   </Icon>
 );
 
@@ -84,5 +72,11 @@ export const SearchIcon = (props: IconProps) => (
 export const ChevronDownIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M19 9l-7 7-7-7" />
+  </Icon>
+);
+
+export const CheckIcon = (props: IconProps) => (
+  <Icon strokeWidth={2.6} {...props}>
+    <path d="M5 13l4 4L19 7" />
   </Icon>
 );

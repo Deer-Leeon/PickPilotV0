@@ -33,6 +33,19 @@ export const STAT_FAMILIES: Record<StatId, StatFamily> = {
   DD: { id: "DD", label: "Double-Double", shortLabel: "DD", components: [] },
 };
 
+const PARTS: Record<keyof BoxScoreStats, string> = { pts: "points", reb: "rebounds", ast: "assists", threes: "made threes" };
+
+/** The stat in words, as it reads in a sentence: "points", "rebounds + assists", "double-doubles". */
+export function statNoun(stat: StatId): string {
+  if (stat === "DD") return "double-doubles";
+  return STAT_FAMILIES[stat].components.map((part) => PARTS[part]).join(" + ");
+}
+
+/** Double-double is a yes or no each night, so it has no average to compare. */
+export function hasAverage(stat: StatId): boolean {
+  return stat !== "DD";
+}
+
 export function isStatId(value: string): value is StatId {
   return (STAT_IDS as readonly string[]).includes(value);
 }

@@ -1,13 +1,15 @@
 "use client";
 
+import { BestLineLegend } from "@/components/research/BestTag";
 import { PageColumn } from "@/components/shell/PageColumn";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import type { Game, SlateDate } from "@/data/types";
+import type { Game, GameInjuries, SlateDate } from "@/data/types";
+import { cn } from "@/lib/cn";
 import { formatWeekdayDate } from "@/lib/format";
 import { defaultSlateDate } from "@/lib/slateDate";
 import { DateTabs } from "./DateTabs";
-import { GameCard } from "./GameCard";
+import { GameCard, PRICE_COLUMNS, TEAM_ROW } from "./GameCard";
 import { useSlateDate } from "./useSlateDate";
 
 interface GamesBoardViewProps {
@@ -16,20 +18,19 @@ interface GamesBoardViewProps {
   selectedDate: string;
   onSelectDate: (date: string) => void;
   games: readonly Game[];
+  injuries: Record<string, GameInjuries>;
 }
 
 /** The slate: date tabs, column headings and one card per game. Has no state of its own. */
-export function GamesBoardView({ league, dates, selectedDate, onSelectDate, games }: GamesBoardViewProps) {
+export function GamesBoardView({ league, dates, selectedDate, onSelectDate, games, injuries }: GamesBoardViewProps) {
   const selected = dates.find((entry) => entry.date === selectedDate);
 
   return (
     <PageColumn>
       <Card variant="frame" className="p-4 sm:p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h1 className="text-lg font-bold tracking-tight text-fg">Upcoming Games</h1>
-          <span className="flex items-center gap-1.5 text-xs text-fg-muted">
-            <span className="size-1.5 rounded-full bg-good-fg" /> Best Line
-          </span>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h1 className="text-title font-bold tracking-tight whitespace-nowrap text-fg">Upcoming games</h1>
+          {games.length > 0 ? <BestLineLegend /> : null}
         </div>
 
         <DateTabs dates={dates} selected={selectedDate} onSelect={onSelectDate} />
@@ -41,10 +42,11 @@ export function GamesBoardView({ league, dates, selectedDate, onSelectDate, game
             className="py-16"
           />
         ) : (
-          <>
-            <div className="mt-4 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-2 px-4 py-2 text-[11px] font-medium text-fg-muted sm:grid-cols-2 sm:px-5">
-              <span>Match</span>
-              <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-2">
+          // One container for the headings and the cards, so both switch layout at the same width.
+          <div className="@container">
+            <div className={cn(TEAM_ROW, "mt-4 px-4 py-2 text-caption font-medium text-fg-muted sm:px-5")}>
+              <span className="hidden @lg:block">Match</span>
+              <div className={cn(PRICE_COLUMNS, "text-center")}>
                 <span>Spread</span>
                 <span>Moneyline</span>
                 <span>Total</span>
@@ -52,10 +54,10 @@ export function GamesBoardView({ league, dates, selectedDate, onSelectDate, game
             </div>
             <div className="mt-1 space-y-3.5">
               {games.map((game) => (
-                <GameCard key={game.id} league={league} game={game} />
+                <GameCard key={game.id} league={league} game={game} injuries={injuries[game.id]} />
               ))}
             </div>
-          </>
+          </div>
         )}
       </Card>
     </PageColumn>
@@ -67,6 +69,8 @@ interface GamesBoardProps {
   dates: readonly SlateDate[];
   /** Games for every date in `dates`, keyed by date. */
   slates: Record<string, Game[]>;
+  /** Each game's injury report, keyed by game id. */
+  injuries: Record<string, GameInjuries>;
 }
 
 const noop = () => {};
@@ -76,13 +80,13 @@ const noop = () => {};
  * It is the Suspense fallback for GamesBoard, so the built page already
  * shows the slate and nothing jumps when the browser takes over.
  */
-export function GamesBoardFallback({ league, dates, slates }: GamesBoardProps) {
+export function GamesBoardFallback({ league, dates, slates, injuries }: GamesBoardProps) {
   const today = defaultSlateDate(dates);
-  return <GamesBoardView league={league} dates={dates} selectedDate={today} onSelectDate={noop} games={slates[today] ?? []} />;
+  return <GamesBoardView league={league} dates={dates} selectedDate={today} onSelectDate={noop} games={slates[today] ?? []} injuries={injuries} />;
 }
 
 /** The board with its selected date kept in the URL (?date=2026-11-14). */
-export function GamesBoard({ league, dates, slates }: GamesBoardProps) {
+export function GamesBoard({ league, dates, slates, injuries }: GamesBoardProps) {
   const [selectedDate, setDate] = useSlateDate(dates);
-  return <GamesBoardView league={league} dates={dates} selectedDate={selectedDate} onSelectDate={setDate} games={slates[selectedDate] ?? []} />;
+  return <GamesBoardView league={league} dates={dates} selectedDate={selectedDate} onSelectDate={setDate} games={slates[selectedDate] ?? []} injuries={injuries} />;
 }

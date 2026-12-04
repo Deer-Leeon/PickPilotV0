@@ -1,13 +1,15 @@
 "use client";
 
-import { useQueryState } from "nuqs";
+import { useQueryStates } from "nuqs";
 import { StandOutList } from "@/components/ui/StandOutList";
-import type { LeaderFilter } from "@/lib/research/leaders";
+import type { LeaderFilter, LeaderWindow } from "@/lib/research/leaders";
 import type { StandOut } from "@/lib/research/standOuts/standOut";
 import { leaderParsers } from "./leadersParams";
 
-/** Shows the stand-outs for the category selected on the Leaders board, which lives in the URL (?cat=REB). */
-export function CategoryStandOuts({ byFilter }: { byFilter: Record<LeaderFilter, StandOut[]> }) {
-  const [filter] = useQueryState("cat", leaderParsers.cat);
-  return <StandOutList items={byFilter[filter]} />;
+export type LeaderStandOutLists = Record<LeaderWindow, Record<LeaderFilter, StandOut[]>>;
+
+/** Shows the stand-outs for the category and sample selected on the Leaders board, which live in the URL (?cat=REB&window=l5). */
+export function CategoryStandOuts({ lists }: { lists: LeaderStandOutLists }) {
+  const [{ cat, window }] = useQueryStates(leaderParsers);
+  return <StandOutList key={`${cat}:${window}`} items={lists[window][cat]} />;
 }

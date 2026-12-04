@@ -41,7 +41,7 @@ export function RadarChart({ awayAbbr, homeAbbr, away, home }: RadarChartProps) 
         <polygon
           key={ring}
           points={polygon(ANGLES.map(() => ring))}
-          fill={ring === 1 ? "rgba(20, 24, 34, 0.35)" : "none"}
+          fill="none"
           className={ring === 1 ? "stroke-border-strong" : "stroke-border"}
           strokeWidth={ring === 1 ? 1.4 : 1}
         />
@@ -51,7 +51,7 @@ export function RadarChart({ awayAbbr, homeAbbr, away, home }: RadarChartProps) 
         return <line key={index} x1={CX} y1={CY} x2={x} y2={y} className="stroke-border" strokeWidth={1.1} />;
       })}
 
-      <polygon points={polygon(awayScores)} fill="rgba(226, 232, 240, 0.16)" stroke="#e2e8f0" strokeWidth={2.2} />
+      <polygon points={polygon(awayScores)} className="fill-away/16 stroke-away" strokeWidth={2.2} />
       <polygon points={polygon(homeScores)} className="fill-good/20 stroke-good" strokeWidth={2.6} />
 
       {RADAR_AXES.map((axis, index) => {

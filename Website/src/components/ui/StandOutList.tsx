@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { locateStandOut } from "@/lib/flash";
@@ -8,10 +8,23 @@ import type { StandOut, StandOutTone } from "@/lib/research/standOuts/standOut";
 import { EmptyState } from "./EmptyState";
 import { Skeleton } from "./Skeleton";
 
-const GROUPS: readonly { tone: StandOutTone; label: string; empty: string }[] = [
-  { tone: "good", label: "Good", empty: "Nothing good stands out." },
-  { tone: "bad", label: "Bad", empty: "Nothing bad stands out." },
-];
+/** What the list calls its two groups, what each says when empty, and what the whole list says when nothing stands out. */
+export interface StandOutWords {
+  good: { label: string; empty: string };
+  bad: { label: string; empty: string };
+  none: string;
+}
+
+const DEFAULT_WORDS: StandOutWords = {
+  good: { label: "Positives", empty: "No positives stand out here." },
+  bad: { label: "Concerns", empty: "No concerns stand out here." },
+  none: "Nothing on this page is far enough from average to call a positive or a concern.",
+};
+
+/** Rows each group shows before "Show more". */
+const DEFAULT_VISIBLE = 3;
+
+const TONES: readonly StandOutTone[] = ["good", "bad"];
 
 /** The figure carries the tone. The group label does too, so a row without a figure still reads. */
 const TONE_MARK: Record<StandOutTone, string> = {
@@ -41,12 +54,12 @@ function StandOutRow({ item, order }: { item: StandOut; order: number }) {
           onClick={() => locateStandOut(item.targets, item.tone)}
           className="flex min-w-0 flex-1 items-center gap-3 p-2.5 text-left"
         >
-          <span className={cn("flex h-10 w-14 shrink-0 items-center justify-center rounded-lg font-mono text-sm font-bold", TONE_MARK[item.tone])}>
+          <span className={cn("flex h-10 w-14 shrink-0 items-center justify-center rounded-lg font-mono text-body font-bold", TONE_MARK[item.tone])}>
             {item.figure ?? <ToneArrow tone={item.tone} className="size-3.5" />}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-semibold text-fg">{item.subject}</span>
-            <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-fg-muted">{item.text}</span>
+            <span className="block wrap-break-word text-label font-semibold text-fg">{item.subject}</span>
+            <span className="mt-0.5 block text-label leading-snug text-fg-muted">{item.text}</span>
           </span>
         </button>
         {/* The row itself shows the spot on this page. The arrow is the way to go and research it. */}
@@ -67,46 +80,67 @@ function StandOutRow({ item, order }: { item: StandOut; order: number }) {
 interface StandOutListProps {
   /** Finished stand-outs, strongest first. The list only groups and draws them. */
   items: readonly StandOut[];
+  /** Group names and empty texts. Defaults to "Positives" and "Concerns". */
+  words?: StandOutWords;
+  /** Rows shown per group before "Show more". */
+  visible?: number;
   className?: string;
 }
 
-/** What stands out on a page, in two groups: good, then bad. Selecting one lights it up on the page. */
-export function StandOutList({ items, className }: StandOutListProps) {
+/**
+ * What stands out on a page, in two groups: positives, then concerns, a few
+ * of each with the rest under "Show more". Selecting one lights it up on the
+ * page. Give it a `key` for the view it follows, so a new view opens folded.
+ */
+export function StandOutList({ items, words = DEFAULT_WORDS, visible = DEFAULT_VISIBLE, className }: StandOutListProps) {
+  const [open, setOpen] = useState<Record<StandOutTone, boolean>>({ good: false, bad: false });
+  const id = useId();
   if (items.length === 0) {
-    return (
-      <EmptyState
-        className={cn("flex-1", className)}
-        title="Nothing stands out here"
-        description="Nothing on this page is far enough from average to call good or bad."
-      />
-    );
+    return <EmptyState className={cn("flex-1", className)} title="Nothing stands out here" description={words.none} />;
   }
 
   const good = items.filter((item) => item.tone === "good");
   return (
     <div className={cn("space-y-5 p-4", className)}>
-      {GROUPS.map(({ tone, label, empty }) => {
+      {TONES.map((tone) => {
+        const { label, empty } = words[tone];
         const group = tone === "good" ? good : items.filter((item) => item.tone === "bad");
-        // The bad rows carry on where the good ones stopped, so the whole list arrives top to bottom.
-        const first = tone === "good" ? 0 : good.length;
+        const folded = Math.max(0, group.length - visible);
+        const shown = open[tone] ? group : group.slice(0, visible);
+        // The concerns carry on where the positives stopped, so the whole list arrives top to bottom.
+        // Rows opened by "Show more" arrive on their own, from the first.
+        const first = tone === "good" ? 0 : Math.min(good.length, visible);
+        const order = (index: number) => (index < visible ? first + index : index - visible);
+        const listId = `${id}-${tone}`;
         return (
           <section key={tone} aria-label={label}>
-            <h3 className="mb-2.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
+            <h3 className="mb-2.5 flex items-center gap-2 text-caption">
               <span className={cn("flex items-center gap-1 rounded-full py-1 pl-1.5 pr-2 font-bold", TONE_MARK[tone])}>
                 <ToneArrow tone={tone} className="size-2.5" />
                 {label}
               </span>
-              <span className="text-fg-subtle">{group.length}</span>
+              <span className="font-mono text-fg-subtle">{group.length}</span>
             </h3>
             {group.length === 0 ? (
-              <p className="text-[11px] text-fg-subtle">{empty}</p>
+              <p className="text-label text-fg-subtle">{empty}</p>
             ) : (
-              <ul className="space-y-2">
-                {group.map((item, index) => (
-                  <StandOutRow key={item.id} item={item} order={first + index} />
+              <ul id={listId} className="space-y-2">
+                {shown.map((item, index) => (
+                  <StandOutRow key={item.id} item={item} order={order(index)} />
                 ))}
               </ul>
             )}
+            {folded > 0 ? (
+              <button
+                type="button"
+                aria-expanded={open[tone]}
+                aria-controls={listId}
+                onClick={() => setOpen((current) => ({ ...current, [tone]: !current[tone] }))}
+                className="mt-2 rounded-md px-1 text-label font-medium text-fg-muted transition hover:text-fg"
+              >
+                {open[tone] ? "Show fewer" : `Show ${folded} more`}
+              </button>
+            ) : null}
           </section>
         );
       })}

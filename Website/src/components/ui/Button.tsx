@@ -8,17 +8,17 @@ type Size = "sm" | "md";
  * The fill of a quiet control that sits on a card or panel: no outline, lighter on hover.
  * Shared so every such control (buttons, links that look like buttons, the slip "+") matches.
  */
-export const CONTROL_FILL = "bg-white/[0.07] text-fg-soft hover:bg-white/[0.12] hover:text-fg";
+export const CONTROL_FILL = "bg-control text-fg-soft hover:bg-control-hover hover:text-fg";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-fg text-canvas hover:bg-white font-semibold",
+  primary: "bg-fg text-canvas hover:bg-highlight font-semibold",
   secondary: CONTROL_FILL,
-  ghost: "text-fg-muted hover:bg-white/5 hover:text-fg",
+  ghost: "text-fg-muted hover:bg-tint hover:text-fg",
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "h-8 px-3 text-xs",
-  md: "h-9 px-3.5 text-xs",
+  sm: "h-8 px-3 text-label",
+  md: "h-9 px-3.5 text-label",
 };
 
 /** Shared classes, for links that should look like buttons. */

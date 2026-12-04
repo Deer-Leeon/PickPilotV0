@@ -28,7 +28,7 @@ export function PlayerAvatar({ name, headshotKey, className }: PlayerAvatarProps
         // eslint-disable-next-line @next/next/no-img-element -- remote headshots from a host we do not control or optimise
         <img ref={ref} src={src} alt="" loading="lazy" onError={onError} className="size-full scale-110 object-cover object-top" />
       ) : (
-        <span aria-hidden="true" className="font-mono text-[10px] font-semibold text-fg-muted">
+        <span aria-hidden="true" className="font-mono text-caption font-semibold text-fg-muted">
           {initials(name)}
         </span>
       )}

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { gradeRank } from "@/lib/research/grades";
 import { computeHitRate } from "@/lib/research/hitRate";
 import { formatSpread } from "@/lib/research/odds";
@@ -21,6 +22,7 @@ import type {
   RotationPlayer,
   SlateDate,
   SlateGamePlayers,
+  Sportsbook,
   StatAverages,
   StatId,
   StatWindow,
@@ -101,11 +103,15 @@ export async function getLeague(leagueId: string): Promise<League | null> {
 export async function getSlateDates(leagueId: string): Promise<SlateDate[]> {
   const data = dataset(leagueId);
   if (!data) return [];
-  return data.slateDates.map((date) => ({
-    date,
-    isToday: date === data.slateDate,
-    gameCount: data.games.filter((game) => game.date === date).length,
-  }));
+  return data.slateDates.flatMap((date) => {
+    const gameCount = data.games.filter((game) => game.date === date).length;
+    return gameCount > 0 ? [{ date, isToday: date === data.slateDate, gameCount }] : [];
+  });
+}
+
+/** The books whose prices the board compares, in display order. */
+export async function getSportsbooks(leagueId: string): Promise<Sportsbook[]> {
+  return [...(dataset(leagueId)?.sportsbooks ?? [])];
 }
 
 /** Games on a date, in tip-off order. Defaults to the current slate. */
@@ -250,9 +256,10 @@ const MIN_LEADER_LINE = 1.5;
 /**
  * Tonight's props and game lines ranked by season hit rate, best first.
  * Computed from the same game logs the player pages show, so a leader's
- * numbers always match what its research page says.
+ * numbers always match what its research page says. One request gets one
+ * list, so a page and its side panel hand the same rows to the browser once.
  */
-export async function getLeaders(leagueId: string): Promise<LeaderRow[]> {
+export const getLeaders = cache(async function getLeaders(leagueId: string): Promise<LeaderRow[]> {
   const data = dataset(leagueId);
   if (!data) return [];
   const rows: LeaderRow[] = [];
@@ -351,7 +358,7 @@ export async function getLeaders(leagueId: string): Promise<LeaderRow[]> {
     if (b.sample !== a.sample) return b.sample - a.sample;
     return a.id.localeCompare(b.id);
   });
-}
+});
 
 // ---------------------------------------------------------------------------
 // Navigation
@@ -359,18 +366,22 @@ export async function getLeaders(leagueId: string): Promise<LeaderRow[]> {
 
 export async function getNavIndex(leagueId: string): Promise<NavIndex> {
   const data = dataset(leagueId);
-  if (!data) return { games: [], players: [], todayGameCount: 0 };
+  if (!data) return { dates: [], games: [], players: [], slateDate: "", todayGameCount: 0 };
   return {
+    dates: await getSlateDates(leagueId),
     games: data.games.map((game) => ({
       id: game.id,
       label: `${game.away.team.abbr} @ ${game.home.team.abbr}`,
       date: game.date,
+      startsAt: game.startsAt,
     })),
     players: [...data.players.values()].map((player) => ({
       id: player.id,
       name: player.name,
+      teamAbbr: player.teamId.toUpperCase(),
       gameId: data.gameByTeam.get(player.teamId.toUpperCase())?.id ?? "",
     })),
+    slateDate: data.slateDate,
     todayGameCount: data.games.filter((game) => game.date === data.slateDate).length,
   };
 }

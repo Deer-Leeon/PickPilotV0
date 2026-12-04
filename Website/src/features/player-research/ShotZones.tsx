@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { InsetRow } from "@/components/ui/InsetRow";
@@ -8,7 +7,9 @@ import type { ProfileScope, ShotZoneSplit } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { READOUTS, ZONE_LABELS, ZONE_SHAPES } from "@/lib/research/courtGeometry";
 import { isSoftMatchup, softZoneShare } from "@/lib/research/matchup";
+import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { ScopeToggle } from "./ScopeToggle";
+import { useProfileScope } from "./useProfileScope";
 
 interface ShotZonesProps {
   zones: Record<ProfileScope, ShotZoneSplit[]>;
@@ -28,7 +29,8 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
 
   return (
     <svg viewBox="0 0 500 420" role="img" aria-label={`Shot distribution by court zone. ${summary}`} className="h-auto w-full max-w-[460px] select-none font-mono">
-      <rect x={10} y={10} width={480} height={400} rx={8} className="fill-panel" />
+      {/* The floor matches the card, so the court is drawn on it rather than cut out of it. */}
+      <rect x={10} y={10} width={480} height={400} rx={8} className="fill-card" />
       {ZONE_SHAPES.map(({ zone, d }) => {
         const split = byZone.get(zone);
         if (!split) return null;
@@ -57,13 +59,13 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
         return (
           <g key={split.zone} transform={`translate(${box.x}, ${box.y})`}>
             {/* No outline on the readout: the rank text below carries green or red. */}
-            <rect x={-box.w / 2} y={-box.h / 2} width={box.w} height={box.h} rx={7} className="fill-inset" />
+            <rect x={-box.w / 2} y={-box.h / 2} width={box.w} height={box.h} rx={7} className="fill-raised" />
             {box.layout === "stacked" ? (
               <>
-                <text y={-6} textAnchor="middle" fill="#fff" fontSize={10.5} fontWeight={700}>
+                <text y={-6} textAnchor="middle" className="fill-fg" fontSize={10.5} fontWeight={700}>
                   {split.share}%
                 </text>
-                <text y={6} textAnchor="middle" fill="#94a3b8" fontSize={8}>
+                <text y={6} textAnchor="middle" className="fill-fg-subtle" fontSize={8}>
                   {short}
                 </text>
                 <text y={17} textAnchor="middle" fill={accent} fontSize={8.5} fontWeight={700}>
@@ -72,17 +74,17 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
               </>
             ) : box.layout === "banner" ? (
               <>
-                <text y={-3} textAnchor="middle" fill="#fff" fontSize={12} fontWeight={700}>
-                  {split.share}% of Shots (Above Break 3)
+                <text y={-3} textAnchor="middle" className="fill-fg" fontSize={12} fontWeight={700}>
+                  {split.share}% of shots (above the break 3)
                 </text>
                 <text y={12} textAnchor="middle" fill={accent} fontSize={10} fontWeight={600}>
-                  {opponentAbbr} Defense Rank: #{split.oppRank} ({soft ? "Soft" : "Tough"})
+                  {opponentAbbr} defense rank: #{split.oppRank} ({soft ? "soft" : "tough"})
                 </text>
               </>
             ) : (
               <>
-                <text y={-2} textAnchor="middle" fill="#fff" fontSize={10.5} fontWeight={700}>
-                  {split.share}% Shots
+                <text y={-2} textAnchor="middle" className="fill-fg" fontSize={10.5} fontWeight={700}>
+                  {split.share}% shots
                 </text>
                 <text y={10.5} textAnchor="middle" fill={accent} fontSize={9} fontWeight={600}>
                   {short} · {opponentAbbr} #{split.oppRank}
@@ -104,7 +106,7 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
  * zone's name still fits beside it. The screen's width does not say either.
  */
 export function ShotZones({ zones, opponentAbbr }: ShotZonesProps) {
-  const [scope, setScope] = useState<ProfileScope>("season");
+  const [scope, setScope] = useProfileScope("zone");
   const splits = zones[scope];
   const softShare = softZoneShare(splits);
   const ordered = [...splits].sort((a, b) => b.share - a.share);
@@ -113,16 +115,16 @@ export function ShotZones({ zones, opponentAbbr }: ShotZonesProps) {
     <Card className="@container p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h3 className="text-sm font-bold text-fg">Half-Court Shot Distribution &amp; {opponentAbbr} Zone Defense</h3>
-          <Badge tone={softShare >= 50 ? "good" : "bad"} className="rounded-full px-2 py-1 text-[11px]">
-            {softShare}% of Shots in Soft Zones
+          <h3 className="text-body font-bold text-fg">Half-court shot distribution &amp; {opponentAbbr} zone defense</h3>
+          <Badge tone={softShare >= 50 ? "good" : "bad"} className="rounded-full px-2 py-1 text-caption">
+            {softShare}% of shots in soft zones
           </Badge>
         </div>
         <ScopeToggle label="Shot zone sample" value={scope} onChange={setScope} />
       </div>
 
       <div className="grid grid-cols-1 items-center gap-5 @2xl:grid-cols-12">
-        <div className="flex items-center justify-center rounded-xl bg-inset p-3 @md:p-4 @2xl:col-span-7">
+        <div className="flex items-center justify-center @2xl:col-span-7">
           <CourtMap zones={splits} opponentAbbr={opponentAbbr} />
         </div>
 
@@ -130,11 +132,11 @@ export function ShotZones({ zones, opponentAbbr }: ShotZonesProps) {
           {ordered.map((split) => {
             const soft = isSoftMatchup(split.oppRank);
             return (
-              <InsetRow key={split.zone} layout="stack" density="regular">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate font-semibold text-fg">{ZONE_LABELS[split.zone].name}</span>
+              <InsetRow key={split.zone} layout="stack" density="regular" {...flashKey(standOutTargets.split("zone", split.zone))}>
+                <div className="flex items-center justify-between gap-2 text-label">
+                  <span className="min-w-0 wrap-break-word font-semibold text-fg">{ZONE_LABELS[split.zone].name}</span>
                   <div className="flex shrink-0 items-center gap-2 font-mono">
-                    <span className="hidden text-[10px] text-fg-subtle @md:inline @2xl:hidden @4xl:inline">{split.fgPct.toFixed(1)}% FG</span>
+                    <span className="hidden text-caption text-fg-subtle @md:inline @2xl:hidden @4xl:inline">{split.fgPct.toFixed(1)}% FG</span>
                     <span className="font-bold text-fg">{split.share}%</span>
                     <Badge tone={soft ? "good" : "bad"} className="px-2 font-bold">
                       {opponentAbbr} #{split.oppRank}

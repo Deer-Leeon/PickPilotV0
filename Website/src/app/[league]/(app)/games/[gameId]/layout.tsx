@@ -5,8 +5,7 @@ import { PageColumn } from "@/components/shell/PageColumn";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { getGame, getSlate, listGameIds } from "@/data/repository";
 import { GameHero } from "@/features/game-detail/GameHero";
-import { TrackRecentGame } from "@/features/game-detail/GameNav";
-
+import { RememberGameTab } from "@/features/game-detail/GameNav";
 type Props = LayoutProps<"/[league]/games/[gameId]">;
 
 /** Every game on the slate is built ahead of time. Other ids render on first request. */
@@ -39,8 +38,10 @@ async function GameFrame({ params, children }: { params: Props["params"]; childr
   return (
     <PageColumn>
       <GameHero league={league} game={game} slate={slate} />
-      <TrackRecentGame gameId={game.id} />
       {children}
+      <Suspense fallback={null}>
+        <RememberGameTab gameId={game.id} />
+      </Suspense>
     </PageColumn>
   );
 }

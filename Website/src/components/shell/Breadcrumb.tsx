@@ -2,41 +2,12 @@
 
 import { Fragment } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ChoiceMenu } from "@/components/ui/ChoiceMenu";
 import type { NavIndex } from "@/data/types";
-import { GAME_SECTION_LABELS, routes, type GameSection } from "@/lib/routes";
-
-interface Crumb {
-  label: string;
-  href?: string;
-  mono?: boolean;
-}
-
-function crumbsFor(pathname: string, league: string, leagueName: string, nav: NavIndex): Crumb[] {
-  const [, , section, detail, sub] = pathname.split("/");
-  const games: Crumb = { label: "Games", href: routes.games(league) };
-
-  if (section === "games" && detail) {
-    const game = nav.games.find((item) => item.id === detail);
-    if (!game) return [games];
-    const sectionLabel = GAME_SECTION_LABELS[sub as GameSection] ?? GAME_SECTION_LABELS.matchup;
-    return [games, { label: game.label, mono: true }, { label: sectionLabel }];
-  }
-  if (section === "players" && detail) {
-    const player = nav.players.find((item) => item.id === detail);
-    const game = nav.games.find((item) => item.id === player?.gameId);
-    if (!player) return [games];
-    return [
-      games,
-      ...(game ? [{ label: game.label, href: routes.game(league, game.id), mono: true }] : []),
-      { label: player.name },
-    ];
-  }
-  if (section === "players") return [games, { label: "Player Props" }];
-  if (section === "leaders") return [{ label: "Hit-Rate Leaders" }];
-  const count = nav.todayGameCount;
-  return [{ label: `All ${count} ${leagueName} ${count === 1 ? "Matchup" : "Matchups"}` }];
-}
+import { useGameHref } from "@/hooks/useGameHref";
+import { cn } from "@/lib/cn";
+import { crumbsFor, type Crumb } from "./crumbs";
 
 interface BreadcrumbProps {
   league: string;
@@ -44,34 +15,58 @@ interface BreadcrumbProps {
   nav: NavIndex;
 }
 
-/** Where the user is, in the top bar. The last crumb is the current page. */
+/**
+ * Where the user is, in the top bar: date › game › player. A step with a
+ * choice is a menu that moves the page; the last crumb is the page itself.
+ * Reads the query, so it sits in a Suspense boundary.
+ */
 export function Breadcrumb({ league, leagueName, nav }: BreadcrumbProps) {
   const pathname = usePathname();
-  const crumbs = crumbsFor(pathname, league, leagueName, nav);
+  const dateParam = useSearchParams().get("date");
+  const gameHref = useGameHref(league);
+  const router = useRouter();
+  const crumbs = crumbsFor({ pathname, dateParam, league, leagueName, nav, gameHref });
 
   return (
-    <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 border-l border-border pl-3 text-xs text-fg-muted md:flex">
-      {crumbs.map((crumb, index) => {
-        const isLast = index === crumbs.length - 1;
-        const font = crumb.mono ? "font-mono" : "";
-        return (
-          <Fragment key={`${crumb.label}-${index}`}>
-            {index > 0 ? <span aria-hidden="true">/</span> : null}
-            {crumb.href && !isLast ? (
-              <Link href={crumb.href} className={`whitespace-nowrap transition hover:text-fg ${font}`}>
-                {crumb.label}
-              </Link>
-            ) : (
-              <span
-                aria-current={isLast ? "page" : undefined}
-                className={`truncate ${font} ${isLast ? "font-semibold text-fg" : "text-fg-soft"}`}
-              >
-                {crumb.label}
-              </span>
-            )}
-          </Fragment>
-        );
-      })}
+    <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1 pl-1.5 text-label text-fg-muted md:flex">
+      {crumbs.map((crumb, index) => (
+        <Fragment key={`${crumb.kind}-${index}`}>
+          {index > 0 ? <span aria-hidden="true" className="text-fg-faint">›</span> : null}
+          <CrumbView crumb={crumb} isLast={index === crumbs.length - 1} onNavigate={(href) => router.push(href)} />
+        </Fragment>
+      ))}
     </nav>
+  );
+}
+
+function CrumbView({ crumb, isLast, onNavigate }: { crumb: Crumb; isLast: boolean; onNavigate: (href: string) => void }) {
+  const tone = cn(crumb.mono && "font-mono", isLast ? "font-semibold text-fg" : "text-fg-soft");
+  if (crumb.kind === "menu") {
+    return (
+      <ChoiceMenu
+        label={crumb.menuLabel}
+        value={crumb.value}
+        options={crumb.options}
+        onSelect={(value) => {
+          const option = crumb.options.find((item) => item.value === value);
+          if (option) onNavigate(option.href);
+        }}
+        className={cn("text-label", tone)}
+      >
+        {crumb.label}
+      </ChoiceMenu>
+    );
+  }
+  if (crumb.kind === "link") {
+    return (
+      <Link href={crumb.href} className={cn("rounded-lg px-2.5 py-1.5 whitespace-nowrap transition-colors hover:bg-raised hover:text-fg", tone)}>
+        {crumb.label}
+      </Link>
+    );
+  }
+  return (
+    <span aria-current={isLast ? "page" : undefined} className={cn("truncate px-2.5 py-1.5", tone)}>
+      {crumb.label}
+    </span>
   );
 }

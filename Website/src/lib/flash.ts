@@ -25,6 +25,8 @@ const MIN_RADIUS = 12;
 /** Long enough for the fade in, the hold and the fade out. Reduced motion skips the fades. */
 const FLASH_MS = 2200;
 const FLASH_REDUCED_MS = 800;
+/** How long a frame waits for a smooth scroll to bring its target on screen before giving up. */
+const SCROLL_WAIT_MS = 3000;
 
 let current: { stop: () => void } | null = null;
 
@@ -118,6 +120,38 @@ function flashElement(element: HTMLElement, tone: StandOutTone) {
   frame.style.background = `color-mix(in srgb, ${color} 12%, transparent)`;
   document.body.appendChild(frame);
 
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let raf = 0;
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    frame.remove();
+    if (current?.stop === stop) current = null;
+  };
+  current = { stop };
+
+  // The fade starts once the target is on screen, so a long scroll to it does not use the flash up out of sight.
+  let started = false;
+  const start = () => {
+    started = true;
+    if (!reduce) {
+      // Fades live here rather than in a stylesheet class: rewriting the box must not restart them.
+      frame.animate(
+        [
+          { opacity: 0, easing: "ease-in-out" },
+          { opacity: 1, offset: 0.18, easing: "linear" },
+          { opacity: 1, offset: 0.62, easing: "ease-in-out" },
+          { opacity: 0, offset: 1 },
+        ],
+        { duration: FLASH_MS, fill: "forwards" },
+      );
+    }
+    // A little past the animation, so the fade out finishes before the frame is removed.
+    window.setTimeout(stop, reduce ? FLASH_REDUCED_MS : FLASH_MS + 100);
+  };
+  window.setTimeout(() => {
+    if (!started) stop();
+  }, SCROLL_WAIT_MS);
+
   // Writing a style on every frame restarts the fade, so the box is only moved when the target actually moves.
   let placed = "";
   let shown = "";
@@ -129,6 +163,7 @@ function flashElement(element: HTMLElement, tone: StandOutTone) {
       frame.style.visibility = visibility;
     }
     if (!box) return;
+    if (!started) start();
     // Whole pixels: a fraction of a pixel of movement would rewrite the box and restart the fade.
     const next = [box.left, box.top, box.width, box.height].map((value) => Math.round(value)).join("|");
     if (next === placed) return;
@@ -142,35 +177,11 @@ function flashElement(element: HTMLElement, tone: StandOutTone) {
   };
   place();
 
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!reduce) {
-    // Fades live here rather than in a stylesheet class: rewriting the box must not restart them.
-    frame.animate(
-      [
-        { opacity: 0, easing: "ease-in-out" },
-        { opacity: 1, offset: 0.18, easing: "linear" },
-        { opacity: 1, offset: 0.62, easing: "ease-in-out" },
-        { opacity: 0, offset: 1 },
-      ],
-      { duration: FLASH_MS, fill: "forwards" },
-    );
-  }
-
-  let raf = 0;
   const track = () => {
     place();
     raf = requestAnimationFrame(track);
   };
   raf = requestAnimationFrame(track);
-
-  const stop = () => {
-    cancelAnimationFrame(raf);
-    frame.remove();
-    if (current?.stop === stop) current = null;
-  };
-  current = { stop };
-  // A little past the animation, so the fade out finishes before the frame is removed.
-  window.setTimeout(stop, reduce ? FLASH_REDUCED_MS : FLASH_MS + 100);
 }
 
 /**

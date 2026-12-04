@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { formatTipTime } from "@/lib/format";
 import { formatPropLine } from "@/lib/research/stats";
 import { routes } from "@/lib/routes";
+import { ROSTER_COLUMN } from "./playerLayout";
 
 interface RosterListProps {
   league: string;
@@ -26,14 +27,14 @@ function RosterItem({ league, entry, active, onNavigate }: { league: string; ent
         className={cn(
           // Plain rows; only the player on screen is filled.
           "flex w-full items-center justify-between gap-2 rounded-xl p-2 transition",
-          active ? "bg-active text-fg" : "text-fg-soft hover:bg-white/[0.07] hover:text-fg",
+          active ? "bg-active text-fg" : "text-fg-soft hover:bg-control hover:text-fg",
         )}
       >
         <span className="flex min-w-0 items-center gap-2">
           <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="size-7" />
           <span className="min-w-0">
-            <span className="block truncate text-xs font-semibold">{player.name}</span>
-            <span className="block font-mono text-[10px] text-fg-muted">
+            <span className="block wrap-break-word text-label font-semibold">{player.name}</span>
+            <span className="block font-mono text-caption text-fg-muted">
               {featuredProp ? formatPropLine(featuredProp.line, featuredProp.stat) : player.position}
             </span>
           </span>
@@ -56,9 +57,9 @@ function TeamGroup({ roster, ...rest }: { roster: GameRoster } & Omit<RosterList
   );
   return (
     <section>
-      <h3 className="px-2 pb-1.5 font-mono text-[10px] uppercase tracking-wider text-fg-subtle">{roster.team.fullName}</h3>
+      <h3 className="px-2 pb-1.5 text-caption font-medium text-fg-subtle">{roster.team.fullName}</h3>
       <ul className="space-y-1">{roster.starters.map(item)}</ul>
-      <h4 className="px-2 pb-1 pt-2.5 font-mono text-[9px] uppercase tracking-wider text-fg-faint">Bench</h4>
+      <h4 className="px-2 pb-1 pt-2.5 text-caption font-medium text-fg-faint">Bench</h4>
       <ul className="space-y-1">{roster.bench.map(item)}</ul>
     </section>
   );
@@ -82,21 +83,24 @@ interface RosterSidebarProps extends RosterListProps {
   className?: string;
 }
 
+/** "NYK @ BOS roster" */
+export function rosterTitle(game: Game): string {
+  return `${game.away.team.abbr} @ ${game.home.team.abbr} roster`;
+}
+
 /** Left column on wide screens: jump between the players of tonight's game. */
 export function RosterSidebar({ game, className, ...list }: RosterSidebarProps) {
   return (
-    <aside aria-label="Game roster" className={cn("w-60 shrink-0 flex-col bg-panel", className)}>
+    <aside aria-label="Game roster" className={cn(ROSTER_COLUMN, className)}>
       <div className="flex shrink-0 items-center justify-between gap-2 px-3 pb-1 pt-3.5">
         <Link
-          href={routes.game(list.league, game.id, "players")}
-          className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-fg-soft transition hover:text-fg"
+          href={routes.game(list.league, game.id, "lineups", { rotation: "full" })}
+          className="flex min-w-0 items-center gap-1.5 text-label font-medium text-fg-soft transition hover:text-fg"
         >
           <span aria-hidden="true">←</span>
-          <span className="truncate">
-            {game.away.team.abbr} @ {game.home.team.abbr} Roster
-          </span>
+          <span className="min-w-0">{rosterTitle(game)}</span>
         </Link>
-        <span className="shrink-0 font-mono text-[10px] text-fg-subtle">{formatTipTime(game.startsAt).replace(" ET", "")}</span>
+        <span className="shrink-0 font-mono text-caption text-fg-subtle">{formatTipTime(game.startsAt).replace(" ET", "")}</span>
       </div>
       <div className="flex-1 overflow-y-auto p-2.5">
         <RosterList {...list} />

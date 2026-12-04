@@ -1,64 +1,97 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getLeaders } from "@/data/repository";
 import type { LeaderRow } from "@/data/types";
-import { LEADER_FILTERS, selectLeaders } from "../leaders";
+import { classicLinks, studioLinks } from "@/lib/routes";
+import { LEADER_FILTERS, LEADER_WINDOWS, rankLeaders, selectLeaders } from "../leaders";
+import { filterStudioLeaders, rankStudioLeaders } from "../studio/studioLeaders";
 import { leaderStandOuts } from "./leaders";
 import { STAND_OUT_LIMIT } from "./standOut";
+import { standOutTargets } from "./targets";
 
+const links = studioLinks("nba");
+const LINKS = classicLinks("nba");
 let rows: LeaderRow[];
-let player: LeaderRow;
+let row: LeaderRow;
 let team: LeaderRow;
+let tonight: LeaderRow[];
 
 beforeAll(async () => {
   rows = await getLeaders("nba");
-  player = rows.find((row) => row.kind === "player")!;
-  team = rows.find((row) => row.kind === "team")!;
+  row = rows.find((entry) => entry.kind === "player" && entry.price !== 0)!;
+  team = rows.find((entry) => entry.kind === "team")!;
+  tonight = rows.filter((entry) => entry.kind === "player" && entry.price !== 0 && entry.date === row.date);
 });
 
-const lately = (row: LeaderRow, id: string, lastFive: boolean[]): LeaderRow => ({ ...row, id, name: id, lastFive });
+const flags = (hits: number, length: number) => Array.from({ length }, (_, index) => index < hits);
+
+function withRuns(lastFive: boolean[], lastTen: boolean[] = [...flags(5, 5), ...lastFive], base: LeaderRow = row): LeaderRow {
+  return { ...base, lastFive, lastTen };
+}
 
 describe("leaderStandOuts", () => {
-  it("calls out a leader who hit in all of the last five, and one who missed three or more", () => {
-    const found = leaderStandOuts(
-      [
-        lately(player, "perfect", [true, true, true, true, true]),
-        lately(player, "steady", [true, false, true, true, false]),
-        lately(player, "cooling", [true, false, false, true, false]),
-        lately(player, "cold", [false, false, false, true, false]),
-      ],
-      "ALL",
-      "nba",
-    );
-    expect(found.map((item) => [item.id, item.tone])).toEqual([
-      ["perfect", "good"],
-      ["cold", "bad"],
-      ["cooling", "bad"],
+  it("names the prop, the run and the record in the board's window", () => {
+    expect(leaderStandOuts([withRuns(flags(5, 5), flags(7, 10))], "l10", links)).toEqual([
+      {
+        id: row.id,
+        tone: "good",
+        subject: row.name,
+        figure: "5/5",
+        text: `${row.propLabel} · 5 of 5 last 5 · 7 of 10 last 10`,
+        href: links.player(row.target.kind === "player" ? row.target.playerId : "", row.target.kind === "player" ? row.target.stat : undefined),
+        targets: [standOutTargets.leader(row.id)],
+      },
     ]);
-    // The figure is the recent run. The season record that put the row on the board follows.
-    const text = `Last 5 · ${player.propLabel} · season ${player.hits} of ${player.sample}`;
-    expect(found[0]).toMatchObject({ figure: "5/5", text, targets: ["leader:perfect"] });
-    expect(found[1]).toMatchObject({ figure: "1/5", text, targets: ["leader:cold"] });
-    expect(found[2].figure).toBe("2/5");
+    expect(leaderStandOuts([withRuns(flags(5, 5))], "season", links)[0]!.text).toBe(`${row.propLabel} · 5 of 5 last 5 · ${row.hits} of ${row.sample} this season`);
   });
 
-  it("does not judge a run of fewer than five results", () => {
-    expect(leaderStandOuts([lately(player, "new", [true, true, true]), lately(player, "none", [])], "ALL", "nba")).toEqual([]);
+  it("calls out a run of three misses or more, the most misses first", () => {
+    const cooling = { ...withRuns([true, false, false, true, false]), id: "cooling" };
+    const cold = { ...withRuns([false, false, false, true, false]), id: "cold" };
+    const steady = { ...withRuns([true, false, true, true, false]), id: "steady" };
+    expect(leaderStandOuts([cooling, steady, cold], "l5", links).map((item) => [item.id, item.figure])).toEqual([
+      ["cold", "1/5"],
+      ["cooling", "2/5"],
+    ]);
+  });
+
+  it("does not repeat the run when the board's window is the last five", () => {
+    expect(leaderStandOuts([withRuns(flags(2, 5))], "l5", links)).toEqual([
+      expect.objectContaining({ tone: "bad", figure: "2/5", text: `${row.propLabel} · 2 of 5 last 5` }),
+    ]);
+  });
+
+  it("calls out a short window by its real length", () => {
+    expect(leaderStandOuts([withRuns(flags(5, 5), flags(7, 7))], "l10", links)[0]!.text).toBe(`${row.propLabel} · 5 of 5 last 5 · 7 of 7 last 7`);
+  });
+
+  it("says nothing about a run that is mixed or shorter than five", () => {
+    expect(leaderStandOuts([withRuns(flags(3, 5)), withRuns(flags(4, 4))], "l10", links)).toEqual([]);
   });
 
   it("links a player to their research on that stat and a team line to the game's lines", () => {
-    const found = leaderStandOuts([lately(player, "p", Array(5).fill(true)), lately(team, "t", Array(5).fill(true))], "ALL", "nba");
-    if (player.target.kind !== "player" || team.target.kind !== "game") throw new Error("Unexpected leader targets");
-    expect(found[0].href).toBe(`/nba/players/${player.target.playerId}?stat=${encodeURIComponent(player.target.stat)}`);
-    expect(found[1].href).toBe(`/nba/games/${team.target.gameId}/lines`);
+    const found = leaderStandOuts([withRuns(flags(5, 5)), { ...withRuns(flags(5, 5), undefined, team), id: "t" }], "l10", LINKS);
+    if (row.target.kind !== "player" || team.target.kind !== "game") throw new Error("Unexpected leader targets");
+    expect(found[0]!.href).toBe(`/nba/players/${row.target.playerId}?stat=${encodeURIComponent(row.target.stat)}`);
+    expect(found[1]!.href).toBe(`/nba/games/${team.target.gameId}/odds`);
   });
 
-  it("only looks at the rows on the board for the category on screen", () => {
+  it("follows Studio's board: only the rows on screen, within the cap", () => {
+    const board = rankStudioLeaders(filterStudioLeaders(tonight, { date: row.date, gameId: null, market: "PTS", gradeA: false }), "l10");
+    const found = leaderStandOuts(board, "l10", links);
+    expect(found.every((item) => board.some((entry) => entry.id === item.id))).toBe(true);
+    expect(found.filter((item) => item.tone === "good").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
+    expect(found.filter((item) => item.tone === "bad").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
+  });
+
+  it("follows Classic's board for every category and sample", () => {
     for (const filter of LEADER_FILTERS) {
-      const onBoard = new Set(selectLeaders(rows, filter).map(({ row }) => row.id));
-      const found = leaderStandOuts(rows, filter, "nba");
-      expect(found.every((item) => onBoard.has(item.id))).toBe(true);
-      expect(found.filter((item) => item.tone === "good").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
-      expect(found.filter((item) => item.tone === "bad").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
+      for (const window of LEADER_WINDOWS) {
+        const board = selectLeaders(rankLeaders(rows, window), filter).map(({ row: entry }) => entry);
+        const found = leaderStandOuts(board, window, LINKS);
+        expect(found.every((item) => board.some((entry) => entry.id === item.id))).toBe(true);
+        expect(found.filter((item) => item.tone === "good").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
+        expect(found.filter((item) => item.tone === "bad").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
+      }
     }
   });
 });

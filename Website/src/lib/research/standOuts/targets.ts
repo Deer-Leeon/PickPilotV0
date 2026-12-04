@@ -13,6 +13,7 @@ import type { TeamStatKey } from "@/data/types";
 export type OffenseSide = "away" | "home";
 
 const TEAM_STAT = "stat";
+const SPLIT = "split";
 
 export const standOutTargets = {
   /** A player's row or tile. */
@@ -43,7 +44,26 @@ export const standOutTargets = {
   tonight: "tonight",
   /** The summary of how similar players fared. */
   similar: "similar",
+  /** The player page's header card. */
+  hero: "hero",
+  /** The header's chip with tonight's defense against the player's position. */
+  defense: "defense",
+  /** The header's back-to-back chip. */
+  rest: "rest",
+  /** The header's note on the teammate who is out. */
+  teammate: "teammate",
+  /** One zone, shot type or play type row of the matchup breakdown. */
+  split: (kind: SplitKind, id: string) => `${SPLIT}:${kind}:${id}`,
 } as const;
+
+export type SplitKind = "zone" | "shot" | "play";
+
+/** The split a breakdown key points at, or null when the key is not a split row. */
+export function splitTarget(target: string): { kind: SplitKind; id: string } | null {
+  const [prefix, kind, id] = target.split(":");
+  if (prefix !== SPLIT || !id) return null;
+  return kind === "zone" || kind === "shot" || kind === "play" ? { kind, id } : null;
+}
 
 /** The offense a stat-bar key belongs to, or null when the key is not a stat-bar row. */
 export function teamStatOffense(target: string): OffenseSide | null {

@@ -27,12 +27,10 @@ export interface SlipLeg {
 
 interface SlipState {
   legs: SlipLeg[];
-  isOpen: boolean;
   /** Adds the leg, or removes it if it is already on the slip. */
   toggle: (leg: SlipLeg) => void;
   remove: (id: string) => void;
   clear: () => void;
-  setOpen: (open: boolean) => void;
 }
 
 /**
@@ -47,7 +45,6 @@ export const useSlipStore = create<SlipState>()(
   persist(
     (set) => ({
       legs: [],
-      isOpen: false,
       toggle: (leg) =>
         set((state) => ({
           legs: state.legs.some((item) => item.id === leg.id)
@@ -56,7 +53,6 @@ export const useSlipStore = create<SlipState>()(
         })),
       remove: (id) => set((state) => ({ legs: state.legs.filter((item) => item.id !== id) })),
       clear: () => set({ legs: [] }),
-      setOpen: (isOpen) => set({ isOpen }),
     }),
     {
       name: "pickpilot.slip",

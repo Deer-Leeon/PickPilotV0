@@ -10,7 +10,7 @@ const TONES: Record<BadgeTone, string> = {
   good: "bg-good/10 text-good-fg",
   bad: "bg-bad/10 text-bad-fg",
   warn: "bg-warn-fg/10 text-warn-fg",
-  neutral: "bg-white/[0.04] text-fg-soft",
+  neutral: "bg-tint text-fg-soft",
 };
 
 interface BadgeProps {
@@ -25,7 +25,7 @@ export function Badge({ tone = "neutral", children, className }: BadgeProps) {
     <span
       className={cn(
         // The transparent border is spacing only: it keeps the badge the size callers already tune their padding for.
-        "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded border border-transparent px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none",
+        "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded border border-transparent px-1.5 py-0.5 font-mono text-caption font-semibold leading-none",
         TONES[tone],
         className,
       )}

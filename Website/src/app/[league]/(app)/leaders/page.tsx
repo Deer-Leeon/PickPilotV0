@@ -5,7 +5,7 @@ import { PageSkeleton } from "@/components/ui/Skeleton";
 import { getLeaders, getLeague, getNavIndex } from "@/data/repository";
 import { LeadersBoard, LeadersBoardFallback } from "@/features/leaders/LeadersBoard";
 
-export const metadata: Metadata = { title: "Hit-Rate Leaders" };
+export const metadata: Metadata = { title: "Leaders" };
 
 type Props = PageProps<"/[league]/leaders">;
 

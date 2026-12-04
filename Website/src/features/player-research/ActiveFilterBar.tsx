@@ -1,5 +1,6 @@
 "use client";
 
+import { SideScroller } from "@/components/ui/SideScroller";
 import { cn } from "@/lib/cn";
 import type { ActiveFilter, FilterCatalogItem, FilterId } from "@/lib/research/filters";
 
@@ -20,8 +21,8 @@ export function ActiveFilterBar({ filters, catalog, focusId, onSelect, onRemove,
 
   return (
     <div className="mb-3.5 flex items-center justify-between gap-2">
-      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto py-0.5">
-        <span className="mr-1 shrink-0 font-mono text-[10px] uppercase tracking-wider text-fg-subtle">Active ({filters.length}):</span>
+      <SideScroller className="flex min-w-0 items-center gap-1.5 py-0.5">
+        <span className="mr-1 shrink-0 text-caption font-medium text-fg-subtle">Active ({filters.length}):</span>
         {filters.map((filter) => {
           const item = catalog.find((entry) => entry.id === filter.id);
           if (!item) return null;
@@ -31,7 +32,7 @@ export function ActiveFilterBar({ filters, catalog, focusId, onSelect, onRemove,
               key={filter.id}
               className={cn(
                 // Same fills as the rows in the filter drawer: green when on, stronger for the one the slider edits.
-                "inline-flex shrink-0 items-center rounded-md font-mono text-[11px] transition",
+                "inline-flex shrink-0 items-center rounded-md font-mono text-caption transition",
                 focused ? "bg-good/25 text-fg" : "bg-good/10 text-good-fg hover:bg-good/15",
               )}
             >
@@ -47,20 +48,20 @@ export function ActiveFilterBar({ filters, catalog, focusId, onSelect, onRemove,
                 type="button"
                 onClick={() => onRemove(filter.id)}
                 aria-label={`Remove filter: ${item.name}`}
-                className="mr-1 flex size-4 items-center justify-center rounded leading-none text-fg-muted transition hover:bg-white/15 hover:text-fg"
+                className="mr-1 flex size-4 items-center justify-center rounded leading-none text-fg-muted transition hover:bg-control-hover hover:text-fg"
               >
                 ×
               </button>
             </span>
           );
         })}
-      </div>
+      </SideScroller>
       <button
         type="button"
         onClick={onClear}
-        className="shrink-0 rounded bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-fg-muted transition hover:bg-white/[0.08] hover:text-fg"
+        className="shrink-0 rounded bg-tint px-2 py-0.5 font-mono text-caption text-fg-muted transition hover:bg-control hover:text-fg"
       >
-        Clear All
+        Clear all
       </button>
     </div>
   );

@@ -1,18 +1,18 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { StudioCardData } from "@/features/studio-games/StudioFaceOffCard";
-import { StudioGamesScreen } from "@/features/studio-games/StudioGamesScreen";
-import { StudioHold } from "@/features/studio-games/StudioShell";
+import type { StudioCardData } from "@/features/studio/games/StudioFaceOffCard";
+import { StudioGamesScreen } from "@/features/studio/games/StudioGamesScreen";
+import { StudioPageSkeleton } from "@/features/studio/shell/StudioSkeletons";
 import { getGameMatchup, getLeague, getSlate, getSlateDates } from "@/data/repository";
 
-export const metadata: Metadata = { title: "Games Slate Studio" };
+export const metadata: Metadata = { title: "Games" };
 
 type Props = PageProps<"/[league]/studio">;
 
 export default function StudioGamesPage({ params }: Props) {
   return (
-    <Suspense fallback={<StudioHold />}>
+    <Suspense fallback={<StudioPageSkeleton />}>
       <Load params={params} />
     </Suspense>
   );
@@ -32,8 +32,6 @@ async function Load({ params }: Pick<Props, "params">) {
         game,
         awayInjuries: matchup?.rosters.away.injuries ?? [],
         homeInjuries: matchup?.rosters.home.injuries ?? [],
-        awayPace: matchup?.comparison.away.season.offense.pace.value ?? null,
-        homePace: matchup?.comparison.home.season.offense.pace.value ?? null,
       };
     }),
   );

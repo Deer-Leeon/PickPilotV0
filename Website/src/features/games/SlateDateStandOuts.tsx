@@ -14,5 +14,5 @@ interface SlateDateStandOutsProps {
 /** Shows the stand-outs for the date selected on the Games board, which lives in the URL. */
 export function SlateDateStandOuts({ dates, byDate }: SlateDateStandOutsProps) {
   const [date] = useSlateDate(dates);
-  return <StandOutList items={byDate[date] ?? []} />;
+  return <StandOutList key={date} items={byDate[date] ?? []} />;
 }

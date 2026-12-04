@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { contrastRatio } from "@/lib/color";
 import { computeHitRate } from "@/lib/research/hitRate";
 import { getStatValue } from "@/lib/research/stats";
+import { BOOKS } from "./fixtures/nba/league";
 import { NBA_ROSTERS } from "./fixtures/nba/rosters";
 import { buildRankTable } from "./generate/ranks";
 import { createRng } from "./generate/rng";
@@ -17,6 +19,7 @@ import {
   getSlate,
   getSlateDates,
   getSlatePlayers,
+  getSportsbooks,
   listGameIds,
   listPlayerIds,
 } from "./repository";
@@ -50,11 +53,9 @@ describe("seeded generator", () => {
 });
 
 describe("slate", () => {
-  it("has six games on the slate date and none on other dates", async () => {
+  it("lists only the night that has games", async () => {
     const dates = await getSlateDates("nba");
-    expect(dates).toHaveLength(6);
-    expect(dates[0]).toMatchObject({ date: "2026-11-13", isToday: true, gameCount: 6 });
-    expect(dates.slice(1).every((d) => d.gameCount === 0)).toBe(true);
+    expect(dates).toEqual([{ date: "2026-11-13", isToday: true, gameCount: 6 }]);
     expect(await getSlate("nba")).toHaveLength(6);
     expect(await getSlate("nba", "2026-11-14")).toEqual([]);
   });
@@ -68,9 +69,25 @@ describe("slate", () => {
     expect(game?.markets.total.under).toMatchObject({ line: 224.5, price: -105, isBest: true });
   });
 
+  it("names every book a price can come from once, with a readable tile", async () => {
+    const books = await getSportsbooks("nba");
+    expect(books.map((book) => book.id).sort()).toEqual([...BOOKS].sort());
+    for (const book of books) expect(contrastRatio(book.color, book.onColor), book.id).toBeGreaterThanOrEqual(4.5);
+    const used = (await getSlate("nba")).flatMap((game) => [
+      game.markets.spread.away.book,
+      game.markets.spread.home.book,
+      game.markets.moneyline.away.book,
+      game.markets.moneyline.home.book,
+      game.markets.total.over.book,
+      game.markets.total.under.book,
+    ]);
+    expect(used.every((id) => books.some((book) => book.id === id))).toBe(true);
+  });
+
   it("returns nothing for unknown leagues, games and players", async () => {
     expect(await getLeague("nfl")).toBeNull();
     expect(await getSlate("nfl")).toEqual([]);
+    expect(await getSportsbooks("nfl")).toEqual([]);
     expect(await getGame("nba", "aaa-bbb")).toBeNull();
     expect(await getGameMatchup("nba", "aaa-bbb")).toBeNull();
     expect(await getPlayerResearch("nba", "nobody")).toBeNull();
@@ -228,7 +245,11 @@ describe("navigation index", () => {
     const nav = await getNavIndex("nba");
     expect(nav.games).toHaveLength(6);
     expect(nav.games[0]).toMatchObject({ id: "nyk-bos", label: "NYK @ BOS" });
+    expect(nav.games[0]!.startsAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(nav.players).toHaveLength(96);
+    expect(nav.players.find((player) => player.id === "josh-hart")).toMatchObject({ teamAbbr: "NYK", gameId: "nyk-bos" });
+    expect(nav.dates).toEqual(await getSlateDates("nba"));
     expect(nav.todayGameCount).toBe(6);
+    expect(nav.slateDate).toBe(nav.games[0]!.date);
   });
 });

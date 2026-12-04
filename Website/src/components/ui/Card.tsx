@@ -25,11 +25,11 @@ interface CardHeaderProps {
   className?: string;
 }
 
-/** The small upper-case mono title used on every module. */
+/** A module's small sentence-case title, with room for a control on the right. */
 export function CardHeader({ title, action, className }: CardHeaderProps) {
   return (
     <div className={cn("flex min-h-7 items-center justify-between gap-3", className)}>
-      <h2 className="font-mono text-xs uppercase tracking-wider text-fg-muted">{title}</h2>
+      <h2 className="text-label font-semibold text-fg-muted">{title}</h2>
       {action}
     </div>
   );

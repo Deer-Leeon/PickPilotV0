@@ -1,0 +1,102 @@
+"use client";
+
+import { PlayerAvatar } from "@/components/media/PlayerAvatar";
+import { GradeBadge } from "@/components/ui/Badge";
+import type { GameRoster } from "@/data/types";
+import { cn } from "@/lib/cn";
+import { lastName } from "@/lib/format";
+import { COURT_SPOTS } from "@/lib/research/broadcast/courtSpots";
+import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
+import { sameDuel, type SelectedDuel } from "@/lib/research/broadcast/duel";
+
+const POSITIONS = ["PG", "SG", "SF", "PF", "C"] as const;
+
+export interface CourtHover {
+  side: "away" | "home";
+  index: number;
+}
+
+interface CourtLineupTokensProps {
+  away: GameRoster;
+  home: GameRoster;
+  selected: SelectedDuel | null;
+  hovered: CourtHover | null;
+  onSelect: (selection: SelectedDuel) => void;
+  onHover: (hover: CourtHover | null) => void;
+}
+
+/**
+ * The ten starters standing on their halves. A click opens the same duel as
+ * the side list. The tokens grow with the court in the steps `courtSpots`
+ * checks for overlaps; the court is the container they ask.
+ */
+export function CourtLineupTokens({ away, home, selected, hovered, onSelect, onHover }: CourtLineupTokensProps) {
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      <SideTokens roster={away} side="away" selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+      <SideTokens roster={home} side="home" selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+    </div>
+  );
+}
+
+function SideTokens({
+  roster,
+  side,
+  selected,
+  hovered,
+  onSelect,
+  onHover,
+}: {
+  roster: GameRoster;
+  side: "away" | "home";
+  selected: SelectedDuel | null;
+  hovered: CourtHover | null;
+  onSelect: (selection: SelectedDuel) => void;
+  onHover: (hover: CourtHover | null) => void;
+}) {
+  return POSITIONS.map((position, index) => {
+    const entry = roster.starters[index];
+    const spot = COURT_SPOTS[side][index];
+    if (!entry || !spot) return null;
+    const selection: SelectedDuel = { type: "starter", index };
+    const active = selected?.type === "starter" && sameDuel(selected, selection);
+    const dimmed = selected !== null && !active;
+    const lit = hovered?.side === side && hovered.index === index;
+    return (
+      <button
+        key={`${side}-${position}`}
+        {...flashKey(standOutTargets.player(entry.player.id))}
+        type="button"
+        aria-label={`${entry.player.name}, ${position}`}
+        aria-pressed={active}
+        onClick={() => onSelect(selection)}
+        onMouseEnter={() => onHover({ side, index })}
+        onMouseLeave={() => onHover(null)}
+        style={{ left: `${spot.x * 100}%`, top: `${spot.y * 100}%` }}
+        className={cn(
+          "pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-200",
+          dimmed ? "scale-95 opacity-20" : active ? "z-10 scale-105 opacity-100" : "opacity-100",
+          lit && !active && "z-10 scale-105",
+        )}
+      >
+        <span className="relative block">
+          <PlayerAvatar
+            name={entry.player.name}
+            headshotKey={entry.player.headshotKey}
+            className={cn(
+              "size-7 border-2 @md:size-9 @2xl:size-11",
+              side === "away"
+                ? "border-away/80 shadow-glow-away"
+                : "border-good/80 shadow-glow-home",
+            )}
+          />
+          <span className="absolute -bottom-1 -left-1 hidden rounded bg-inset/90 px-1 text-caption text-fg @md:block">{position}</span>
+          {entry.featuredProp ? <GradeBadge grade={entry.featuredProp.grade} className="absolute -bottom-1 -right-1 @md:-right-2" /> : null}
+          <span className="absolute top-full left-1/2 mt-0.5 hidden max-w-15 -translate-x-1/2 truncate rounded bg-inset/90 px-1.5 py-px text-caption font-medium whitespace-nowrap text-fg @md:block @2xl:mt-1 @2xl:max-w-22 @2xl:px-2 @2xl:py-0.5 @2xl:text-label">
+            {lastName(entry.player.name)}
+          </span>
+        </span>
+      </button>
+    );
+  });
+}

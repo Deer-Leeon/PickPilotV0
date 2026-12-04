@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { BookBadge } from "@/components/media/BookBadge";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import { CONTROL_FILL } from "@/components/ui/Button";
 import type { Game, GameTeam } from "@/data/types";
@@ -21,12 +22,12 @@ function TeamBlock({ side, entry }: { side: "Away" | "Home"; entry: GameTeam }) 
     <div className={`flex min-w-0 items-center gap-2.5 sm:gap-3.5 ${isHome ? "flex-row-reverse text-right" : ""}`}>
       <TeamLogo team={entry.team} className="size-10 sm:size-12" />
       <div className="min-w-0">
-        <div className="truncate text-base font-bold leading-tight tracking-tight text-fg sm:text-xl">
+        <div className="wrap-break-word text-name font-bold leading-tight tracking-tight text-fg sm:text-title">
           {/* The full name only where the page column leaves room for the longest one beside the line. */}
           <span className="@6xl:hidden">{entry.team.nickname}</span>
           <span className="hidden @6xl:inline">{entry.team.fullName}</span>
         </div>
-        <div className="mt-0.5 font-mono text-xs text-fg-muted">
+        <div className="mt-0.5 font-mono text-label text-fg-muted">
           {formatRecord(entry.record)} · {side}
         </div>
       </div>
@@ -38,21 +39,21 @@ function TeamBlock({ side, entry }: { side: "Away" | "Home"; entry: GameTeam }) 
 export function GameHero({ league, game, slate }: GameHeroProps) {
   const { away, home, markets } = game;
   const tipLine = `${formatTipTime(game.startsAt)} · ${formatWeekdayDate(game.date)} · ${game.network}`;
+  // Spread, total and moneyline wrap as whole groups. Space sets them apart, not dots, which a wrapped line would leave dangling.
   const consensus = (
-    <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-canvas/90 px-3 py-1 font-mono text-[11px] text-fg-soft shadow-inner sm:gap-3 sm:px-4 sm:text-xs">
+    <span className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 rounded-2xl bg-canvas/90 px-3 py-1 font-mono text-caption whitespace-nowrap text-fg-soft shadow-inner sm:gap-x-4 sm:px-4 sm:text-label">
       <strong className="text-fg">
         {home.team.abbr} {formatSpread(markets.spread.home.line ?? 0)}
       </strong>
-      <span className="text-fg-faint">·</span>
       <span>
         O/U <strong className="text-fg">{markets.total.over.line}</strong>
       </span>
-      <span className="text-fg-faint">·</span>
-      <span>
-        ML{" "}
-        <strong className="text-fg">
-          {formatOdds(markets.moneyline.home.price)} / {formatOdds(markets.moneyline.away.price)}
-        </strong>
+      <span className="inline-flex items-center gap-1.5">
+        ML <strong className="text-fg">{formatOdds(markets.moneyline.home.price)}</strong>
+        <BookBadge book={markets.moneyline.home.book} />
+        <span className="text-fg-faint">/</span>
+        <strong className="text-fg">{formatOdds(markets.moneyline.away.price)}</strong>
+        <BookBadge book={markets.moneyline.away.book} />
       </span>
     </span>
   );
@@ -75,7 +76,7 @@ export function GameHero({ league, game, slate }: GameHeroProps) {
         <div className="mb-3 flex items-center justify-between gap-3">
           <Link
             href={routes.games(league)}
-            className={`flex shrink-0 select-none items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${CONTROL_FILL}`}
+            className={`flex shrink-0 select-none items-center gap-1.5 rounded-lg px-3 py-1.5 text-label font-medium transition ${CONTROL_FILL}`}
           >
             <span aria-hidden="true">‹</span>
             <span>
@@ -97,16 +98,17 @@ export function GameHero({ league, game, slate }: GameHeroProps) {
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 py-1.5">
           <TeamBlock side="Away" entry={away} />
           <div className="flex flex-col items-center text-center">
-            <div className="hidden font-mono text-xs font-medium text-fg-soft md:block">{tipLine}</div>
-            <div className="font-mono text-xs text-fg-subtle md:hidden">@</div>
-            <div className="mt-2 hidden md:block">{consensus}</div>
+            <div className="hidden font-mono text-label font-medium text-fg-soft md:block">{tipLine}</div>
+            <div className="font-mono text-label text-fg-subtle md:hidden">@</div>
+            {/* Between the teams only where the column leaves the names room beside the line and its book tiles. */}
+            <div className="mt-2 hidden @3xl:block">{consensus}</div>
           </div>
           <TeamBlock side="Home" entry={home} />
         </div>
 
-        {/* On phones the tip time and line sit under the teams. */}
-        <div className="flex flex-col items-center gap-1.5 pb-1 pt-2 md:hidden">
-          <div className="font-mono text-[11px] text-fg-soft">{tipLine}</div>
+        {/* On phones the tip time and line sit under the teams; on narrow columns the line alone does. */}
+        <div className="flex flex-col items-center gap-1.5 pb-1 pt-2 @3xl:hidden">
+          <div className="font-mono text-caption text-fg-soft md:hidden">{tipLine}</div>
           {consensus}
         </div>
 
@@ -114,7 +116,7 @@ export function GameHero({ league, game, slate }: GameHeroProps) {
           <Suspense fallback={<div className="h-10" />}>
             <SectionTabs league={league} gameId={game.id} />
           </Suspense>
-          <div className="hidden shrink-0 py-1 font-mono text-xs text-fg-muted sm:block">
+          <div className="hidden shrink-0 py-1 font-mono text-label text-fg-muted sm:block">
             {game.venue.name} · {game.venue.city}
           </div>
         </div>

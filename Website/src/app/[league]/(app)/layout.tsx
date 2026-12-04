@@ -1,7 +1,10 @@
 import { Suspense, type ReactNode } from "react";
 import { notFound } from "next/navigation";
+import { PreviewCover } from "@/components/preview/PreviewChrome";
 import { AppShell } from "@/components/shell/AppShell";
-import { getLeague, getNavIndex } from "@/data/repository";
+import { PanelBootScript } from "@/components/shell/PanelBootScript";
+import { ClassicTheme, ClassicThemeFrame } from "@/components/shell/ClassicTheme";
+import { getLeague, getNavIndex, getSportsbooks } from "@/data/repository";
 import { DEFAULT_LEAGUE } from "@/lib/routes";
 
 /** Leagues that are built ahead of time. Add a league here when it has data. */
@@ -26,11 +29,25 @@ export default function LeagueLayout({
   params: Params;
 }) {
   return (
-    <Suspense fallback={<div className="h-dvh bg-canvas" />}>
-      <LeagueShell params={params} standOuts={standouts}>
-        {children}
-      </LeagueShell>
-    </Suspense>
+    <>
+      <PanelBootScript />
+      <Suspense
+        fallback={
+          <ClassicThemeFrame>
+            <div className="h-full bg-canvas" />
+          </ClassicThemeFrame>
+        }
+      >
+        <ClassicTheme>
+          <Suspense fallback={<div className="h-full bg-canvas" />}>
+            <LeagueShell params={params} standOuts={standouts}>
+              {children}
+            </LeagueShell>
+          </Suspense>
+          <PreviewCover />
+        </ClassicTheme>
+      </Suspense>
+    </>
   );
 }
 
@@ -38,10 +55,10 @@ async function LeagueShell({ params, standOuts, children }: { params: Params; st
   const { league: leagueId } = await params;
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const nav = await getNavIndex(league.id);
+  const [nav, books] = await Promise.all([getNavIndex(league.id), getSportsbooks(league.id)]);
 
   return (
-    <AppShell league={league} nav={nav} standOuts={standOuts}>
+    <AppShell league={league} nav={nav} books={books} standOuts={standOuts}>
       {children}
     </AppShell>
   );

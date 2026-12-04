@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+import { useKeepInRow, useScrollFades } from "@/components/ui/useScrollFades";
 import type { SlateDate } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { formatWeekdayDate } from "@/lib/format";
@@ -10,10 +12,23 @@ interface DateTabsProps {
   onSelect: (date: string) => void;
 }
 
-/** The row of slate dates above the board. Only the selected date is underlined. Scrolls sideways on narrow screens. */
+/**
+ * The row of slate dates above the board. Only the selected date is underlined.
+ * On narrow screens it scrolls sideways, fades on the side with more dates and keeps the selected one in view.
+ */
 export function DateTabs({ dates, selected, onSelect }: DateTabsProps) {
+  const list = useRef<HTMLDivElement>(null);
+  const { update, fades } = useScrollFades(list);
+  useKeepInRow(list, '[aria-selected="true"]', selected, update);
+
   return (
-    <div role="tablist" aria-label="Slate date" className="no-scrollbar flex select-none overflow-x-auto text-xs">
+    <div
+      ref={list}
+      onScroll={update}
+      role="tablist"
+      aria-label="Slate date"
+      className={cn("no-scrollbar flex select-none overflow-x-auto text-label", fades)}
+    >
       {dates.map((entry) => {
         const active = entry.date === selected;
         return (

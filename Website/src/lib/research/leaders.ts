@@ -5,13 +5,13 @@ export const LEADER_FILTERS = ["ALL", "PTS", "REB", "AST", "3PM", "COMBO", "TEAM
 export type LeaderFilter = (typeof LEADER_FILTERS)[number];
 
 export const LEADER_FILTER_LABELS: Record<LeaderFilter, string> = {
-  ALL: "All Props",
+  ALL: "All props",
   PTS: "Points",
   REB: "Rebounds",
   AST: "Assists",
   "3PM": "Threes",
   COMBO: "Combos",
-  TEAM: "Team Lines",
+  TEAM: "Team lines",
 };
 
 /** Rows shown per category. */
@@ -24,7 +24,12 @@ export interface RankedLeader {
   row: LeaderRow;
 }
 
-export type LeaderWindow = "l5" | "l10" | "season";
+/** The samples a leaders board ranks by, in both designs. */
+export const LEADER_WINDOWS = ["l5", "l10", "season"] as const;
+export type LeaderWindow = (typeof LEADER_WINDOWS)[number];
+
+/** The sample a leaders board opens on, left out of the URL. */
+export const DEFAULT_LEADER_WINDOW: LeaderWindow = "l10";
 
 /**
  * The record for one sample window. Season is the stored hit rate.

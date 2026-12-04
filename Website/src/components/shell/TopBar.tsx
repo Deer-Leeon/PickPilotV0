@@ -1,53 +1,34 @@
 import { Suspense } from "react";
-import Link from "next/link";
-import { PreviewStyleSwitch, PreviewWordmark } from "@/components/preview/PreviewChrome";
+import { PreviewWordmark } from "@/components/preview/PreviewChrome";
 import type { League, NavIndex } from "@/data/types";
-import { SlipToggle } from "@/features/slip/SlipToggle";
-import { isPreview } from "@/lib/preview";
 import { routes } from "@/lib/routes";
 import { Breadcrumb } from "./Breadcrumb";
-import { LogoMark } from "./icons";
-import { StandOutsToggle } from "./StandOutsToggle";
+import { ClassicColorsSwitch } from "./ClassicColorsSwitch";
+import { HeaderCluster } from "./HeaderCluster";
 
 interface TopBarProps {
   league: League;
   nav: NavIndex;
 }
 
-/** Brand, active league, breadcrumb, and the stand-outs and slip buttons. */
+/** Brand, active league, breadcrumb, then Colors, Styles, and the Stand Outs and slip buttons. */
 export function TopBar({ league, nav }: TopBarProps) {
   return (
-    <header className={`${isPreview ? "relative z-50" : "z-30"} flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-inset px-4`}>
+    <header className="relative z-50 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-inset px-3 sm:px-4">
       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-        {isPreview ? (
-          <PreviewWordmark href={routes.games(league.id)} className="text-base text-fg" />
-        ) : (
-          <Link href={routes.broadcast(league.id)} aria-label="Switch to the map" className="group flex shrink-0 select-none items-center gap-2.5">
-            <span className="flex size-8 items-center justify-center rounded-lg border border-border-strong bg-raised shadow-inner transition group-hover:border-good/50">
-              <LogoMark className="size-4 text-good-fg" />
-            </span>
-            <span className="text-base font-bold tracking-tight text-fg">PickPilot</span>
-          </Link>
-        )}
-
-        <span className="flex shrink-0 select-none items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-black shadow-sm">
+        <PreviewWordmark href={routes.games(league.id)} className="text-fg" />
+        <span className="flex shrink-0 select-none items-center gap-1.5 rounded-full bg-highlight px-3 py-1 text-label font-semibold text-highlight-fg shadow-sm">
           <span aria-hidden="true">{league.emoji}</span>
           <span>{league.name}</span>
         </span>
-
-        {isPreview ? null : (
+        <div className="hidden min-w-0 xl:block">
           <Suspense fallback={null}>
             <Breadcrumb league={league.id} leagueName={league.name} nav={nav} />
           </Suspense>
-        )}
+        </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
-        <PreviewStyleSwitch league={league.id} tone="classic" />
-        {/* From xl up the side panel is docked and always shows the stand-outs, so the button is not needed. */}
-        <StandOutsToggle className="xl:hidden" />
-        <SlipToggle className="hidden md:flex" />
-      </div>
+      <HeaderCluster tone="classic" beforeStandOuts={<ClassicColorsSwitch />} />
     </header>
   );
 }

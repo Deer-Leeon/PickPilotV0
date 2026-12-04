@@ -3,13 +3,15 @@
 import type { ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { cn } from "@/lib/cn";
+import { usePortalContainer } from "./ThemeScope";
 
 type Side = "right" | "left" | "bottom";
 
 const SIDES: Record<Side, string> = {
   right: "inset-y-0 right-0 w-full max-w-sm animate-sheet-right",
   left: "inset-y-0 left-0 w-full max-w-sm animate-sheet-left",
-  bottom: "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-2xl animate-sheet-up",
+  // As tall as its content, up to most of the screen. The corners clip the header's shade.
+  bottom: "inset-x-0 bottom-0 max-h-[85dvh] overflow-hidden rounded-t-2xl animate-sheet-up",
 };
 
 interface SheetProps {
@@ -22,19 +24,25 @@ interface SheetProps {
   header?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** Where focus goes once the sheet has closed. Opened without a trigger, it otherwise falls back to the page. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
- * A panel that slides over the page: the research slip, the filter drawer
- * and the roster picker on phones. Focus is trapped and Escape closes it.
+ * A panel that slides over the page: the research slip, Stand Outs, the
+ * filter drawer and the roster picker below their docking widths. Focus is
+ * trapped and Escape closes it. Every Classic and Studio sheet picks its side
+ * with `useSheetSide`, so it rises from the bottom on a phone.
  */
-export function Sheet({ open, onOpenChange, title, side = "right", header, children, className }: SheetProps) {
+export function Sheet({ open, onOpenChange, title, side = "right", header, children, className, onCloseAutoFocus }: SheetProps) {
+  const container = usePortalContainer();
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 animate-fade-in bg-black/60 backdrop-blur-[2px]" />
+      <Dialog.Portal container={container}>
+        <Dialog.Overlay className="fixed inset-0 z-40 animate-fade-in bg-scrim backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn("fixed z-50 flex flex-col bg-panel shadow-2xl outline-none", SIDES[side], className)}
         >
           {/* No edge or title line: the dimmed page and the shadow set the sheet apart. */}

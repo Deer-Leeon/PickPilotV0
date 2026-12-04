@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PageSkeleton } from "@/components/ui/Skeleton";
 import { getPlayer, getPlayerResearch, listPlayerIds } from "@/data/repository";
 import { PlayerResearchFallback, PlayerResearchPage } from "@/features/player-research/PlayerResearchPage";
+import { PlayerResearchSkeleton } from "@/features/player-research/PlayerResearchSkeleton";
 
 type Props = PageProps<"/[league]/players/[playerId]">;
 
@@ -16,12 +16,12 @@ export async function generateStaticParams({ params }: { params: { league: strin
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { league, playerId } = await params;
   const player = await getPlayer(league, playerId);
-  return { title: player ? `${player.name} Props` : "Player not found" };
+  return { title: player ? `${player.name} props` : "Player not found" };
 }
 
 export default function PlayerPage({ params }: Props) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<PlayerResearchSkeleton />}>
       <Research params={params} />
     </Suspense>
   );

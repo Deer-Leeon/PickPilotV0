@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BookBadge } from "@/components/media/BookBadge";
 import { cn } from "@/lib/cn";
 import { FAVORABLE_HIT_RATE } from "@/lib/research/hitRate";
 import { formatOdds } from "@/lib/research/odds";
@@ -9,25 +10,28 @@ import type { SlipLeg } from "./slipStore";
 interface SlipLegCardProps {
   leg: SlipLeg;
   onRemove: (id: string) => void;
-  /** Called when the user follows the leg's link, so a sheet can close. */
-  onNavigate?: () => void;
+  /** Show the book as its tile beside the price, rather than as text after the subtitle. */
+  bookTile?: boolean;
 }
 
 /** One saved pick. The card links back to where the pick was researched. */
-export function SlipLegCard({ leg, onRemove, onNavigate }: SlipLegCardProps) {
+export function SlipLegCard({ leg, onRemove, bookTile = false }: SlipLegCardProps) {
   const rate = leg.hits !== null && leg.sample ? leg.hits / leg.sample : null;
 
   return (
     <li className="group relative rounded-xl bg-raised transition hover:bg-active">
-      <Link href={leg.href} onClick={onNavigate} className="block space-y-1.5 p-3 pr-9">
+      <Link href={leg.href} className="block space-y-1.5 p-3 pr-9">
         <div className="flex items-start justify-between gap-3">
           <span className="text-xs font-bold leading-snug text-fg">{leg.title}</span>
-          <span className="shrink-0 font-mono text-xs font-bold text-good-fg">{formatOdds(leg.price)}</span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <span className="font-mono text-xs font-bold text-good-fg">{formatOdds(leg.price)}</span>
+            {bookTile && leg.book ? <BookBadge book={leg.book} /> : null}
+          </span>
         </div>
         <div className="flex items-center justify-between gap-3 font-mono text-[11px] text-fg-muted">
-          <span className="truncate">
+          <span className="min-w-0">
             {leg.subtitle}
-            {leg.book ? ` · ${leg.book}` : ""}
+            {!bookTile && leg.book ? ` · ${leg.book}` : ""}
           </span>
           {rate !== null ? (
             <span className={cn("shrink-0", rate >= FAVORABLE_HIT_RATE ? "text-good-fg" : "text-bad-fg")}>

@@ -1,13 +1,16 @@
 "use client";
 
+import { useRef } from "react";
+import { useKeepInRow, useScrollFades } from "@/components/ui/useScrollFades";
 import type { PlayerResearch } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { lastName } from "@/lib/format";
-import { LOWER_TABS, type LowerTab } from "./playerParams";
+import { LOWER_TABS, type LowerTab } from "./lowerTabs";
 import { PlayTypes } from "./PlayTypes";
 import { ShotTypes } from "./ShotTypes";
 import { ShotZones } from "./ShotZones";
-import { POSITION_GROUP_LABELS, SimilarPlayers } from "./SimilarPlayers";
+import { POSITION_GROUP_NAMES } from "@/lib/research/studio/breakdownLabels";
+import { SimilarPlayers } from "./SimilarPlayers";
 
 interface LowerModulesProps {
   research: PlayerResearch;
@@ -17,20 +20,23 @@ interface LowerModulesProps {
 
 /**
  * The four research modules under the chart: one at a time, or all together.
- * A size container: "Compare All 4" puts two modules side by side only where this column has the room.
+ * A size container: "Compare all 4" puts two modules side by side only where this column has the room.
  */
 export function LowerModules({ research, tab, onTabChange }: LowerModulesProps) {
   const { player, opponent, shotProfile, similar } = research;
+  const list = useRef<HTMLDivElement>(null);
+  const { update, fades } = useScrollFades(list);
+  useKeepInRow(list, '[aria-selected="true"]', tab, update);
 
   const labels: Record<LowerTab, string> = {
-    zones: "Shooting Zones (Half-Court)",
-    shots: "Shot Types",
-    plays: "Play Types",
-    similar: `Similar ${POSITION_GROUP_LABELS[player.positionGroup]} vs ${opponent.abbr}`,
-    all: "Compare All 4",
+    zones: "Shooting zones (half-court)",
+    shots: "Shot types",
+    plays: "Play types",
+    similar: `Similar ${POSITION_GROUP_NAMES[player.positionGroup]} vs ${opponent.abbr}`,
+    all: "Compare all 4",
   };
   // What a tab is called where the bar is too narrow to fit every full label.
-  const shortLabels: Partial<Record<LowerTab, string>> = { zones: "Shooting Zones" };
+  const shortLabels: Partial<Record<LowerTab, string>> = { zones: "Shooting zones" };
 
   const zones = <ShotZones zones={shotProfile.zones} opponentAbbr={opponent.abbr} />;
   const shots = <ShotTypes shotTypes={shotProfile.shotTypes} playerLastName={lastName(player.name)} opponentAbbr={opponent.abbr} />;
@@ -42,9 +48,11 @@ export function LowerModules({ research, tab, onTabChange }: LowerModulesProps) 
       {/* Solid background so cards do not show through while the tab bar is stuck to the top. */}
       <div className="sticky top-0 z-30 -mx-1 bg-canvas px-1 py-3">
         <div
+          ref={list}
+          onScroll={update}
           role="tablist"
           aria-label="Research modules"
-          className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-xl @2xl:gap-1.5"
+          className={cn("no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-xl @2xl:gap-1.5", fades)}
         >
           {LOWER_TABS.map((id) => {
             const active = id === tab;
@@ -57,8 +65,8 @@ export function LowerModules({ research, tab, onTabChange }: LowerModulesProps) 
                 aria-selected={active}
                 onClick={() => onTabChange(id)}
                 className={cn(
-                  "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition @2xl:px-3.5",
-                  active ? "bg-white font-semibold text-black shadow" : "text-fg-muted hover:text-fg",
+                  "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-label font-medium transition @2xl:px-3.5",
+                  active ? "bg-highlight font-semibold text-highlight-fg shadow" : "text-fg-muted hover:text-fg",
                 )}
               >
                 {short ? (

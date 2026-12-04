@@ -67,10 +67,10 @@ export interface FilterDef {
   defaultMax: number;
 }
 
-const OPP = "Opponent Matchup Ranks";
-const ZONES = "Half-Court Zone & Shot Defense";
-const WORKLOAD = "Player Workload & Volume";
-const SPLITS = "Schedule & Roster Splits";
+const OPP = "Opponent matchup ranks";
+const ZONES = "Half-court zone & shot defense";
+const WORKLOAD = "Player workload & volume";
+const SPLITS = "Schedule & roster splits";
 
 function rank(id: FilterId, category: FilterCategory, group: string, metric: OppRankMetric, defaultMin: number): FilterDef {
   return { id, category, group, rule: { kind: "oppRank", metric }, defaultMin, defaultMax: 30 };
@@ -279,11 +279,11 @@ export interface FilterCatalogItem {
 }
 
 const POSITION_PLURAL: Record<MatchupPosition, string> = {
-  PG: "Point Guards",
-  SG: "Shooting Guards",
-  SF: "Small Forwards",
-  PF: "Power Forwards",
-  C: "Centers",
+  PG: "point guards",
+  SG: "shooting guards",
+  SF: "small forwards",
+  PF: "power forwards",
+  C: "centers",
 };
 
 function share(splits: readonly { share: number }[], pick: (index: number) => boolean): number {
@@ -309,122 +309,122 @@ export function buildFilterCatalog(ctx: FilterContext): FilterCatalogItem[] {
 
   const text: Record<FilterId, { name: string; shortName: string; badge: string; description: string } | null> = {
     dvp: {
-      name: `Def vs Position (${ctx.matchupPosition})`,
+      name: `Def vs position (${ctx.matchupPosition})`,
       shortName: `Def vs ${ctx.matchupPosition}`,
       badge: oppRank("dvp"),
       description: `Opponent points allowed to ${POSITION_PLURAL[ctx.matchupPosition]}`,
     },
     pnr: {
-      name: "Def vs PnR Ball Handler",
-      shortName: "PnR Def",
+      name: "Def vs PnR ball handler",
+      shortName: "PnR def",
       badge: oppRank("pnr"),
       description: "Pick-and-roll ball handler defense rank",
     },
     opp_pts: {
-      name: "Opp Def Rating (DefRtg)",
+      name: "Opp def rating (DefRtg)",
       shortName: "Opp DefRtg",
       badge: oppRank("defRtg"),
       description: "Overall team defensive efficiency rank",
     },
     opp_pace: {
-      name: "Opponent Pace Rank",
-      shortName: "Opp Pace",
+      name: "Opponent pace rank",
+      shortName: "Opp pace",
       badge: oppRank("pace"),
       description: "Possessions per 48 minutes",
     },
     def_iso: {
-      name: "Def vs Isolation",
-      shortName: "Iso Def",
+      name: "Def vs isolation",
+      shortName: "Iso def",
       badge: oppRank("iso"),
       description: "Points per possession allowed in isolation",
     },
     def_trans: {
-      name: "Def vs Transition",
-      shortName: "Transition Def",
+      name: "Def vs transition",
+      shortName: "Transition def",
       badge: oppRank("transition"),
       description: "Fast-break and early offense defense rank",
     },
     opp_fta: {
-      name: "Opp Free Throw Rate Allowed",
-      shortName: "Opp FT Rate",
+      name: "Opp free throw rate allowed",
+      shortName: "Opp FT rate",
       badge: oppRank("ftRate"),
       description: "Opponent foul and free-throw frequency rank",
     },
     opp_reb: {
-      name: "Opp Rebounds Allowed",
-      shortName: "Opp Reb Rank",
+      name: "Opp rebounds allowed",
+      shortName: "Opp reb rank",
       badge: oppRank("rebAllowed"),
       description: "Total rebounds allowed per game",
     },
     zone_atb3: {
-      name: "Def vs Above Break 3",
-      shortName: "Above Break 3",
+      name: "Def vs above the break 3",
+      shortName: "Above the break 3",
       badge: oppRank("zoneAtb3"),
       description: `${zoneShare("atb3")}% of ${who} shots come from above the break`,
     },
     zone_ra: {
-      name: "Def vs Restricted Area (Rim)",
-      shortName: "Rim Def",
+      name: "Def vs restricted area (rim)",
+      shortName: "Rim def",
       badge: oppRank("zoneRim"),
       description: `${zoneShare("rim")}% of ${who} shots come at the rim`,
     },
     zone_paint: {
-      name: "Opp Paint Points Allowed",
-      shortName: "Paint Def",
+      name: "Opp paint points allowed",
+      shortName: "Paint def",
       badge: oppRank("paintPts"),
       description: "Points in the paint allowed per game",
     },
     shot_pullup: {
-      name: "Def vs Pull-Up Jumpers",
-      shortName: "Pull-Up Def",
+      name: "Def vs pull-up jumpers",
+      shortName: "Pull-up def",
       badge: oppRank("pullUp"),
       description: `${typeShare("pullUp")}% of ${who} shots are pull-up jumpers`,
     },
     shot_cs: {
-      name: "Def vs Catch & Shoot",
-      shortName: "Catch & Shoot",
+      name: "Def vs catch & shoot",
+      shortName: "Catch & shoot",
       badge: oppRank("catchShoot"),
       description: `${typeShare("catchShoot")}% of ${who} shots are catch-and-shoot`,
     },
     zone_c3: {
-      name: "Def vs Corner Threes",
-      shortName: "Corner 3 Def",
+      name: "Def vs corner threes",
+      shortName: "Corner 3 def",
       badge: oppRank("corner3"),
       description: `${cornerShare}% of ${who} shots come from the corners`,
     },
     min_34: {
-      name: "34+ Minutes Played",
+      name: "34+ minutes played",
       shortName: "34+ MIN",
       badge: `${count("min_34")}/${total} Gms`,
       description: "Excludes early blowout or foul-trouble games",
     },
     fga_20: {
-      name: "20+ Field Goal Attempts",
+      name: "20+ field goal attempts",
       shortName: "20+ FGA",
       badge: `${count("fga_20")}/${total} Gms`,
       description: "High shot-volume games only",
     },
     usg_30: {
-      name: "30%+ Usage Rate",
+      name: "30%+ usage rate",
       shortName: "30%+ USG",
       badge: `${count("usg_30")}/${total} Gms`,
       description: `Games where ${who} commands 30%+ usage`,
     },
     h2h: {
-      name: `Head-to-Head vs ${ctx.opponentNickname}`,
+      name: `Head-to-head vs ${ctx.opponentNickname}`,
       shortName: `H2H vs ${opp}`,
       badge: plural(count("h2h")),
       description: `Direct matchups against ${ctx.opponentNickname} this season`,
     },
     home_split: {
-      name: ctx.homeVenueName ? `Home Games Only (${ctx.homeVenueName})` : "Home Games Only",
-      shortName: "Home Only",
+      name: ctx.homeVenueName ? `Home games only (${ctx.homeVenueName})` : "Home games only",
+      shortName: "Home only",
       badge: plural(count("home_split")),
       description: ctx.homeVenueName ? `Games played at ${ctx.homeVenueName}` : "Games played at home",
     },
     away_split: {
-      name: "Road Games Only (Away)",
-      shortName: "Away Only",
+      name: "Road games only (away)",
+      shortName: "Away only",
       badge: plural(count("away_split")),
       description: "Games played on the road",
     },
@@ -439,8 +439,8 @@ export function buildFilterCatalog(ctx: FilterContext): FilterCatalogItem[] {
         }
       : null,
     rest_1plus: {
-      name: "1+ Days Rest (Non-B2B)",
-      shortName: "1+ Days Rest",
+      name: "1+ days rest (non-B2B)",
+      shortName: "1+ days rest",
       badge: `${count("rest_1plus")}/${total} Gms`,
       description: "Excludes the second night of back-to-backs",
     },

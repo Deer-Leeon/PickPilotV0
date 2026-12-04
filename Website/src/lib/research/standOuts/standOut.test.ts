@@ -60,7 +60,7 @@ describe("pickStandOuts", () => {
       [item("a1", "good"), item("a2", "good"), item("a3", "good"), item("a4", "good")],
       [item("b1", "good")],
       [item("c1", "good"), item("c2", "good")],
-    ]);
+    ], 4);
     expect(picked.map((entry) => entry.id)).toEqual(["a1", "b1", "c1", "a2"]);
   });
 

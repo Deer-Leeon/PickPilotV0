@@ -1,27 +1,27 @@
 "use client";
 
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Term } from "@/components/ui/Term";
 import type { StatWindow } from "@/data/types";
+import { explain } from "@/lib/glossary";
+import { STAT_WINDOWS } from "@/lib/research/matchup";
+import { sampleOptions } from "@/lib/research/sample";
 
 interface WindowControlProps {
   value: StatWindow;
   onChange: (value: StatWindow) => void;
-  /** Label for the full-season option, e.g. "'26-'27". */
-  seasonLabel: string;
 }
 
-/** Last 3 games, last 5 games or the whole season. */
-export function WindowControl({ value, onChange, seasonLabel }: WindowControlProps) {
+const OPTIONS = sampleOptions(STAT_WINDOWS);
+
+/** Last 3 games, last 5 games or the whole season, under a "Sample" label that explains itself. */
+export function WindowControl({ value, onChange }: WindowControlProps) {
   return (
-    <SegmentedControl
-      label="Stat window"
-      value={value}
-      onChange={onChange}
-      options={[
-        { value: "l3", label: "L3" },
-        { value: "l5", label: "L5" },
-        { value: "season", label: seasonLabel },
-      ]}
-    />
+    <div className="flex items-center gap-2">
+      <span className="text-caption font-medium text-fg-subtle">
+        <Term {...explain("SAMPLE")}>Sample</Term>
+      </span>
+      <SegmentedControl label="Sample window" value={value} onChange={onChange} options={OPTIONS} />
+    </div>
   );
 }

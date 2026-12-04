@@ -36,26 +36,26 @@ export function StatBars({ away, home, direction }: StatBarsProps) {
         const homeStanding = standing(row, "home");
         return (
           <div key={row.key} className="space-y-1.5" {...flashKey(standOutTargets.teamStat(offense, row.key))}>
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-label">
               <div className="flex items-center gap-2 font-mono">
-                <span className={cn("text-sm font-bold", VALUE_CLASS[awayStanding])}>{row.away.display}</span>
-                <Badge tone={BADGE_TONE[awayStanding]} className="text-[11px]">
+                <span className={cn("text-body font-bold", VALUE_CLASS[awayStanding])}>{row.away.display}</span>
+                <Badge tone={BADGE_TONE[awayStanding]} className="text-caption">
                   #{row.away.rank}
                 </Badge>
               </div>
-              <span className="text-xs font-semibold text-fg-soft">{row.label}</span>
+              <span className="text-label font-semibold text-fg-soft">{row.label}</span>
               <div className="flex items-center gap-2 font-mono">
-                <Badge tone={BADGE_TONE[homeStanding]} className="text-[11px]">
+                <Badge tone={BADGE_TONE[homeStanding]} className="text-caption">
                   #{row.home.rank}
                 </Badge>
-                <span className={cn("text-sm font-bold", VALUE_CLASS[homeStanding])}>{row.home.display}</span>
+                <span className={cn("text-body font-bold", VALUE_CLASS[homeStanding])}>{row.home.display}</span>
               </div>
             </div>
             <div className="grid grid-cols-2 items-center gap-2.5" aria-hidden="true">
-              <div className="flex h-2 justify-end overflow-hidden rounded-full bg-inset">
+              <div className="flex h-2 justify-end overflow-hidden rounded-full bg-raised">
                 <div className={cn("h-full rounded-full", BAR_CLASS[awayStanding])} style={{ width: `${row.away.barPct}%` }} />
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-inset">
+              <div className="h-2 overflow-hidden rounded-full bg-raised">
                 <div className={cn("h-full rounded-full", BAR_CLASS[homeStanding])} style={{ width: `${row.home.barPct}%` }} />
               </div>
             </div>

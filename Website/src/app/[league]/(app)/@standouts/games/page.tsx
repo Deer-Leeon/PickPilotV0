@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { StandOutListSkeleton } from "@/components/ui/StandOutList";
-import { getSlateDates, getSlatePlayers } from "@/data/repository";
+import { getGameLines, getSlateDates, getSlatePlayers } from "@/data/repository";
 import { GamesStandOuts } from "@/features/games/GamesStandOuts";
 
 type Props = PageProps<"/[league]/games">;
@@ -17,5 +17,6 @@ export default function GamesStandOutsSlot({ params }: Props) {
 async function Slate({ params }: Pick<Props, "params">) {
   const { league } = await params;
   const [dates, slate] = await Promise.all([getSlateDates(league), getSlatePlayers(league)]);
-  return <GamesStandOuts league={league} dates={dates} slate={slate} />;
+  const games = await Promise.all(slate.map(async ({ game, rosters }) => ({ game, rosters, lines: await getGameLines(league, game.id) })));
+  return <GamesStandOuts league={league} dates={dates} games={games} />;
 }

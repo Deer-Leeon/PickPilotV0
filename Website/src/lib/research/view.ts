@@ -11,6 +11,7 @@ import {
 } from "./chart";
 import { applyFilters, type ActiveFilter, type FilterContext } from "./filters";
 import { computeHitRate, isHit, type HitRate } from "./hitRate";
+import { logHeadline, logWindow } from "./logHeadline";
 import { average, takeSample, type SampleWindow } from "./sample";
 import { STAT_IDS, getStatValue } from "./stats";
 
@@ -24,7 +25,8 @@ export interface ResearchState {
   stat: StatId;
   sample: SampleWindow;
   filters: readonly ActiveFilter[];
-  trend: TrendMetric;
+  /** The trend line, or null when it is off. */
+  trend: TrendMetric | null;
 }
 
 /** Stats the player has a posted prop for, in tab order. */
@@ -105,6 +107,8 @@ export interface ResearchView {
   /** Size of the sample window before filters. */
   sampleSize: number;
   hitRate: HitRate;
+  /** The chart's one-sentence record of the games on screen, as Studio writes it. Null when the player has no props. */
+  headline: string | null;
   strip: StripStat[];
   chart: ChartModel;
 }
@@ -131,7 +135,7 @@ export function buildResearchView(research: PlayerResearch, state: ResearchState
   }));
 
   let trend: ChartModel["trend"] = null;
-  if (state.trend !== "none" && games.length > 0) {
+  if (state.trend && games.length > 0) {
     const metric = state.trend;
     const trendValues = games.map((game) => trendValue(game, metric));
     const seasonAverage = average(gameLog.map((game) => trendValue(game, metric))) ?? 0;
@@ -152,6 +156,9 @@ export function buildResearchView(research: PlayerResearch, state: ResearchState
     games,
     sampleSize: sample.length,
     hitRate,
+    headline: prop
+      ? logHeadline(logWindow(values, line, null), line, state.stat, state.sample, { windowGames: sample.length, filterCount: state.filters.length })
+      : null,
     strip: buildStatStrip(games, gameLog),
     chart: { axisMax, lineFraction: lineFraction(line, axisMax), bars, trend },
   };

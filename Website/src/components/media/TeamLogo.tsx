@@ -26,7 +26,7 @@ export function TeamLogo({ team, className }: TeamLogoProps) {
         // eslint-disable-next-line @next/next/no-img-element -- remote SVG logos; next/image adds nothing for them
         <img ref={ref} src={src} alt={team.abbr} loading="lazy" onError={onError} className="size-full object-contain" />
       ) : (
-        <span className="font-mono text-[10px] font-bold text-fg-soft">{team.abbr}</span>
+        <span className="font-mono text-caption font-bold text-fg-soft">{team.abbr}</span>
       )}
     </span>
   );

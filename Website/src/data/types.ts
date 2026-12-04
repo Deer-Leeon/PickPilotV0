@@ -68,6 +68,17 @@ export interface Player {
 
 export type BookId = "FD" | "DK" | "MGM" | "CZR" | "PIN";
 
+/** A sportsbook whose prices the app compares. Its colours are brand data, like a team's. */
+export interface Sportsbook {
+  id: BookId;
+  /** "FanDuel" */
+  name: string;
+  /** Brand fill for the book's tile, as hex. */
+  color: string;
+  /** The tile's text colour, readable on `color`. */
+  onColor: string;
+}
+
 // ---------------------------------------------------------------------------
 // Games and game markets
 // ---------------------------------------------------------------------------
@@ -455,9 +466,14 @@ export interface LeaderRow {
     | { kind: "game"; gameId: string };
 }
 
-/** Lightweight lookup the top bar uses to build the breadcrumb. */
+/** Lightweight lookup the top bar and the navigation use for the breadcrumb and their links. */
 export interface NavIndex {
-  games: { id: string; label: string; date: string }[];
-  players: { id: string; name: string; gameId: string }[];
+  /** The nights that have games, for the breadcrumb's date menu. */
+  dates: SlateDate[];
+  /** `label` is "NYK @ BOS"; `startsAt` is the tip-off time, shown in the game menu. */
+  games: { id: string; label: string; date: string; startsAt: string }[];
+  players: { id: string; name: string; teamAbbr: string; gameId: string }[];
+  /** Tonight's slate date, the night the player pages are about. */
+  slateDate: string;
   todayGameCount: number;
 }

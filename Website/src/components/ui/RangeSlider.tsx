@@ -16,7 +16,7 @@ interface RangeSliderProps {
 }
 
 const thumbClass =
-  "block size-4 rounded-full border-2 border-good bg-white shadow-[0_2px_6px_rgba(0,0,0,0.7)] outline-none transition focus-visible:ring-2 focus-visible:ring-fg focus-visible:ring-offset-2 focus-visible:ring-offset-panel";
+  "block size-4 rounded-full border-2 border-good bg-fg shadow-thumb outline-none transition focus-visible:ring-2 focus-visible:ring-fg focus-visible:ring-offset-2 focus-visible:ring-offset-panel";
 
 /**
  * A slider with two handles. The handles can be dragged or moved with the

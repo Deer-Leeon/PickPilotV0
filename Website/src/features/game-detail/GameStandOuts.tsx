@@ -2,19 +2,20 @@ import { Suspense } from "react";
 import { StandOutList } from "@/components/ui/StandOutList";
 import type { Game, GameInjuries, GameLines, GameMatchup, GameRosters, StatWindow } from "@/data/types";
 import { STAT_WINDOWS } from "@/lib/research/matchup";
+import { comparisonStandOuts } from "@/lib/research/standOuts/comparison";
 import { injuryStandOuts } from "@/lib/research/standOuts/injuries";
+import { lineupStandOuts } from "@/lib/research/standOuts/lineups";
 import { lineStandOuts } from "@/lib/research/standOuts/lines";
-import { matchupStandOuts } from "@/lib/research/standOuts/matchup";
-import { rotationStandOuts } from "@/lib/research/standOuts/rotation";
 import type { StandOut } from "@/lib/research/standOuts/standOut";
 import { WindowStandOuts } from "./WindowStandOuts";
+import { classicLinks } from "@/lib/routes";
 
 /**
  * What stands out on each of the four game tabs.
  *
- * Matchup and Players follow the stat window in the URL. The list for every
- * window is worked out here, on the server, so the browser only has to pick
- * one. Until the URL is read, the season list is shown.
+ * Lineups and Team comparison follow the stat window in the URL. The list for
+ * every window is worked out here, on the server, so the browser only has to
+ * pick one. Until the URL is read, the season list is shown.
  */
 function ByWindow({ find }: { find: (window: StatWindow) => StandOut[] }) {
   const byWindow = Object.fromEntries(STAT_WINDOWS.map((window) => [window, find(window)])) as Record<StatWindow, StandOut[]>;
@@ -25,24 +26,23 @@ function ByWindow({ find }: { find: (window: StatWindow) => StandOut[] }) {
   );
 }
 
-interface MatchupStandOutsProps {
-  league: string;
+interface ComparisonStandOutsProps {
   /** Teams in the league: the worst possible rank. */
   teamCount: number;
   game: Game;
-  matchup: GameMatchup;
+  comparison: GameMatchup["comparison"];
 }
 
-export function MatchupStandOuts({ league, teamCount, game, matchup }: MatchupStandOutsProps) {
-  return <ByWindow find={(window) => matchupStandOuts({ game, matchup, window, teamCount, league })} />;
+export function ComparisonStandOuts({ teamCount, game, comparison }: ComparisonStandOutsProps) {
+  return <ByWindow find={(window) => comparisonStandOuts({ game, comparison, window, teamCount })} />;
 }
 
-export function RotationStandOuts({ league, rosters }: { league: string; rosters: GameRosters }) {
-  return <ByWindow find={(window) => rotationStandOuts(rosters, window, league)} />;
+export function LineupsStandOuts({ league, rosters }: { league: string; rosters: GameRosters }) {
+  return <ByWindow find={(window) => lineupStandOuts(rosters, window, classicLinks(league))} />;
 }
 
-export function LinesStandOuts({ lines }: { lines: GameLines }) {
-  return <StandOutList items={lineStandOuts(lines)} />;
+export function LinesStandOuts({ game, lines }: { game: Game; lines: GameLines }) {
+  return <StandOutList items={lineStandOuts(game, lines)} />;
 }
 
 export function InjuriesStandOuts({ injuries }: { injuries: GameInjuries }) {

@@ -8,13 +8,8 @@ import { cn } from "@/lib/cn";
 import { formatMonthDay, formatSigned } from "@/lib/format";
 import { FAVORABLE_HIT_RATE, formatHitRate, formatSample } from "@/lib/research/hitRate";
 import { summarizeComps } from "@/lib/research/similar";
+import { POSITION_GROUP_NAMES } from "@/lib/research/studio/breakdownLabels";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
-
-export const POSITION_GROUP_LABELS: Record<PositionGroup, string> = {
-  guards: "Guards",
-  wings: "Forwards",
-  bigs: "Centers",
-};
 
 interface SimilarPlayersProps {
   comps: readonly SimilarPlayerComp[];
@@ -33,21 +28,21 @@ export function SimilarPlayers({ comps, positionGroup, opponentNickname }: Simil
   return (
     <Card className="space-y-4 p-4 sm:p-5" {...flashKey(standOutTargets.similar)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-fg">
-          Similar {POSITION_GROUP_LABELS[positionGroup]} vs. {opponentNickname}
+        <h3 className="text-body font-bold text-fg">
+          Similar {POSITION_GROUP_NAMES[positionGroup]} vs the {opponentNickname}
         </h3>
         {averageDiff !== null && averageDiffPct !== null ? (
-          <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-inset px-3.5 py-2 font-mono text-xs">
-            <div className="flex items-baseline gap-1">
-              <dt className="text-[10px] text-fg-subtle">AVG DIFF:</dt>
+          <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-raised px-3.5 py-2 font-mono text-label">
+            <div className="flex items-baseline gap-1 whitespace-nowrap">
+              <dt className="text-caption text-fg-subtle">Avg diff:</dt>
               <dd className={cn("font-bold", toneClass(averageDiff > 0))}>{formatSigned(averageDiff)} PTS</dd>
             </div>
-            <div className="flex items-baseline gap-1">
-              <dt className="text-[10px] text-fg-subtle">DIFF %:</dt>
+            <div className="flex items-baseline gap-1 whitespace-nowrap">
+              <dt className="text-caption text-fg-subtle">Diff %:</dt>
               <dd className={cn("font-bold", toneClass(averageDiffPct > 0))}>{signedPercent(averageDiffPct, 1)}</dd>
             </div>
-            <div className="flex items-baseline gap-1">
-              <dt className="text-[10px] text-fg-subtle">HIT RATE:</dt>
+            <div className="flex items-baseline gap-1 whitespace-nowrap">
+              <dt className="text-caption text-fg-subtle">Hit rate:</dt>
               <dd className={cn("font-bold", toneClass((hitRate.rate ?? 0) >= FAVORABLE_HIT_RATE))}>
                 {formatHitRate(hitRate)} ({formatSample(hitRate)})
               </dd>
@@ -60,17 +55,17 @@ export function SimilarPlayers({ comps, positionGroup, opponentNickname }: Simil
         <EmptyState
           title="No comparable games yet"
           description={`No similar player has faced the ${opponentNickname} with a posted points line this season.`}
-          className="rounded-xl bg-inset py-8"
+          className="py-8"
         />
       ) : (
-        <ul className="space-y-2 text-xs">
+        <ul className="space-y-2 text-label">
           {summary.rows.map((row) => (
             <InsetRow key={`${row.date}:${row.playerName}`} density="compact">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="w-12 shrink-0 font-mono text-[10px] text-fg-subtle">{formatMonthDay(row.date)}</span>
+                <span className="w-12 shrink-0 font-mono text-caption text-fg-subtle">{formatMonthDay(row.date)}</span>
                 <PlayerAvatar name={row.playerName} headshotKey={row.headshotKey} className="size-6" />
-                <span className="truncate font-medium text-fg">
-                  {row.playerName} <span className="font-mono text-fg-subtle">({row.teamAbbr})</span>
+                <span className="min-w-0 wrap-break-word font-medium text-fg">
+                  {row.playerName} <span className="whitespace-nowrap font-mono text-fg-subtle">({row.teamAbbr})</span>
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-2.5 font-mono sm:gap-4">

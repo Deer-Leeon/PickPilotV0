@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getLeague, getSlate, getSlateDates, getSlatePlayers } from "@/data/repository";
-import { BroadcastEnter, BroadcastRouteHold } from "@/features/games-broadcast/BroadcastEnter";
-import { BroadcastFallback, BroadcastScreen } from "@/features/games-broadcast/BroadcastScreen";
+import { BroadcastPageSkeleton } from "@/features/broadcast/shell/BroadcastSkeletons";
+import { BroadcastFallback, BroadcastScreen } from "@/features/broadcast/games/BroadcastScreen";
 
 export const metadata: Metadata = { title: "Broadcast" };
 
@@ -11,10 +11,8 @@ type Props = PageProps<"/[league]/broadcast">;
 
 export default function BroadcastPage({ params }: Props) {
   return (
-    <Suspense fallback={<BroadcastRouteHold />}>
-      <BroadcastEnter>
-        <Slate params={params} />
-      </BroadcastEnter>
+    <Suspense fallback={<BroadcastPageSkeleton />}>
+      <Slate params={params} />
     </Suspense>
   );
 }

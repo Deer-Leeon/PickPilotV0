@@ -4,9 +4,9 @@ import { gradeTone } from "./grades";
 import { computeHitRate, formatHitRate, formatSample, isHit } from "./hitRate";
 import { buildStatBarRows, isSoftMatchup, rankToRadarScore, softZoneShare } from "./matchup";
 import { formatOdds, formatSpread, impliedProbability, probabilityToAmerican } from "./odds";
-import { average, sampleLabel, takeSample } from "./sample";
+import { SAMPLE_WINDOWS, average, sampleOptions, takeSample } from "./sample";
 import { summarizeComps } from "./similar";
-import { formatPropLine, formatPropTitle, getStatValue, isDoubleDouble, isStatId } from "./stats";
+import { formatPropLine, formatPropTitle, getStatValue, isDoubleDouble, isStatId, statNoun } from "./stats";
 import type { OppRanks, TeamStatKey, TeamWindowProfile } from "@/data/types";
 
 describe("stats", () => {
@@ -35,6 +35,13 @@ describe("stats", () => {
     expect(formatPropTitle("Jayson Tatum", "Over", 28.5, "PTS")).toBe("Jayson Tatum Over 28.5 PTS");
     expect(isStatId("PRA")).toBe(true);
     expect(isStatId("STL")).toBe(false);
+  });
+
+  it("names a stat in words for a sentence", () => {
+    expect(statNoun("PTS")).toBe("points");
+    expect(statNoun("RA")).toBe("rebounds + assists");
+    expect(statNoun("3PM")).toBe("made threes");
+    expect(statNoun("DD")).toBe("double-doubles");
   });
 });
 
@@ -93,9 +100,13 @@ describe("sample windows", () => {
     expect(takeSample([1, 2], "l5")).toEqual([1, 2]);
   });
 
-  it("labels the windows", () => {
-    expect(sampleLabel("l5", 12)).toBe("L5");
-    expect(sampleLabel("season", 12)).toBe("Season (12)");
+  it("labels the windows the same in both designs, in the order a page asks for", () => {
+    expect(sampleOptions(["l3", "l5", "season"])).toEqual([
+      { value: "l3", label: "L3" },
+      { value: "l5", label: "L5" },
+      { value: "season", label: "Season" },
+    ]);
+    expect(sampleOptions(SAMPLE_WINDOWS).map((option) => option.label)).toEqual(["L5", "L10", "Season"]);
   });
 
   it("averages to null when there is no data", () => {
@@ -163,7 +174,7 @@ describe("chart scales", () => {
 
   it("uses a fixed 1-30 scale for ranks with soft defenses favourable", () => {
     const scale = buildTrendScale("oppDef", [24, 5], 0, "PF");
-    expect(scale.label).toBe("Opp Def vs PF");
+    expect(scale.label).toBe("Opponent defense vs PF");
     expect([scale.min, scale.max]).toEqual([1, 30]);
     expect(scale.isFavorable(24)).toBe(true);
     expect(scale.isFavorable(5)).toBe(false);
@@ -203,7 +214,7 @@ describe("studio trend", () => {
   const upcoming = { oppRanks: ranks(1), projectedMin: 36.5, projectedFga: 21.5 };
 
   it("keeps the classic trend pills and reads a stored defensive rank", () => {
-    expect([...TREND_METRICS]).toEqual(["oppDef", "pnr", "min", "fga", "none"]);
+    expect([...TREND_METRICS]).toEqual(["oppDef", "pnr", "min", "fga"]);
     const model = studioTrend("oppDef", [game(11, 30, 18, 28), game(24, 34, 16, 22)], [game(11, 30, 18, 28), game(24, 34, 16, 22)], upcoming, "SF");
     expect(model?.points.map((point) => point.text)).toEqual(["#11", "#24"]);
     expect(model?.points[0]?.favorable).toBe(false);

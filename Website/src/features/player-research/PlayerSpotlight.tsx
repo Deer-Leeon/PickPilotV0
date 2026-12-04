@@ -15,7 +15,7 @@ interface PlayerSpotlightProps {
  */
 export function PlayerSpotlight({ player, team }: PlayerSpotlightProps) {
   return (
-    <div className="relative mx-4 mt-3 h-28 shrink-0 overflow-hidden rounded-xl bg-inset">
+    <div className="relative mx-4 mt-3 h-28 shrink-0 overflow-hidden rounded-xl bg-card">
       <div
         aria-hidden="true"
         className="absolute inset-0 origin-bottom-right animate-glow-in"
@@ -28,10 +28,10 @@ export function PlayerSpotlight({ player, team }: PlayerSpotlightProps) {
         className="absolute bottom-0 right-0 h-[94%] animate-cutout-in [animation-delay:250ms]"
       />
       <div className="relative flex h-full max-w-[58%] flex-col justify-end p-3.5">
-        <p className="animate-rise-in font-mono text-[10px] uppercase tracking-wider text-fg-muted [animation-delay:800ms]">
+        <p className="animate-rise-in font-mono text-caption uppercase tracking-wider text-fg-muted [animation-delay:800ms]">
           {team.abbr} · {player.position}
         </p>
-        <p className="mt-0.5 animate-rise-in text-[15px] font-bold leading-tight tracking-tight text-fg [animation-delay:950ms]">
+        <p className="mt-0.5 animate-rise-in text-name font-bold leading-tight tracking-tight text-fg [animation-delay:950ms]">
           {player.name}
         </p>
       </div>

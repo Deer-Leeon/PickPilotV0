@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 
 /** A pulsing placeholder block for loading states. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn("animate-pulse rounded-lg bg-white/[0.06]", className)} />;
+  return <div aria-hidden="true" className={cn("animate-pulse rounded-lg bg-control", className)} />;
 }
 
 /** Stand-in for a page while its data is on the way. */

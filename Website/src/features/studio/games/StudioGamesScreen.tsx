@@ -1,0 +1,68 @@
+"use client";
+
+import { useState } from "react";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import type { League, SlateDate } from "@/data/types";
+import { formatWeekdayDate } from "@/lib/format";
+import { StudioContextBar } from "../shell/StudioContextBar";
+import { StudioFaceOffCard, type StudioCardData } from "./StudioFaceOffCard";
+import { StudioSlateHeader } from "../shared/StudioSlateGrid";
+import { pageTitle } from "../shared/styles";
+import { useStudioDate } from "../studioParams";
+import { STUDIO_FILTERS, STUDIO_FILTER_LABELS, matchesStudioFilter, type StudioFilter } from "@/lib/research/studio/studioSlate";
+
+const FILTER_OPTIONS = STUDIO_FILTERS.map((value) => ({ value, label: STUDIO_FILTER_LABELS[value] }));
+
+/** The games workspace: face-off cards for the date in the URL. */
+export function StudioGamesScreen({
+  league,
+  dates,
+  cards,
+}: {
+  league: League;
+  dates: readonly SlateDate[];
+  cards: readonly StudioCardData[];
+}) {
+  const { selectedDate, selectDate } = useStudioDate(dates);
+  const [filter, setFilter] = useState<StudioFilter>("all");
+  const slate = cards
+    .filter((card) => card.game.date === selectedDate)
+    .filter((card) => matchesStudioFilter(card.game, filter))
+    .sort((a, b) => a.game.startsAt.localeCompare(b.game.startsAt));
+  const date = dates.find((entry) => entry.date === selectedDate);
+  const dated = date && !date.isToday ? date.date : undefined;
+  const night = cards.filter((card) => card.game.date === selectedDate).sort((a, b) => a.game.startsAt.localeCompare(b.game.startsAt));
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-canvas">
+      <StudioContextBar dates={dates} selectedDate={selectedDate} onSelectDate={selectDate} />
+      {/* No top padding: the board's sticky header would stop short of the edge by that much. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6">
+        <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-3">
+          <h1 className={pageTitle}>
+            {date?.isToday ? "Tonight's slate" : date ? formatWeekdayDate(date.date) : "Slate"}
+            <span className="text-fg-muted">
+              {" "}· {slate.length} {slate.length === 1 ? "game" : "games"}
+            </span>
+          </h1>
+          <SegmentedControl label="Show games" options={FILTER_OPTIONS} value={filter} onChange={setFilter} font="sans" />
+        </div>
+        <StudioSlateHeader className="sticky top-0 z-10 bg-canvas py-2" />
+        {slate.length === 0 ? (
+          <EmptyState
+            className="mt-2 rounded-xl bg-card"
+            title={filter === "all" ? "No games posted" : "No games match this filter"}
+            description={filter === "all" ? "Lines appear here once the books post them." : "Choose All to see the full slate."}
+          />
+        ) : (
+          <div className="mt-1 space-y-4">
+            {slate.map((card) => (
+              <StudioFaceOffCard key={card.game.id} league={league.id} card={card} date={dated} anchorId={night[0]?.game.id} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

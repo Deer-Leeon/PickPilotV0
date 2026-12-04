@@ -16,12 +16,12 @@ const STATUS_TONE: Record<InjuryStatus, BadgeTone> = {
 function TeamReport({ team, entries }: TeamInjuries) {
   return (
     <Card className="space-y-3 p-4 sm:p-5">
-      <h2 className="text-xs font-bold uppercase tracking-wider text-fg">{team.fullName} Injury Report</h2>
+      <h2 className="text-label font-bold text-fg">{team.fullName} injury report</h2>
       {entries.length === 0 ? (
         <EmptyState
           title="No injuries reported"
           description={`Every ${team.nickname} player is expected to be available.`}
-          className="rounded-xl bg-inset py-8"
+          className="py-8"
         />
       ) : (
         <ul className="space-y-3">
@@ -30,16 +30,16 @@ function TeamReport({ team, entries }: TeamInjuries) {
               <div className="flex min-w-0 items-center gap-3">
                 <PlayerAvatar name={entry.playerName} headshotKey={entry.headshotKey} className="size-9" />
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-fg">
+                  <div className="wrap-break-word text-body font-semibold text-fg">
                     {entry.playerName} <span className="font-normal text-fg-muted">({entry.position})</span>
                   </div>
-                  <div className="text-xs leading-relaxed text-fg-muted">
+                  <div className="text-label leading-relaxed text-fg-muted">
                     {entry.injury}
                     {entry.impactNote ? ` · ${entry.impactNote}` : ""}
                   </div>
                 </div>
               </div>
-              <Badge tone={STATUS_TONE[entry.status]} className="px-2 py-1 text-xs">
+              <Badge tone={STATUS_TONE[entry.status]} className="px-2 py-1 text-label">
                 {entry.status}
               </Badge>
             </InsetRow>
@@ -53,7 +53,7 @@ function TeamReport({ team, entries }: TeamInjuries) {
 /** Both teams' injury reports side by side. */
 export function InjuryReport({ injuries }: { injuries: GameInjuries }) {
   return (
-    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 @[40rem]:grid-cols-2">
       <TeamReport {...injuries.away} />
       <TeamReport {...injuries.home} />
     </div>

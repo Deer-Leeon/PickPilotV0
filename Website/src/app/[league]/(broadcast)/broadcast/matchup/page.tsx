@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { GameLines, GameMatchup } from "@/data/types";
 import { getGameLines, getGameMatchup, getLeague, getSlate, getSlateDates } from "@/data/repository";
-import { BroadcastEnter, BroadcastRouteHold } from "@/features/games-broadcast/BroadcastEnter";
-import { MatchupFallback, MatchupScreen } from "@/features/games-broadcast/MatchupScreen";
+import { BroadcastPageSkeleton } from "@/features/broadcast/shell/BroadcastSkeletons";
+import { MatchupFallback, MatchupScreen } from "@/features/broadcast/matchup/MatchupScreen";
 
 export const metadata: Metadata = { title: "Matchup" };
 
@@ -12,10 +12,8 @@ type Props = PageProps<"/[league]/broadcast/matchup">;
 
 export default function BroadcastMatchupPage({ params }: Props) {
   return (
-    <Suspense fallback={<BroadcastRouteHold />}>
-      <BroadcastEnter>
-        <Matchup params={params} />
-      </BroadcastEnter>
+    <Suspense fallback={<BroadcastPageSkeleton />}>
+      <Matchup params={params} />
     </Suspense>
   );
 }

@@ -1,14 +1,9 @@
-import type { GameInjuries, InjuryReportEntry, InjuryStatus } from "@/data/types";
+import type { GameInjuries, GameRoster, InjuryReportEntry, InjuryStatus } from "@/data/types";
 import { lastName } from "@/lib/format";
+import { INJURY_STATUS_LABELS } from "@/lib/research/availability";
+import type { ResearchLinks } from "@/lib/routes";
 import { pickStandOuts, type StandOut, type StandOutTone } from "./standOut";
 import { standOutTargets } from "./targets";
-
-const STATUS_LABELS: Record<InjuryStatus, string> = {
-  OUT: "Out",
-  DOUBTFUL: "Doubtful",
-  QUESTIONABLE: "Questionable",
-  PROBABLE: "Probable",
-};
 
 /**
  * Out and doubtful are bad news, probable is good news. Questionable could go
@@ -47,7 +42,7 @@ export function availabilityStandOut(entry: InjuryReportEntry, teamAbbr: string,
     tone,
     subject: entry.playerName,
     figure,
-    text: figure ? `${teamAbbr} · ${entry.injury}` : `${STATUS_LABELS[entry.status]} for ${teamAbbr} · ${entry.injury}`,
+    text: figure ? `${teamAbbr} · ${entry.injury}` : `${INJURY_STATUS_LABELS[entry.status]} for ${teamAbbr} · ${entry.injury}`,
     href,
     targets: injuryTargets(entry),
   };
@@ -68,8 +63,29 @@ export function impactStandOut(entry: InjuryReportEntry, href: string | null): S
   };
 }
 
-function isStandOut(item: StandOut | null): item is StandOut {
+export function isStandOut(item: StandOut | null): item is StandOut {
   return item !== null;
+}
+
+/** A player ruled out of a game, with their team and the link to that game's Injuries tab. */
+export interface Absence {
+  entry: InjuryReportEntry;
+  abbr: string;
+  href: string;
+}
+
+/**
+ * The players ruled out of these games. Those with a sourced note on who gains
+ * come first: they are the ones that change a prop.
+ */
+export function ruledOut(rosters: readonly { gameId: string; roster: GameRoster }[], links: ResearchLinks): Absence[] {
+  return rosters
+    .flatMap(({ gameId, roster }) =>
+      roster.injuries
+        .filter((entry) => entry.status === "OUT")
+        .map((entry) => ({ entry, abbr: roster.team.abbr, href: links.game(gameId, "injuries") })),
+    )
+    .sort((a, b) => Number(b.entry.impactNote !== null) - Number(a.entry.impactNote !== null));
 }
 
 /** The Injuries tab: who is out or doubtful, who is expected back, and who gains from an absence. */
