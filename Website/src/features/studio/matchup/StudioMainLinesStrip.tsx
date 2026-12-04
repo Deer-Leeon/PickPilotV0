@@ -13,23 +13,24 @@ const MARKETS = [
 ] as const;
 
 /**
- * The six main prices in one slim row, for the header once the full lines
- * card has scrolled away. Away comes before home, as on the card. On a
- * phone the row scrolls sideways.
+ * The six main prices on one line, for the header once the full lines card
+ * has scrolled away. Away comes before home, as on the card. The market name
+ * sits beside its two prices, so the line stays one row tall. On a narrow
+ * page the line scrolls sideways.
  */
 export function StudioMainLinesStrip({ league, game }: { league: string; game: Game }) {
   return (
     <div className="@container">
-      <SideScroller className="flex gap-3 pt-1 pb-2 @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible">
+      {/* mt-5 leaves room for the Best tag, which hangs off the chip's top edge, so it clears the shortcuts. */}
+      <SideScroller className="flex items-end gap-x-5 pb-1.5">
         {MARKETS.map(({ market, label, sides }) => (
-          <div key={market} className="w-56 shrink-0 @3xl:w-auto">
-            <p className={fieldLabel}>{label}</p>
-            {/* Room over the chips for the Best tag on their top edge. */}
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-              {sides.map((side) => (
-                <SlateOddsCell key={side} league={league} game={game} market={market} side={side} layout="chip" look={studioOddsLook} />
-              ))}
-            </div>
+          <div key={market} className="mt-5 flex shrink-0 items-center gap-1.5">
+            <span className={fieldLabel}>{label}</span>
+            {sides.map((side) => (
+              <div key={side} className="w-40">
+                <SlateOddsCell league={league} game={game} market={market} side={side} layout="chip" look={studioOddsLook} />
+              </div>
+            ))}
           </div>
         ))}
       </SideScroller>

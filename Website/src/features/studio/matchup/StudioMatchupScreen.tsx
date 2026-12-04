@@ -62,7 +62,8 @@ export function StudioMatchupScreen({
         }}
       />
       {/* No top padding: the sticky header would stop short of the edge by that much. */}
-      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-8 sm:px-6">
+      {/* Anchoring would hold the section still when the header closes up, and give the height straight back. */}
+      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-8 [overflow-anchor:none] sm:px-6">
         {game && bundle ? (
           <>
             <StudioMatchupBar

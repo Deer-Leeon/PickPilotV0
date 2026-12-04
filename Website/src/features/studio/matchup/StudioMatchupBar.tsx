@@ -18,10 +18,10 @@ import { StudioMainLinesStrip } from "./StudioMainLinesStrip";
 import { useMatchupSections } from "./useMatchupSections";
 
 /**
- * The game header that stays at the top of the Matchup page: who plays and
- * when, the sample every section reads, and a shortcut to each section. Once
- * the full lines card has scrolled away, a slim copy of the main prices shows
- * under it. That row floats over the page, so its coming and going never
+ * The game header that stays at the top of the Matchup page. The teams, the
+ * tip and the section shortcuts share one row, with the sample at the end.
+ * Once the full lines card has scrolled away, a one-line copy of the main
+ * prices shows under that row. The line floats over the page, so it never
  * moves what is being read.
  */
 export function StudioMatchupBar({
@@ -47,10 +47,10 @@ export function StudioMatchupBar({
   const { active, past, jump } = useMatchupSections({ container, header, overlay, mainLines, gameId: game.id, date, view });
 
   return (
-    <div ref={header} className="sticky top-0 z-20 bg-canvas">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 sm:gap-x-6">
-        <div className="flex min-w-0 items-center gap-x-4">
-          <h1 className="flex min-w-0 items-center gap-2.5">
+    <div ref={header} className="@container sticky top-0 z-20 bg-canvas">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 sm:flex-nowrap @5xl:gap-x-6">
+        <div className="flex min-w-0 shrink-0 items-center gap-x-3 @5xl:gap-x-4">
+          <h1 className="flex min-w-0 items-center gap-2">
             <span className="sr-only">
               {game.away.team.fullName} ({formatRecord(game.away.record)}) at {game.home.team.fullName} ({formatRecord(game.home.record)})
             </span>
@@ -60,19 +60,29 @@ export function StudioMatchupBar({
             </span>
             <BarTeam team={game.home} />
           </h1>
-          {/* On a phone the crumb above gives the tip and the lines card the records, so the header keeps to one line. */}
-          <div className="hidden sm:block">
+          {/* On a phone the crumb above gives the tip. The window and network return once the row can hold every shortcut. */}
+          <div className="hidden sm:block @5xl:hidden">
+            <StudioTipMark startsAt={game.startsAt} network={game.network} brief />
+          </div>
+          <div className="hidden @5xl:block">
             <StudioTipMark startsAt={game.startsAt} network={game.network} />
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className={cn(fieldLabel, "hidden sm:inline")}>
+        <SectionNav
+          label="Matchup sections"
+          items={SECTION_ITEMS}
+          active={active}
+          elementId={sectionElementId}
+          onSelect={jump}
+          className="order-last w-full sm:order-none sm:w-auto sm:shrink-0"
+        />
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <span className={cn(fieldLabel, "hidden lg:inline")}>
             <Term {...explain("SAMPLE")}>Sample</Term>
           </span>
           <SegmentedControl label="Sample" options={MATCHUP_SAMPLE_OPTIONS} value={view.window} onChange={onSample} font="sans" />
         </div>
       </div>
-      <SectionNav label="Matchup sections" items={SECTION_ITEMS} active={active} elementId={sectionElementId} onSelect={jump} className="mt-1" />
       <div
         ref={overlay}
         aria-hidden={!past}
@@ -90,7 +100,7 @@ function BarTeam({ team }: { team: GameTeam }) {
     <span aria-hidden="true" className="flex items-center gap-2">
       <TeamLogo team={team.team} className="size-7!" />
       <span className="font-display text-title font-bold tracking-tight text-fg uppercase">{team.team.abbr}</span>
-      <span className="hidden text-label text-fg-muted tabular-nums sm:inline">{formatRecord(team.record)}</span>
+      <span className="hidden text-label text-fg-muted tabular-nums @5xl:inline">{formatRecord(team.record)}</span>
     </span>
   );
 }

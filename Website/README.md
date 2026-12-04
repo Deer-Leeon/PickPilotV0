@@ -237,12 +237,12 @@ Each card has the tip time and network on its top line with **Research matchup**
 
 ### Classic's game page
 
-A game has four tabs in Studio's order, each its own page: **Odds**, **Lineups**, **Injuries** and **Team comparison** (`GAME_SECTIONS` and `GAME_SECTION_LABELS` in `lib/routes.ts`, the same list Studio's Matchup sections use). A game URL without a tab opens Odds.
+A game has four tabs in Studio's order, each its own page: **Odds**, **Lineups**, **Injuries** and **Team comparison** (`GAME_SECTIONS` and `GAME_SECTION_LABELS` in `lib/routes.ts`, the same list Studio's Matchup sections use). A game URL without a tab opens Odds. **Research matchup** opens Lineups.
 
 - **Lineups** (`LineupsSection.tsx`): a toolbar with the **Starters / Full rotation** switch (`ROTATION_OPTIONS`, shared with Studio's Lineups) and the sample, then the starting lineups card, then both rotation tables, side by side from a 72rem column (`@6xl`). Starters shows the starters' rows; Full rotation adds the bench under its divider. The lineup card's header carries the spotlight shortcut, "{player} prop research →", to the player the research path starts with. A starter, or any rotation row, opens the player page with that player's featured stat already charted (`researchHref.ts`). A player ruled out shows as a chip on the card.
 - **Team comparison** (`ComparisonSection.tsx`): the sample in a toolbar, then the **Team ranks** radar (`ComparisonRadarCard.tsx`) beside the **Offense vs defense** bars (`ComparisonBarsCard.tsx`) from a 48rem column (`@3xl`); below that the bars go under the radar. The bars' offense switch is `?dir`.
 - **Odds** and **Injuries** are as before.
-- **Coming back keeps your choices.** The tab and its query are remembered per game (`gameTabs` in `recentStore`, the last 24 games, shared with Broadcast Matchup): `RememberGameTab` in the game layout records them (`hooks/useGameTabMemory.ts`), and every **Research matchup** link to that game, on a Games card, in the player header and in the breadcrumb, reopens it there (`hooks/useGameHref.ts`, `components/research/RememberedMatchupLink.tsx`). A game not opened before opens on Odds. The remembered tab is added only after hydration, so the server and the first paint agree.
+- **Coming back keeps your choices.** The tab and its query are remembered per game (`gameTabs` in `recentStore`, the last 24 games, shared with Broadcast Matchup): `RememberGameTab` in the game layout records them (`hooks/useGameTabMemory.ts`), and every **Research matchup** link to that game, on a Games card, in the player header and in the breadcrumb, reopens it there (`hooks/useGameHref.ts`, `components/research/RememberedMatchupLink.tsx`). A game not opened before opens on Lineups. The remembered tab is added only after hydration, so the server and the first paint agree.
 
 Each tab has its own Stand Outs (`GameStandOuts.tsx`):
 
@@ -317,8 +317,8 @@ The widths at 1280px: the rail is 64px, so the page is 1216px with the panel clo
 The Matchup page is one scrolling page in four sections, the most used first: **Odds** (main lines, then period lines and betting trends), **Lineups** (the positional duels, with the bench under Full rotation), **Injuries** and **Team comparison**. Each section says so in words when its data is missing, instead of showing zeros.
 
 - The period lines (`StudioPeriodLines.tsx`) read like the main lines: the line on top, the price and its trend ("-110 · 64% 1H ATS") under it.
-- The game header (`StudioMatchupBar.tsx`) sticks to the top of the page's scroll area. It carries the teams, the tip, the sample and the section shortcuts. On a phone it keeps to one line plus the shortcuts: the tip is in the context bar above and the records are on the lines card.
-- Once the Main lines card scrolls under the header, a slim row with the spread, moneyline and total slides in beneath it (`StudioMainLinesStrip.tsx`). It overlays the page instead of pushing it, so the page never jumps. Its prices save to the slip like every other price.
+- The game header (`StudioMatchupBar.tsx`) sticks to the top of the page's scroll area. The teams, the tip and the section shortcuts share one row, and the sample sits at the end. The window, the network and the records join that row once it is wide enough to keep every shortcut on screen. On a phone the tip is left to the context bar, and the shortcuts take the next line.
+- Once the Main lines card scrolls under the header, the spread, moneyline and total sit on one line beneath it (`StudioMainLinesStrip.tsx`). The line overlays the page instead of pushing it, so the page never jumps. Its prices save to the slip like every other price.
 - The shortcuts (`components/ui/SectionNav.tsx`) are links to `#matchup-<section>`. A click scrolls the section to just below the header and moves focus to its title; a middle or modified click works as a normal link. While the page scrolls, the shortcut for the section in view is underlined and the URL's `section` follows it (`hooks/useSectionSpy.ts`, with the pure choice in `lib/activeSection.ts`).
 - **Coming back keeps your choices.** The sample, stat, rotation and section live in the URL, so Back restores them, and with Activity the scroll position too. The last view is also remembered per game (`lastMatchup` in `recentStore`), so a **Research matchup** link to the same game, from the player hero, a game card or a crumb, opens on the same sample, stat, rotation and section (`shared/useMatchupHref.ts`). The remembered view is added only after hydration, so the server and the first paint agree.
 
@@ -401,7 +401,7 @@ src/
                           Studio's board and lines strip, Broadcast's board), RuledOutChips,
                           BestTag with BestLineLegend (the one-line key above a board), and
                           ResearchMatchupLink (the quiet "Research matchup →" pill),
-                          RememberedMatchupLink (Classic's, opening the game's last tab) and
+                          RememberedMatchupLink (Classic's, opening Lineups, or the game's last tab) and
                           FormTicks (over and under ticks)
       prop/               The player prop panel Studio and Broadcast share: PropPanel (controls,
                           markets drawer, chart) with PropControls, MarketsList, PropSides
