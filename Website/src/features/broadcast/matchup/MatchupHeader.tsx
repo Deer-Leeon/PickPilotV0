@@ -1,12 +1,12 @@
 "use client";
 
 import { TeamLogo } from "@/components/media/TeamLogo";
+import { MiniFlight } from "@/components/research/map/MiniFlight";
 import { ButtonTabs } from "@/components/ui/Tabs";
 import type { Game, GameTeam, SlateDate } from "@/data/types";
 import { formatRecord, formatTipTime, formatWeekdayDate } from "@/lib/format";
 import { travelLine } from "@/lib/map/flightTip";
 import { GAME_SECTION_LABELS, GAME_SECTIONS, type GameSection } from "@/lib/routes";
-import { MiniFlight } from "../map/MiniFlight";
 
 interface MatchupHeaderProps {
   game: Game;

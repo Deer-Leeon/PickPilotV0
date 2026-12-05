@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { Game, InjuryReportEntry } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
@@ -15,8 +16,8 @@ export interface StudioCardData {
 }
 
 /**
- * One slate game. The top line says when it tips and leads into the matchup;
- * everything below it is a price that saves to the slip.
+ * One slate game. Clicking the card opens the matchup. A price still saves to
+ * the slip, and the Research matchup link on the top line does the same as the card.
  */
 export function StudioFaceOffCard({
   league,
@@ -36,12 +37,17 @@ export function StudioFaceOffCard({
   const href = matchupHref(game, date, anchorId);
 
   return (
-    <article className={cn(cardSurface, "@container")} aria-label={`${game.away.team.fullName} at ${game.home.team.fullName}`}>
-      <div className="flex items-center justify-between gap-3 pt-3 pr-3 pl-4 @3xl:pl-5">
+    <article className={cn(cardSurface, "@container relative")} aria-label={`${game.away.team.fullName} at ${game.home.team.fullName}`}>
+      <Link href={href} className="absolute inset-0 z-0 rounded-xl" aria-label={`Research matchup, ${game.away.team.fullName} at ${game.home.team.fullName}`} />
+      <div className="pointer-events-none relative z-10 flex items-center justify-between gap-3 pt-3 pr-3 pl-4 @3xl:pl-5">
         <StudioTipMark startsAt={game.startsAt} network={game.network} />
-        <ResearchMatchupLink href={href} />
+        <span className="pointer-events-auto">
+          <ResearchMatchupLink href={href} />
+        </span>
       </div>
-      <StudioSlateGrid league={league} game={game} awayInjuries={card.awayInjuries} homeInjuries={card.homeInjuries} labels={false} />
+      <div className="pointer-events-none relative z-10">
+        <StudioSlateGrid league={league} game={game} awayInjuries={card.awayInjuries} homeInjuries={card.homeInjuries} labels={false} />
+      </div>
     </article>
   );
 }

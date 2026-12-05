@@ -4,16 +4,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { Term } from "@/components/ui/Term";
 import type { LeaderRow } from "@/data/types";
 import { leaderLeg } from "@/features/slip/legs";
 import { useSlip } from "@/features/slip/useSlip";
 import { cn } from "@/lib/cn";
-import { explain } from "@/lib/glossary";
 import { LEADER_FILTERS, LEADER_FILTER_LABELS, LEADER_WINDOWS } from "@/lib/research/leaders";
 import { sampleOptions } from "@/lib/research/sample";
 import { broadcastLeaders } from "@/lib/research/broadcast/leaders";
-import { isTypingTarget } from "../shell/isTypingTarget";
+import { isTypingTarget } from "@/lib/isTypingTarget";
 import { useLeaderResearchHref } from "./BroadcastLeaderBits";
 import { BroadcastLeadersPodium } from "./BroadcastLeadersPodium";
 import { BroadcastLeadersTable } from "./BroadcastLeadersTable";
@@ -96,12 +94,7 @@ export function LeadersBoard({
         >
           Best per player
         </button>
-        <span className="flex shrink-0 items-center gap-2">
-          <span className="text-caption text-fg-muted">
-            <Term {...explain("SAMPLE")}>Sample</Term>
-          </span>
-          <SegmentedControl label="Sample window" options={WINDOW_OPTIONS} value={sample} onChange={(item) => void setParams({ window: item === "season" ? null : item })} />
-        </span>
+        <SegmentedControl label="Sample window" options={WINDOW_OPTIONS} value={sample} onChange={(item) => void setParams({ window: item === "season" ? null : item })} />
       </div>
       <div className="flex flex-col gap-3 @3xl:min-h-0 @3xl:flex-1">
         {leaders.length === 0 ? (

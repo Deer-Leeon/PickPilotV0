@@ -15,8 +15,6 @@ interface PropPanelProps {
   league: string;
   /** The design's price tile. */
   look: PriceLook;
-  /** The player's name, to lead the sentence over the chart when the page does not say it right above. */
-  subject?: string;
   research: PlayerResearch;
   /** The posted markets, best first. */
   ordered: readonly PlayerProp[];
@@ -30,7 +28,7 @@ interface PropPanelProps {
 }
 
 /** One card: the market controls, the every-market drawer under them (a sheet on a phone), and the chart for the chosen market. */
-export function PropPanel({ league, research, ordered, prop, window, trend, onStat, onWindow, onTrend, look, subject }: PropPanelProps) {
+export function PropPanel({ league, research, ordered, prop, window, trend, onStat, onWindow, onTrend, look }: PropPanelProps) {
   const [marketsOpen, setMarketsOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const marketsId = useId();
@@ -113,7 +111,6 @@ export function PropPanel({ league, research, ordered, prop, window, trend, onSt
         <div className="p-2">{markets}</div>
       </LazySheet>
       <PropLogChart
-        subject={subject}
         prop={prop}
         log={gameLog}
         upcoming={upcoming}

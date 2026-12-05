@@ -73,6 +73,35 @@ export function buildSchedule(options: ScheduleOptions): TeamGame[] {
   return games;
 }
 
+/** Last season's games. Enough that a last-20 window reaches back into it. */
+export const PRIOR_SEASON_GAMES = 32;
+
+/**
+ * A team's games from last season, oldest first.
+ * Two of them are against tonight's opponent, so head to head has games
+ * even when this season's schedule has not met them yet.
+ */
+export function buildPriorSchedule(team: string, tonightOpponent: string, allTeams: readonly string[]): TeamGame[] {
+  const rng = createRng(`prior-schedule:${team}`);
+  const pool = rng.shuffle(allTeams.filter((abbr) => abbr !== team && abbr !== tonightOpponent));
+  const againstOpponent = new Set([5, 20]);
+  const games: TeamGame[] = [];
+  let date = "2025-10-22";
+  for (let i = 0; i < PRIOR_SEASON_GAMES; i += 1) {
+    if (i > 0) date = addDays(date, rng.int(4, 6));
+    games.push({
+      date,
+      opponentAbbr: againstOpponent.has(i) ? tonightOpponent : pool[i % pool.length]!,
+      isHome: rng.chance(0.5),
+      restDays: 2,
+    });
+  }
+  for (let i = 1; i < games.length; i += 1) {
+    games[i]!.restDays = Math.max(0, daysBetween(games[i - 1]!.date, games[i]!.date) - 1);
+  }
+  return games;
+}
+
 /** Days off between a team's last game and the slate. */
 export function restBeforeSlate(schedule: readonly TeamGame[], slateDate: string): number {
   const last = schedule[schedule.length - 1];

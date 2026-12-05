@@ -1,8 +1,6 @@
-import { Suspense } from "react";
-import { StandOutListSkeleton } from "@/components/ui/StandOutList";
 import { getGameLines, getSlateDates, getSlatePlayers } from "@/data/repository";
 import { StudioStandOuts } from "@/features/studio/shell/StudioStandOuts";
-import { STAT_WINDOWS } from "@/lib/research/matchup";
+import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { studioMatchupViews } from "@/lib/research/standOuts/studio/matchup";
 import { matchupViewKey } from "@/lib/research/standOuts/studio/viewKeys";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
@@ -11,16 +9,11 @@ import { defaultSlateDate } from "@/lib/slateDate";
 
 type Props = PageProps<"/[league]/studio/matchup">;
 
-/** Side panel for Studio's Matchup page: each game's stand-outs, for every sample and duel stat the page offers. */
-export default function StudioMatchupStandOutsSlot({ params }: Props) {
-  return (
-    <Suspense fallback={<StandOutListSkeleton />}>
-      <Games params={params} />
-    </Suspense>
-  );
-}
+/** The page on screen stays until this one is ready, so the route is allowed to block. */
+export const instant = false;
 
-async function Games({ params }: Pick<Props, "params">) {
+/** Side panel for Studio's Matchup page: each game's stand-outs, for every sample and duel stat the page offers. */
+export default async function StudioMatchupStandOutsSlot({ params }: Props) {
   const { league } = await params;
   const [dates, slate] = await Promise.all([getSlateDates(league), getSlatePlayers(league)]);
   const today = defaultSlateDate(dates);
@@ -28,7 +21,7 @@ async function Games({ params }: Pick<Props, "params">) {
   const lists = Object.fromEntries(
     games.flatMap(({ game, rosters, lines }) => {
       const view = studioMatchupViews({ game, rosters, lines, links: studioLinks(league, game.date === today ? undefined : game.date) });
-      return STAT_WINDOWS.flatMap((window) => EDGE_STATS.map((stat) => [matchupViewKey(game.id, window, stat), view(window, stat)]));
+      return MATCHUP_SAMPLES.flatMap((window) => EDGE_STATS.map((stat) => [matchupViewKey(game.id, window, stat), view(window, stat)]));
     }),
   );
   return <StudioStandOuts dates={dates} games={slate.map(({ game }) => game)} by="gameView" lists={lists} />;

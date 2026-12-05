@@ -1,4 +1,4 @@
-import type { Game, GameLines, GameRosters, StatWindow } from "@/data/types";
+import type { Game, GameLines, GameRosters, MatchupSample, StatWindow } from "@/data/types";
 import type { ResearchLinks } from "@/lib/routes";
 import type { EdgeStat } from "../../studio/scoringEdge";
 import { absenceStandOuts, lineRecordStandOuts } from "../gameLines";
@@ -12,7 +12,7 @@ export interface StudioMatchupInput {
   /** Null when the game has no lines posted. */
   lines: GameLines | null;
   /** The sample and the duel stat on screen. */
-  window: StatWindow;
+  window: StatWindow | MatchupSample;
   stat: EdgeStat;
   links: ResearchLinks;
 }
@@ -40,6 +40,6 @@ export function studioMatchupViews({ game, rosters, lines, links }: Omit<StudioM
   const props = featuredPropStandOuts(players, links);
   const absences = [rosters.away, rosters.home].flatMap((roster) => roster.injuries.map((entry) => ({ game, entry, teamAbbr: roster.team.abbr })));
   const [availability, gains] = absenceStandOuts(absences, here);
-  return (window: StatWindow, stat: EdgeStat): StandOut[] =>
+  return (window: StatWindow | MatchupSample, stat: EdgeStat): StandOut[] =>
     pickStandOuts([records, props, formStandOuts(players, window, stat, links), availability, gains]);
 }

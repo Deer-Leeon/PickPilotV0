@@ -1,4 +1,4 @@
-import type { StatId, StatWindow } from "@/data/types";
+import type { MatchupSample, StatId, StatWindow } from "@/data/types";
 import type { SampleWindow } from "../../sample";
 import type { EdgeStat } from "../../studio/scoringEdge";
 
@@ -8,7 +8,7 @@ import type { EdgeStat } from "../../studio/scoringEdge";
  * was first sent at, and a key with a colon in it stops that.
  */
 
-export function matchupViewKey(gameId: string, window: StatWindow, stat: EdgeStat): string {
+export function matchupViewKey(gameId: string, window: StatWindow | MatchupSample, stat: EdgeStat): string {
   return `${gameId}/${window}/${stat}`;
 }
 

@@ -1,5 +1,5 @@
 import type { PlayerResearch, StatId } from "@/data/types";
-import { formatAverage, formatOrdinal, formatPercent, formatSigned, lastName } from "@/lib/format";
+import { formatAverage, formatPercent, formatSigned, lastName } from "@/lib/format";
 import { gradeTone, isTopGrade } from "../grades";
 import { SAMPLE_WINDOW_SIZE, type SampleWindow } from "../sample";
 import { summarizeComps } from "../similar";
@@ -78,9 +78,9 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
             tone: dvpTone,
             subject: `${opponent.abbr} vs ${player.matchupPosition}`,
             figure: `#${dvp}`,
-            text: `Ranks ${formatOrdinal(dvp)} defending his position · ${dvpTone === "good" ? "soft" : "tough"} matchup tonight`,
+            text: `${dvpTone === "good" ? "Soft" : "Tough"} matchup`,
             href: null,
-            targets: [standOutTargets.defense, standOutTargets.hero],
+            targets: [standOutTargets.hero],
           } satisfies StandOut,
         ]
       : []),
@@ -112,7 +112,7 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
         figure: formatSigned(split.swing.change),
         text: `${formatAverage(split.without)} ${statLabel} in ${split.withoutGames} games without him · ${formatAverage(split.together)} in ${split.togetherGames} with`,
         href: null,
-        targets: [standOutTargets.teammate, standOutTargets.hero],
+        targets: [standOutTargets.hero],
       },
     ]);
   }
@@ -143,7 +143,7 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
         figure: "B2B",
         text: `Second night in a row · ${upcoming.isHome ? "at home" : "on the road"}`,
         href: null,
-        targets: [standOutTargets.rest, standOutTargets.hero],
+        targets: [standOutTargets.hero],
       },
     ]);
   }

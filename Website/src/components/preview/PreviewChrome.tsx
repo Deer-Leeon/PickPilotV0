@@ -3,14 +3,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { HeaderChoiceGroup } from "@/components/shell/HeaderChoiceGroup";
+import { HeaderChoiceGroup, HeaderPillGroup, headerPillClass } from "@/components/shell/HeaderChoiceGroup";
 import { cn } from "@/lib/cn";
 import { previewStyle, styleSwitchHref, type PreviewStyle } from "@/lib/preview";
 
 const STYLES: { id: PreviewStyle; label: string }[] = [
-  { id: "classic", label: "Classic" },
-  { id: "broadcast", label: "Broadcast" },
   { id: "studio", label: "Studio" },
+  { id: "broadcast", label: "Broadcast" },
 ];
 
 /** The wordmark. It returns to this style's Games page. */
@@ -22,28 +21,31 @@ export function PreviewWordmark({ href, className }: { href: string; className?:
   );
 }
 
-/** Classic, Broadcast, and Studio. Each one opens the same page in that style. */
-export function PreviewStyleSwitch({ tone }: { tone: PreviewStyle }) {
+/** Studio stays on this page. Broadcast opens the full map. */
+export function PreviewStyleSwitch({ tone, bare = false }: { tone: PreviewStyle; bare?: boolean }) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const current = previewStyle(pathname);
+  const choices = STYLES.map((style) => {
+    const selected = style.id === current;
+    return (
+      <Link
+        key={style.id}
+        href={styleSwitchHref(style.id, pathname, search)}
+        aria-current={selected ? "true" : undefined}
+        className={cn(
+          "font-semibold whitespace-nowrap",
+          bare ? headerPillClass(selected) : cn("rounded-full px-2.5 py-1", selected ? selectedClass(tone) : idleClass()),
+        )}
+      >
+        {style.label}
+      </Link>
+    );
+  });
+  if (bare) return <HeaderPillGroup label="Styles">{choices}</HeaderPillGroup>;
   return (
     <HeaderChoiceGroup label="Styles" labelClassName="hidden sm:inline">
-      <div role="radiogroup" aria-label="Styles" className="flex items-center">
-        {STYLES.map((style) => {
-          const selected = style.id === current;
-          return (
-            <Link
-              key={style.id}
-              href={styleSwitchHref(style.id, pathname, search)}
-              aria-current={selected ? "true" : undefined}
-              className={cn("rounded-full px-2.5 py-1 font-semibold whitespace-nowrap", selected ? selectedClass(tone) : idleClass())}
-            >
-              {style.label}
-            </Link>
-          );
-        })}
-      </div>
+      {choices}
     </HeaderChoiceGroup>
   );
 }

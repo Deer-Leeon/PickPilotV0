@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode, type TransitionEvent } from "react";
 import type { RadarAxis } from "@/data/types";
 import { MergedHex, TeamHex } from "./TeamHex";
-import { isTypingTarget } from "../shell/isTypingTarget";
+import { isTypingTarget } from "@/lib/isTypingTarget";
 
 export interface HexBox {
   left: number;

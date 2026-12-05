@@ -22,6 +22,11 @@ export const GLOSSARY = {
     term: "Sample",
     definition: "Which games the numbers use: L3, L5 and L10 are the last 3, 5 or 10 games; Season is every game this season. Games a player missed are left out.",
   },
+  MATCHUP_SAMPLE: {
+    term: "Sample",
+    definition:
+      "Which games these numbers use. H2H is against tonight's opponent. L5 and L10 are his last 5 and 10 games this season. L20 is his last 20 games, from last season when this one is shorter. '26-'27 is this season and '25-'26 is last season. Games he missed are left out, and a sample with no games is left blank.",
+  },
   ATS: { term: "ATS", definition: "Against the spread: how often a team covered the posted point spread." },
   OU: { term: "O/U", definition: "Over/under: the posted total points both teams score together." },
   PPG: { term: "PPG", definition: "Points per game." },

@@ -25,12 +25,7 @@ const controlLabel = "shrink-0 text-caption font-medium text-fg-subtle";
 export function ChartControls({ sample, onSampleChange, trend, onTrendChange, className }: ChartControlsProps) {
   return (
     <div className={cn("flex flex-wrap items-center justify-between gap-2", className)}>
-      <div className="flex items-center gap-2">
-        <span className={controlLabel}>
-          <Term {...explain("SAMPLE")}>Sample</Term>
-        </span>
-        <SegmentedControl label="Sample window" value={sample} onChange={onSampleChange} options={SAMPLE_OPTIONS} />
-      </div>
+      <SegmentedControl label="Sample window" value={sample} onChange={onSampleChange} options={SAMPLE_OPTIONS} />
       <OptionalChoice
         label="Add to chart"
         lead={

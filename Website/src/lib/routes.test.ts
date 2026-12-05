@@ -23,6 +23,13 @@ describe("routes.broadcast", () => {
   });
 });
 
+describe("routes.studioMap", () => {
+  it("names the date and the game", () => {
+    expect(routes.studioMap("nba")).toBe("/nba/studio/map");
+    expect(routes.studioMap("nba", "2026-11-14", "nyk-bos")).toBe("/nba/studio/map?date=2026-11-14&game=nyk-bos");
+  });
+});
+
 describe("routes.studioMatchup", () => {
   it("is the bare page for tonight's first game", () => {
     expect(routes.studioMatchup("nba")).toBe("/nba/studio/matchup");
@@ -92,7 +99,7 @@ describe("studioLinks.game", () => {
     expect(links.game("g1", "odds")).toBe("/nba/studio/matchup?game=g1&date=2026-11-14");
     expect(links.game("g1", "lineups")).toBe("/nba/studio/matchup?game=g1&date=2026-11-14&section=lineups");
     expect(links.game("g1", "injuries")).toBe("/nba/studio/matchup?game=g1&date=2026-11-14&section=injuries");
-    expect(links.game("g1", "comparison")).toBe("/nba/studio/matchup?game=g1&date=2026-11-14&section=comparison");
+    expect(links.game("g1", "comparison")).toBe("/nba/studio/matchup?game=g1&date=2026-11-14");
   });
 });
 

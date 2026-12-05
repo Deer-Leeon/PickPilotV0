@@ -5,7 +5,7 @@ import { StandOutList } from "@/components/ui/StandOutList";
 import type { StatId } from "@/data/types";
 import type { StandOut } from "@/lib/research/standOuts/standOut";
 import { playerViewKey } from "@/lib/research/standOuts/studio/viewKeys";
-import { usePropsParams } from "./propsParams";
+import { usePropsParams } from "@/components/research/players/propsParams";
 
 interface PropsStandOutsProps {
   /** Keyed by `playerViewKey`, one list per posted market and sample. */
@@ -22,7 +22,7 @@ interface PropsStandOutsProps {
 export function PropsStandOuts(props: PropsStandOutsProps) {
   const fallback = playerViewKey(props.defaultStat, "l10");
   return (
-    <Suspense fallback={<StandOutList key={fallback} items={props.lists[fallback] ?? []} />}>
+    <Suspense fallback={<StandOutList items={props.lists[fallback] ?? []} />}>
       <FromUrl {...props} />
     </Suspense>
   );
@@ -31,6 +31,5 @@ export function PropsStandOuts(props: PropsStandOutsProps) {
 function FromUrl({ lists, defaultStat }: PropsStandOutsProps) {
   const { params, sample } = usePropsParams();
   const shown = params.stat && lists[playerViewKey(params.stat, sample)] ? params.stat : defaultStat;
-  const key = playerViewKey(shown, sample);
-  return <StandOutList key={key} items={lists[key] ?? []} />;
+  return <StandOutList items={lists[playerViewKey(shown, sample)] ?? []} />;
 }

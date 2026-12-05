@@ -21,6 +21,10 @@ export interface SlateCellLook {
   empty: string;
   /** In the stacked phone layout, put the book on its own line under the figures. */
   bookBelow?: boolean;
+  /** The line over the price, centered. No book tile and no Best tag. */
+  plain?: boolean;
+  /** A shorter stack, for a card that sits on top of the map. */
+  compact?: boolean;
 }
 
 /**
@@ -48,7 +52,7 @@ export function SlateOddsCell({
   const cell = slateCell(game, market, side);
   if (!cell) {
     return (
-      <span className={cn("block", look.empty, layout === "chip" ? "h-8" : "h-10")}>
+      <span className={cn("block", look.empty, layout === "chip" ? "h-8" : look.compact ? "h-7" : "h-10")}>
         <span className="sr-only">No line posted</span>
       </span>
     );
@@ -92,22 +96,44 @@ function PostedCell({
   const leg = boardLeg(league, game, market, side);
   if (!leg) return null;
   const saved = legs.some((item) => item.id === leg.id);
-  const figure = cell.line ?? formatOdds(cell.price);
+  const figure = cell.line ? (look.plain ? plainLine(cell.line) : cell.line) : formatOdds(cell.price);
   const price = cell.line ? formatOdds(cell.price) : null;
   const team = side === "away" ? game.away.team.abbr : side === "home" ? game.home.team.abbr : null;
 
   return (
     <PriceButton
       saved={saved}
-      best={cell.isBest}
+      best={look.plain ? false : cell.isBest}
       onToggle={() => toggle(leg)}
-      label={`${leg.title} at ${formatOdds(cell.price)}, ${book?.name ?? cell.book}`}
+      label={look.plain ? `${leg.title} at ${formatOdds(cell.price)}` : `${leg.title} at ${formatOdds(cell.price)}, ${book?.name ?? cell.book}`}
       rest={look.rest}
-      className={cn(look.tile, "w-full", LAYOUT_CLASS[layout])}
+      check={look.plain ? "none" : undefined}
+      className={cn(
+        look.tile,
+        look.plain
+          ? cn(
+              "flex h-full w-full items-center justify-center gap-0",
+              look.compact ? "min-h-7 flex-row py-1" : "min-h-12 flex-col py-1.5",
+            )
+          : cn("w-full", LAYOUT_CLASS[layout]),
+      )}
       checkClassName={cn("size-3.5 shrink-0", CHECK_CLASS[layout])}
       {...(layout === "chip" ? {} : flashKey(standOutTargets.offer(leg.id)))}
     >
-      {layout === "chip" ? (
+      {look.plain ? (
+        look.compact ? (
+          <span className="flex items-baseline justify-center gap-1 leading-none whitespace-nowrap">
+            <span className="font-semibold">{figure}</span>
+            {price ? <span className={cn(oddsPrice, "text-caption")}>{price}</span> : null}
+          </span>
+        ) : (
+          <>
+            <span className="font-semibold leading-tight">{figure}</span>
+            {price ? <span className={cn(oddsPrice, "text-label leading-tight")}>{price}</span> : null}
+          </>
+        )
+      ) : null}
+      {look.plain ? null : layout === "chip" ? (
         <>
           <span className="flex min-w-0 items-baseline gap-1 whitespace-nowrap">
             {/* The team only fits once the header is wide; the row's order (away, then home) says it otherwise. */}
@@ -143,4 +169,11 @@ function PostedCell({
       )}
     </PriceButton>
   );
+}
+
+/** "O 224.5" reads as "o224.5", the short form on the board. */
+function plainLine(line: string): string {
+  if (line.startsWith("O ")) return `o${line.slice(2)}`;
+  if (line.startsWith("U ")) return `u${line.slice(2)}`;
+  return line;
 }

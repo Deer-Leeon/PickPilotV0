@@ -46,3 +46,15 @@ export function formatSample(hitRate: Pick<HitRate, "hits" | "total">): string {
 
 /** A hit rate at or above this is shown in emerald, below it in red. */
 export const FAVORABLE_HIT_RATE = 0.55;
+
+export type HitRateTone = "good" | "warn" | "bad";
+
+/**
+ * The colour of a hit rate on a board: green from 80%, amber from 60%, red below that.
+ * 8 of 10 is green, 6 of 10 is amber, 5 of 10 is red.
+ */
+export function hitRateTone(rate: number): HitRateTone {
+  if (rate >= 0.8) return "good";
+  if (rate >= 0.6) return "warn";
+  return "bad";
+}

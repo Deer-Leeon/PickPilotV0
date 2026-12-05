@@ -23,21 +23,32 @@ function pill(tone: PreviewStyle, open: boolean): string {
  * group, Styles is the next, and Stand Outs and the slip sit at the right
  * edge as their own buttons. Below 768px those two live in the phone tab bar.
  */
-export function HeaderCluster({ tone, beforeStandOuts }: { tone: PreviewStyle; beforeStandOuts?: ReactNode }) {
+export function HeaderCluster({
+  tone,
+  beforeStandOuts,
+  tools = true,
+}: {
+  tone: PreviewStyle;
+  beforeStandOuts?: ReactNode;
+  /** Stand Outs and the slip. The full map leaves them off. */
+  tools?: boolean;
+}) {
   return (
     <div className="text-header ml-auto flex shrink-0 items-center gap-4">
       {beforeStandOuts}
       <Suspense fallback={null}>
         <PreviewStyleSwitch tone={tone} />
       </Suspense>
-      <div className="hidden items-center gap-2 md:flex">
-        <PanelButton view="standOuts" className={(open) => pill(tone, open)}>
-          Stand Outs
-        </PanelButton>
-        <PanelButton view="slip" className={(open) => pill(tone, open)}>
-          Slip · <SlipCount />
-        </PanelButton>
-      </div>
+      {tools ? (
+        <div className="hidden items-center gap-2 md:flex">
+          <PanelButton view="standOuts" className={(open) => pill(tone, open)}>
+            Stand Outs
+          </PanelButton>
+          <PanelButton view="slip" className={(open) => pill(tone, open)}>
+            Slip · <SlipCount />
+          </PanelButton>
+        </div>
+      ) : null}
     </div>
   );
 }

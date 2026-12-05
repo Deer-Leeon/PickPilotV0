@@ -37,7 +37,7 @@ import { buildGame, buildGameLines, buildTeamTrends, type TeamTrends } from "./l
 import { buildProps, gradeProp } from "./props";
 import { buildRankTables, buildTeamProfile, oppRanksFor, type RankTables } from "./ranks";
 import { addDays, createRng, slugify } from "./rng";
-import { buildSchedule, restBeforeSlate, type TeamGame } from "./schedule";
+import { buildPriorSchedule, buildSchedule, restBeforeSlate, type TeamGame } from "./schedule";
 import { buildShotProfile } from "./shotProfile";
 
 /**
@@ -59,6 +59,8 @@ export interface Dataset {
   rosters: Map<string, Player[]>;
   baseAverages: Map<string, BaseAverages>;
   gameLogs: Map<string, PlayerGameLogEntry[]>;
+  /** Last season, oldest first. Kept apart from `gameLogs`, which is this season only. */
+  priorGameLogs: Map<string, PlayerGameLogEntry[]>;
   props: Map<string, PlayerProp[]>;
   upcoming: Map<string, UpcomingGameContext>;
   shotProfiles: Map<string, PlayerShotProfile>;
@@ -92,6 +94,19 @@ function average(values: readonly number[]): number {
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
+
+/** Last season's base line, nudged off this season's so the two averages are not the same number. */
+function priorBase(playerId: string, base: BaseAverages): BaseAverages {
+  const rng = createRng(`prior-base:${playerId}`);
+  const nudge = (value: number, share: number, floor: number) => round1(Math.max(0, rng.normal(value, Math.max(floor, value * share))));
+  return {
+    pts: nudge(base.pts, 0.08, 1.2),
+    reb: nudge(base.reb, 0.12, 0.5),
+    ast: nudge(base.ast, 0.12, 0.5),
+    threes: nudge(base.threes, 0.15, 0.2),
+    min: base.min,
+  };
+}
 const roundHalf = (value: number) => Math.round(value * 2) / 2;
 
 function buildDataset(): Dataset {
@@ -125,10 +140,12 @@ function buildDataset(): Dataset {
 
   // --- Schedules --------------------------------------------------------------
   const schedules = new Map<string, TeamGame[]>();
+  const priorSchedules = new Map<string, TeamGame[]>();
   for (const game of games) {
     for (const side of [game.away, game.home]) {
       const abbr = side.team.abbr;
       const opponent = side === game.away ? game.home.team.abbr : game.away.team.abbr;
+      priorSchedules.set(abbr, buildPriorSchedule(abbr, opponent, NBA_TEAM_ABBRS));
       if (abbr === "BOS") {
         schedules.set(
           abbr,
@@ -170,6 +187,7 @@ function buildDataset(): Dataset {
   const rosters = new Map<string, Player[]>();
   const baseAverages = new Map<string, BaseAverages>();
   const gameLogs = new Map<string, PlayerGameLogEntry[]>();
+  const priorGameLogs = new Map<string, PlayerGameLogEntry[]>();
   const props = new Map<string, PlayerProp[]>();
   const upcoming = new Map<string, UpcomingGameContext>();
   const shotProfiles = new Map<string, PlayerShotProfile>();
@@ -230,6 +248,19 @@ function buildDataset(): Dataset {
         });
       }
       gameLogs.set(player.id, log);
+
+      const priorSchedule = priorSchedules.get(abbr) ?? [];
+      const missedPrior = createRng(`prior-missed:${player.id}`);
+      const priorLog = buildGameLog({
+        playerId: `${player.id}:prior`,
+        matchupPosition: player.matchupPosition,
+        base: priorBase(player.id, seed.base),
+        schedule: priorSchedule,
+        missed: new Set(missedPrior.shuffle(priorSchedule.map((_, index) => index)).slice(0, missedPrior.int(0, 2))),
+        teammatesOut: priorSchedule.map(() => []),
+        tables: rankTables,
+      });
+      priorGameLogs.set(player.id, priorLog);
 
       // Props
       if (isTatum) {
@@ -353,6 +384,7 @@ function buildDataset(): Dataset {
     rosters,
     baseAverages,
     gameLogs,
+    priorGameLogs,
     props,
     upcoming,
     shotProfiles,

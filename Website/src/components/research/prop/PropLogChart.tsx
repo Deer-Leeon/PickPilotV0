@@ -7,12 +7,9 @@ import { cn } from "@/lib/cn";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { formatShortDate } from "@/lib/format";
 import { studioTrend, type StudioTrend } from "@/lib/research/chart";
-import { SAMPLE_WINDOW_SIZE, takeSample, type SampleWindow } from "@/lib/research/sample";
-import { STAT_FAMILIES, getStatValue } from "@/lib/research/stats";
-import { logHeadline, logWindow } from "@/lib/research/logHeadline";
+import { takeSample, type SampleWindow } from "@/lib/research/sample";
+import { getStatValue } from "@/lib/research/stats";
 import { ChartOverlays } from "./ChartOverlays";
-
-const headline = "text-name font-semibold text-fg tabular-nums";
 
 const column = "min-w-0 flex-1";
 
@@ -25,12 +22,11 @@ function formatLogged(value: number): string {
 }
 
 /**
- * The selected market's log over the chosen window: a one-sentence record, the
- * bars against the line, and an optional overlay. When the games do not fit,
- * they scroll sideways and open at the newest one.
+ * The selected market's log over the chosen window: the bars against the line,
+ * and an optional overlay. When the games do not fit, they scroll sideways
+ * and open at the newest one.
  */
 export function PropLogChart({
-  subject,
   prop,
   log,
   upcoming,
@@ -39,8 +35,6 @@ export function PropLogChart({
   trend,
   onTrend,
 }: {
-  /** The player's name, leading the sentence. */
-  subject?: string;
   prop: PlayerProp;
   log: readonly PlayerGameLogEntry[];
   upcoming: UpcomingGameContext;
@@ -49,20 +43,13 @@ export function PropLogChart({
   trend: StudioTrend | null;
   onTrend: (trend: StudioTrend | null) => void;
 }) {
-  const values = log.map((game) => getStatValue(game, prop.stat));
-  const summary = logWindow(values, prop.line, SAMPLE_WINDOW_SIZE[sampleWindow]);
   const sample = takeSample(log, sampleWindow);
   const bars = sample.map((game) => {
     const value = getStatValue(game, prop.stat);
     return { id: game.id, value, hit: value > prop.line, opponent: game.opponentAbbr, date: game.date };
   });
   if (bars.length === 0) {
-    return (
-      <div className="px-4 pt-2 pb-4">
-        <h2 className={headline}>{STAT_FAMILIES[prop.stat].label} game log</h2>
-        <p className="py-10 text-center text-body text-fg-muted">No completed games yet.</p>
-      </div>
-    );
+    return <p className="px-4 py-10 text-center text-body text-fg-muted">No completed games yet.</p>;
   }
   const peak = Math.max(prop.line, ...bars.map((bar) => bar.value), 1);
   const ratio = prop.line / peak;
@@ -78,11 +65,8 @@ export function PropLogChart({
       : null;
 
   return (
-    <div {...flashKey(standOutTargets.chart)} className="px-4 pt-2 pb-4">
-      <div className="flex flex-col gap-2 @md:flex-row @md:flex-wrap @md:items-center @md:justify-between @md:gap-x-4">
-        <h2 {...flashKey(standOutTargets.hitRate)} className={headline}>
-          {logHeadline(summary, prop.line, prop.stat, sampleWindow, { player: subject })}
-        </h2>
+    <div {...flashKey(standOutTargets.chart)} className="px-5 pt-3 pb-5">
+      <div className="flex justify-end">
         <ChartOverlays trend={trend} onChange={onTrend} />
       </div>
       {/* The games scroll under a fixed line gutter; the rows share one track so their columns line up. */}
@@ -109,7 +93,7 @@ export function PropLogChart({
               </span>
             ))}
           </div>
-          <div className="relative mt-1 h-64 overflow-hidden @5xl:h-72">
+          <div {...flashKey(standOutTargets.hitRate)} className="relative mt-1 h-64 overflow-hidden @5xl:h-72">
             <span className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-accent" style={{ bottom: `${ratio * 100}%` }} />
             <div className="flex h-full items-end gap-1">
               {bars.map((bar) => (

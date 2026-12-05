@@ -26,7 +26,7 @@ export function StudioTeamRadar({
   const summary = RADAR_AXES.map((axis) => `${axis.label}: ${awayAbbr} #${away[axis.id]}, ${homeAbbr} #${home[axis.id]}`).join("; ");
   return (
     <div>
-      <svg viewBox="0 0 220 220" className="mx-auto w-full max-w-56" role="img" aria-label={summary}>
+      <svg viewBox="0 0 220 220" className="mx-auto w-full max-w-72" role="img" aria-label={summary}>
         {[0.25, 0.5, 0.75, 1].map((scale) => (
           <polygon key={scale} points={ring(scale)} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
         ))}

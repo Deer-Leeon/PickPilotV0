@@ -63,13 +63,13 @@ describe("playerMarketStandOuts", () => {
     });
   });
 
-  it("points tonight's defense against his position at the header chip", () => {
+  it("points tonight's defense against his position at the player header", () => {
     const soft = { ...tatum, upcoming: { ...tatum.upcoming, oppRanks: { ...tatum.upcoming.oppRanks, dvp: 27 } } };
     expect(find(studioPlayerStandOuts({ research: soft, stat: "PTS", window: "l10" }), "defense")).toMatchObject({
       tone: "good",
       figure: "#27",
       subject: `${tatum.opponent.abbr} vs ${tatum.player.matchupPosition}`,
-      targets: [standOutTargets.defense, standOutTargets.hero],
+      targets: [standOutTargets.hero],
     });
     const middle = { ...tatum, upcoming: { ...tatum.upcoming, oppRanks: { ...tatum.upcoming.oppRanks, dvp: 15 } } };
     expect(find(studioPlayerStandOuts({ research: middle, stat: "PTS", window: "l10" }), "defense")).toBeUndefined();
@@ -88,7 +88,7 @@ describe("playerMarketStandOuts", () => {
       const row = rows.find((entry) => entry.id === item.id)!;
       expect(row.share).toBeGreaterThanOrEqual(MIN_SPLIT_SHARE);
       expect(item.tone === "good" ? isSoftMatchup(row.rank) : isToughMatchup(row.rank)).toBe(true);
-      expect(item.text).toMatch(new RegExp(`^${row.share}% of his (shots|plays) this season · ${brunson.opponent.abbr} ranks \\d+(st|nd|rd|th) here$`));
+      expect(item.text).toMatch(new RegExp(`^${row.share}% of (shots|plays) · (soft|tough)$`));
       expect(item.targets).toEqual([item.id]);
     }
     expect(studioPlayerStandOuts({ research: brunson, stat: "AST", window: "season" }).some((item) => item.id.startsWith("split:"))).toBe(false);
@@ -101,7 +101,7 @@ describe("playerMarketStandOuts", () => {
       tone: "good",
       figure: "+12.0",
       text: `36.0 PTS in 4 games without him · 24.0 in ${gameLog.length - 4} with`,
-      targets: [standOutTargets.teammate, standOutTargets.hero],
+      targets: [standOutTargets.hero],
     });
   });
 
@@ -115,9 +115,9 @@ describe("playerMarketStandOuts", () => {
     });
   });
 
-  it("flags the second night of a back-to-back at the header chip", () => {
+  it("flags the second night of a back-to-back at the player header", () => {
     expect(find(studioPlayerStandOuts({ research: { ...tatum, upcoming: { ...tatum.upcoming, restDays: 0 } }, stat: "PTS", window: "l10" }), "rest")).toMatchObject({
-      targets: [standOutTargets.rest, standOutTargets.hero],
+      targets: [standOutTargets.hero],
     });
   });
 

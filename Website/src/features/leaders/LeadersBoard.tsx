@@ -54,12 +54,7 @@ function LeadersView({ league, leagueName, gameCount, rows, filter, window, onFi
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-caption font-medium text-fg-subtle">
-              <Term {...explain("SAMPLE")}>Sample</Term>
-            </span>
-            <SegmentedControl label="Sample window" options={WINDOW_OPTIONS} value={window} onChange={onWindowChange} />
-          </div>
+          <SegmentedControl label="Sample window" options={WINDOW_OPTIONS} value={window} onChange={onWindowChange} />
           {/* On a phone the categories take a row of their own rather than a sliver beside the sample switch. */}
           <CategoryFilter value={filter} onChange={onFilterChange} className="min-w-0 basis-full sm:flex-none" />
         </div>

@@ -9,14 +9,14 @@ import { matchupSectionForTarget } from "@/lib/research/broadcast/matchupTargets
 import { routes, type GameSection, type Rotation } from "@/lib/routes";
 import { BroadcastContextBar } from "../shell/BroadcastContextBar";
 import { useBroadcastPalette, withBroadcastPalette } from "../shell/broadcastPalette";
-import { isTypingTarget } from "../shell/isTypingTarget";
-import { useStepKeys } from "../shell/useStepKeys";
+import { isTypingTarget } from "@/lib/isTypingTarget";
+import { useStepKeys } from "@/hooks/useStepKeys";
 import { CourtInjuries } from "./CourtInjuries";
-import type { CourtHover } from "./CourtLineupTokens";
+import type { CourtHover } from "@/components/research/court/CourtLineupTokens";
 import { HexMerge, readHexSpots, type HexBox } from "./HexMerge";
 import { MatchupComparison } from "./MatchupComparison";
 import { MatchupHeader } from "./MatchupHeader";
-import { MatchupLineups } from "./MatchupLineups";
+import { MatchupLineups } from "@/components/research/court/MatchupLineups";
 import { MatchupOdds } from "./MatchupOdds";
 
 interface MatchupViewProps {

@@ -1,4 +1,4 @@
-import type { StatId, StatWindow } from "@/data/types";
+import type { MatchupSample, StatId, StatWindow } from "@/data/types";
 import type { LeaderWindow } from "../leaders";
 import type { SampleWindow } from "../sample";
 import { formatPropLine } from "../stats";
@@ -9,16 +9,19 @@ import { formatPropLine } from "../stats";
  * their records through these, so a finding reads the same wherever it shows.
  */
 
-type AnyWindow = StatWindow | SampleWindow | LeaderWindow;
+type AnyWindow = StatWindow | SampleWindow | LeaderWindow | MatchupSample;
 
-const WINDOW_GAMES: Record<Exclude<AnyWindow, "season">, number> = { l3: 3, l5: 5, l10: 10 };
+const WINDOW_GAMES = { l3: 3, l5: 5, l10: 10, l20: 20 } as const;
 
 /**
- * "last 5", "last 10", "this season". `games` is how many games the window
- * really holds, so a short log reads "last 7", as the chart headline does.
+ * "last 5", "last 10", "this season", "last season", "head to head".
+ * `games` is how many games the window really holds, so a short log reads
+ * "last 7", as the chart headline does.
  */
 export function samplePhrase(window: AnyWindow, games?: number): string {
   if (window === "season") return "this season";
+  if (window === "prior") return "last season";
+  if (window === "h2h") return "head to head";
   return `last ${games ?? WINDOW_GAMES[window]}`;
 }
 

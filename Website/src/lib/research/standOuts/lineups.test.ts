@@ -34,6 +34,17 @@ describe("formStandOuts", () => {
     expect(found[0].href).toBe(`/nba/players/${players[1].player.id}`);
   });
 
+  it("compares last 10 with the season, and stays quiet on a head-to-head sample of two games", () => {
+    const entry = scoring(players[0], 20, 20, 20);
+    entry.samples = {
+      ...entry.samples,
+      l10: { averages: { pts: 30, reb: 5, ast: 5 }, games: 10 },
+      h2h: { averages: { pts: 40, reb: 5, ast: 5 }, games: 2 },
+    };
+    expect(formStandOuts([entry], "l10", "PTS", LINKS)[0]).toMatchObject({ figure: "+10.0", text: "30.0 PTS last 10 · 20.0 this season" });
+    expect(formStandOuts([entry], "h2h", "PTS", LINKS)).toEqual([]);
+  });
+
   it("measures form over the window on screen, and over the last five for the season window", () => {
     const entry = scoring(players[0], 30, 20, 20);
     expect(formStandOuts([entry], "l3", "PTS", LINKS)).toHaveLength(1);

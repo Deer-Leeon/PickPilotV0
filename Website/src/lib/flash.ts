@@ -22,8 +22,8 @@ const TONE_COLOR: Record<StandOutTone, string> = { good: "var(--color-good)", ba
 const OUTSET = 6;
 /** Square targets still get a rounded mark. */
 const MIN_RADIUS = 12;
-/** Long enough for the fade in, the hold and the fade out. Reduced motion skips the fades. */
-const FLASH_MS = 2200;
+/** A short hold, then a quick fade. Reduced motion skips the fades. */
+const FLASH_MS = 1000;
 const FLASH_REDUCED_MS = 800;
 /** How long a frame waits for a smooth scroll to bring its target on screen before giving up. */
 const SCROLL_WAIT_MS = 3000;
@@ -111,13 +111,18 @@ function flashElement(element: HTMLElement, tone: StandOutTone) {
   if (!inView(element)) element.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
 
   const frame = document.createElement("div");
+  const veil = document.createElement("div");
   const color = TONE_COLOR[tone];
   frame.setAttribute("aria-hidden", "true");
   frame.style.position = "fixed";
   frame.style.zIndex = "70";
   frame.style.pointerEvents = "none";
-  frame.style.boxShadow = `0 0 0 1.5px ${color}`;
-  frame.style.background = `color-mix(in srgb, ${color} 12%, transparent)`;
+  veil.style.width = "100%";
+  veil.style.height = "100%";
+  veil.style.borderRadius = "inherit";
+  veil.style.boxShadow = `0 0 0 2px ${color}`;
+  veil.style.background = `color-mix(in srgb, ${color} 28%, transparent)`;
+  frame.appendChild(veil);
   document.body.appendChild(frame);
 
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -135,11 +140,11 @@ function flashElement(element: HTMLElement, tone: StandOutTone) {
     started = true;
     if (!reduce) {
       // Fades live here rather than in a stylesheet class: rewriting the box must not restart them.
-      frame.animate(
+      veil.animate(
         [
-          { opacity: 0, easing: "ease-in-out" },
-          { opacity: 1, offset: 0.18, easing: "linear" },
-          { opacity: 1, offset: 0.62, easing: "ease-in-out" },
+          { opacity: 0, easing: "ease-out" },
+          { opacity: 1, offset: 0.12, easing: "linear" },
+          { opacity: 1, offset: 0.38, easing: "ease-in" },
           { opacity: 0, offset: 1 },
         ],
         { duration: FLASH_MS, fill: "forwards" },
@@ -152,7 +157,7 @@ function flashElement(element: HTMLElement, tone: StandOutTone) {
     if (!started) stop();
   }, SCROLL_WAIT_MS);
 
-  // Writing a style on every frame restarts the fade, so the box is only moved when the target actually moves.
+  // The fade lives on the inner veil. Moving the frame to follow a scroll must not touch it.
   let placed = "";
   let shown = "";
   const place = () => {
@@ -163,7 +168,7 @@ function flashElement(element: HTMLElement, tone: StandOutTone) {
       frame.style.visibility = visibility;
     }
     if (!box) return;
-    if (!started) start();
+    if (!started && inView(element)) start();
     // Whole pixels: a fraction of a pixel of movement would rewrite the box and restart the fade.
     const next = [box.left, box.top, box.width, box.height].map((value) => Math.round(value)).join("|");
     if (next === placed) return;

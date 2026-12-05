@@ -1,35 +1,34 @@
 /**
  * How a zone is painted from the opponent's defensive rank. Rank 1 is the
- * toughest defense and 30 the softest. The steps match the tough and soft
- * bands in matchup.ts, with the ranks between them split into amber and yellow
- * so a middle defense is not drawn as red.
+ * toughest defense and 30 the softest. The four fills are the shot-zone
+ * colours: red, orange, yellow, then green.
  */
 
-export type ZoneStep = "orange" | "amber" | "yellow" | "green";
+export type ZoneStep = "red" | "orange" | "yellow" | "green";
 
 export interface ZoneShade {
   step: ZoneStep;
-  /** Zone fill. The same strength on every zone, so the hue is the signal. */
+  /** The zone's colour, used at full strength. */
   fill: string;
   stroke: string;
   /** Rank text drawn on the dark floor. */
   text: string;
 }
 
-/** One strength for every zone, so a busier zone is not a stronger color. */
-export const ZONE_SHADE_ALPHA = 0.42;
+/** Zones are painted in the colour itself, not a tint of it. */
+export const ZONE_SHADE_ALPHA = 1;
 
 const SHADES: Record<ZoneStep, ZoneShade> = {
-  orange: { step: "orange", fill: "#f97316", stroke: "#fdba74", text: "#fdba74" },
-  amber: { step: "amber", fill: "#f59e0b", stroke: "#fbbf24", text: "#fbbf24" },
-  yellow: { step: "yellow", fill: "#facc15", stroke: "#fde047", text: "#fde047" },
-  green: { step: "green", fill: "#34d399", stroke: "#6ee7b7", text: "#6ee7b7" },
+  red: { step: "red", fill: "#EE4445", stroke: "#EE4445", text: "#EE4445" },
+  orange: { step: "orange", fill: "#ED8936", stroke: "#ED8936", text: "#ED8936" },
+  yellow: { step: "yellow", fill: "#F3C420", stroke: "#F3C420", text: "#F3C420" },
+  green: { step: "green", fill: "#B0BB59", stroke: "#B0BB59", text: "#B0BB59" },
 };
 
 /** The paint for one defensive rank. Ranks outside 1–30 still land on an end step. */
 export function zoneShade(rank: number): ZoneShade {
-  if (rank <= 11) return SHADES.orange;
-  if (rank <= 15) return SHADES.amber;
+  if (rank <= 11) return SHADES.red;
+  if (rank <= 15) return SHADES.orange;
   if (rank <= 19) return SHADES.yellow;
   return SHADES.green;
 }

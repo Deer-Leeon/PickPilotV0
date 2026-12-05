@@ -13,3 +13,20 @@ export function HeaderChoiceGroup({ label, labelClassName, children }: { label: 
     </div>
   );
 }
+
+/** A pair of choices in one pill, with no name beside it. Shorter than the labelled groups. */
+export function HeaderPillGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex h-7 shrink-0 items-center rounded-full bg-raised p-0.5">
+      {children}
+    </div>
+  );
+}
+
+/** The choice inside a header pill group. The selected one is filled; the other sits in the track. */
+export function headerPillClass(selected: boolean): string {
+  return cn(
+    "inline-flex h-full items-center rounded-full px-2.5 text-label font-semibold whitespace-nowrap transition-colors",
+    selected ? "bg-selected text-selected-fg" : "text-fg-soft hover:text-fg",
+  );
+}

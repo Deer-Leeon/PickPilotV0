@@ -1,110 +1,145 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
+import { PropDetail } from "@/components/research/players/PropDetail";
+import { PropRoster } from "@/components/research/players/PropRoster";
+import { usePropsParams } from "@/components/research/players/propsParams";
+import { usePropSelection } from "@/components/research/players/usePropSelection";
+import { useSettledPlayer } from "@/components/research/players/useSettledPlayer";
 import { useRecentStore } from "@/components/shell/recentStore";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ButtonTabs } from "@/components/ui/Tabs";
 import type { Game, League, PlayerResearch, SlateDate } from "@/data/types";
-import { useLocateStandOut } from "@/hooks/useLocateStandOut";
-import { breakdownForTarget } from "@/lib/research/studio/breakdownLabels";
-import { StudioContextBar } from "../shell/StudioContextBar";
-import { StudioPlayerPicker } from "./StudioPlayerPicker";
-import { StudioPlayerResearch } from "./StudioPlayerResearch";
-import { StudioPlayerRosterRail } from "./StudioPlayerRosterRail";
-import { StudioRosterBoard, type StudioBoard } from "./StudioRosterBoard";
-import { filterRoster, type StudioRosterPlayer } from "@/lib/research/studio/studioPlayer";
+import type { BroadcastPropGame } from "@/lib/research/broadcast/broadcastProps";
+import { STUDIO_PRICE_LOOK } from "../shared/OddsButton";
 import { useMatchupHref } from "../shared/useMatchupHref";
-import { useStudioPlayers, useStudioPlayerView } from "../studioParams";
+import { StudioContextBar } from "../shell/StudioContextBar";
 
-const VIEW_TABS = [
-  { value: "research", label: "Player research" },
-  { value: "board", label: "Slate board" },
-] as const;
-
-/** The player matrix: a roster rail (a picker row and sheet below 1024px) and the selected research. */
+/** Tonight's props, in the broadcast arrangement: the roster beside one player's chart, then his shot zones or game log. */
 export function StudioPlayersScreen({
   league,
   dates,
+  date,
+  today,
+  night,
   games,
-  roster,
-  boards,
   research,
+  researchFor,
+  partnerFor,
 }: {
   league: League;
   dates: readonly SlateDate[];
-  games: readonly Game[];
-  roster: readonly StudioRosterPlayer[];
-  boards: readonly StudioBoard[];
+  date: string;
+  today: string;
+  night: readonly Game[];
+  games: readonly BroadcastPropGame[];
   research: PlayerResearch | null;
+  researchFor: string | null;
+  /** The compare partner the loaded board was built for. */
+  partnerFor: string | null;
 }) {
-  const { selectedDate, selectDate, night, gameId, selectGame, playerId, selectPlayer } = useStudioPlayers(dates, games, roster);
-  const [view, setView] = useState<"research" | "board">("research");
-  const dated = dates.find((entry) => entry.date === selectedDate)?.isToday ? undefined : selectedDate;
-  const pool = filterRoster(
-    roster.filter((player) => night.some((game) => game.id === player.gameId)),
-    gameId,
-  );
-  const active = research && research.player.id === playerId ? research : null;
-  const current = pool.find((player) => player.id === playerId) ?? null;
-  const matchupGame = night.find((game) => game.id === (gameId ?? current?.gameId));
+  const state = usePropsParams();
   const matchupHref = useMatchupHref(league.id);
-  const setLastPlayer = useRecentStore((state) => state.setLastPlayer);
-  const currentId = current?.id;
-  const currentGame = current?.gameId;
+  const { setParams, query, category, sort, tab } = state;
+  const pick = usePropSelection(games, today, state);
+  const hasPlayers = games.some((game) => game.players.length > 0);
+  const setLastPlayer = useRecentStore((store) => store.setLastPlayer);
+  const playerGame = games.find((game) => game.players.some((player) => player.id === pick.selectedId)) ?? null;
+  const playerGameId = playerGame?.id;
   useEffect(() => {
-    if (currentId && currentGame) setLastPlayer({ id: currentId, gameId: currentGame, date: selectedDate });
-  }, [currentId, currentGame, selectedDate, setLastPlayer]);
-  const shownBoards = boards
-    .filter((board) => night.some((game) => game.id === board.game.id) && (!gameId || board.game.id === gameId))
-    .sort((a, b) => a.game.startsAt.localeCompare(b.game.startsAt));
-  const { breakdown, setBreakdown } = useStudioPlayerView();
-  // Every stand-out points into the research: from the board it switches back,
-  // and one about a split or similar players opens the breakdown view that lists it.
-  useLocateStandOut((targets, event) => {
-    const listing = breakdownForTarget(targets[0] ?? "");
-    const opensBreakdown = listing !== null && listing !== breakdown;
-    if (view === "research" && !opensBreakdown) return;
-    event.preventDefault();
-    setView("research");
-    if (opensBreakdown) setBreakdown(listing);
+    if (pick.selectedId && playerGameId) setLastPlayer({ id: pick.selectedId, gameId: playerGameId, date });
+  }, [pick.selectedId, playerGameId, date, setLastPlayer]);
+  const activeGameId = pick.activeGame?.id ?? null;
+  const activeGame = night.find((game) => game.id === activeGameId);
+  const dated = date === today ? undefined : date;
+  const zones = tab === "zones";
+  const { selected, partner } = pick;
+  const settled = useSettledPlayer({
+    selected,
+    partner,
+    research,
+    researchFor,
+    partnerFor,
+    tip: playerGame?.tip ?? null,
   });
-  const scroller = useRef<HTMLDivElement>(null);
-  const pickFromSheet = (id: string) => {
-    selectPlayer(id);
-    scroller.current?.scrollTo({ top: 0 });
-  };
+  const shown = settled;
 
   return (
-    <>
+    <div className="@container flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto font-sans @3xl:overflow-hidden [&_.font-mono]:font-sans">
       <StudioContextBar
         dates={dates}
-        selectedDate={selectedDate}
-        onSelectDate={selectDate}
+        selectedDate={date}
+        onSelectDate={pick.selectDate}
         game={{
           night,
-          selectedId: gameId,
-          shownId: current?.gameId,
-          allGames: true,
-          onSelect: selectGame,
-          lead: matchupGame ? { label: "Research matchup", href: matchupHref(matchupGame, dated, night[0]?.id) } : undefined,
+          selectedId: activeGameId,
+          onSelect: pick.selectGame,
+          lead: activeGame ? { label: "Research matchup", href: matchupHref(activeGame, dated, night[0]?.id) } : undefined,
         }}
-        player={current?.name}
-        playerFrom="lg"
+        player={shown?.player.name ?? selected?.name}
       />
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <StudioPlayerRosterRail players={pool} playerId={playerId} onSelect={selectPlayer} />
-        <div ref={scroller} className="@container min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4 sm:px-6">
-          <StudioPlayerPicker players={pool} player={current} onSelect={pickFromSheet} />
-          <ButtonTabs label="Players view" tabs={VIEW_TABS} value={view} onChange={setView} size="md" className="mb-3 shrink-0" />
-          {view === "board" ? (
-            <StudioRosterBoard league={league.id} boards={shownBoards} playerId={playerId} onSelect={selectPlayer} />
-          ) : active ? (
-            <StudioPlayerResearch league={league.id} research={active} date={dated} />
-          ) : (
-            <EmptyState className="rounded-xl bg-card" title="No players posted" description="The roster opens once a game is on the slate." />
-          )}
+      {!hasPlayers ? (
+        <div className="flex flex-1 items-center justify-center bg-inset">
+          <EmptyState title="No props posted" description="The roster appears once tonight's rotations are up." />
         </div>
-      </div>
-    </>
+      ) : (
+        <div className="flex flex-1 flex-col bg-inset @3xl:min-h-0 @3xl:flex-row">
+          <PropRoster
+            brief
+            current={selected}
+            league={league.id}
+            game={pick.rosterGame}
+            side={pick.side}
+            selectedId={pick.selectedId}
+            query={query}
+            category={category}
+            sort={sort}
+            onQuery={(value) => void setParams({ q: value.trim() ? value : null })}
+            onCategory={(value) => void setParams({ cat: value === "ALL" ? null : value })}
+            onSort={(value) => void setParams({ sort: value === "slate" ? null : value })}
+            onSide={pick.setSide}
+            onSelect={pick.chooseFromRoster}
+            {...(zones
+              ? {
+                  compareId: shown?.partner?.id ?? null,
+                  onCompare: pick.compareWith,
+                }
+              : {})}
+          />
+          <div className="@container min-w-0 flex-1 p-4 @3xl:overflow-y-auto sm:p-5">
+            {shown ? (
+              <PropDetail
+                league={league.id}
+                player={shown.player}
+                partner={shown.partner}
+                tip={shown.tip}
+                research={shown.research}
+                researchFor={shown.player.id}
+                state={state}
+                look={STUDIO_PRICE_LOOK}
+                displayName
+                onSwap={pick.swap}
+                onClearPartner={pick.clearPartner}
+              />
+            ) : selected ? (
+              <PropDetail
+                league={league.id}
+                player={selected}
+                partner={partner}
+                tip={playerGame?.tip ?? null}
+                research={research}
+                researchFor={researchFor}
+                state={state}
+                look={STUDIO_PRICE_LOOK}
+                displayName
+                onSwap={pick.swap}
+                onClearPartner={pick.clearPartner}
+              />
+            ) : (
+              <EmptyState className="rounded-xl bg-card" title="No player posted" description="The chart appears once a rotation is on tonight's slate." />
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

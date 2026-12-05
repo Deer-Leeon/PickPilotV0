@@ -20,7 +20,7 @@ interface MatchupStandOutsProps {
 export function MatchupStandOuts(props: MatchupStandOutsProps) {
   const fallback = shownGame(props, null);
   return (
-    <Suspense fallback={<StandOutList key={fallback} items={props.lists[fallback] ?? []} />}>
+    <Suspense fallback={<StandOutList items={props.lists[fallback] ?? []} />}>
       <FromUrl {...props} />
     </Suspense>
   );
@@ -29,7 +29,7 @@ export function MatchupStandOuts(props: MatchupStandOutsProps) {
 function FromUrl(props: MatchupStandOutsProps) {
   const [gameId] = useQueryState("game", parseAsString);
   const shown = shownGame(props, gameId);
-  return <StandOutList key={shown} items={props.lists[shown] ?? []} />;
+  return <StandOutList items={props.lists[shown] ?? []} />;
 }
 
 function shownGame({ dates, games }: MatchupStandOutsProps, gameId: string | null): string {

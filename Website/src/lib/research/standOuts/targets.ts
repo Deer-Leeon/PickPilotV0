@@ -46,11 +46,11 @@ export const standOutTargets = {
   similar: "similar",
   /** The player page's header card. */
   hero: "hero",
-  /** The header's chip with tonight's defense against the player's position. */
+  /** Tonight's defense against the player's position. The player header is what a finding about it lights. */
   defense: "defense",
-  /** The header's back-to-back chip. */
+  /** A back-to-back. The player header is what a finding about it lights. */
   rest: "rest",
-  /** The header's note on the teammate who is out. */
+  /** A teammate who is out. The player header is what a finding about it lights. */
   teammate: "teammate",
   /** One zone, shot type or play type row of the matchup breakdown. */
   split: (kind: SplitKind, id: string) => `${SPLIT}:${kind}:${id}`,

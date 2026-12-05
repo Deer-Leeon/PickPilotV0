@@ -13,13 +13,22 @@ export function contrastRatio(a: string, b: string): number {
 
 /**
  * The colour itself when it already stands out from the surface, otherwise
- * mixed toward white until it reaches the ratio. Hue is kept.
+ * lightened along its own hue until it reaches the ratio. A dark wine is
+ * nudged toward red as it brightens, so it stays the team's red instead of
+ * turning pink.
  */
 export function liftForContrast(hex: string, surface: string, minRatio: number): string {
-  let color = normalize(hex);
-  for (let step = 0; step < 16; step += 1) {
+  const start = normalize(hex);
+  if (contrastRatio(start, surface) >= minRatio) return start;
+  const [rawHue, saturation, rawLight] = hsl(channels(start));
+  let hue = rawHue;
+  let light = rawLight;
+  if (saturation >= 0.5 && hue >= 330) hue += (360 - hue) * 0.55;
+  let color = start;
+  for (let step = 0; step < 24; step += 1) {
+    color = fromHsl(hue, saturation, light);
     if (contrastRatio(color, surface) >= minRatio) return color;
-    color = mixWhite(color, 0.16);
+    light = Math.min(0.72, light + 0.035);
   }
   return color;
 }
@@ -29,9 +38,37 @@ function linear(channel: number): number {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
-function mixWhite(hex: string, amount: number): string {
-  const mixed = channels(hex).map((channel) => Math.round(channel + (255 - channel) * amount));
-  return `#${mixed.map((channel) => channel.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+/** Hue in degrees, saturation and lightness from 0 to 1. */
+function hsl([red, green, blue]: [number, number, number]): [number, number, number] {
+  const [r, g, b] = [red, green, blue].map((channel) => channel / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const light = (max + min) / 2;
+  const delta = max - min;
+  if (delta === 0) return [0, 0, light];
+  const saturation = delta / (1 - Math.abs(2 * light - 1));
+  const hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  return [((hue * 60) % 360 + 360) % 360, saturation, light];
+}
+
+function fromHsl(hue: number, saturation: number, light: number): string {
+  const chroma = (1 - Math.abs(2 * light - 1)) * saturation;
+  const x = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const match = light - chroma / 2;
+  const sector = Math.floor(hue / 60) % 6;
+  const [red, green, blue] = [
+    [chroma, x, 0],
+    [x, chroma, 0],
+    [0, chroma, x],
+    [0, x, chroma],
+    [x, 0, chroma],
+    [chroma, 0, x],
+  ][sector] ?? [0, 0, 0];
+  return channelsToHex([red + match, green + match, blue + match].map((channel) => Math.round(channel * 255)) as [number, number, number]);
+}
+
+function channelsToHex([red, green, blue]: [number, number, number]): string {
+  return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
 }
 
 function channels(hex: string): [number, number, number] {

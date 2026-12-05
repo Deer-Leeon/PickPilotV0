@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { TeamLogo } from "@/components/media/TeamLogo";
+import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
+import { SlateOddsCell, type SlateCellLook } from "@/components/research/SlateOddsCell";
+import type { Game } from "@/data/types";
+import { cn } from "@/lib/cn";
+import { formatRecord, formatTipTime } from "@/lib/format";
+
+const LIST_ODDS: SlateCellLook = {
+  tile: "inline-flex items-center justify-center rounded-md px-1 py-0.5 text-caption",
+  empty: "block h-7 w-full rounded-md bg-inset",
+  plain: true,
+  compact: true,
+};
+
+/** The night's games beside the map: full names, records, and the three prices. */
+export function StudioMapList({
+  league,
+  games,
+  selectedId,
+  litId,
+  onSelect,
+  onLight,
+  matchupHref,
+}: {
+  league: string;
+  games: readonly Game[];
+  selectedId: string;
+  litId: string | null;
+  onSelect: (gameId: string) => void;
+  onLight: (gameId: string | null) => void;
+  matchupHref: (game: Game) => string;
+}) {
+  return (
+    <aside aria-label="Games" className="flex h-52 shrink-0 flex-col bg-card md:h-auto md:w-96">
+      <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+        {games.map((game) => (
+          <MapGameRow
+            key={game.id}
+            league={league}
+            game={game}
+            selected={game.id === selectedId}
+            lit={game.id === litId}
+            onSelect={() => onSelect(game.id)}
+            onLight={onLight}
+            matchupHref={matchupHref(game)}
+          />
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+function TeamPrices({ league, game, side, selected }: { league: string; game: Game; side: "away" | "home"; selected: boolean }) {
+  const team = side === "away" ? game.away : game.home;
+  return (
+    <div className="mt-1.5">
+      <div className="flex items-center gap-1.5">
+        <TeamLogo team={team.team} className="size-6!" />
+        <p className={cn("min-w-0 flex-1 text-label leading-none text-fg", selected ? "font-bold" : "font-semibold")}>{team.team.fullName}</p>
+        <p className="shrink-0 text-caption text-fg-muted tabular-nums">{formatRecord(team.record)}</p>
+      </div>
+      <div className="mt-1 grid grid-cols-3 items-stretch gap-1 pl-8 [&_button]:h-full [&_button]:w-full [&_button]:max-w-none">
+        <SlateOddsCell league={league} game={game} market="spread" side={side} layout="stack" look={LIST_ODDS} />
+        <SlateOddsCell league={league} game={game} market="moneyline" side={side} layout="stack" look={LIST_ODDS} />
+        <SlateOddsCell league={league} game={game} market="total" side={side === "away" ? "over" : "under"} layout="stack" look={LIST_ODDS} />
+      </div>
+    </div>
+  );
+}
+
+function MapGameRow({
+  league,
+  game,
+  selected,
+  lit,
+  onSelect,
+  onLight,
+  matchupHref,
+}: {
+  league: string;
+  game: Game;
+  selected: boolean;
+  lit: boolean;
+  onSelect: () => void;
+  onLight: (gameId: string | null) => void;
+  matchupHref: string;
+}) {
+  const ref = useRef<HTMLLIElement>(null);
+  const wasSelected = useRef(selected);
+  useEffect(() => {
+    if (selected && !wasSelected.current) ref.current?.scrollIntoView({ block: "nearest" });
+    wasSelected.current = selected;
+  }, [selected]);
+
+  return (
+    <li ref={ref}>
+      <article
+        aria-current={selected ? "true" : undefined}
+        onClick={onSelect}
+        onMouseEnter={() => onLight(game.id)}
+        onMouseLeave={() => onLight(null)}
+        className={cn(
+          "relative cursor-pointer rounded-xl p-2",
+          selected ? "bg-active" : lit ? "bg-raised/70" : "hover:bg-raised/60",
+        )}
+      >
+        {selected ? <span aria-hidden="true" className="absolute inset-y-2 left-1 w-1 rounded-full bg-indicator" /> : null}
+        <div className="flex items-baseline justify-between gap-2 pl-2">
+          <p className="text-caption text-fg-muted tabular-nums">{formatTipTime(game.startsAt)}</p>
+          {game.network ? <p className="text-caption font-medium text-fg-subtle">{game.network}</p> : null}
+        </div>
+        <TeamPrices league={league} game={game} side="away" selected={selected} />
+        <TeamPrices league={league} game={game} side="home" selected={selected} />
+        <div className="mt-1 flex justify-end" onClick={(event) => event.stopPropagation()}>
+          <ResearchMatchupLink href={matchupHref} />
+        </div>
+      </article>
+    </li>
+  );
+}

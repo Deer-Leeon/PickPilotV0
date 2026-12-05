@@ -1,23 +1,16 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getLeaders, getLeague, getSlate, getSlateDates } from "@/data/repository";
 import { StudioLeadersScreen } from "@/features/studio/leaders/StudioLeadersScreen";
-import { StudioPageSkeleton } from "@/features/studio/shell/StudioSkeletons";
 
 export const metadata: Metadata = { title: "Leaders" };
 
+/** The page on screen stays until this one is ready, so the route is allowed to block. */
+export const instant = false;
+
 type Props = PageProps<"/[league]/studio/leaders">;
 
-export default function StudioLeadersPage({ params }: Props) {
-  return (
-    <Suspense fallback={<StudioPageSkeleton />}>
-      <Load params={params} />
-    </Suspense>
-  );
-}
-
-async function Load({ params }: Pick<Props, "params">) {
+export default async function StudioLeadersPage({ params }: Props) {
   const { league: leagueId } = await params;
   const league = await getLeague(leagueId);
   if (!league) notFound();

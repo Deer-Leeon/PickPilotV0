@@ -1,39 +1,47 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getLeague, getPlayerResearch, getSlatePlayers, getSlateDates } from "@/data/repository";
-import { StudioPlayersSkeleton } from "@/features/studio/shell/StudioSkeletons";
+import type { PlayerResearch } from "@/data/types";
+import { getGameMatchup, getLeague, getPlayerResearch, getSlate, getSlateDates } from "@/data/repository";
 import { StudioPlayersScreen } from "@/features/studio/players/StudioPlayersScreen";
-import { resolveStudioPlayers } from "@/lib/research/studio/studioPlayer";
+import { broadcastPropBoard, resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
+import { defaultSlateDate } from "@/lib/slateDate";
 
 export const metadata: Metadata = { title: "Players" };
 
+/** The page on screen stays until this one is ready, so the route is allowed to block. */
+export const instant = false;
+
 type Props = PageProps<"/[league]/studio/players">;
 
-export default function StudioPlayersPage({ params, searchParams }: Props) {
-  return (
-    <Suspense fallback={<StudioPlayersSkeleton />}>
-      <Load params={params} searchParams={searchParams} />
-    </Suspense>
-  );
-}
-
-async function Load({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+export default async function StudioPlayersPage({ params, searchParams }: Props) {
   const { league: leagueId } = await params;
   const query = await searchParams;
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [dates, slate] = await Promise.all([getSlateDates(league.id), getSlatePlayers(league.id)]);
-  const { night, roster, playerId } = resolveStudioPlayers(dates, slate, query);
-  const research = playerId ? await getPlayerResearch(league.id, playerId) : null;
+  const dates = await getSlateDates(league.id);
+  const today = defaultSlateDate(dates);
+  const requested = typeof query.date === "string" ? query.date : undefined;
+  const date = requested && dates.some((entry) => entry.date === requested) ? requested : today;
+  const games = await getSlate(league.id, date);
+  const matchups = await Promise.all(games.map((game) => getGameMatchup(league.id, game.id)));
+  const { playerId, partnerId } = resolveBroadcastPlayer(query, games, matchups);
+  const ids = [playerId, partnerId].filter((id): id is string => id !== null);
+  const research = new Map<string, PlayerResearch>();
+  for (const detail of await Promise.all(ids.map((id) => getPlayerResearch(league.id, id)))) {
+    if (detail) research.set(detail.player.id, detail);
+  }
+
   return (
     <StudioPlayersScreen
       league={league}
       dates={dates}
-      games={night.map((entry) => entry.game)}
-      roster={roster}
-      boards={night}
-      research={research}
+      date={date}
+      today={today}
+      night={games}
+      games={broadcastPropBoard(games, matchups, research)}
+      research={(playerId && research.get(playerId)) || null}
+      researchFor={playerId}
+      partnerFor={partnerId}
     />
   );
 }

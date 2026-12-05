@@ -14,26 +14,7 @@ export function StudioFrameSkeleton() {
   );
 }
 
-/** The Players page while it loads: the roster column (a picker row below 1024px), then the player header, the prop card and the breakdown. */
-export function StudioPlayersSkeleton() {
-  return (
-    <div role="status" aria-label="Loading" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <Skeleton className="mx-4 mt-3 h-8 w-64 max-w-full sm:mx-6" />
-      <div className="flex min-h-0 flex-1 flex-row">
-        <Skeleton className="my-3 ml-3 hidden w-52 shrink-0 rounded-xl lg:block" />
-        <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-3 pb-4 sm:px-6">
-          <Skeleton className="h-14 w-full rounded-xl lg:hidden" />
-          <Skeleton className="h-9 w-56" />
-          <Skeleton className="h-28 w-full rounded-xl" />
-          <Skeleton className="h-96 w-full rounded-xl" />
-          <Skeleton className="h-64 w-full rounded-xl" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** A page's content while its data loads. The frame around it stays. */
+/** A page's content while the frame's own data loads. The frame around it stays. */
 export function StudioPageSkeleton() {
   return (
     <div role="status" aria-label="Loading" className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 py-3 sm:px-6">

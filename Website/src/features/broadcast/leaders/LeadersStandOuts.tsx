@@ -45,6 +45,5 @@ function FromUrl(props: BroadcastLeadersStandOutsProps) {
 
 function Board({ league, rows, filter, dated }: BroadcastLeadersStandOutsProps & { filter: BroadcastLeadersFilter; dated?: string }) {
   const leaders = broadcastLeaders(rows, filter).map(({ row }) => row);
-  const key = [filter.date, filter.gameId ?? "all", filter.category, filter.sample, filter.unique ? "one" : "every"].join(":");
-  return <StandOutList key={key} items={leaderStandOuts(leaders, filter.sample, broadcastLinks(league, dated))} />;
+  return <StandOutList items={leaderStandOuts(leaders, filter.sample, broadcastLinks(league, dated))} />;
 }

@@ -27,7 +27,7 @@ interface StudioStandOutsProps {
 export function StudioStandOuts(props: StudioStandOutsProps) {
   const fallback = defaultKey(props);
   return (
-    <Suspense fallback={<StandOutList key={fallback} items={props.lists[fallback] ?? []} />}>
+    <Suspense fallback={<StandOutList items={props.lists[fallback] ?? []} />}>
       <FromUrl {...props} />
     </Suspense>
   );
@@ -38,7 +38,7 @@ function FromUrl({ dates, games, by, lists }: StudioStandOutsProps) {
   const { gameId } = useStudioMatchup(dates, games);
   const { sample, stat } = useStudioMatchupView();
   const key = by === "date" ? selectedDate : gameId ? matchupViewKey(gameId, sample, stat) : "";
-  return <StandOutList key={key} items={lists[key] ?? []} />;
+  return <StandOutList items={lists[key] ?? []} />;
 }
 
 function defaultKey({ dates, games, by }: StudioStandOutsProps): string {

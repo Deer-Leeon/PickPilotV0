@@ -15,6 +15,8 @@ export interface PriceLook {
   tile: string;
   /** Fill and text colour when not saved. PriceButton's default when left out. */
   rest?: string;
+  /** Book marks beside the price. Left off where a design shows the price alone. */
+  books?: boolean;
 }
 
 type Layout = "stack" | "inline";
@@ -73,15 +75,19 @@ function PropSideButton({
     <PriceButton
       saved={saved}
       onToggle={() => toggle(leg)}
-      label={`${playerName} ${word.toLowerCase()} ${prop.line} ${STAT_FAMILIES[prop.stat].shortLabel} at ${formatOdds(price)} ${book}`}
+      label={
+        look.books === false
+          ? `${playerName} ${word.toLowerCase()} ${prop.line} ${STAT_FAMILIES[prop.stat].shortLabel} at ${formatOdds(price)}`
+          : `${playerName} ${word.toLowerCase()} ${prop.line} ${STAT_FAMILIES[prop.stat].shortLabel} at ${formatOdds(price)} ${book}`
+      }
       rest={look.rest}
       className={cn(look.tile, LAYOUT_CLASS[layout])}
       checkClassName="size-3.5 shrink-0"
     >
-      <span className="font-semibold">
+      <span className="font-semibold tabular-nums">
         {word} {formatOdds(price)}
       </span>
-      <BookBadge book={book} className={layout === "stack" ? "mt-1" : undefined} />
+      {look.books === false ? null : <BookBadge book={book} className={layout === "stack" ? "mt-1" : undefined} />}
     </PriceButton>
   );
 }

@@ -358,10 +358,25 @@ export interface StatAverages {
   ast: number;
 }
 
+/**
+ * Samples the matchup's player sections can show.
+ * "season" is this season. "prior" is last season. "l20" is the last 20
+ * games he played, reaching into last season when this one is shorter.
+ */
+export type MatchupSample = "h2h" | "l5" | "l10" | "l20" | "season" | "prior";
+
+/** Averages for one sample. Null averages mean he has no games in it, never a zero line. */
+export interface SampleLine {
+  averages: StatAverages | null;
+  games: number;
+}
+
 /** A player row in lineups, rotation tables and roster lists. */
 export interface RotationPlayer {
   player: Player;
   averages: Record<StatWindow, StatAverages>;
+  /** Head to head, recent form, this season and last season. */
+  samples: Record<MatchupSample, SampleLine>;
   /** Null when no prop is posted for the player. */
   featuredProp: PlayerProp | null;
   /** Season hit rate on the featured prop's over. */

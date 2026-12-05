@@ -12,7 +12,7 @@ import { BroadcastMapView } from "./BroadcastMapView";
 import { BroadcastSlateBoard } from "./BroadcastSlateBoard";
 import { selectedBroadcastGame } from "@/lib/research/broadcast/broadcast";
 import { matchesSlateFilter, type SlateFilter } from "@/lib/research/broadcast/slateFilter";
-import { useStepKeys } from "../shell/useStepKeys";
+import { useStepKeys } from "@/hooks/useStepKeys";
 import { useBroadcastMatchupHref } from "../useBroadcastMatchupHref";
 
 interface BroadcastViewProps {

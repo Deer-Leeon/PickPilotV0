@@ -16,6 +16,8 @@ interface PanelState {
   sheet: PanelView | null;
   /** Opens the view, swaps to it from the other one, or closes it when it is already open. */
   toggle: (view: PanelView, docked: boolean) => void;
+  /** Shows this view. The one already open stays open. */
+  select: (view: PanelView, docked: boolean) => void;
   close: () => void;
 }
 
@@ -27,6 +29,7 @@ export const usePanelStore = create<PanelState>()(
       sheet: null,
       toggle: (view, docked) =>
         set((state) => (docked ? { view: state.view === view ? null : view } : { sheet: state.sheet === view ? null : view })),
+      select: (view, docked) => set(docked ? { view } : { view, sheet: view }),
       close: () => set({ view: null, sheet: null }),
     }),
     {
@@ -64,11 +67,17 @@ export function usePanel() {
   const saved = usePanelStore((state) => state.view);
   const sheet = usePanelStore((state) => state.sheet);
   const toggle = usePanelStore((state) => state.toggle);
+  const select = usePanelStore((state) => state.select);
   const close = usePanelStore((state) => state.close);
+  const chosen: PanelView = saved === "slip" ? "slip" : "standOuts";
+  const view: PanelView | null = ready ? (docked ? saved === "slip" || saved === "standOuts" ? saved : null : sheet) : null;
   return {
-    view: ready ? (docked ? saved : sheet) : null,
+    view,
+    /** The choice kept for the header. A closed panel still reads as Stand Outs, so one of the two is always on. */
+    chosen,
     docked,
     toggle: (view: PanelView) => toggle(view, docked),
+    select: (view: PanelView) => select(view, docked),
     close,
   };
 }

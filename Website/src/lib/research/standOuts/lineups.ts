@@ -1,4 +1,4 @@
-import type { GameRosters, RotationPlayer, StatWindow } from "@/data/types";
+import type { GameRosters, MatchupSample, RotationPlayer, StatWindow } from "@/data/types";
 import { formatAverage, formatSigned } from "@/lib/format";
 import type { ResearchLinks } from "@/lib/routes";
 import { edgeValue, type EdgeStat } from "../studio/scoringEdge";
@@ -18,19 +18,38 @@ export const RECENT_WINDOW: Record<StatWindow, { window: "l3" | "l5"; games: num
   season: { window: "l5", games: 5 },
 };
 
+/** Head to head and a short log are not called out. Five games is the smallest sample that is. */
+const FORM_MIN_GAMES = 5;
+
+function isStatWindow(window: StatWindow | MatchupSample): window is StatWindow {
+  return window === "l3" || window === "l5" || window === "season";
+}
+
 /**
  * Players whose recent output on a stat is well above (hot) or well below
  * (cold) their season, biggest swing first. On Season the last five stand
- * for recent form.
+ * for recent form. Last 10, last 20 and last season compare that sample
+ * with this season, and only when it holds at least five games.
  */
-export function formStandOuts(players: readonly RotationPlayer[], window: StatWindow, stat: EdgeStat, links: ResearchLinks): StandOut[] {
-  const recent = RECENT_WINDOW[window];
+export function formStandOuts(players: readonly RotationPlayer[], window: StatWindow | MatchupSample, stat: EdgeStat, links: ResearchLinks): StandOut[] {
   const found: { item: StandOut; size: number }[] = [];
-  for (const { player, averages } of players) {
-    const season = edgeValue(averages.season, stat);
-    const latest = edgeValue(averages[recent.window], stat);
+  for (const entry of players) {
+    const season = edgeValue(entry.averages.season, stat);
+    let latest: number;
+    let phrase: string;
+    if (isStatWindow(window)) {
+      const recent = RECENT_WINDOW[window];
+      latest = edgeValue(entry.averages[recent.window], stat);
+      phrase = samplePhrase(recent.window);
+    } else {
+      const line = entry.samples[window];
+      if (!line.averages || line.games < FORM_MIN_GAMES) continue;
+      latest = edgeValue(line.averages, stat);
+      phrase = samplePhrase(window, line.games);
+    }
     const swing = formSwing(latest, season);
     if (!swing) continue;
+    const { player } = entry;
     found.push({
       size: Math.abs(swing.change),
       item: {
@@ -38,7 +57,7 @@ export function formStandOuts(players: readonly RotationPlayer[], window: StatWi
         tone: swing.tone,
         subject: player.name,
         figure: formatSigned(swing.change),
-        text: `${formatAverage(latest)} ${stat} ${samplePhrase(recent.window)} · ${formatAverage(season)} ${samplePhrase("season")}`,
+        text: `${formatAverage(latest)} ${stat} ${phrase} · ${formatAverage(season)} ${samplePhrase("season")}`,
         href: links.player(player.id),
         targets: [standOutTargets.player(player.id), standOutTargets.team(player.teamId)],
       },

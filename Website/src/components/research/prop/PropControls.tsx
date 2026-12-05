@@ -8,7 +8,7 @@ import { ButtonTabs } from "@/components/ui/Tabs";
 import { Term } from "@/components/ui/Term";
 import type { PlayerGameLogEntry, PlayerProp, StatId } from "@/data/types";
 import { cn } from "@/lib/cn";
-import { explain, explainGrade, explainStat } from "@/lib/glossary";
+import { explainGrade, explainStat } from "@/lib/glossary";
 import { SAMPLE_LABELS, SAMPLE_WINDOWS, SAMPLE_WINDOW_SIZE, type SampleWindow } from "@/lib/research/sample";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { STAT_FAMILIES, getStatValue } from "@/lib/research/stats";
@@ -62,9 +62,9 @@ export function PropControls({
     label: SAMPLE_LABELS[item],
   }));
   return (
-    <div className="px-4 pt-2">
+    <div className="px-5 pt-4">
       <ButtonTabs label="Market" tabs={tabs} value={prop.stat} onChange={onStat} size="md" />
-      <div className="flex flex-col gap-3 py-3 @2xl:flex-row @2xl:flex-wrap @2xl:items-center @2xl:justify-between @2xl:gap-x-4">
+      <div className="flex flex-col gap-4 py-4 @2xl:flex-row @2xl:flex-wrap @2xl:items-center @2xl:justify-between @2xl:gap-x-5">
         <div {...flashKey(standOutTargets.prop)} className="flex flex-col gap-3 @md:flex-row @md:flex-wrap @md:items-center @md:gap-2">
           <div className="flex items-center gap-2">
             <p className="mr-1 text-name font-semibold whitespace-nowrap text-fg tabular-nums">
@@ -80,14 +80,7 @@ export function PropControls({
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 @md:justify-start @md:gap-x-2">
-          {windows.length > 0 ? (
-            <div className="flex items-center gap-2">
-              <span className="hidden text-caption font-medium text-fg-subtle @md:inline">
-                <Term {...explain("SAMPLE")}>Sample</Term>
-              </span>
-              <SegmentedControl label="Sample window" options={windows} value={window} onChange={onWindow} font="sans" />
-            </div>
-          ) : null}
+          {windows.length > 0 ? <SegmentedControl label="Sample window" options={windows} value={window} onChange={onWindow} font="sans" /> : null}
           <button
             ref={marketsToggle}
             type="button"

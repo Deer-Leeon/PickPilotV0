@@ -42,6 +42,5 @@ function FromUrl(props: StudioLeadersStandOutsProps) {
 
 function Board({ league, rows, filter, window, dated }: StudioLeadersStandOutsProps & { filter: StudioLeaderFilter; window: LeaderWindow; dated?: string }) {
   const ranked = rankStudioLeaders(filterStudioLeaders(rows, filter), window);
-  const key = [filter.date, filter.gameId ?? "all", filter.market, window, filter.gradeA ? "A" : "any"].join(":");
-  return <StandOutList key={key} items={leaderStandOuts(ranked, window, studioLinks(league, dated))} />;
+  return <StandOutList items={leaderStandOuts(ranked, window, studioLinks(league, dated))} />;
 }

@@ -23,7 +23,7 @@ npm run dev        # http://localhost:3000
 | `npm run test` | Unit tests (Vitest) |
 | `npm run check` | Type check, lint and tests together. Run before every commit. |
 
-The header shows the word PickPilot. **Styles** on the top right switches Classic, Broadcast, and Studio. Each choice opens that style's Games page. Every tab past Games is open.
+The header shows the word PickPilot. On Studio, including the map, the top bar is one row that does not change from page to page: **Original** and **Harbor** share one pill, then **Studio** and **Broadcast** share the next, at the right edge. Studio stays on the Studio page you are on. Broadcast opens the full map (`/nba/studio/map`) in Studio's type and colors. Stand Outs and the slip switch on a bar across the top of the docked card, and the card is always one of them, except on the map, where that card is left off. Every tab past Games is open.
 
 ## What is in it
 
@@ -45,12 +45,13 @@ Charts (hit-rate bars, trend line, radar, shot map) are hand-written SVG and HTM
 | `/nba/games` | Tonight's games with spread, moneyline and total. Colors, grouped in the top bar ahead of Styles, switches every Classic page among Original, Harbor (`?palette=harbor`) and Stone (`?palette=stone`). Stand Outs and the slip sit at the right edge | 1 and 9 |
 | `/nba/broadcast` | Broadcast **Games**: the night on a map in a band (or filling the page with `?view=map`), then the board of games under their tip time and network, with labelled Spread, Moneyline and Total columns. Colors, grouped in the top bar ahead of Styles, switches every Broadcast page among Original, Relay (`?palette=relay`) and Booth (`?palette=booth`): a black field with lighter cards, amber, steel, or copper. Stand Outs and the slip sit at the right edge | none |
 | `/nba/broadcast/matchup` | Broadcast **Matchup**: a game header that stays on screen, over four sections: Odds, Lineups (the court between the starter strips), Injuries and Team comparison | none |
-| `/nba/broadcast/players` | Broadcast **Players**: a compact roster beside one player's chart (market tabs, line, prices, sample, the sentence and the bars, with labelled overlays), then his shot zones, or his game log | none |
+| `/nba/broadcast/players` | Broadcast **Players**: a compact roster beside one player's chart (market tabs, line, prices, sample, and the bars, with labelled overlays), then his shot zones, or his game log | none |
 | `/nba/broadcast/leaders` | Broadcast **Leaders**: the top three and the ranked board for the slate, or (`?view=chart`) every featured prop's hit rate plotted against the log's distance from the line | none |
-| `/nba/studio` | Studio **Games**: an odds board, one card per game with spread, moneyline and total in shared columns, each price with its book and the best line tagged. `?palette=signal` or `prism` tints the cards; leaving it off keeps Original, the same black field with amber | none |
-| `/nba/studio/matchup` | Studio **Matchup**, reached from a game: a game header that stays on screen, then Odds, Lineups, Injuries and Team comparison down one page | none |
-| `/nba/studio/players` | Studio **Players**: a compact roster rail (a "Change player" row and sheet below 1024px); the player's market tabs, line, prices and sample above a large game log chart that scrolls sideways when its games do not fit, with every market in a drawer (a sheet on a phone); the matchup breakdown below. Or the slate board | none |
-| `/nba/studio/leaders` | Studio **Leaders**: the slate's props ranked by hit rate | none |
+| `/nba/studio` | Studio **Games**: an odds board, one card per game with spread, moneyline and total in shared columns. Each price is the line over the odds. Colors switches Original and Harbor. Leaving the palette off keeps Original | none |
+| `/nba/studio/map` | **Broadcast**: the night on a map. A thin, scrollable list of the games sits on the left (above the map on a phone), each with its odds and **Research matchup**. Clicking a row, a city, or a flight chooses that game; its card stays at the bottom center of the map. Research matchup opens Studio Matchup. The page does not scroll as a whole. Original and Harbor are Studio's | none |
+| `/nba/studio/matchup` | Studio **Matchup**, reached from a game: a game header that stays on screen, then Odds, Lineups and Injuries down one page | none |
+| `/nba/studio/players` | Studio **Players**: the Broadcast Players arrangement in Studio's type and colors. A roster column (a "Change player" sheet below a 48rem page) beside one player's chart, then Shot zones or the game log | none |
+| `/nba/studio/leaders` | Studio **Leaders**: the slate's props ranked by hit rate. One grid lines up the player, the hit rate (green from 80%, amber from 60%, red below), the grade and the price, with no book mark. The whole player column opens his page | none |
 | `/nba/games/[gameId]/odds` | **Odds**: spread, total, first half and quarter, moneyline | 4 |
 | `/nba/games/[gameId]/lineups` | **Lineups**: the starting lineups, then both rotations with props and grades (starters, or the full rotation) | 2 and 3 |
 | `/nba/games/[gameId]/injuries` | **Injuries**: the injury report | 4 |
@@ -79,7 +80,7 @@ The **Matchup** page (`features/broadcast/matchup/`) opens on the game header: b
 
 The section and rotation are remembered per game in the same memory Classic's game tabs use (`gameTabs`, written by `useRememberGameSection` in `hooks/useGameTabMemory.ts`), so every Broadcast link to a matchup (the Games rows and map card, the Players and Leaders context bars, a team row on Leaders) reopens the section the reader left it on (`features/broadcast/useBroadcastMatchupHref.ts`). The two designs share it: leaving a game on Injuries in Broadcast reopens Classic's Injuries tab for it, and the other way round. A Stand Out about a game's lines or injuries opens that section (`broadcastLinks`).
 
-The **Players** page (`features/broadcast/players/`) puts one player's chart in front. The server loads the night's rotations and the research of two players only: the one in front and his compare partner (`resolveBroadcastPlayer` in `lib/research/broadcast/broadcastProps.ts`, which the Stand Outs slot shares). The roster is a 16rem column from a 48rem page (`@3xl`), with its own scroll. Below that, one row names the player in front and **Change player** opens the roster as a sheet (`components/ui/SheetPicker.tsx`, the same row Studio's picker uses). Names wrap instead of being cut, and one line above the list explains the grade. The detail column has the player header (full name, position, matchup, tip time, the impact note, the opponent rank, and from his research a **Back-to-back** chip and his opponent's rank against his position; `components/research/TonightChips.tsx`, which Studio's hero shares), then the prop panel Studio uses (`components/research/prop/`, in Broadcast's price look from `shared/broadcastOdds.ts`): the market tabs, the line and grade, the Over and Under prices with their books, the sample and **All markets** (a drawer from 640px, a sheet from the bottom below that), then the sentence naming the player and the chart. It opens on the featured prop (or the best market when that is not posted, `broadcastMarket`) over the last 10, with no overlay; **Add to chart** turns on one overlay at a time. Under the chart the page opens on **Shot zones**, the half-court with the compare partner and the difference between them; the roster rows gain a "vs" button there. **Game log** shows the averages and the games in the sample. The PTS, REB, AST, 3PM and R+A switches on the court chart that market for the player already in front. Up and down arrows step through the roster.
+The **Players** page (`features/broadcast/players/`) puts one player's chart in front. The server loads the night's rotations and the research of two players only: the one in front and his compare partner (`resolveBroadcastPlayer` in `lib/research/broadcast/broadcastProps.ts`, which the Stand Outs slot shares). The roster is a 16rem column from a 48rem page (`@3xl`), with its own scroll. Below that, one row names the player in front and **Change player** opens the roster as a sheet (`components/ui/SheetPicker.tsx`, the same row Studio's picker uses). Names wrap instead of being cut. The detail column has the player header (full name, position, matchup and tip time), then the prop panel Studio uses (`components/research/prop/`, in Broadcast's price look from `shared/broadcastOdds.ts`): the market tabs, the line and grade, the Over and Under prices with their books, the sample and **All markets** (a drawer from 640px, a sheet from the bottom below that), then the sentence naming the player and the chart. It opens on the featured prop (or the best market when that is not posted, `broadcastMarket`) over the last 10, with no overlay; **Add to chart** turns on one overlay at a time. Under the chart the page opens on **Shot zones**, the half-court with the compare partner and the difference between them; the roster rows gain a "vs" button there. **Game log** shows the averages and the games in the sample. The PTS, REB, AST, 3PM and R+A switches on the court chart that market for the player already in front. Up and down arrows step through the roster.
 
 The **Leaders** page (`features/broadcast/leaders/`) is titled "Leaders" as in the other designs, with the same line under it: ranked by hit rate over the sample, then by the games behind it. **Table** shows the filters (categories, search, **Best per player** and the **Sample** switch, L5, L10 or Season), the top three, and the ranked rows. The rows share one column template through `grid-cols-subgrid` (`BroadcastLeadersTable.tsx`, `BroadcastLeaderRow.tsx`): rank, player or team, matchup (from `@5xl`), prop line, last 5, hit rate, price and grade, with Hit rate, Grade and Last 5 explained in the header. Below a 48rem page (`@3xl`) a row stacks: name and grade, then prop line and price, then form and rate, and the page scrolls as one; from `@3xl` the rows scroll under the filters. Each price is the shared price button in Broadcast's look with its book tile (`LeaderPrice`). **Chart** is Edge Radar, with its **Grade A only** filter.
 
@@ -89,21 +90,30 @@ The prototype's "VIEW" dropdown is gone. What it switched between is now a URL, 
 | --- | --- | --- |
 | `?date=2026-11-13` | Games, Broadcast, Studio | A slate date. Tonight is left out, and a night with no games is left out |
 | `?game=nyk-bos` | Studio matchup | The game in front. That date's first game is left out |
-| `?window=l5` | Studio matchup | `l3`, `l5`, `season` (omitted): the sample for the duels, the comparison and Stand Outs |
+| `?window=l5` | Studio matchup | `h2h`, `l5`, `l10`, `l20`, `season` (omitted), `prior`: Lineups, and the form Stand Outs. Hidden on Court. L5 and L10 are this season; L20 reaches into last season; H2H is against tonight's opponent; `prior` is '25-'26 |
+| `?players=l10` | Studio matchup | The same values: the Players section, on its own. This season is left out |
+| `?share=h2h` | Studio matchup | The same values: Scoring share, on its own. This season is left out |
+| `?team=l5` | Studio matchup | `l3`, `l5`, `season` (omitted): the sample for Team efficiency's ranks |
 | `?stat=REB` | Studio matchup | `PTS` (omitted), `REB`, `AST`, `PRA`: the stat the duels and Stand Outs' form compare |
-| `?rotation=full` | Studio matchup | `starters` (omitted), `full`: adds the bench below the duels |
-| `?section=lineups` | Studio matchup | `odds` (omitted), `lineups`, `injuries`, `comparison`: the section in view. Follows the scroll, and the page opens on it |
-| `?player=josh-hart` | Studio players | The player in front. The first player of the list is left out |
-| `?game=nyk-bos` | Studio players | One game's roster. All games is left out |
-| `?stat=REB` | Studio players | The market on the chart, one the player has posted. The best market is left out, and a player, game or date change clears it |
+| `?rotation=full` | Studio matchup | Kept for old links. Lineups shows the starters; the bench is in Players |
+| `?section=court` | Studio matchup | `odds` (omitted), `court`, `lineups`, `players`, `share`, `injuries`: the section in view. Follows the scroll, and the page opens on it. An old `comparison` value opens on Odds. An old `?lineup=court` opens Court |
+| `?player=josh-hart` | Studio players | The player on the chart. The best grade on the slate is left out. Reloads the page |
+| `?game=nyk-bos` | Studio players | The roster's game. The selected player's game is left out |
+| `?compare=jaylen-brown` | Studio players | The second player on Shot zones. The positional opponent is left out. `none` clears the slot. Reloads the page |
+| `?stat=REB` | Studio players | The market on the chart, one the player has posted. His featured prop is left out, and a player or date change clears it |
 | `?window=season` | Studio players | `l5`, `l10` (omitted), `season`: the chart's sample and Stand Outs |
-| `?breakdown=similar` | Studio players | `court` (omitted), `zones`, `shots`, `plays`, `similar`: the matchup breakdown's view |
-| `?trend=min` | Studio players | `oppDef`, `min`, `fga`, `usg`: the one overlay added to the chart. None is left out, and it stays on when the player changes |
+| `?trend=min` | Studio players | `oppDef`, `min`, `fga`, `usg`: the one overlay added to the chart. None is left out |
+| `?tab=log` | Studio players | `zones` (omitted), `log`: the module under the chart. A player opens on his shot zones |
+| `?cat=RA` | Studio players | `ALL` (omitted), `PTS`, `REB`, `AST`, `3PM`, `RA`: the roster's category |
+| `?sort=grade` | Studio players | `slate` (omitted), `grade`, `hitRate` |
+| `?q=hart` | Studio players | The roster search. An empty search is left out |
 | `?date=2026-11-13` | Studio leaders | A slate date. Tonight is left out, and a night with no games is left out |
 | `?game=nyk-bos` | Studio leaders | One game on that date. All games is left out |
 | `?window=season` | Studio leaders | `l5`, `l10` (omitted), `season`: the board's sample and Stand Outs |
 | `?market=PTS` | Studio leaders | `ALL` (omitted), `PTS`, `REB`, `AST`, `3PM`, `COMBO` |
 | `?grade=A` | Studio leaders | Grade A only. Off is left out |
+| `?date=2026-11-13` | Studio map | A slate date. Tonight is left out, and a night with no games is left out |
+| `?game=nyk-bos` | Studio map | The game on the card. That date's first game is left out |
 | `?game=min-por` | Broadcast, Broadcast matchup | The matchup in front. Today's first game is left out |
 | `?view=map` | Broadcast | `board` (omitted), `map`: the full map. Switching back keeps `?game` |
 | `?section=odds` | Broadcast matchup | `odds`, `lineups` (omitted), `injuries`, `comparison`: the section in view. It carries over when the game changes |
@@ -164,13 +174,13 @@ What it shows:
 
 #### Rows that scroll sideways
 
-Every row that scrolls sideways fades on the side with more to see: the crumbs, the chart, the chart toggles, the breakdown views and the sticky lines strip use `SideScroller`; the underlined tabs (`ButtonTabs`, `LinkTabs`) and the Matchup shortcuts (`SectionNav`) use the same `useScrollFades` hook (`components/ui/useScrollFades.ts`). A line of figures ("12.6 pts · 2.7 reb · 1.3 ast") wraps only between figures, never inside one (`components/ui/FigureLine.tsx`). Classic's player page does the same: its chart, stat strip, active filter chips and "Add to chart" chips (`OptionalChoice`, which Studio's chart overlays use too) are `SideScroller`s. The chart opens at its end and, with `holdEnd`, stays there when its box narrows; Studio's scrollers leave `holdEnd` off.
+Every row that scrolls sideways fades on the side with more to see: the crumbs, the chart, the chart toggles and the breakdown views use `SideScroller`; the underlined tabs (`ButtonTabs`, `LinkTabs`) and the Matchup shortcuts (`SectionNav`) use the same `useScrollFades` hook (`components/ui/useScrollFades.ts`). A line of figures ("12.6 pts · 2.7 reb · 1.3 ast") wraps only between figures, never inside one (`components/ui/FigureLine.tsx`). Classic's player page does the same: its chart, stat strip, active filter chips and "Add to chart" chips (`OptionalChoice`, which Studio's chart overlays use too) are `SideScroller`s. The chart opens at its end and, with `holdEnd`, stays there when its box narrows; Studio's scrollers leave `holdEnd` off.
 
 Classic's other sideways rows fade the same way: the game switcher and tabs in a game's header, the date tabs on Games, the lower modules' tabs on the player page and the rotation tables. A row whose first column is sticky (the rotation table's Player column) passes `fadeStart={false}` to `SideScroller`, so the name stays sharp and only the far edge fades. A row of tabs keeps the chosen one in view, clear of the fades, with `useKeepInRow` (also in `useScrollFades.ts`), which scrolls the row, never the page.
 
 #### Stand Outs in both designs
 
-Both designs call the groups **Positives** and **Concerns** (`components/ui/StandOutList.tsx`). Each page keeps up to eight of each (`STAND_OUT_LIMIT` in `standOuts/standOut.ts`) and shows three; **Show N more** opens the rest of that group and **Show fewer** closes it. The list starts closed again whenever the page's state changes: each picker gives `StandOutList` a `key` for the view it shows. Every finding is tied to the game or the market on screen, and every percentage or grade names its market and sample: "Over 14.5 R+A · 8 of 10 last 10", "BOS 1st Half -2.5 · covered in 9 of 12 games this season". The words come from `standOuts/wording.ts` (`samplePhrase`, `sampleRecord`, `overRecord`).
+Both designs call the groups **Positives** and **Concerns** (`components/ui/StandOutList.tsx`). Each page keeps up to eight of each (`STAND_OUT_LIMIT` in `standOuts/standOut.ts`) and shows three; **Show N more** opens the rest of that group and **Show fewer** closes it. Changing a filter does not play the list again. A finding that is still there stays where it is, and its words update in place. One the filter drops closes up, and one it adds fades in (`standOutRows.ts`). **Show N more** stays as it was. The rows arrive in order only the first time the list appears. Every finding is tied to the game or the market on screen, and every percentage or grade names its market and sample: "Over 14.5 R+A · 8 of 10 last 10", "BOS 1st Half -2.5 · covered in 9 of 12 games this season". The words come from `standOuts/wording.ts` (`samplePhrase`, `sampleRecord`, `overRecord`).
 
 Where both designs show the same thing, they build it with the same function, so it reads the same: the Games board (`slate.ts`, `slateStandOuts`; Broadcast's `broadcastSlateStandOuts` adds each game's featured props, named by game, and `priceCalls.ts`: a moneyline pricing the favourite at 75% or more is a concern, a spread of 2 points or less a positive), the line records (`gameLines.ts`), the featured props (`props.ts`), recent form (`formStandOuts` in `lineups.ts`), injuries (`injuries.ts`), the zones, shot and play types (`splits.ts`) Leaders (`leaders.ts`, `leaderStandOuts`), and a player's market (`playerMarket.ts`, `playerMarketStandOuts`, given what the page draws: Studio's `STUDIO_PLAYER_SHOWS` or Broadcast's `BROADCAST_PLAYER_SHOWS`). `parity.test.ts` checks that Classic Lineups and Studio Matchup, and a Classic player and Studio Players, word their shared findings identically for every sample. `broadcastLists.test.ts` builds every list Broadcast's panel can show and checks that each record names its sample, has at least five games behind it, carries one short figure and points at a spot.
 
@@ -179,28 +189,27 @@ The three designs use the same words for the same things: **Games**, **Players**
 Studio's pages:
 
 - **Games**: the line records and players ruled out that the board shows, each naming its game ("CLE @ PHI"). Selecting one lights the price or the injury chip.
-- **Matchup**: the game's line records (main and period lines), the featured props (hit rate, or the grade when the two disagree), the duels' form on the chosen stat and sample, and injuries with the boost they give. The slot builds one list per sample and stat. A bench player's finding opens Full rotation first, so there is something to light.
-- **Players**: for the market and sample on the chart: the hit rate, the grade, tonight's defense against his position, the parts of his game that make the market (zones, shot and play types the defense is good or bad at), recent form, a teammate who is out, similar players against this opponent and a back-to-back. A finding chosen from the slate board switches back to Player research, and a split or similar finding switches the breakdown to its view first (`breakdownForTarget` in `studio/breakdownLabels.ts`; both in `StudioPlayersScreen.tsx`). The hero's **Back-to-back** chip is what the schedule finding lights.
+- **Matchup**: the game's line records (main and period lines), the featured props (hit rate, or the grade when the two disagree), the duels' form on the chosen stat and sample, and injuries with the boost they give. The slot builds one list per sample and stat. A bench player's finding lights him in Players.
+- **Players**: for the market and sample on the chart: the hit rate, the grade, tonight's defense against his position, the zones the defense is good or bad at, recent form, a teammate who is out, and a back-to-back. A zone finding opens Shot zones. A finding about tonight lights the player header.
 - **Leaders**: props that also hit in all of their last five, and props whose window rate hides a slide of three misses or more. The panel works from the same rows the board shows, so the date, game, market, sample and Grade A choice change it too (`leaders/StudioLeadersStandOuts.tsx`). Only the search box is left out.
 
 Broadcast's pages use the same functions, and each list names only what its page draws:
 
 - **Games**: the line records, players ruled out and who gains, each game's prices (a lopsided favourite, a near coin flip) and its featured props, all named by game (`broadcastSlateStandOuts`). On the full map a finding switches back to the board first.
 - **Matchup**: Studio Matchup's list for the game on screen. A finding opens the section that holds its spot (`matchupSectionForTarget` in `lib/research/broadcast/matchupTargets.ts`): a price opens Odds, an injury Injuries, a player Lineups, and a bench player the full rotation. Strip rows, court tokens and each strip's team name are marked.
-- **Players**: the market and sample on the chart, as on Studio Players but with the zones only (Broadcast draws no shot or play types and no similar players). A zone finding opens **Shot zones**. The header's **Back-to-back** and defense-against-position chips are what those findings light.
+- **Players**: the market and sample on the chart, as on Studio Players but with the zones only (Broadcast draws no shot or play types and no similar players). A zone finding opens **Shot zones**. A finding about tonight lights the player header.
 - **Leaders**: the board's findings, worked out from its rows. On **Chart** a finding switches back to **Table**.
 
 Classic's pages are listed with each page below.
 
 #### Best line and books
 
-Studio's Games page is an odds board. A Colors control in the top bar, grouped ahead of Styles, switches the whole page, including the header, rail and Stand Outs, among three designs that share one field: a near-black page and header, cards a clear step lighter, and one accent. Original keeps the amber. Signal and Prism tint the cards cyan and blue. The same choice covers Matchup, Players, Leaders, the rail, Stand Outs and any sheet. One sticky header carries the Spread, Moneyline and Total labels, and every game card uses the same column template (`StudioSlateGrid.tsx`): the three price columns have a fixed width, so they line up down the whole slate. Below a 768px card the slate stacks, each team over its three prices. A team's name has its line to itself, with the record and anyone ruled out under it, so a long name never makes one game taller than the rest. The Matchup page's Main lines card uses the same grid with its own label row.
+Studio's Games page is an odds board. Original and Harbor in the top bar switch the whole page, including the header, rail and Stand Outs, between those two colors. Original is the near-black field with cool text, and a chosen control is white. Harbor shifts that ladder blue, and a chosen control takes the steel accent. The same choice covers Matchup, Players, Leaders, the map, the rail, Stand Outs and any sheet. One sticky header carries the Spread, Moneyline and Total labels, and every game card uses the same column template (`StudioSlateGrid.tsx`): the three price columns have a fixed width, so they line up down the whole slate. Below a 768px card the slate stacks, each team over its three prices. A team's name has its line to itself, with the record and anyone ruled out under it, so a long name never makes one game taller than the rest. The Matchup page's Odds card uses the same grid. Its title sits above the card, and Spread, Moneyline and Total label the price columns. Each price sits in its own darker well, so the six boxes read apart from the card.
 
-- Each price shows its sportsbook as a small tile in the book's brand colour (`components/media/BookBadge.tsx`). The books, with their names and colours, come from `getSportsbooks`; the Studio layout loads them once and hands them down through `SportsbooksProvider`. A code the data does not describe keeps a neutral tile.
-- The price the data marks `isBest` carries a green **Best** tag on its top edge, and the one-line legend above the board explains it. The UI never decides which price is best.
-- A price saves to the slip. The way into the matchup is the **Research matchup** pill on the card's top line: words in the action colour with no fill at rest, so it never looks like a price.
+- A Studio price is the line over the odds (`o224.5` over `-110`, or just the moneyline), centered in one tile (`SlateOddsCell` with `plain`). It does not show the book or a Best tag.
+- A price saves to the slip. Clicking anywhere else on the card opens the matchup, and so does the **Research matchup** pill on the card's top line: words in the action colour with no fill at rest, so it never looks like a price.
 
-Classic's prices work the same way, from the same parts (see "Show a price" under How to). Its layout loads the books and `AppShell` provides them.
+Classic and Broadcast still show each price with its sportsbook tile (`components/media/BookBadge.tsx`) and, when the data marks it, a green **Best** tag. The books come from `getSportsbooks`. The UI never decides which price is best.
 
 ## Classic
 
@@ -220,7 +229,7 @@ The widths at 1280px: the rail is 64px, so the page area is 1216px with the pane
 
 Classic is navigated the way Studio is. **Games** and **Players** are the main items in the rail (`NavRail.tsx`), and **Leaders** is a smaller, quieter one below them. A game's pages count as Games, so Games stays lit there. Players opens the player last researched, in either design, when Classic has a page for them and they play on the night in view: the date on Games, the game's date on a game or player page, where they must also be in that game. Otherwise it opens the players index. The list and that rule are in `components/shell/navItems.ts` (`useClassicNavItems`, with the night check in `recentPlayer.ts`, shared with Studio). The player page saves the player (`lastPlayer` in `recentStore`, saved as `pickpilot.recent`).
 
-The top bar (`TopBar.tsx`) has the wordmark, the league chip, the breadcrumb from 1280px, and on the right the same cluster every style uses (`HeaderCluster.tsx`): **Stand Outs** and **Slip · N** from 768px, then the Styles pills. The pills are one size in Classic, Broadcast and Studio, and each one opens the page you are already on in that style (Games, the matchup and its section, the player and stat, or Leaders). The word "Styles" hides below 640px. Below 768px those two buttons move to the phone tab bar (`BottomNav.tsx`): Games, Players, Leaders, Stand Outs and Slip · N. It reads the rail's list, so Players opens the same player, and Leaders is the quieter tab there too (a smaller icon, a lighter label). The current page and the open sheet are shown with a raised fill, never an outline.
+The top bar (`TopBar.tsx`) has the wordmark, the league chip, the breadcrumb from 1280px, and on the right the same cluster every style uses (`HeaderCluster.tsx`): **Stand Outs** and **Slip · N** from 768px, then the Styles pills. The pills are **Studio** and **Broadcast**. Studio stays on the Studio page already open (Games, the matchup and its section, the player and stat, or Leaders). Broadcast always opens the full map. The word "Styles" hides below 640px. Below 768px those two buttons move to the phone tab bar (`BottomNav.tsx`): Games, Players, Leaders, Stand Outs and Slip · N. It reads the rail's list, so Players opens the same player, and Leaders is the quieter tab there too (a smaller icon, a lighter label). The current page and the open sheet are shown with a raised fill, never an outline. The map keeps that same Studio top bar. It leaves the rail, the phone tab bar, and the docked card off, so the map is the whole window under the header.
 
 The breadcrumb reads date › game › player, like Studio's context bar, separated by `›`. Each step with a choice is a menu (`ChoiceMenu`); a step with only one place to go is a link or plain text. The steps are worked out by the pure `crumbsFor` in `components/shell/crumbs.ts` from the `NavIndex` (the nights, the games with their tip times, the players with their team):
 
@@ -237,9 +246,9 @@ Each card has the tip time and network on its top line with **Research matchup**
 
 ### Classic's game page
 
-A game has four tabs in Studio's order, each its own page: **Odds**, **Lineups**, **Injuries** and **Team comparison** (`GAME_SECTIONS` and `GAME_SECTION_LABELS` in `lib/routes.ts`, the same list Studio's Matchup sections use). A game URL without a tab opens Odds. **Research matchup** opens Lineups.
+A game has four tabs, each its own page: **Odds**, **Lineups**, **Injuries** and **Team comparison** (`GAME_SECTIONS` and `GAME_SECTION_LABELS` in `lib/routes.ts`). A game URL without a tab opens Odds. **Research matchup** opens Lineups.
 
-- **Lineups** (`LineupsSection.tsx`): a toolbar with the **Starters / Full rotation** switch (`ROTATION_OPTIONS`, shared with Studio's Lineups) and the sample, then the starting lineups card, then both rotation tables, side by side from a 72rem column (`@6xl`). Starters shows the starters' rows; Full rotation adds the bench under its divider. The lineup card's header carries the spotlight shortcut, "{player} prop research →", to the player the research path starts with. A starter, or any rotation row, opens the player page with that player's featured stat already charted (`researchHref.ts`). A player ruled out shows as a chip on the card.
+- **Lineups** (`LineupsSection.tsx`): a toolbar with the **Starters / Full rotation** switch (`ROTATION_OPTIONS`) and the sample, then the starting lineups card, then both rotation tables, side by side from a 72rem column (`@6xl`). Starters shows the starters' rows; Full rotation adds the bench under its divider. The lineup card's header carries the spotlight shortcut, "{player} prop research →", to the player the research path starts with. A starter, or any rotation row, opens the player page with that player's featured stat already charted (`researchHref.ts`). A player ruled out shows as a chip on the card.
 - **Team comparison** (`ComparisonSection.tsx`): the sample in a toolbar, then the **Team ranks** radar (`ComparisonRadarCard.tsx`) beside the **Offense vs defense** bars (`ComparisonBarsCard.tsx`) from a 48rem column (`@3xl`); below that the bars go under the radar. The bars' offense switch is `?dir`.
 - **Odds** and **Injuries** are as before.
 - **Coming back keeps your choices.** The tab and its query are remembered per game (`gameTabs` in `recentStore`, the last 24 games, shared with Broadcast Matchup): `RememberGameTab` in the game layout records them (`hooks/useGameTabMemory.ts`), and every **Research matchup** link to that game, on a Games card, in the player header and in the breadcrumb, reopens it there (`hooks/useGameHref.ts`, `components/research/RememberedMatchupLink.tsx`). A game not opened before opens on Lineups. The remembered tab is added only after hydration, so the server and the first paint agree.
@@ -304,35 +313,33 @@ A case whose frame does not finish loading is retried once and then reported as 
 
 ### Studio's frame and panel
 
-Studio has its own frame (`features/studio/shell/StudioShell.tsx`), rendered once by `(studio)/layout.tsx` so it stays put between pages. Games and Players are the main items in the rail (the tab bar on phones), Leaders is a smaller one below them, and Matchup counts as Games because it is reached from a game. Each page starts with a context bar (`StudioContextBar.tsx`): the date, then the game, then the player, each a menu where there is a choice. On a phone the crumbs scroll sideways on their own, opening on the last one, and the **Stand Outs** button stays pinned beside them; the game's tip time is left to the page below 640px. Players hides its player crumb below 1024px, where the picker row names the player. The rail remembers the game and the player in front, so Players opens on the player last researched for that night.
+Studio has its own frame (`features/studio/shell/StudioShell.tsx`), rendered once by `(studio)/layout.tsx` so it stays put between pages. Moving between Games, Players, Leaders and a matchup keeps the current page on screen until the next one is ready. Games and Players are the main items in the rail (the tab bar on phones), Leaders is a smaller one below them, and Matchup counts as Games because it is reached from a game. Each page starts with a context bar (`StudioContextBar.tsx`): the date, then the game, then the player, each a menu where there is a choice. On a phone the crumbs scroll sideways on their own, opening on the last one, and the **Stand Outs** button stays pinned beside them; the game's tip time is left to the page below 640px. Players hides its player crumb below 1024px, where the picker row names the player. The rail remembers the game and the player in front, so Players opens on the player last researched for that night.
 
 The frame fills the window and never scrolls: each page scrolls inside its own areas. The Studio scope is `relative h-dvh overflow-clip`, so absolutely placed screen-reader labels stay inside it, and `clip` (unlike `hidden`) cannot be scrolled by focus or `scrollIntoView`. `globals.css` also turns off the window's overscroll while Studio or Classic is on screen (`html:has(.theme-studio, .theme-classic)`), so the page never bounces past its frame or pulls to refresh.
 
-The side panel is the shared one described under Page layout, opened from the header (`StudioPanelButtons.tsx` over `PanelButton`), docked as a card with a 12px margin on every side (`features/studio/shell/StudioPanel.tsx`), holding Studio's slip (`StudioSlip.tsx`).
+The side panel is the shared one described under Page layout, docked as a card with a 12px margin on every side (`features/studio/shell/StudioPanel.tsx`). A bar across the top of the card, the same width as the card, switches Stand Outs and the slip, and the card is always one of them. The slip itself is `StudioSlip.tsx`. A pick shows the bet, the matchup, the hit rate when the page had one (green from 80%, amber from 60%, red below), and the price. It does not show a book.
 
 The widths at 1280px: the rail is 64px, so the page is 1216px with the panel closed and 872px with it open. Check a Studio change at 1280px with the panel open, where the page is narrowest.
 
+### The map
+
+**Broadcast** in the header opens `/nba/studio/map`. The top bar stays the one Studio uses, so switching to the map does not move it. The flight map (`components/research/map/BroadcastMap.tsx`) fills the window under the header, with no Stand Outs card and no slip, and a wider list of the night's games on its left (`StudioMapList.tsx`; above the map on a phone). The list scrolls on its own. Each row is a short stack: the tip and network, then each team's full name and record with its spread, moneyline and total on one line under the name, and **Research matchup**, which opens that game without choosing it first. Clicking the row still chooses the game, and so does a city or a flight. The chosen game's card stays at the bottom center of the map, short and narrow so the drawing stays visible. The tip and network sit at the top left, and each team's name lines up with its spread, moneyline and total. The chosen row in the list is filled and marked. The page itself does not scroll. The drawing uses Studio's type and the Original or Harbor field. Land is one step lighter than that field. Flights are white in Original and steel in Harbor. Choosing Broadcast again opens the map, still on that night and that game.
+
 ### Studio Matchup
 
-The Matchup page is one scrolling page in four sections, the most used first: **Odds** (main lines, then period lines and betting trends), **Lineups** (the positional duels, with the bench under Full rotation), **Injuries** and **Team comparison**. Each section says so in words when its data is missing, instead of showing zeros.
+The Matchup page is one scrolling page: **Odds**, **Court**, **Lineups**, **Players**, **Scoring share** and **Injuries**, held in one surface that is lighter than the page. The blocks on it are a step lighter again. Every title sits above its box, in the same face and size. Each section says so in words when its data is missing, instead of showing zeros. **Lineups**, **Players** and **Scoring share** each have their own switch under the title: **H2H**, **L5**, **L10**, **L20**, **'26-'27** and **'25-'26**. Lineups is `?window`, Players is `?players`, Scoring share is `?share`, and this season is left out of each. Changing one leaves the others as they are. Stand Outs follow Lineups. H2H is his games against tonight's opponent. L5 and L10 are this season. L20 is the last 20 games he played, from last season when this one is shorter. '25-'26 is last season. A player with no games in that sample reads "No games". **Court** is the drawing on its own, the full width of the section: the lines and the ten starters, with no ground behind it. A starter on the court opens his duel. **Lineups** follows: the five starters, each with his name, position, and points, rebounds and assists, with team efficiency beside them from a 48rem section. The bench is in Players. Team efficiency keeps **L3**, **L5** and **Season** (`?team`), because those are the windows its ranks are built for. **Players** lists the rotation by points, three at a time: **Show more** adds the next three and **Show less** returns to the first three. **Scoring share** is next. Each team has a column of bars: a player's bar is his share of that team's points in the sample, and everyone past the five biggest shares is one bar, "The rest". A team with nobody who played in the sample says so. **Injuries** is last, with both teams side by side from a 36rem section. Each team says how many players are injured, or that none are. Each injured player has their own team-color mark.
 
-- The period lines (`StudioPeriodLines.tsx`) read like the main lines: the line on top, the price and its trend ("-110 · 64% 1H ATS") under it.
-- The game header (`StudioMatchupBar.tsx`) sticks to the top of the page's scroll area. The teams, the tip and the section shortcuts share one row, and the sample sits at the end. The window, the network and the records join that row once it is wide enough to keep every shortcut on screen. On a phone the tip is left to the context bar, and the shortcuts take the next line.
-- Once the Main lines card scrolls under the header, the spread, moneyline and total sit on one line beneath it (`StudioMainLinesStrip.tsx`). The line overlays the page instead of pushing it, so the page never jumps. Its prices save to the slip like every other price.
+- The context row names the night, then the tip, the window and the network beside it. The two teams are centered. The sample lives on Lineups, Players and Scoring share, not in this row. The section row under it (`StudioMatchupBar.tsx`) sticks to the top of the scroll area and spans the width: Odds, Court, Lineups, Players, Scoring share and Injuries. The underline follows the section in view. The spread, moneyline and total stay in the Odds card and scroll away with it. The card has no venue line.
 - The shortcuts (`components/ui/SectionNav.tsx`) are links to `#matchup-<section>`. A click scrolls the section to just below the header and moves focus to its title; a middle or modified click works as a normal link. While the page scrolls, the shortcut for the section in view is underlined and the URL's `section` follows it (`hooks/useSectionSpy.ts`, with the pure choice in `lib/activeSection.ts`).
-- **Coming back keeps your choices.** The sample, stat, rotation and section live in the URL, so Back restores them, and with Activity the scroll position too. The last view is also remembered per game (`lastMatchup` in `recentStore`), so a **Research matchup** link to the same game, from the player hero, a game card or a crumb, opens on the same sample, stat, rotation and section (`shared/useMatchupHref.ts`). The remembered view is added only after hydration, so the server and the first paint agree.
+- **Coming back keeps your choices.** Each section's games, the team-efficiency window, the stat, rotation and section live in the URL, so Back restores them, and with Activity the scroll position too. The last view is also remembered per game (`lastMatchup` in `recentStore`), so a **Research matchup** link to the same game, from the player hero, a game card or a crumb, opens on the same choices (`shared/useMatchupHref.ts`). The remembered view is added only after hydration, so the server and the first paint agree.
 
 ### Studio Players
 
-The Players page follows Classic's order. From 1024px a compact roster on the left keeps tonight's ranked list, its search and the game filter. Each row has two lines: the short name has the first to itself, so it fits the narrow rail, and the team, position, hit rate and grade sit under it (the full name is in the row's accessible name and its tooltip). Below 1024px the page scrolls as one: a picker row at the top of the research names the player, with team, position, hit rate and grade, and its **Change player** button opens the same list as a sheet (`StudioPlayerPicker.tsx` on `SheetPicker`, over `StudioRosterList.tsx`; from the bottom on a phone, the left on a tablet). Choosing a player closes the sheet and takes the research back to the top; Escape returns focus to the button. Under a short hero, one card holds the research:
+The Players page uses the same arrangement as Broadcast Players, drawn in Studio's type and colors. From a 48rem page (`@3xl`, the page's own width) a roster column sits beside the research. Below that, one row names the player and **Change player** opens the roster as a sheet. The column has the two teams and **Both**, search, **Sort by** (Lineup, Grade, Hit rate) and **Featured stat** (All, PTS, REB, AST, 3PM, R+A). Each row is the headshot, name, position, featured line and grade; the row opens that player. On Shot zones a **vs** button under the row, named for the player across from him, puts the two on the court. Pressing it again takes the opponent off. The list stays where it is.
 
-- **The controls** (`components/research/prop/PropControls.tsx`, shared with Broadcast Players): the market tabs (Points, Rebounds, …, only the markets the player has posted), the line with its grade, its Over and Under prices, the sample, and **All markets (N)**. On a wide card (`@2xl`) they share one row. On a narrower one each group takes its own line and never splits: the line and grade, the prices as an even pair, then the sample with **All markets** (the word "Sample" returns from `@md`). The tabs scroll sideways, keeping the chosen one in view, and fade on the side with more markets.
-- **The drawer** (`MarketsList.tsx`) opens under the row with every market: line, hit rate, the last ten games, grade and prices. Below 640px the same list rises as a sheet, in both designs. Choosing one charts it and closes the list; Escape closes it too, and focus goes back to the button.
-- **The chart** (`PropLogChart.tsx`) below is the largest thing on the page. One headline sentence sits above it, worked out by `logHeadline`: "8 of 10 games over 14.5 rebounds + assists · last 10 · average 15.4" (a double-double has no average, and a push is left out of the count but not out of "last 10"), or "No matching games". At first the chart shows only the game bars and the dashed prop line. **Add to chart** (`ChartOverlays.tsx`) turns on one more number per game: Opponent defense, Minutes, Shot attempts or Usage. One is on at a time, and pressing the lit one turns it off. On a narrow card the toggles sit on one line that scrolls sideways.
-- **The chart scrolls sideways** when its games do not fit. Each game keeps a minimum column (`COLUMN_MIN_REM`, room for its "10/24" label) and the columns stretch when there is room, so a wide card looks as before. The rows share one track in a `SideScroller` (`components/ui/SideScroller.tsx`), which opens at the newest game and goes back there when the market, the window or the player changes. The "Line 14.5" gutter stays put beside it while the games scroll. The side with more to see fades (`fade-start` and `fade-end` in `globals.css`, a mask rather than a line).
-- **The matchup breakdown** (court, zones, shot types, play types, similar players) sits under the card at full width. Its view switch is a list beside the view from `@lg`, and a sideways-scrolling row above it on a narrower card. On Court, once that view is wide enough (`@2xl`), the zone list sits beside the drawing: each zone's name, its share, its field-goal rate, and the opponent's rank in the zone's color. On a narrower view the list sits under the court.
+The research column is, in order: who he is (name in the headline face, position, matchup and tip), then the shared prop panel in Studio's price look (market tabs, the line and grade, Over and Under with no book mark, the sample, **All markets**, **Add to chart**, and the game bars). The roster row names the player, his position, the featured line and the grade. Numbers use the same text face as the rest of Studio. Under that, **Shot zones** and **Game log**. Shot zones is the half-court with the compare partner and the difference between them; Game log is the averages and the games in the sample. The PTS, REB, AST, 3PM and R+A switches on the court chart that market for the player already in front.
 
-The market, the sample, the breakdown and the chart overlay are in the URL (`useStudioPlayerView` in `studioParams.ts`), so Back from a matchup restores them. Choosing another player, game or date clears the market, because the next player may not have it; the overlay stays. Stand Outs follow the market and the sample: the slot builds one list per posted market and sample, and `StudioPlayerStandOuts.tsx` picks the one the URL asks for. A positional duel on the Matchup page links to the player with its stat already charted.
+The market, sample, overlay, roster filters and compare partner are in the URL (`components/research/players/propsParams.ts`). Choosing another player or date clears the market. Stand Outs follow the market and the sample and name only the chart and the zones. A zone finding opens Shot zones. A positional duel on Matchup links here with its stat already charted.
 
 ## Folder map
 
@@ -361,7 +368,7 @@ src/
                           wraps everything in ThemeScope and renders StudioShell once;
                           not-found.tsx and error.tsx draw inside the frame
         studio/           Games cards
-          matchup/        One game: odds, lineups, injuries and team comparison
+          matchup/        One game: odds, lineups and injuries
           players/        Player props, shot zones and the game log
           leaders/        Leaders
         @standouts/       Studio's Stand Outs: one file per Studio page, plus default.tsx
@@ -397,18 +404,26 @@ src/
                           is a choice); icons (the line icons both designs use)
     research/             Price parts the designs share: PriceButton (a price with its
                           saved fill and check, and the Best tag when the data marks it best),
-                          SlateOddsCell (one slate price with its book, in a design's look:
-                          Studio's board and lines strip, Broadcast's board), RuledOutChips,
+                          SlateOddsCell (one slate price in a design's look: Studio's board
+                          shows the line over the odds, Broadcast's board adds the book), RuledOutChips,
                           BestTag with BestLineLegend (the one-line key above a board), and
                           ResearchMatchupLink (the quiet "Research matchup →" pill),
+                          court/ (the court between the starter strips, shared by Broadcast
+                          and Studio Matchup's Court view),
+                          map/ (BroadcastMap, the flight map, with MapArenas, MapTips,
+                          MiniFlight and MapGameCard; Studio's Broadcast page and Broadcast's
+                          Games map both draw it),
+                          players/ (the roster, chart column, shot zones and game log
+                          shared by Studio Players and Broadcast Players; propsParams
+                          and usePropSelection; useStepKeys in `hooks/` steps the roster),
                           RememberedMatchupLink (Classic's, opening Lineups, or the game's last tab) and
                           FormTicks (over and under ticks)
       prop/               The player prop panel Studio and Broadcast share: PropPanel (controls,
                           markets drawer, chart) with PropControls, MarketsList, PropSides
                           (Over and Under prices in a design's look) and PropLogChart with
                           ChartOverlays (the Add to chart toggles)
-    preview/              PreviewChrome: the wordmark, the Styles switch (Classic, Broadcast,
-                          Studio; `styleSwitchHref` keeps the page) and the public preview
+    preview/              PreviewChrome: the wordmark, the Styles switch (Studio, and Broadcast
+                          for the full map; `styleSwitchHref`) and the public preview
     media/                TeamLogo, PlayerAvatar, PlayerCutout (the headshot uncropped), BookBadge
                           (a sportsbook's tile) with sportsbooks.tsx (the books it reads),
                           useImageStatus (falls back when an image fails, even before
@@ -424,8 +439,7 @@ src/
                           buttons), BroadcastNav and broadcastNavItems (rail and phone tab bar),
                           BroadcastContextBar (date tabs › game › player), BroadcastPanel and
                           BroadcastPanelButton, BroadcastSkeletons, BroadcastDateTabs, featuredOverLeg (a
-                          starter's featured Over as a slip leg), useStepKeys (arrow
-                          and number keys step through a list), isTypingTarget
+                          starter's featured Over as a slip leg), isTypingTarget
       games/              BroadcastScreen, BroadcastView (the summary line, then the board; or the
                           full map), BroadcastMapBand (the night and the chosen trip, with
                           Board | Map), BroadcastMapView (the full map with the chosen game's
@@ -433,24 +447,17 @@ src/
                           BroadcastSlateBoard (filters, header, tip-time groups) with
                           BroadcastGameRow (one game: teams, prices, Research matchup),
                           BroadcastGamesStandOuts (one list per night)
-      map/                BroadcastMap (the flight map, as a quiet band or filling the page)
-                          with MapArenas (dots and labels) and MapTips (the labels over the
-                          full map), MiniFlight (one game's flight, small)
       matchup/            MatchupScreen with matchupParams (?game, ?section, ?rotation), MatchupView,
                           MatchupHeader (teams, tip, trip, section tabs) and the four sections:
-                          MatchupOdds, MatchupLineups (TacticalCourt, CourtLineupTokens,
-                          CourtDuelOverlay, LineupFaceOff, CourtNotes, StarterStrip), CourtInjuries,
+                          MatchupOdds, the shared court (`components/research/court/`), CourtInjuries,
                           MatchupComparison (RankRibbon, TeamHex, HexMerge, CourtStatBars);
                           MatchupStandOuts (one list per game)
       shared/             GameLinesTable (a game's teams and three prices, with GameLinesLabels
                           above), drawn by the Games rows and Matchup's Odds; broadcastOdds
                           (Broadcast's price tile, for lines and props)
-      players/            BroadcastPropsScreen with propsParams (?player, ?date, ?compare, ?game,
-                          ?q, ?sort, ?cat, ?stat, ?window, ?trend, ?tab) and usePropSelection;
-                          PropRoster (PropRosterBody in the column, and in a sheet below `@3xl`) with PropRosterRow, PropDetail (PropPlayerHeader, the shared
-                          PropPanel, then PropLogSummary or ShotZonesTab: CourtCompareStage with
-                          SpatialCourt, and CourtDeltaPanel), PropsStandOuts (one list per
-                          market and sample)
+      players/            BroadcastPropsScreen and PropsStandOuts. The roster, chart,
+                          shot zones and game log live in `components/research/players/`
+                          and Studio Players uses the same pieces
       leaders/            BroadcastLeadersScreen (the Leaders heading, Table | Chart), LeadersBoard
                           (filters with the Sample switch, podium and BroadcastLeadersTable, whose
                           rows are BroadcastLeaderRow; LeaderPrice in BroadcastLeaderBits is the
@@ -472,22 +479,20 @@ src/
                           StudioSlateGrid (the slate's columns and the board header),
                           StudioTipMark, the search field,
                           useMatchupHref (adds the remembered matchup view), sample options
-      matchup/            StudioMatchupScreen (the page), StudioMatchupBar (the sticky game
-                          header) with StudioMainLinesStrip (its slim lines row),
-                          useMatchupSections (shortcuts, scroll tracking, restore),
+      map/                StudioMapScreen and StudioMapList: the full-page map at
+                          `/studio/map`, with the night's games and odds on the left
+      matchup/            StudioMatchupScreen (the page), StudioMatchupBar (the sticky
+                          section row), useMatchupSections (shortcuts, scroll tracking, restore),
                           MatchupSection (a section's frame), matchupOptions; one file per
-                          section: StudioMatchupOdds, StudioMatchupLineups,
-                          StudioMatchupInjuries, StudioMatchupComparison, and the cards they use
-      players/            StudioPlayersScreen (roster or board), StudioRosterList (the ranked,
-                          searchable roster) in StudioPlayerRosterRail (from 1024px) or
-                          StudioPlayerPicker (the row and sheet below it), StudioPlayerResearch (StudioPlayerHero, the shared
-                          prop panel in Studio's look, the breakdown); StudioMatchupCard (the
-                          breakdown) with StudioCourtView (the court and its zone list) and StudioHalfCourt, StudioRosterBoard (the slate
-                          board), StudioPlayerStandOuts
-      leaders/            StudioLeadersScreen (the board: one grid whose rows share its
-                          columns, one line from a 768px card and stacked below; on a phone
-                          the whole page scrolls) and StudioLeadersStandOuts (the panel,
-                          worked out from the same rows in the browser)
+                          section: StudioMatchupOdds (the main lines), StudioMatchupLineups
+                          (Duels, or Court via StudioCourtField),
+                          StudioMatchupInjuries, and the cards they use
+      players/            StudioPlayersScreen: Broadcast's roster-and-chart arrangement
+                          (`components/research/players/`) in Studio's price look
+      leaders/            StudioLeadersScreen (one grid: rank, player, matchup, hit rate
+                          coloured green from 80%, amber from 60% and red below, grade
+                          and price, with no book mark; the player column opens his page)
+                          and StudioLeadersStandOuts
       games/
       studioParams.ts     The URL state of every Studio screen
     game-detail/          GameHero and GameNav (the header, the tabs, RememberGameTab),
@@ -697,7 +702,7 @@ Deliberately different:
 ### Add stand-outs to a page
 
 1. Write the calculation in `src/lib/research/standOuts/<page>.ts`: a pure function that takes the data the page already loads and returns `StandOut[]` (`standOut.ts`). Sort each kind of finding strongest first and pass the kinds to `pickStandOuts`, which takes turns between them and stops at eight positives and eight concerns (`STAND_OUT_LIMIT`). Write the text with `standOuts/wording.ts`, so it names its market and sample the way every other finding does, and reuse a shared builder (`gameLines.ts`, `props.ts`, `lineups.ts`, `splits.ts`) when the other design already shows the same thing. Reuse the shared thresholds (`hitRateTone`, `formSwing`, `isSoftMatchup`, `isTopGrade`) so the panel agrees with the page. Add a test next to it.
-2. Add a `…StandOuts` component to the page's feature folder that calls the function and renders `StandOutList`, keyed by the view it shows so it starts closed again when the view changes. If the page has URL state, compute one list per value on the server and let a small client component pick by the URL parameter (see `features/game-detail/GameStandOuts.tsx` and `WindowStandOuts.tsx`). Only the player page and Studio Leaders compute in the browser, because their filters combine too many ways to list them all. If a target can be hidden (a closed tab, the bench under Starters), the page listens with `useLocateStandOut`, shows it and calls `preventDefault`, so the light waits for it.
+2. Add a `…StandOuts` component to the page's feature folder that calls the function and renders `StandOutList`. Do not key the list by a filter. It keeps the rows that are still there, fades in a new one and closes up one that left, and **Show more** stays as it was. Key it by the subject only when a different one should arrive from the start, such as the player (`key={research.player.id}`). If the page has URL state, compute one list per value on the server and let a small client component pick by the URL parameter (see `features/game-detail/GameStandOuts.tsx` and `WindowStandOuts.tsx`). Only the player page and Studio Leaders compute in the browser, because their filters combine too many ways to list them all. If a target can be hidden (a closed tab, the bench under Starters), the page listens with `useLocateStandOut`, shows it and calls `preventDefault`, so the light waits for it.
 3. Add `src/app/[league]/(app)/@standouts/<same path as the page>/page.tsx` (for a Studio page, `(studio)/@standouts/…`). Copy `@standouts/leaders/page.tsx`: `<Suspense fallback={<StandOutListSkeleton />}>` around an `async` component that awaits `params`, calls the repository and hands the data to the feature's component. When the data is missing it renders an empty `StandOutList`; the page itself shows "not found".
 
 Each calculation takes a `links: ResearchLinks` (`lib/routes.ts`) for the arrow on its rows, so the same finding opens the right design's page: pass `classicLinks(league)` from the original app and `studioLinks(league, date)` from Studio.

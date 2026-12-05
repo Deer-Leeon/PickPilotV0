@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { gradeRank } from "@/lib/research/grades";
 import { computeHitRate } from "@/lib/research/hitRate";
+import { averageLine, matchupSamples } from "@/lib/research/matchupSamples";
 import { formatSpread } from "@/lib/research/odds";
 import { STAT_FAMILIES, getStatValue } from "@/lib/research/stats";
 import { getDataset, type Dataset } from "./generate/dataset";
@@ -17,12 +18,12 @@ import type {
   League,
   NavIndex,
   Player,
-  PlayerGameLogEntry,
   PlayerResearch,
   RotationPlayer,
   SlateDate,
   SlateGamePlayers,
   Sportsbook,
+  SampleLine,
   StatAverages,
   StatId,
   StatWindow,
@@ -42,21 +43,20 @@ function dataset(leagueId: string): Dataset | null {
   return data.league.id === leagueId ? data : null;
 }
 
-const round1 = (value: number) => Math.round(value * 10) / 10;
-
-function averagesOf(log: readonly PlayerGameLogEntry[]): StatAverages {
-  const mean = (pick: (game: PlayerGameLogEntry) => number) =>
-    log.length === 0 ? 0 : round1(log.reduce((sum, game) => sum + pick(game), 0) / log.length);
-  return { pts: mean((g) => g.pts), reb: mean((g) => g.reb), ast: mean((g) => g.ast) };
+/** The old windows always carry a number. An empty log stays zero there; the matchup samples say null instead. */
+function filled(line: SampleLine): StatAverages {
+  return line.averages ?? { pts: 0, reb: 0, ast: 0 };
 }
 
-function rotationPlayer(data: Dataset, player: Player): RotationPlayer {
+function rotationPlayer(data: Dataset, player: Player, opponentAbbr: string): RotationPlayer {
   const log = data.gameLogs.get(player.id) ?? [];
+  const prior = data.priorGameLogs.get(player.id) ?? [];
   const featuredProp = data.props.get(player.id)?.find((prop) => prop.isFeatured) ?? null;
+  const samples = matchupSamples(log, prior, opponentAbbr);
   const averages: Record<StatWindow, StatAverages> = {
-    l3: averagesOf(log.slice(-3)),
-    l5: averagesOf(log.slice(-5)),
-    season: averagesOf(log),
+    l3: filled(averageLine(log.slice(-3))),
+    l5: filled(samples.l5),
+    season: filled(samples.season),
   };
   let featuredHits: RotationPlayer["featuredHits"] = null;
   if (featuredProp) {
@@ -66,11 +66,11 @@ function rotationPlayer(data: Dataset, player: Player): RotationPlayer {
     );
     featuredHits = { hits: hitRate.hits, total: hitRate.total };
   }
-  return { player, averages, featuredProp, featuredHits };
+  return { player, averages, samples, featuredProp, featuredHits };
 }
 
-function gameRoster(data: Dataset, abbr: string): GameRoster {
-  const players = (data.rosters.get(abbr) ?? []).map((player) => rotationPlayer(data, player));
+function gameRoster(data: Dataset, abbr: string, opponentAbbr: string): GameRoster {
+  const players = (data.rosters.get(abbr) ?? []).map((player) => rotationPlayer(data, player, opponentAbbr));
   return {
     team: data.teams.get(abbr)!,
     starters: players.filter((entry) => entry.player.role === "starter"),
@@ -83,8 +83,8 @@ function gameRosters(data: Dataset, game: Game): GameRosters {
   return {
     gameId: game.id,
     lineupStatus: "confirmed",
-    away: gameRoster(data, game.away.team.abbr),
-    home: gameRoster(data, game.home.team.abbr),
+    away: gameRoster(data, game.away.team.abbr, game.home.team.abbr),
+    home: gameRoster(data, game.home.team.abbr, game.away.team.abbr),
   };
 }
 

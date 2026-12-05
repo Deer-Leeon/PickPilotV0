@@ -105,6 +105,8 @@
   --animate-count-pop: count-pop 320ms cubic-bezier(0.22, 1, 0.36, 1);
   /* The docked Stand Outs or slip card arriving in the room that is already reserved for it. */
   --animate-panel-in: panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Switching Stand Outs and the slip. The card stays put; only the section fades. */
+  --animate-section-fade: section-fade 150ms ease-out both;
 
   @keyframes panel-in {
     from {
@@ -114,6 +116,14 @@
     to {
       opacity: 1;
       transform: translateX(0);
+    }
+  }
+  @keyframes section-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
     }
   }
   @keyframes count-pop {
@@ -283,6 +293,20 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* A stand-out added by a filter. Opacity only, so the rows around it stay put. */
+@keyframes stand-out-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-stand-out-in {
+  animation: stand-out-in 180ms ease-out both;
 }
 
 /*
@@ -456,6 +480,7 @@
 @layer base {
   .theme-studio {
     --color-canvas: #15171c;
+    --color-stage: #15171c;
     --color-inset: #181a20;
     --color-panel: #1b1e24;
     --color-card: #20242b;
@@ -500,117 +525,104 @@
   }
 
   /*
-   * Studio Games colors, chosen from the top bar. Every one uses Signal's
-   * field: a near-black page and header, with cards a clear step lighter.
-   * Original keeps the amber. Signal and Prism tint those cards cyan and blue.
+   * Studio's two colors. Original is Classic's near-black field and cool
+   * text, and a chosen control is white. Harbor shifts that ladder blue and
+   * a chosen control takes the steel accent. Neither uses a gold accent.
    * The class sits on Studio's frame, so every Studio page and sheet follows it.
    */
   .studio-original {
     color-scheme: dark;
 
-    --color-canvas: #050608;
+    --color-canvas: #09090b;
+    --color-stage: #09090b;
     --color-inset: #0b0c10;
-    --color-panel: #090a0d;
-    --color-card: #22211e;
-    --color-raised: #2d2c29;
-    --color-active: #3a3835;
+    --color-panel: #0e1016;
+    --color-card: #12141b;
+    --color-raised: #171a23;
+    --color-active: #232732;
 
-    --color-border: #393734;
-    --color-border-strong: #52504b;
+    --color-border: #242731;
+    --color-border-strong: #313644;
 
-    --color-fg: #f4f1ea;
-    --color-fg-soft: #ddd8ce;
-    --color-fg-muted: #b3ada2;
-    --color-fg-subtle: #aaa49a;
-    --color-fg-faint: #5e5a54;
+    --color-fg: #f8fafc;
+    --color-fg-soft: #d7dbe2;
+    --color-fg-muted: #9ca3af;
+    --color-fg-subtle: #8b93a7;
+    --color-fg-faint: #4b5563;
 
-    --color-selected: #f0b23e;
-    --color-selected-fg: #1a1406;
-    --color-indicator: #f0b23e;
+    --color-selected: #ffffff;
+    --color-selected-fg: #09090b;
+    --color-indicator: #f8fafc;
 
-    --color-accent: #f0b23e;
-    --color-accent-fg: #f5c46a;
-    --color-accent-soft: #3a2c12;
-    --color-menu-check: #f5c46a;
-    --color-saved: #3a2c12;
-    --color-saved-fg: #f5c46a;
-    --color-action-fg: #f5c46a;
+    --color-accent: #f8fafc;
+    --color-accent-fg: #f8fafc;
+    --color-accent-soft: #232732;
+    --color-menu-check: #f8fafc;
+    --color-saved: #363944;
+    --color-saved-fg: #ffffff;
+    --color-action-fg: #d7dbe2;
 
+    --color-good: #10b981;
     --color-good-fg: #34d399;
-    --color-bad-fg: #fa9a9a;
+    --color-bad: #ef4444;
+    --color-bad-fg: #f87171;
     --color-warn-fg: #fbbf24;
+    --color-highlight: #ffffff;
+    --color-highlight-fg: #000000;
+
+    /* The map sits on the same field. Land is one step lighter; flights are the white accent. */
+    --color-map-land: #141820;
+    --color-map-line: #2c3340;
+    --color-flight: #f8fafc;
+    --color-flight-deep: #64748b;
   }
 
-  .studio-signal {
+  .studio-harbor {
     color-scheme: dark;
 
-    --color-canvas: #050608;
-    --color-inset: #0b0c10;
-    --color-panel: #090a0d;
-    --color-card: #1d212a;
-    --color-raised: #282c37;
-    --color-active: #333946;
+    --color-canvas: #07090e;
+    --color-stage: #07090e;
+    /* Wells stay in the blue, a step under the cards, so the odds and player boxes sit in the surface. */
+    --color-inset: #182434;
+    --color-panel: #0c111a;
+    --color-card: #171e2c;
+    --color-raised: #212a3c;
+    --color-active: #232d46;
 
-    --color-border: #303847;
-    --color-border-strong: #455163;
+    --color-border: #2a3548;
+    --color-border-strong: #3c4c68;
 
-    --color-fg: #f6f9fc;
-    --color-fg-soft: #d8dde7;
-    --color-fg-muted: #a1aab9;
-    --color-fg-subtle: #9ca5b7;
-    --color-fg-faint: #636d7b;
+    --color-fg: #f4f7fb;
+    --color-fg-soft: #d3dae6;
+    --color-fg-muted: #96a0b0;
+    --color-fg-subtle: #8b96a8;
+    --color-fg-faint: #4b5563;
 
-    --color-selected: #7ed3e8;
-    --color-selected-fg: #071015;
-    --color-indicator: #7ed3e8;
+    --color-selected: #7f9cc4;
+    --color-selected-fg: #0c121c;
+    --color-indicator: #a8bdd6;
 
-    --color-accent: #7ed3e8;
-    --color-accent-fg: #aee3f1;
-    --color-accent-soft: #162c36;
-    --color-menu-check: #aee3f1;
-    --color-saved: #162c36;
-    --color-saved-fg: #aee3f1;
-    --color-action-fg: #aee3f1;
+    --color-accent: #7f9cc4;
+    --color-accent-fg: #a8bdd6;
+    --color-accent-soft: #1c2a40;
+    --color-menu-check: #f4f7fb;
+    --color-saved: #3a465c;
+    --color-saved-fg: #ffffff;
+    --color-action-fg: #d3dae6;
 
+    --color-good: #10b981;
     --color-good-fg: #34d399;
-    --color-bad-fg: #fa9a9a;
+    --color-bad: #ef4444;
+    --color-bad-fg: #f87171;
     --color-warn-fg: #fbbf24;
-  }
+    --color-highlight: #ffffff;
+    --color-highlight-fg: #000000;
 
-  .studio-prism {
-    color-scheme: dark;
-
-    --color-canvas: #050608;
-    --color-inset: #0b0c10;
-    --color-panel: #090a0d;
-    --color-card: #1d2228;
-    --color-raised: #262d35;
-    --color-active: #313944;
-
-    --color-border: #313943;
-    --color-border-strong: #455160;
-
-    --color-fg: #f6f8fc;
-    --color-fg-soft: #d8dfe7;
-    --color-fg-muted: #a0abb9;
-    --color-fg-subtle: #9ba6b5;
-    --color-fg-faint: #626c7a;
-
-    --color-selected: #6a97d4;
-    --color-selected-fg: #0a1422;
-    --color-indicator: #6a97d4;
-
-    --color-accent: #6a97d4;
-    --color-accent-fg: #b5cbe9;
-    --color-accent-soft: #18283e;
-    --color-menu-check: #b5cbe9;
-    --color-saved: #18283e;
-    --color-saved-fg: #b5cbe9;
-    --color-action-fg: #b5cbe9;
-
-    --color-good-fg: #34d399;
-    --color-bad-fg: #fa9a9a;
-    --color-warn-fg: #fbbf24;
+    /* The map sits on the same field. Land is one step lighter; flights take the steel accent. */
+    --color-map-land: #121a28;
+    --color-map-line: #2a3548;
+    --color-flight: #a8bdd6;
+    --color-flight-deep: #5e86a4;
   }
 }
 

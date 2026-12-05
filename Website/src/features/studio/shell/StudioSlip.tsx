@@ -1,16 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { BookBadge } from "@/components/media/BookBadge";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import type { Game } from "@/data/types";
 import { boardGameId } from "@/features/slip/legs";
 import { SLIP_EMPTY } from "@/features/slip/slipCopy";
 import type { SlipLeg } from "@/features/slip/slipStore";
 import { useSlip } from "@/features/slip/useSlip";
+import { cn } from "@/lib/cn";
+import { formatPercent } from "@/lib/format";
+import { hitRateTone } from "@/lib/research/hitRate";
 import { formatOdds } from "@/lib/research/odds";
 import { decimalToAmerican, parlayDecimal } from "@/lib/research/parlay";
 import { fieldLabel } from "../shared/styles";
+
+const RATE_TONE = { good: "text-good-fg", warn: "text-warn-fg", bad: "text-bad-fg" } as const;
 
 /**
  * The research slip's body inside the side panel, wired to the same store as
@@ -30,9 +34,7 @@ export function StudioSlip({ games }: { games: readonly Game[] }) {
   const banner = correlation(legs);
 
   const copy = async () => {
-    const text = legs
-      .map((leg) => `${leg.title} · ${formatOdds(leg.price)}${leg.book ? ` ${leg.book}` : ""}`)
-      .join("\n");
+    const text = legs.map((leg) => [leg.title, leg.subtitle, formatOdds(leg.price)].filter(Boolean).join(" · ")).join("\n");
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -61,11 +63,10 @@ export function StudioSlip({ games }: { games: readonly Game[] }) {
               {team ? <TeamLogo team={team} className="size-8!" /> : null}
               <span className="min-w-0 flex-1">
                 <span className="block text-body font-medium text-fg">{leg.title}</span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-label text-fg-muted tabular-nums">
-                  {formatOdds(leg.price)}
-                  {leg.book ? <BookBadge book={leg.book} /> : null}
-                </span>
+                <span className="mt-0.5 block text-label text-fg-muted">{leg.subtitle}</span>
+                <HitRate leg={leg} />
               </span>
+              <span className="shrink-0 rounded-md bg-inset px-2 py-1 text-body font-semibold text-fg tabular-nums">{formatOdds(leg.price)}</span>
               <button
                 type="button"
                 aria-label={`Remove ${leg.title}`}
@@ -114,6 +115,20 @@ export function StudioSlip({ games }: { games: readonly Game[] }) {
   );
 }
 
+function HitRate({ leg }: { leg: SlipLeg }) {
+  if (leg.hits === null || !leg.sample) return null;
+  const rate = leg.hits / leg.sample;
+  return (
+    <span className="mt-0.5 block text-label tabular-nums">
+      <span className={cn("font-semibold", RATE_TONE[hitRateTone(rate)])}>{formatPercent(rate)}</span>
+      <span className="text-fg-muted">
+        {" "}
+        · {leg.hits} of {leg.sample}
+      </span>
+    </span>
+  );
+}
+
 function Readout({ label, value }: { label: string; value: number | null }) {
   return (
     <div className="rounded-lg bg-inset px-3 py-2">
@@ -134,8 +149,8 @@ function correlation(legs: readonly SlipLeg[]): string | null {
     const gameId = boardGameId(leg.id);
     if (gameId) counts.set(gameId, (counts.get(gameId) ?? 0) + 1);
   }
-  if ([...counts.values()].some((count) => count >= 2)) return "✓ Same-game correlation detected";
-  if (counts.size >= 2) return "Multi-game slate slip";
+  if ([...counts.values()].some((count) => count >= 2)) return "Two or more picks are from the same game";
+  if (counts.size >= 2) return "Picks from different games";
   return null;
 }
 

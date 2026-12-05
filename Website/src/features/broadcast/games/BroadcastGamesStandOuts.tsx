@@ -17,7 +17,7 @@ interface BroadcastGamesStandOutsProps {
 export function BroadcastGamesStandOuts(props: BroadcastGamesStandOutsProps) {
   const today = defaultSlateDate(props.dates);
   return (
-    <Suspense fallback={<StandOutList key={today} items={props.lists[today] ?? []} />}>
+    <Suspense fallback={<StandOutList items={props.lists[today] ?? []} />}>
       <FromUrl {...props} />
     </Suspense>
   );
@@ -25,5 +25,5 @@ export function BroadcastGamesStandOuts(props: BroadcastGamesStandOutsProps) {
 
 function FromUrl({ dates, lists }: BroadcastGamesStandOutsProps) {
   const { selectedDate } = useBroadcastDate(dates);
-  return <StandOutList key={selectedDate} items={lists[selectedDate] ?? []} />;
+  return <StandOutList items={lists[selectedDate] ?? []} />;
 }

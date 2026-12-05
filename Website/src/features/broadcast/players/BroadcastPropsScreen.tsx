@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
+import { PropDetail } from "@/components/research/players/PropDetail";
+import { PropRoster } from "@/components/research/players/PropRoster";
+import { usePropsParams } from "@/components/research/players/propsParams";
+import { usePropSelection } from "@/components/research/players/usePropSelection";
 import { useRecentStore } from "@/components/shell/recentStore";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { Game, League, PlayerResearch, SlateDate } from "@/data/types";
-import { lastName } from "@/lib/format";
 import type { BroadcastPropGame } from "@/lib/research/broadcast/broadcastProps";
+import { BROADCAST_ODDS } from "../shared/broadcastOdds";
 import { BroadcastContextBar } from "../shell/BroadcastContextBar";
 import { useBroadcastMatchupHref } from "../useBroadcastMatchupHref";
-import { PropDetail } from "./PropDetail";
-import { PropRoster } from "./PropRoster";
-import { usePropsParams } from "./propsParams";
-import { usePropSelection } from "./usePropSelection";
 
 /** Tonight's props: the game's roster beside one player's chart, with his game log or shot zones under it. */
 export function BroadcastPropsScreen({
@@ -89,8 +89,6 @@ export function BroadcastPropsScreen({
               ? {
                   compareId: partner?.id ?? null,
                   onCompare: pick.compareWith,
-                  comparing: selected && partner ? { a: lastName(selected.name), b: lastName(partner.name) } : null,
-                  onClearCompare: pick.clearPartner,
                 }
               : {})}
           />
@@ -104,6 +102,7 @@ export function BroadcastPropsScreen({
                 research={research}
                 researchFor={researchFor}
                 state={state}
+                look={BROADCAST_ODDS}
                 onSwap={pick.swap}
                 onClearPartner={pick.clearPartner}
               />

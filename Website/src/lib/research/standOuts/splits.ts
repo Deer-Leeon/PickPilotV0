@@ -1,5 +1,4 @@
 import type { PlayerResearch, StatId } from "@/data/types";
-import { formatOrdinal } from "@/lib/format";
 import { isSoftMatchup, isToughMatchup } from "../matchup";
 import { STAT_FAMILIES } from "../stats";
 import type { StandOut, StandOutTone } from "./standOut";
@@ -40,7 +39,7 @@ export function splitStandOuts(
   name: (kind: SplitKind, id: string) => string,
   kinds: readonly SplitKind[] = ["zone", "shot", "play"],
 ): StandOut[] {
-  const { shotProfile, opponent } = research;
+  const { shotProfile } = research;
   const rows: { kind: SplitKind; id: string; share: number; rank: number }[] = [
     ...shotProfile.zones.season.map((split) => ({ kind: "zone" as const, id: split.zone, share: split.share, rank: split.oppRank })),
     ...shotProfile.shotTypes.season.map((split) => ({ kind: "shot" as const, id: split.type, share: split.share, rank: split.oppRank })),
@@ -49,7 +48,7 @@ export function splitStandOuts(
   const found = rows.flatMap((row): { item: StandOut; share: number }[] => {
     const tone = defenseTone(row.rank);
     if (!tone || !kinds.includes(row.kind) || row.share < MIN_SPLIT_SHARE || !splitApplies(stat, row.kind, row.id)) return [];
-    const of = row.kind === "play" ? "of his plays" : "of his shots";
+    const of = row.kind === "play" ? "of plays" : "of shots";
     return [
       {
         share: row.share,
@@ -58,7 +57,7 @@ export function splitStandOuts(
           tone,
           subject: name(row.kind, row.id),
           figure: `#${row.rank}`,
-          text: `${row.share}% ${of} this season · ${opponent.abbr} ranks ${formatOrdinal(row.rank)} here`,
+          text: `${row.share}% ${of} · ${tone === "good" ? "soft" : "tough"}`,
           href: null,
           targets: [standOutTargets.split(row.kind, row.id)],
         },

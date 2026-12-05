@@ -127,7 +127,7 @@ describe("playerStandOuts", () => {
       tone: "bad",
       subject: "Above the Break 3",
       figure: "#4",
-      text: "31% of his shots this season · BOS ranks 4th here",
+      text: "31% of shots · tough",
       targets: [standOutTargets.split("zone", "atb3")],
     });
     for (const item of splits) {

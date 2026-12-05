@@ -1,4 +1,4 @@
-import type { GameLineOffer, InjuryReportEntry, RotationPlayer, TeamProfile } from "@/data/types";
+import type { GameLineOffer, GameRosters, InjuryReportEntry, RotationPlayer, TeamProfile } from "@/data/types";
 
 export interface StudioTeamSlice {
   profile: TeamProfile;
@@ -12,6 +12,7 @@ export interface StudioDuelist {
 
 export interface StudioMatchupBundle {
   gameId: string;
+  rosters: GameRosters;
   awayInjuries: InjuryReportEntry[];
   homeInjuries: InjuryReportEntry[];
   awayStarters: StudioDuelist[];

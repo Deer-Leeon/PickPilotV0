@@ -1,0 +1,49 @@
+import type { SampleLine } from "@/data/types";
+import { formatAverage } from "@/lib/format";
+
+const LABELS = [
+  ["pts", "PTS"],
+  ["reb", "REB"],
+  ["ast", "AST"],
+] as const;
+
+/** Points, rebounds and assists for one sample. No games in it reads as words, never zeroes. */
+export function SampleFigures({ line, layout }: { line: SampleLine; layout: "stack" | "inline" | "grid" }) {
+  if (!line.averages) return <p className={`${layout === "stack" ? "mt-3 " : ""}text-caption text-fg-muted`}>No games</p>;
+  const averages = line.averages;
+  if (layout === "inline") {
+    return (
+      <span className="mt-1 block text-caption whitespace-nowrap text-fg tabular-nums">
+        {LABELS.map(([key, label], index) => (
+          <span key={key}>
+            {index > 0 ? " " : null}
+            <span className="text-fg-subtle">{label} </span>
+            {formatAverage(averages[key])}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  if (layout === "grid") {
+    return (
+      <div className="grid w-full grid-cols-3 gap-6 text-center tabular-nums sm:w-auto">
+        {LABELS.map(([key, label]) => (
+          <div key={key} className="min-w-12">
+            <p className="text-body font-semibold text-fg">{formatAverage(averages[key])}</p>
+            <p className="text-caption text-fg-subtle">{label}</p>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <dl className="mt-3 grid grid-cols-3 gap-2 text-label tabular-nums">
+      {LABELS.map(([key, label]) => (
+        <div key={key} className="min-w-0">
+          <dt className="text-fg-subtle">{label}</dt>
+          <dd className="font-semibold text-fg">{formatAverage(averages[key])}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

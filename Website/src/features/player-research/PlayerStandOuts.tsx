@@ -32,8 +32,7 @@ function PlayerStandOutsView({ research, stat: requested, sample, filters }: Vie
   const catalog = useMemo(() => buildFilterCatalog(ctx), [ctx]);
   const stat = resolveStat(research.props, requested);
   const view = buildResearchView(research, { stat, sample, filters, trend: null }, ctx);
-  const key = [stat, sample, ...filters.map((filter) => `${filter.id}:${filter.min}-${filter.max}`)].join("|");
-  return <StandOutList key={key} items={playerStandOuts({ research, view, sample, filterCount: filters.length, catalog })} />;
+  return <StandOutList items={playerStandOuts({ research, view, sample, filterCount: filters.length, catalog })} />;
 }
 
 /** What the server renders before the URL can be read: the page's defaults. */

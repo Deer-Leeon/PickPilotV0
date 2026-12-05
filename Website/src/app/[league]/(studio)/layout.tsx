@@ -43,11 +43,9 @@ export default function StudioLayout({ children, standouts, params }: { children
         }
       >
         <StudioTheme fontVariable={studioDisplay.variable}>
-          <Suspense fallback={<StudioFrameSkeleton />}>
-            <StudioFrame params={params} standOuts={standouts}>
-              {children}
-            </StudioFrame>
-          </Suspense>
+          <StudioFrame params={params} standOuts={standouts}>
+            {children}
+          </StudioFrame>
           <PreviewCover />
         </StudioTheme>
       </Suspense>

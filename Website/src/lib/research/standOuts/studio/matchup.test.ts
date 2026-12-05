@@ -30,7 +30,7 @@ describe("studioMatchupStandOuts", () => {
   });
 
   it("stays within the cap for every sample and stat, with figures that fit", () => {
-    for (const window of ["l3", "l5", "season"] as const) {
+    for (const window of ["l3", "l5", "l10", "l20", "season", "h2h", "prior"] as const) {
       for (const stat of ["PTS", "REB", "AST", "PRA"] as const) {
         const found = studioMatchupStandOuts({ game: nykBos.game, rosters: nykBos.rosters, lines, window, stat, links });
         expect(found.filter((item) => item.tone === "good").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);

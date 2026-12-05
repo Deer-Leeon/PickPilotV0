@@ -203,6 +203,15 @@ describe("game detail", () => {
     expect(matchup.comparison.away.season.radar).toMatchObject({ off: 4, def: 19, pace: 27, threes: 6, reb: 5, tov: 3 });
     expect(matchup.comparison.home.season.radar).toMatchObject({ off: 2, def: 3, pace: 15, threes: 1, reb: 13, tov: 8 });
 
+    const tatum = matchup.rosters.home.starters.find((entry) => entry.player.id === "jayson-tatum");
+    expect(tatum?.samples.season).toMatchObject({ games: 12, averages: tatum?.averages.season });
+    expect(tatum?.samples.l5.averages).toEqual(tatum?.averages.l5);
+    expect(tatum?.samples.l10.games).toBe(10);
+    expect(tatum?.samples.l20.games).toBe(20);
+    expect(tatum?.samples.prior.games).toBeGreaterThan(20);
+    expect(tatum?.samples.h2h.games).toBeGreaterThan(0);
+    expect(tatum?.samples.h2h.averages).not.toBeNull();
+
     const lines = (await getGameLines("nba", "nyk-bos"))!;
     expect(lines.spread[0]).toMatchObject({ title: "NYK Knicks +4.5", price: -108, book: "FD", isBest: true });
     expect(lines.spread[0].trend).toMatchObject({ wins: 8, losses: 3, label: "ATS" });

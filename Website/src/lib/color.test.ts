@@ -33,4 +33,12 @@ describe("liftForContrast", () => {
     expect(bucks).not.toBe("#00471B");
     expect(contrastRatio(bucks, card)).toBeGreaterThanOrEqual(3);
   });
+
+  it("brightens a dark wine toward red, not pink", () => {
+    const cavs = liftForContrast("#860038", card, 3);
+    const [red, green, blue] = [0, 2, 4].map((index) => parseInt(cavs.slice(1 + index, 3 + index), 16));
+    expect(contrastRatio(cavs, card)).toBeGreaterThanOrEqual(3);
+    expect(green).toBeLessThan(40);
+    expect(red).toBeGreaterThan(blue + 80);
+  });
 });

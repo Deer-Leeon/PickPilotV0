@@ -3,42 +3,30 @@
 import { useEffect } from "react";
 import { parseAsString, parseAsStringLiteral, throttle, useQueryState, useQueryStates } from "nuqs";
 import type { Game, SlateDate } from "@/data/types";
-import { STUDIO_TRENDS } from "@/lib/research/chart";
 import { STAT_WINDOWS } from "@/lib/research/matchup";
-import { SAMPLE_WINDOWS } from "@/lib/research/sample";
-import { STAT_IDS } from "@/lib/research/stats";
+import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
 import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
-import {
-  GAME_SECTIONS,
-  ROTATIONS,
-  STUDIO_BREAKDOWNS,
-  STUDIO_MATCHUP_DEFAULTS,
-  STUDIO_PLAYER_DEFAULTS,
-  type StudioPlayerView,
-} from "@/lib/routes";
+import { STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS } from "@/lib/routes";
 import { useHydrated } from "@/hooks/useHydrated";
 import { defaultSlateDate } from "@/lib/slateDate";
-import { compareRoster, type StudioRosterPlayer } from "@/lib/research/studio/studioPlayer";
 
-/** The Games colors. Original is the charcoal Studio theme and is left out of the URL. */
-export const STUDIO_PALETTES = ["original", "signal", "prism"] as const;
+/** The Games colors, Classic's Original and Harbor. Original is left out of the URL. */
+export const STUDIO_PALETTES = ["original", "harbor"] as const;
 export type StudioPalette = (typeof STUDIO_PALETTES)[number];
 
 export const STUDIO_PALETTE_LABELS: Record<StudioPalette, string> = {
   original: "Original",
-  signal: "Signal",
-  prism: "Prism",
+  harbor: "Harbor",
 };
 
 const STUDIO_PALETTE_CLASS = {
   original: "studio-original",
-  signal: "studio-signal",
-  prism: "studio-prism",
+  harbor: "studio-harbor",
 } as const;
 
 const STUDIO_PALETTE_KEY = "pickpilot-studio-palette";
-const studioPaletteParser = parseAsStringLiteral(["signal", "prism"] as const).withOptions({ history: "replace" });
+const studioPaletteParser = parseAsStringLiteral(["harbor"] as const).withOptions({ history: "replace" });
 
 /**
  * Games' color. Original is the default and is left out of the URL. A choice
@@ -70,7 +58,7 @@ export function studioPaletteClass(palette: StudioPalette): string {
 /** The color last chosen, once the page is in the browser. The server stays on Original. */
 export function rememberedStudioPalette(): StudioPalette {
   const stored = localStorage.getItem(STUDIO_PALETTE_KEY);
-  if (stored === "signal" || stored === "prism") return stored;
+  if (stored === "harbor") return stored;
   return "original";
 }
 
@@ -112,28 +100,38 @@ export function useStudioMatchup(dates: readonly SlateDate[], games: readonly Ga
 }
 
 const matchupViewParsers = {
-  window: parseAsStringLiteral(STAT_WINDOWS).withDefault(STUDIO_MATCHUP_DEFAULTS.window),
+  window: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.window),
+  players: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.players),
+  share: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.share),
+  team: parseAsStringLiteral(STAT_WINDOWS).withDefault(STUDIO_MATCHUP_DEFAULTS.team),
   stat: parseAsStringLiteral(EDGE_STATS).withDefault(STUDIO_MATCHUP_DEFAULTS.stat),
   rotation: parseAsStringLiteral(ROTATIONS).withDefault(STUDIO_MATCHUP_DEFAULTS.rotation),
 };
 
 /**
- * Matchup's sample, stat and rotation. They stay in the URL, so Back from a
- * player returns to the same view, and they carry over when the game changes.
+ * Matchup's section samples, team-efficiency window, stat and rotation. Each
+ * section keeps its own sample. They stay in the URL, so Back from a player
+ * returns to the same view, and they carry over when the game changes.
  */
 export function useStudioMatchupView() {
   const [view, setView] = useQueryStates(matchupViewParsers, { history: "replace" });
   return {
     sample: view.window,
+    players: view.players,
+    share: view.share,
+    teamWindow: view.team,
     stat: view.stat,
     rotation: view.rotation,
     setSample: (window: typeof view.window) => void setView({ window }),
+    setPlayers: (players: typeof view.players) => void setView({ players }),
+    setShare: (share: typeof view.share) => void setView({ share }),
+    setTeamWindow: (team: typeof view.team) => void setView({ team }),
     setStat: (stat: typeof view.stat) => void setView({ stat }),
     setRotation: (rotation: typeof view.rotation) => void setView({ rotation }),
   };
 }
 
-const sectionParser = parseAsStringLiteral(GAME_SECTIONS)
+const sectionParser = parseAsStringLiteral(STUDIO_MATCHUP_SECTIONS)
   .withDefault(STUDIO_MATCHUP_DEFAULTS.section)
   .withOptions({ history: "replace", limitUrlUpdates: throttle(400) });
 
@@ -179,65 +177,4 @@ export function useStudioLeadersView() {
     setMarket: (market: typeof view.market) => void setView({ market }),
     setGradeA: (on: boolean) => void setView({ grade: on ? "A" : null }),
   };
-}
-
-const statParser = parseAsStringLiteral(STAT_IDS);
-
-const playerViewParsers = {
-  stat: statParser,
-  window: parseAsStringLiteral(SAMPLE_WINDOWS).withDefault(STUDIO_PLAYER_DEFAULTS.window),
-  breakdown: parseAsStringLiteral(STUDIO_BREAKDOWNS).withDefault(STUDIO_PLAYER_DEFAULTS.breakdown),
-  trend: parseAsStringLiteral(STUDIO_TRENDS),
-};
-
-/**
- * Players' market, window, breakdown view and chart overlay. They stay in the URL, so Back
- * from another page returns to the same view. A missing stat means the player's best market;
- * a missing trend, no overlay.
- */
-export function useStudioPlayerView() {
-  const [view, setView] = useQueryStates(playerViewParsers, { history: "replace" });
-  return {
-    stat: view.stat,
-    window: view.window,
-    breakdown: view.breakdown,
-    trend: view.trend,
-    setStat: (stat: StudioPlayerView["stat"]) => void setView({ stat }),
-    setWindow: (window: StudioPlayerView["window"]) => void setView({ window }),
-    setBreakdown: (breakdown: StudioPlayerView["breakdown"]) => void setView({ breakdown }),
-    setTrend: (trend: StudioPlayerView["trend"]) => void setView({ trend }),
-  };
-}
-
-/**
- * Date, an optional game filter, and the player in front. All games and the first player are left out of the URL.
- * Another player opens on his own best market, so a change of player, game or date clears the stat.
- */
-export function useStudioPlayers(dates: readonly SlateDate[], games: readonly Game[], roster: readonly StudioRosterPlayer[]) {
-  const { selectedDate, selectDate, today } = useStudioDate(dates);
-  const [game, setGame] = useQueryState("game", parseAsString.withOptions({ shallow: false }));
-  const [player, setPlayer] = useQueryState("player", parseAsString.withOptions({ shallow: false }));
-  const [, setStat] = useQueryState("stat", statParser);
-  const night = games.filter((entry) => entry.date === selectedDate).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const gameId = game && night.some((entry) => entry.id === game) ? game : null;
-  const pool = roster.filter((entry) => night.some((nightGame) => nightGame.id === entry.gameId) && (!gameId || entry.gameId === gameId));
-  const bestId = [...pool].sort(compareRoster)[0]?.id ?? null;
-  const playerId = player && pool.some((entry) => entry.id === player) ? player : bestId;
-  const selectPlayer = (next: string) => {
-    if (next === playerId) return;
-    void setPlayer(next === bestId ? null : next);
-    void setStat(null);
-  };
-  const selectGame = (next: string) => {
-    void setGame(next ? next : null);
-    void setPlayer(null);
-    void setStat(null);
-  };
-  const chooseDate = (next: string) => {
-    selectDate(next);
-    void setGame(null);
-    void setPlayer(null);
-    void setStat(null);
-  };
-  return { selectedDate, selectDate: chooseDate, today, night, gameId, selectGame, playerId, selectPlayer };
 }

@@ -11,5 +11,5 @@ export type LeaderStandOutLists = Record<LeaderWindow, Record<LeaderFilter, Stan
 /** Shows the stand-outs for the category and sample selected on the Leaders board, which live in the URL (?cat=REB&window=l5). */
 export function CategoryStandOuts({ lists }: { lists: LeaderStandOutLists }) {
   const [{ cat, window }] = useQueryStates(leaderParsers);
-  return <StandOutList key={`${cat}:${window}`} items={lists[window][cat]} />;
+  return <StandOutList items={lists[window][cat]} />;
 }

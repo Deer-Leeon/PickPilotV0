@@ -84,7 +84,7 @@ describe("studio theme", () => {
   });
 });
 
-describe.each([".studio-original", ".studio-signal", ".studio-prism"])("%s", (selector) => {
+describe.each([".studio-original", ".studio-harbor"])("%s", (selector) => {
   const tokens = themeColorTokens(selector);
 
   it.each(["fg", "fg-soft", "fg-muted", "fg-subtle", "accent-fg", "saved-fg", "action-fg", "good-fg", "bad-fg", "warn-fg"])(

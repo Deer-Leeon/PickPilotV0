@@ -26,7 +26,11 @@ interface CollapsiblePanelProps {
   title: string;
   /** The title row's content. A close button is added beside it. */
   heading: ReactNode;
+  /** A full-width bar at the top of the card, the same width as the panel. */
+  lead?: ReactNode;
   onClose: () => void;
+  /** The docked card can be dismissed. Studio keeps one view on screen, so it leaves this off. */
+  closable?: boolean;
   /** The room kept for the docked card, open or not, so the page does not move. */
   slotClassName: string;
   /** The docked card's corners and shade, which differ by design. */
@@ -43,7 +47,7 @@ interface CollapsiblePanelProps {
  * that room. Below 1280px it is a sheet, and the page does not narrow: from
  * the right on a tablet, from the bottom on a phone.
  */
-export function CollapsiblePanel({ view, docked, title, heading, onClose, slotClassName, cardClassName, standOuts, children }: CollapsiblePanelProps) {
+export function CollapsiblePanel({ view, docked, title, heading, lead, onClose, closable = true, slotClassName, cardClassName, standOuts, children }: CollapsiblePanelProps) {
   const headingRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const previous = useRef<string | null | undefined>(undefined);
@@ -90,19 +94,24 @@ export function CollapsiblePanel({ view, docked, title, heading, onClose, slotCl
         className={cn("relative z-20 hidden min-h-0 w-80 shrink-0 flex-col xl:flex", slotClassName)}
       >
         {docked && view ? (
-          <div key={view} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden motion-safe:animate-panel-in", cardClassName)}>
-            <div ref={headingRef} tabIndex={-1} className="flex shrink-0 items-start gap-3 px-4 pt-4 pb-2 outline-none">
-              <div className="min-w-0 flex-1">{heading}</div>
-              <button
-                type="button"
-                aria-label={`Close ${title}`}
-                onClick={closeAndReturn}
-                className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-name text-fg-muted hover:bg-raised hover:text-fg"
-              >
-                ×
-              </button>
+          <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden motion-safe:animate-panel-in", cardClassName)}>
+            {lead}
+            <div key={view} className="flex min-h-0 flex-1 flex-col overflow-hidden motion-safe:animate-section-fade">
+              <div ref={headingRef} tabIndex={-1} className="flex shrink-0 items-start gap-3 px-4 pt-4 pb-2 outline-none">
+                <div className="min-w-0 flex-1">{heading}</div>
+                {closable ? (
+                  <button
+                    type="button"
+                    aria-label={`Close ${title}`}
+                    onClick={closeAndReturn}
+                    className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-name text-fg-muted hover:bg-raised hover:text-fg"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
           </div>
         ) : null}
       </aside>
@@ -111,7 +120,16 @@ export function CollapsiblePanel({ view, docked, title, heading, onClose, slotCl
         open={sheetOpen}
         onOpenChange={(open) => (open ? undefined : onClose())}
         title={title}
-        header={heading}
+        header={
+          lead ? (
+            <>
+              {lead}
+              {heading}
+            </>
+          ) : (
+            heading
+          )
+        }
         side={sheetSide}
         onCloseAutoFocus={(event) => {
           event.preventDefault();

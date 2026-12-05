@@ -1,4 +1,4 @@
-import type { StatId, StatWindow } from "@/data/types";
+import type { MatchupSample, StatId, StatWindow } from "@/data/types";
 import type { StudioTrend } from "@/lib/research/chart";
 import type { SampleWindow } from "@/lib/research/sample";
 import type { EdgeStat } from "@/lib/research/studio/scoringEdge";
@@ -17,9 +17,27 @@ function withQuery(path: string, values: Record<string, string | undefined>): st
   return query ? `${path}?${query}` : path;
 }
 
-/** A game's parts in reading order: the tabs of the original game page and the sections of Studio Matchup. */
+/** A game's parts in reading order: Classic's tabs and Broadcast Matchup's sections. */
 export const GAME_SECTIONS = ["odds", "lineups", "injuries", "comparison"] as const;
 export type GameSection = (typeof GAME_SECTIONS)[number];
+
+/** Studio Matchup's sections, in page order. Team comparison stays on Classic and Broadcast. */
+export const STUDIO_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "injuries"] as const;
+export type StudioMatchupSection = (typeof STUDIO_MATCHUP_SECTIONS)[number];
+
+export const STUDIO_MATCHUP_SECTION_LABELS: Record<StudioMatchupSection, string> = {
+  odds: "Odds",
+  court: "Court",
+  lineups: "Lineups",
+  players: "Players",
+  share: "Scoring share",
+  injuries: "Injuries",
+};
+
+/** True for a section Studio Matchup still draws. */
+export function isStudioMatchupSection(value: string): value is StudioMatchupSection {
+  return (STUDIO_MATCHUP_SECTIONS as readonly string[]).includes(value);
+}
 
 export const GAME_SECTION_LABELS: Record<GameSection, string> = {
   odds: "Odds",
@@ -40,13 +58,28 @@ export const ROTATION_OPTIONS: readonly { value: Rotation; label: string }[] = [
 
 /** The reader's choices on Studio Matchup. Each one has a default that stays out of the URL. */
 export interface StudioMatchupView {
-  window: StatWindow;
+  /** Lineups, and the form Stand Outs follow. */
+  window: MatchupSample;
+  /** The Players section, on its own. */
+  players: MatchupSample;
+  /** Scoring share, on its own. */
+  share: MatchupSample;
+  /** Team efficiency's ranks. Those exist for the last 3, the last 5 and the season. */
+  team: StatWindow;
   stat: EdgeStat;
   rotation: Rotation;
-  section: GameSection;
+  section: StudioMatchupSection;
 }
 
-export const STUDIO_MATCHUP_DEFAULTS: StudioMatchupView = { window: "season", stat: "PTS", rotation: "starters", section: "odds" };
+export const STUDIO_MATCHUP_DEFAULTS: StudioMatchupView = {
+  window: "season",
+  players: "season",
+  share: "season",
+  team: "season",
+  stat: "PTS",
+  rotation: "starters",
+  section: "odds",
+};
 
 /** The reader's choices on Broadcast Matchup. A new matchup opens on Lineups, starters only. */
 export interface BroadcastMatchupView {
@@ -119,13 +152,19 @@ export const routes = {
   broadcastLeaders: (league: string, date?: string, options?: { gameId?: string; view?: BroadcastLeadersView }) =>
     withQuery(`/${league}/broadcast/leaders`, { date, game: options?.gameId, view: options?.view === "table" ? undefined : options?.view }),
   studioGames: (league: string, date?: string) => (date ? `/${league}/studio?date=${date}` : `/${league}/studio`),
+  /** The full-page map. Tonight and that date's first game are left out by the page, not here. */
+  studioMap: (league: string, date?: string, gameId?: string) => withQuery(`/${league}/studio/map`, { date, game: gameId }),
   studioMatchup: (league: string, gameId?: string, date?: string, view?: Partial<StudioMatchupView>) => {
     const params = new URLSearchParams();
     if (gameId) params.set("game", gameId);
     if (date) params.set("date", date);
-    for (const key of ["window", "stat", "rotation", "section"] as const) {
+    for (const key of ["window", "players", "share", "team", "stat", "rotation"] as const) {
       const value = view?.[key];
       if (value && value !== STUDIO_MATCHUP_DEFAULTS[key]) params.set(key, value);
+    }
+    // A remembered Team comparison link has nowhere to land, so it opens on Odds.
+    if (view?.section && isStudioMatchupSection(view.section) && view.section !== STUDIO_MATCHUP_DEFAULTS.section) {
+      params.set("section", view.section);
     }
     const query = params.toString();
     return query ? `/${league}/studio/matchup?${query}` : `/${league}/studio/matchup`;
@@ -171,11 +210,11 @@ export function classicLinks(league: string): ResearchLinks {
   };
 }
 
-/** Studio's pages for the slate date in view. Each of a game's tabs is the Matchup section of the same name. */
+/** Studio's pages for the slate date in view. A game tab opens the Matchup section of the same name. Team comparison opens on Odds. */
 export function studioLinks(league: string, date?: string): ResearchLinks {
   return {
     player: (playerId, stat) => routes.studioPlayers(league, playerId, date, undefined, { stat }),
-    game: (gameId, section) => routes.studioMatchup(league, gameId, date, { section }),
+    game: (gameId, section) => routes.studioMatchup(league, gameId, date, { section: isStudioMatchupSection(section) ? section : undefined }),
   };
 }
 

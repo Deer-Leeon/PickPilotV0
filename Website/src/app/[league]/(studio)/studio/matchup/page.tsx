@@ -1,27 +1,30 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { InjuryReportEntry, RotationPlayer } from "@/data/types";
 import { getGameLines, getGameMatchup, getLeague, getSlate, getSlateDates } from "@/data/repository";
 import { noteNamesPlayer } from "@/lib/research/studio/boostMatch";
-import { StudioPageSkeleton } from "@/features/studio/shell/StudioSkeletons";
 import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
 import type { StudioDuelist, StudioMatchupBundle } from "@/features/studio/matchup/studioDuel";
 
 export const metadata: Metadata = { title: "Matchup" };
 
+/** The page on screen stays until this one is ready, so the route is allowed to block. */
+export const instant = false;
+
 type Props = PageProps<"/[league]/studio/matchup">;
 
-export default function StudioMatchupPage({ params }: Props) {
-  return (
-    <Suspense fallback={<StudioPageSkeleton />}>
-      <Load params={params} />
-    </Suspense>
-  );
-}
-
-async function Load({ params }: Pick<Props, "params">) {
+export default async function StudioMatchupPage({ params, searchParams }: Props) {
   const { league: leagueId } = await params;
+  const query = await searchParams;
+  if (query.lineup === "court") {
+    const next = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (key === "lineup" || typeof value !== "string") continue;
+      next.set(key, value);
+    }
+    next.set("section", "court");
+    redirect(`/${leagueId}/studio/matchup?${next.toString()}`);
+  }
   const league = await getLeague(leagueId);
   if (!league) notFound();
   const dates = await getSlateDates(league.id);
@@ -39,6 +42,7 @@ async function Load({ params }: Pick<Props, "params">) {
     const linesForGame = lineByGame.get(gameId);
     return [{
       gameId,
+      rosters: matchup.rosters,
       awayInjuries: matchup.rosters.away.injuries,
       homeInjuries: matchup.rosters.home.injuries,
       awayStarters: matchup.rosters.away.starters.map(mark),

@@ -20,8 +20,12 @@ describe("activeSection", () => {
     expect(activeSection(at(240, 900), 100, false)).toBe("s0");
   });
 
-  it("is the last section once the page is scrolled to the end", () => {
-    expect(activeSection(at(-900, -300, 300, 500), 100, true)).toBe("s3");
+  it("is the last section at the end once that section has neared the reading line", () => {
+    expect(activeSection(at(-900, -400, 40), 100, true)).toBe("s2");
+  });
+
+  it("keeps the section at the reading line when the last one is still well below it", () => {
+    expect(activeSection(at(-900, -40, 400), 100, true)).toBe("s1");
   });
 
   it("is nothing when there are no sections", () => {

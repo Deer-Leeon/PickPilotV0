@@ -34,26 +34,24 @@ export function StudioTeamEfficiency({
   homeColor: string;
 }) {
   return (
-    <div className="@container mt-3">
-      <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-12">
-        <div className="@2xl:col-span-5">
-          <StudioTeamRadar
-            awayAbbr={game.away.team.abbr}
-            homeAbbr={game.home.team.abbr}
-            away={awayTeam.profile[sample].radar}
-            home={homeTeam.profile[sample].radar}
-            awayColor={awayColor}
-            homeColor={homeColor}
-          />
-        </div>
-        <div className="@2xl:col-span-7">
-          <div className={`mb-1.5 grid grid-cols-[5.5rem_6.5rem_minmax(2rem,1fr)_6.5rem] items-center gap-2 ${fieldLabel}`}>
+    <div>
+      <div className="grid grid-cols-1 items-start gap-6">
+        <StudioTeamRadar
+          awayAbbr={game.away.team.abbr}
+          homeAbbr={game.home.team.abbr}
+          away={awayTeam.profile[sample].radar}
+          home={homeTeam.profile[sample].radar}
+          awayColor={awayColor}
+          homeColor={homeColor}
+        />
+        <div>
+          <div className={`mb-2 grid grid-cols-[5rem_minmax(0,1fr)_minmax(3rem,1.25fr)_minmax(0,1fr)] items-center gap-x-3 ${fieldLabel}`}>
             <span />
-            <span className="text-right">{game.away.team.abbr} · rank</span>
+            <span className="text-right">{game.away.team.abbr}</span>
             <span />
-            <span>rank · {game.home.team.abbr}</span>
+            <span>{game.home.team.abbr}</span>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-3">
             {BARS.map((bar) => (
               <EfficiencyRow key={bar.key} awayTeam={awayTeam} homeTeam={homeTeam} bar={bar} sample={sample} awayColor={awayColor} homeColor={homeColor} />
             ))}
@@ -85,7 +83,7 @@ function EfficiencyRow({
   const edge = rankBar(away.rank, home.rank);
   const color = edge?.side === "home" ? homeColor : awayColor;
   return (
-    <div className="grid grid-cols-[5.5rem_6.5rem_minmax(2rem,1fr)_6.5rem] items-center gap-2 text-body tabular-nums">
+    <div className="grid grid-cols-[5rem_minmax(0,1fr)_minmax(3rem,1.25fr)_minmax(0,1fr)] items-center gap-x-3 text-body tabular-nums">
       <span className="text-label text-fg-muted">{bar.label}</span>
       <span className="text-right whitespace-nowrap text-fg">
         {figure(away.value, bar.percent)} <span className="text-fg-subtle">#{away.rank}</span>

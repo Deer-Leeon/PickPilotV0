@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
-import type { Game, MatchupPosition, StatAverages, StatWindow } from "@/data/types";
+import { TeamLogo } from "@/components/media/TeamLogo";
+import type { Game, GameTeam, MatchupPosition, MatchupSample } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
-import { formatAverage } from "@/lib/format";
 import { routes } from "@/lib/routes";
-import { readBoost } from "@/lib/research/studio/boostMatch";
-import { divergingEdge, edgeValue, scoringEdge, type EdgeStat } from "@/lib/research/studio/scoringEdge";
-import { teamAccent } from "../shared/teamAccent";
-import { FeaturedOverPill } from "../shared/FeaturedOverPill";
-import { card, fieldLabel } from "../shared/styles";
+import { nested } from "../shared/styles";
+import { SampleFigures } from "./SampleFigures";
 import type { StudioDuelist } from "./studioDuel";
 
 const POSITIONS: MatchupPosition[] = ["PG", "SG", "SF", "PF", "C"];
@@ -32,12 +29,11 @@ export function buildDuels(awayStarters: readonly StudioDuelist[], homeStarters:
   });
 }
 
-/** Five lanes, away on the left and home on the right. */
+/** Five lanes, away on the left and home on the right. Each player shows points, rebounds and assists. */
 export function PositionalDuelMatrix({
   league,
   game,
   date,
-  stat,
   sample,
   awayStarters,
   homeStarters,
@@ -45,112 +41,58 @@ export function PositionalDuelMatrix({
   league: string;
   game: Game;
   date?: string;
-  stat: EdgeStat;
-  sample: StatWindow;
+  sample: MatchupSample;
   awayStarters: readonly StudioDuelist[];
   homeStarters: readonly StudioDuelist[];
 }) {
   const starters = buildDuels(awayStarters, homeStarters);
   if (starters.length === 0) {
-    return <p className={cn(card, "px-5 py-4 text-body text-fg-muted")}>The duels appear once both teams list their starters.</p>;
+    return <p className={cn(nested, "px-5 py-4 text-body text-fg-muted")}>The duels appear once both teams list their starters.</p>;
   }
 
   return (
-    <div className="@container space-y-3">
-      {starters.map((duel) => (
-        <DuelLane key={duel.key} league={league} game={game} date={date} duel={duel} stat={stat} sample={sample} />
-      ))}
+    <div className={cn(nested, "p-5")}>
+      <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center gap-3 pb-4">
+        <TeamMark team={game.away} />
+        <span />
+        <TeamMark team={game.home} />
+      </div>
+      <div className="space-y-3">
+        {starters.map((duel) => (
+          <div key={duel.key} className="grid grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center gap-3">
+            <Starter league={league} date={date} entry={duel.away} sample={sample} />
+            <span className="grid size-9 place-items-center justify-self-center rounded-full bg-card text-caption font-semibold text-fg-muted">{duel.position}</span>
+            <Starter league={league} date={date} entry={duel.home} sample={sample} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function DuelLane({ league, game, date, duel, stat, sample }: { league: string; game: Game; date?: string; duel: StudioDuel; stat: EdgeStat; sample: StatWindow }) {
-  const awayValue = edgeValue(duel.away.player.averages[sample], stat);
-  const homeValue = edgeValue(duel.home.player.averages[sample], stat);
-  const edge = scoringEdge(awayValue, homeValue);
-  const bar = divergingEdge(awayValue, homeValue);
-  const ahead = edge?.side === "home" ? game.home : game.away;
-  const boost = duel.away.boost ?? duel.home.boost;
-  const tag = boost ? readBoost(boost, [duel.away.player.player.name, duel.home.player.player.name]).tag : "";
-  const lead = bar?.side === "home" ? teamAccent(game.home.team) : teamAccent(game.away.team);
-
+function TeamMark({ team }: { team: GameTeam }) {
   return (
-    <article className={cn(card, "grid grid-cols-1 items-center gap-4 px-4 py-4 @2xl:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1fr)]")}>
-      <DuelSide league={league} game={game} date={date} entry={duel.away} position={duel.position} align="start" sample={sample} stat={stat} />
-      <div className="text-center">
-        <p className={fieldLabel}>{duel.position} · {stat}</p>
-        <div className="relative mx-auto mt-1.5 h-1.5 max-w-36 rounded-full bg-inset">
-          {bar ? (
-            <span
-              className="absolute top-0 h-full rounded-full"
-              style={{
-                width: `${bar.fill * 50}%`,
-                background: lead,
-                ...(bar.side === "away" ? { right: "50%" } : { left: "50%" }),
-              }}
-            />
-          ) : null}
-        </div>
-        <p className="mt-1.5 min-h-5 text-body font-semibold whitespace-nowrap text-fg tabular-nums">
-          {edge ? `${ahead.team.abbr} +${formatAverage(edge.margin)}` : awayValue > 0 && awayValue === homeValue ? "Even" : null}
-        </p>
-        {tag ? <p className="text-caption font-medium text-good-fg">{tag}</p> : null}
-      </div>
-      <DuelSide league={league} game={game} date={date} entry={duel.home} position={duel.position} align="end" sample={sample} stat={stat} />
-    </article>
+    <p className="flex min-w-0 items-center gap-2">
+      <TeamLogo team={team.team} className="size-6!" />
+      <span className="truncate text-label font-semibold text-fg">{team.team.abbr}</span>
+    </p>
   );
 }
 
-/** One starter: who he is, what he averages, and his featured over. */
-function DuelSide({
-  league,
-  game,
-  date,
-  entry,
-  position,
-  align,
-  sample,
-  stat,
-}: {
-  league: string;
-  game: Game;
-  date?: string;
-  entry: StudioDuelist;
-  position: string;
-  align: "start" | "end";
-  sample: StatWindow;
-  stat: EdgeStat;
-}) {
-  const { player, averages, featuredProp, featuredHits } = entry.player;
-  const href = routes.studioPlayers(league, player.id, date, undefined, { stat });
-  const end = align === "end";
-  const home = player.teamId === game.home.team.id;
+/** One starter: name, position, and points, rebounds and assists. */
+function Starter({ league, date, entry, sample }: { league: string; date?: string; entry: StudioDuelist; sample: MatchupSample }) {
+  const { player } = entry.player;
+  const href = routes.studioPlayers(league, player.id, date);
   return (
-    <div {...flashKey(standOutTargets.player(player.id))} className={cn("flex min-w-0 flex-col gap-2.5", end ? "@2xl:items-end @2xl:text-right" : "items-start")}>
-      <Link href={href} className={cn("group flex min-w-0 items-center gap-3", end && "@2xl:flex-row-reverse")}>
-        <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="size-11!" />
+    <div {...flashKey(standOutTargets.player(player.id))} className="min-w-0 rounded-lg bg-card px-3 py-2.5">
+      <Link href={href} className="group flex min-w-0 items-center gap-3">
+        <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="size-10!" />
         <span className="min-w-0">
-          <span className="block text-name font-semibold text-fg group-hover:text-accent-fg">{player.name}</span>
-          <span className="mt-0.5 block text-label text-fg-muted tabular-nums">
-            <span className="sr-only">{position}, </span>
-            {averageLine(averages[sample])}
-          </span>
+          <span className="block text-body font-semibold text-balance text-fg group-hover:text-accent-fg">{player.name}</span>
+          <span className="block text-caption text-fg-muted">{player.position}</span>
         </span>
       </Link>
-      <FeaturedOverPill
-        league={league}
-        playerId={player.id}
-        playerName={player.name}
-        prop={featuredProp}
-        opponent={home ? game.away.team.abbr : game.home.team.abbr}
-        home={home}
-        hits={featuredHits}
-        align={end ? "end" : "start"}
-      />
+      <SampleFigures line={entry.player.samples[sample]} layout="stack" />
     </div>
   );
-}
-
-function averageLine(averages: StatAverages): string {
-  return `${formatAverage(averages.pts)} pts · ${formatAverage(averages.reb)} reb · ${formatAverage(averages.ast)} ast`;
 }

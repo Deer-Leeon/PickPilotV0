@@ -827,7 +827,7 @@ Listed for completeness; none of the screens in this project read them yet. See 
 | Broadcast hit-rate leaders | `/nba/broadcast/leaders` | Same leader rows as `/nba/leaders`, plus the slate date. The chart (`?view=chart`) also needs the night's rotation tables and every rotation player's game log, loaded only for that view |
 | Broadcast players | `/nba/broadcast/players` | The night's rotation tables for the roster, and player research for two players only: the one in front and his compare partner |
 | Studio games | `/nba/studio` | Same as the games board, plus roster injuries; `sportsbook` for the book tiles |
-| Studio matchup | `/nba/studio/matchup` | Same as the starting lineups, rotation tables, team comparison and injuries for the chosen game; `sportsbook` for the book tiles |
+| Studio matchup | `/nba/studio/matchup` | Same as the starting lineups, rotation tables, team comparison and injuries for the chosen game; `sportsbook` for the book tiles. The sample on Lineups, Players and Scoring share is computed from `player_game`: this season, last season, and the slices those make (head to head, last 5, last 10, last 20). Team efficiency still reads `team_rank_snapshot` for `l3`, `l5` and `season` |
 | Studio players | `/nba/studio/players` | Same as player research, for the player in front, and the rotation tables for the roster rail |
 | Studio leaders | `/nba/studio/leaders` | Same leader rows as `/nba/leaders`, plus the slate date and game |
 | Classic frame (book tiles on every price and slip leg) | every Classic page | `sportsbook`, loaded once by the Classic layout (`getSportsbooks`) |
