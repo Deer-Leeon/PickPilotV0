@@ -37,7 +37,7 @@ export function SampleFigures({ line, layout }: { line: SampleLine; layout: "sta
     );
   }
   return (
-    <dl className="mt-3 grid grid-cols-3 gap-2 text-label tabular-nums">
+    <dl className="mt-3 grid w-full grid-cols-3 text-center text-label tabular-nums">
       {LABELS.map(([key, label]) => (
         <div key={key} className="min-w-0">
           <dt className="text-fg-subtle">{label}</dt>

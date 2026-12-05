@@ -44,7 +44,7 @@ export function StudioMatchupPlayers({
     >
       <div className={`${nested} p-5`}>
       {ranked.length === 0 ? <p className="text-body text-fg-muted">No players in this sample.</p> : (
-      <ul className="space-y-1">
+      <ul className="space-y-2">
         {visible.map((entry) => (
           <PlayerRow key={entry.player.player.id} league={league} game={game} date={date} sample={sample} entry={entry} />
         ))}
@@ -89,7 +89,7 @@ function PlayerRow({
   const opponent = home ? game.away.team.abbr : game.home.team.abbr;
   const href = routes.studioPlayers(league, player.id, date);
   return (
-    <li {...flashKey(standOutTargets.player(player.id))} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg px-2 py-2.5 hover:bg-inset">
+    <li {...flashKey(standOutTargets.player(player.id))} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-3 py-2.5">
       <Link href={href} className="group flex min-w-0 flex-1 items-center gap-3">
         <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="size-10!" />
         <span className="min-w-0">
