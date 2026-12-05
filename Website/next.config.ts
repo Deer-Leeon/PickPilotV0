@@ -7,30 +7,23 @@ const nextConfig: NextConfig = {
   // Entry points that have no page of their own.
   async redirects() {
     return [
-      // The app opens on tonight's NBA games. Keep in step with DEFAULT_LEAGUE in src/lib/routes.ts.
-      { source: "/", destination: "/nba/games", permanent: false },
-      { source: "/:league", destination: "/:league/games", permanent: false },
-      // The broadcast concept lived under Games. It is its own section now.
+      // The site opens on Studio. Keep in step with DEFAULT_LEAGUE in src/lib/routes.ts.
+      { source: "/", destination: "/nba/studio", permanent: false },
+      { source: "/nba", destination: "/nba/studio", permanent: false },
+      // Classic stays in the code, but its addresses open Studio so it is not shown.
+      { source: "/:league/games", destination: "/:league/studio", permanent: false },
       { source: "/:league/games/concepts/broadcast", destination: "/:league/broadcast", permanent: false },
-      // A game opens on its Odds tab. Keep in step with routes.game in src/lib/routes.ts.
-      { source: "/:league/games/:gameId", destination: "/:league/games/:gameId/odds", permanent: false },
-      // The game tabs were renamed. Old links land on the tab that now holds what they showed; the query is carried over.
-      { source: "/:league/games/:gameId/lines", destination: "/:league/games/:gameId/odds", permanent: false },
-      { source: "/:league/games/:gameId/players", destination: "/:league/games/:gameId/lineups?rotation=full", permanent: false },
-      // Matchup held the lineups and the team comparison. A comparison choice in the link means it was the comparison.
-      {
-        source: "/:league/games/:gameId/matchup",
-        has: [{ type: "query", key: "view" }],
-        destination: "/:league/games/:gameId/comparison",
-        permanent: false,
-      },
-      {
-        source: "/:league/games/:gameId/matchup",
-        has: [{ type: "query", key: "dir" }],
-        destination: "/:league/games/:gameId/comparison",
-        permanent: false,
-      },
-      { source: "/:league/games/:gameId/matchup", destination: "/:league/games/:gameId/lineups", permanent: false },
+      { source: "/:league/games/:gameId", destination: "/:league/studio/matchup?game=:gameId", permanent: false },
+      { source: "/:league/games/:gameId/lines", destination: "/:league/studio/matchup?game=:gameId&section=odds", permanent: false },
+      { source: "/:league/games/:gameId/odds", destination: "/:league/studio/matchup?game=:gameId&section=odds", permanent: false },
+      { source: "/:league/games/:gameId/players", destination: "/:league/studio/matchup?game=:gameId&section=lineups", permanent: false },
+      { source: "/:league/games/:gameId/lineups", destination: "/:league/studio/matchup?game=:gameId&section=lineups", permanent: false },
+      { source: "/:league/games/:gameId/comparison", destination: "/:league/studio/matchup?game=:gameId", permanent: false },
+      { source: "/:league/games/:gameId/injuries", destination: "/:league/studio/matchup?game=:gameId&section=injuries", permanent: false },
+      { source: "/:league/games/:gameId/matchup", destination: "/:league/studio/matchup?game=:gameId&section=lineups", permanent: false },
+      { source: "/:league/players", destination: "/:league/studio/players", permanent: false },
+      { source: "/:league/players/:playerId", destination: "/:league/studio/players?player=:playerId", permanent: false },
+      { source: "/:league/leaders", destination: "/:league/studio/leaders", permanent: false },
       // Studio's Props tab became Players. The query string (date, game) is carried over.
       { source: "/:league/studio/props", destination: "/:league/studio/players", permanent: false },
     ];

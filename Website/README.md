@@ -64,7 +64,7 @@ An unknown game or player shows "Not on the slate" inside Classic's frame (`(app
 
 **Redirects** (`next.config.ts`, all temporary, each keeping the query string):
 
-- `/` and `/nba` go to `/nba/games`.
+- `/` and `/nba` go to `/nba/studio`. Classic's addresses (`/nba/games`, `/nba/players`, `/nba/leaders`, and a game's tabs) go to the matching Studio page. The Classic screens stay in the code and are not shown.
 - `/nba/games/concepts/broadcast` goes to `/nba/broadcast`.
 - A game URL without a tab, `/nba/games/[gameId]`, opens `/odds`.
 - The game's old tabs go to the tab that now holds what they showed: `lines` to `odds`; `players` to `lineups?rotation=full`; `matchup` to `comparison` when it carries `?view` or `?dir` (it was showing the comparison), otherwise to `lineups`.
