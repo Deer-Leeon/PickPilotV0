@@ -4,6 +4,7 @@ import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { GradeBadge } from "@/components/ui/Badge";
 import type { GameRoster } from "@/data/types";
 import { cn } from "@/lib/cn";
+import { withAlpha } from "@/lib/color";
 import { lastName } from "@/lib/format";
 import { COURT_SPOTS } from "@/lib/research/broadcast/courtSpots";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
@@ -54,6 +55,8 @@ function SideTokens({
   onSelect: (selection: SelectedDuel) => void;
   onHover: (hover: CourtHover | null) => void;
 }) {
+  const ring = withAlpha(roster.team.color, 0.8);
+  const glow = `0 0 12px ${withAlpha(roster.team.color, 0.7)}`;
   return POSITIONS.map((position, index) => {
     const entry = roster.starters[index];
     const spot = COURT_SPOTS[side][index];
@@ -83,12 +86,8 @@ function SideTokens({
           <PlayerAvatar
             name={entry.player.name}
             headshotKey={entry.player.headshotKey}
-            className={cn(
-              "size-7 border-2 @md:size-9 @2xl:size-11",
-              side === "away"
-                ? "border-away/80 shadow-glow-away"
-                : "border-good/80 shadow-glow-home",
-            )}
+            className="size-7 border-2 @md:size-9 @2xl:size-11"
+            style={{ borderColor: ring, boxShadow: glow }}
           />
           <span className="absolute -bottom-1 -left-1 hidden rounded bg-inset/90 px-1 text-caption text-fg @md:block">{position}</span>
           {entry.featuredProp ? <GradeBadge grade={entry.featuredProp.grade} className="absolute -bottom-1 -right-1 @md:-right-2" /> : null}

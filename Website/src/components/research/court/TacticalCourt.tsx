@@ -1,4 +1,5 @@
 import type { GameRoster } from "@/data/types";
+import { withAlpha } from "@/lib/color";
 import { CourtLineupTokens, type CourtHover } from "./CourtLineupTokens";
 import type { SelectedDuel } from "@/lib/research/broadcast/duel";
 
@@ -30,6 +31,9 @@ export function TacticalCourt({
   onSelect,
   onHover,
 }: TacticalCourtProps) {
+  const awayGlow = `away-glow-${awayAbbr}`;
+  const homeGlow = `home-glow-${homeAbbr}`;
+  const strength = notesVisible ? 0.28 : 0.55;
   return (
     <div className="relative grid h-full w-full place-items-center @container">
       <div className="@container relative mx-auto aspect-[940/500] h-[min(100cqh,calc(100cqw*500/940))] w-[min(100cqw,calc(100cqh*940/500))]">
@@ -39,13 +43,13 @@ export function TacticalCourt({
               <stop offset="0%" stopColor="rgba(255,255,255,0.06)" />
               <stop offset="70%" stopColor="rgba(255,255,255,0)" />
             </radialGradient>
-            <radialGradient id="away-glow" cx="28%" cy="50%" r="42%">
-              <stop offset="0%" stopColor={notesVisible ? "rgba(245,158,11,0.28)" : "rgba(245,158,11,0.55)"} />
-              <stop offset="70%" stopColor="rgba(245,158,11,0)" />
+            <radialGradient id={awayGlow} cx="28%" cy="50%" r="42%">
+              <stop offset="0%" stopColor={withAlpha(awayRoster.team.color, strength)} />
+              <stop offset="70%" stopColor={withAlpha(awayRoster.team.color, 0)} />
             </radialGradient>
-            <radialGradient id="home-glow" cx="72%" cy="50%" r="42%">
-              <stop offset="0%" stopColor={notesVisible ? "rgba(16,185,129,0.22)" : "rgba(16,185,129,0.5)"} />
-              <stop offset="70%" stopColor="rgba(16,185,129,0)" />
+            <radialGradient id={homeGlow} cx="72%" cy="50%" r="42%">
+              <stop offset="0%" stopColor={withAlpha(homeRoster.team.color, strength)} />
+              <stop offset="70%" stopColor={withAlpha(homeRoster.team.color, 0)} />
             </radialGradient>
           </defs>
           {bare ? null : (
@@ -55,8 +59,8 @@ export function TacticalCourt({
               <rect x="70" y="40" width="800" height="420" rx="6" fill="#12161F" />
             </>
           )}
-          <rect x="70" y="40" width="400" height="420" fill="url(#away-glow)" />
-          <rect x="470" y="40" width="400" height="420" fill="url(#home-glow)" />
+          <rect x="70" y="40" width="400" height="420" fill={`url(#${awayGlow})`} />
+          <rect x="470" y="40" width="400" height="420" fill={`url(#${homeGlow})`} />
           <g fill="none" stroke="#334155" strokeWidth="2">
             <rect x="70" y="40" width="800" height="420" rx="6" />
             <circle cx="232" cy="250" r="60" />

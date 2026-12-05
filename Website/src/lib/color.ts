@@ -71,6 +71,12 @@ function channelsToHex([red, green, blue]: [number, number, number]): string {
   return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
 }
 
+/** The same colour at an opacity from 0 to 1, for a glow that keeps the team's hue. */
+export function withAlpha(hex: string, alpha: number): string {
+  const [red, green, blue] = channels(hex);
+  return `rgb(${red} ${green} ${blue} / ${alpha})`;
+}
+
 function channels(hex: string): [number, number, number] {
   const value = normalize(hex).slice(1);
   return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];

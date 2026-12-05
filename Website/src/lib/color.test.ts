@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, liftForContrast, relativeLuminance } from "@/lib/color";
+import { contrastRatio, liftForContrast, relativeLuminance, withAlpha } from "@/lib/color";
 
 describe("relativeLuminance", () => {
   it("runs from black to white", () => {
@@ -17,6 +17,13 @@ describe("contrastRatio", () => {
 
   it("does not depend on the order of the colours", () => {
     expect(contrastRatio("#F58426", "#20242B")).toBe(contrastRatio("#20242B", "#F58426"));
+  });
+});
+
+describe("withAlpha", () => {
+  it("keeps the colour and sets the opacity", () => {
+    expect(withAlpha("#FDB927", 0.28)).toBe("rgb(253 185 39 / 0.28)");
+    expect(withAlpha("5d76a9", 0)).toBe("rgb(93 118 169 / 0)");
   });
 });
 
