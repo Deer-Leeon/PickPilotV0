@@ -12,23 +12,21 @@ export function CourtCompareStage({
   playerA,
   playerB,
   stat,
-  zone,
   onZone,
   onStat,
 }: {
   playerA: BroadcastPropPlayer | null;
   playerB: BroadcastPropPlayer | null;
-  stat: CourtStat;
-  zone: CourtZoneId | null;
+  stat: CourtStat | null;
   onZone: (zone: CourtZoneId | null) => void;
   onStat: (stat: CourtStat) => void;
 }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-lg bg-card @5xl:min-h-72 @5xl:flex-1">
+    <section className="flex min-w-0 flex-1 flex-col rounded-lg bg-card">
       <header className="flex shrink-0 flex-wrap items-center gap-3 px-3 py-2">
-        <div className="flex flex-wrap items-center gap-3 text-caption">
-          {playerA ? <span className="text-away">● Player A ({playerA.teamAbbr})</span> : null}
-          {playerB ? <span className="text-good-fg">● Player B ({playerB.teamAbbr})</span> : null}
+        <div className="flex flex-wrap items-center gap-3 text-caption text-fg-muted">
+          {playerA ? <span>{playerA.teamAbbr} zones</span> : null}
+          {playerB ? <span>B is {playerB.name}</span> : null}
         </div>
         <div className="ml-auto flex flex-wrap gap-1">
           {STATS.map((item) => (
@@ -44,17 +42,14 @@ export function CourtCompareStage({
           ))}
         </div>
       </header>
-      <div className="relative aspect-[500/470] w-full overflow-hidden px-2 pb-2 @5xl:aspect-auto @5xl:min-h-0 @5xl:flex-1">
+      <div className="relative aspect-[500/340] w-full overflow-hidden px-2 pb-2">
         {playerA ? (
           <SpatialCourt
             zones={playerA.zones}
             partnerZones={playerB ? playerB.zones : null}
             teamAbbr={playerA.teamAbbr}
             opponentAbbr={playerA.opponentAbbr}
-            selected={zone}
-            hovered={zone}
             onSelect={onZone}
-            onHover={onZone}
           />
         ) : (
           <p className="grid h-full place-items-center text-body text-fg-muted">No player posted.</p>

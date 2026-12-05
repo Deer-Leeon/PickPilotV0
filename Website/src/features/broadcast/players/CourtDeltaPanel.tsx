@@ -48,7 +48,7 @@ export function CourtDeltaPanel({
   const rows = playerA && playerB ? statRows(playerA, playerB) : [];
 
   return (
-    <aside className="flex w-full flex-col rounded-lg bg-card @5xl:h-full @5xl:min-h-0 @5xl:w-[340px]">
+    <aside className="flex w-full shrink-0 flex-col rounded-lg bg-card @xl:w-80">
       <div className="p-3 @5xl:min-h-0 @5xl:flex-1 @5xl:overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
           <p className="text-caption text-fg-muted">Player A vs Player B · Delta</p>

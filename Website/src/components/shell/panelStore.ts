@@ -1,11 +1,11 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { useHydrated } from "@/hooks/useHydrated";
 import { MEDIA, useMediaQuery } from "@/hooks/useMediaQuery";
-import { PANEL_ATTRIBUTE, PANEL_STORAGE_KEY } from "./panelBoot";
+import { PANEL_ATTRIBUTE, PANEL_STORAGE_KEY, PANEL_STORAGE_VERSION } from "./panelBoot";
 
 export type PanelView = "standOuts" | "slip";
 
@@ -19,34 +19,54 @@ interface PanelState {
   close: () => void;
 }
 
-/** The side panel beside the page: Stand Outs or the research slip, or closed. Closed on a first visit. */
+/** The side panel beside the page: Stand Outs or the research slip, or closed. Stand Outs on a first visit. */
 export const usePanelStore = create<PanelState>()(
   persist(
     (set) => ({
-      view: null,
+      view: "standOuts",
       sheet: null,
       toggle: (view, docked) =>
         set((state) => (docked ? { view: state.view === view ? null : view } : { sheet: state.sheet === view ? null : view })),
       close: () => set({ view: null, sheet: null }),
     }),
-    { name: PANEL_STORAGE_KEY, version: 1, partialize: (state) => ({ view: state.view }) },
+    {
+      name: PANEL_STORAGE_KEY,
+      version: PANEL_STORAGE_VERSION,
+      partialize: (state) => ({ view: state.view }),
+      migrate: (persisted, version) => {
+        const saved = persisted as { view?: PanelView | null };
+        if (version < PANEL_STORAGE_VERSION) return { view: saved.view === "slip" ? "slip" : "standOuts" };
+        return saved;
+      },
+    },
   ),
 );
 
+/** False until the saved view has been read, so a closed panel is not drawn open for a frame. */
+function usePanelPersistReady() {
+  return useSyncExternalStore(
+    (onChange) => usePanelStore.persist.onFinishHydration(onChange),
+    () => usePanelStore.persist.hasHydrated(),
+    () => false,
+  );
+}
+
 /**
- * The panel as components should read it. It reports closed until the page
- * has hydrated, which is what the server rendered. From 1280px the panel is
- * docked; below that it is a sheet.
+ * The panel as components should read it. It reports closed until the saved
+ * view has been read, which is what the server rendered. From 1280px the
+ * panel is docked; below that it is a sheet and stays closed until opened.
  */
 export function usePanel() {
   const hydrated = useHydrated();
+  const stored = usePanelPersistReady();
+  const ready = hydrated && stored;
   const docked = useMediaQuery(MEDIA.xl);
   const saved = usePanelStore((state) => state.view);
   const sheet = usePanelStore((state) => state.sheet);
   const toggle = usePanelStore((state) => state.toggle);
   const close = usePanelStore((state) => state.close);
   return {
-    view: hydrated ? (docked ? saved : sheet) : null,
+    view: ready ? (docked ? saved : sheet) : null,
     docked,
     toggle: (view: PanelView) => toggle(view, docked),
     close,
@@ -56,12 +76,14 @@ export function usePanel() {
 /** Keeps `data-panel` on `<html>` in step with the saved view, after the boot script set it for the first paint. Before paint, so a closed card never shows empty for a frame. */
 export function usePanelAttribute() {
   const hydrated = useHydrated();
+  const stored = usePanelPersistReady();
+  const ready = hydrated && stored;
   const saved = usePanelStore((state) => state.view);
   useLayoutEffect(() => {
-    if (!hydrated) return;
+    if (!ready) return;
     const root = document.documentElement;
     if (saved) root.setAttribute(PANEL_ATTRIBUTE, saved);
     else root.removeAttribute(PANEL_ATTRIBUTE);
     return () => root.removeAttribute(PANEL_ATTRIBUTE);
-  }, [hydrated, saved]);
+  }, [ready, saved]);
 }

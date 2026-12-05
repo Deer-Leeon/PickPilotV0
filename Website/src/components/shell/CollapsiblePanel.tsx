@@ -27,7 +27,9 @@ interface CollapsiblePanelProps {
   /** The title row's content. A close button is added beside it. */
   heading: ReactNode;
   onClose: () => void;
-  /** The docked card's margins, corners and shade, which differ by design. */
+  /** The room kept for the docked card, open or not, so the page does not move. */
+  slotClassName: string;
+  /** The docked card's corners and shade, which differ by design. */
   cardClassName: string;
   /** The page's `@standouts` route. Next.js expects it in the tree on every render, so it stays mounted, hidden, while it is not the view. */
   standOuts: ReactNode;
@@ -36,16 +38,12 @@ interface CollapsiblePanelProps {
 }
 
 /**
- * The side panel. From 1280px it is docked beside the page as a rounded card,
- * set apart by its shade and the space around it, never an edge. Below that
- * it opens as a sheet, so the page never narrows on a laptop or phone: from
+ * The side panel. From 1280px its column is always there under the top bar,
+ * open or not, so the page keeps one width. Opening it fades the card into
+ * that room. Below 1280px it is a sheet, and the page does not narrow: from
  * the right on a tablet, from the bottom on a phone.
- *
- * The docked card is shown with CSS keyed to `data-panel` on `<html>`, which a
- * boot script sets before the first paint. Its width is reserved from the
- * server HTML on, and the content fills in once the page has hydrated.
  */
-export function CollapsiblePanel({ view, docked, title, heading, onClose, cardClassName, standOuts, children }: CollapsiblePanelProps) {
+export function CollapsiblePanel({ view, docked, title, heading, onClose, slotClassName, cardClassName, standOuts, children }: CollapsiblePanelProps) {
   const headingRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const previous = useRef<string | null | undefined>(undefined);
@@ -88,15 +86,11 @@ export function CollapsiblePanel({ view, docked, title, heading, onClose, cardCl
       <aside
         id={SIDE_PANEL_ID}
         aria-label={title}
-        className={cn(
-          "relative z-20 hidden min-h-0 w-80 shrink-0 flex-col overflow-hidden xl:[html[data-panel]_&]:flex",
-          cardClassName,
-          // Shown from state too, so the card can take focus in the same commit that opens it.
-          docked && view && "xl:flex",
-        )}
+        aria-hidden={view ? undefined : true}
+        className={cn("relative z-20 hidden min-h-0 w-80 shrink-0 flex-col xl:flex", slotClassName)}
       >
         {docked && view ? (
-          <>
+          <div key={view} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden motion-safe:animate-panel-in", cardClassName)}>
             <div ref={headingRef} tabIndex={-1} className="flex shrink-0 items-start gap-3 px-4 pt-4 pb-2 outline-none">
               <div className="min-w-0 flex-1">{heading}</div>
               <button
@@ -109,7 +103,7 @@ export function CollapsiblePanel({ view, docked, title, heading, onClose, cardCl
               </button>
             </div>
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
-          </>
+          </div>
         ) : null}
       </aside>
 

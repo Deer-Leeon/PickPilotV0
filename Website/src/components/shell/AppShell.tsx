@@ -44,8 +44,8 @@ export function AppShell({ league, nav, books, standOuts, children }: AppShellPr
             <main id="main" className="relative flex min-w-0 flex-1 overflow-hidden">
               {children}
             </main>
-            <SidePanel standOuts={standOuts} />
           </PreviewLock>
+          <SidePanel standOuts={standOuts} />
         </div>
 
         <BottomNav league={league.id} nav={nav} />

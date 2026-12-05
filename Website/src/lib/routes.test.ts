@@ -97,9 +97,9 @@ describe("studioLinks.game", () => {
 });
 
 describe("Broadcast players and leaders", () => {
-  it("charts a stat and opens a tab, leaving the game log out", () => {
-    expect(routes.broadcastPlayers("nba", { playerId: "josh-hart", stat: "REB", tab: "zones" })).toBe("/nba/broadcast/players?player=josh-hart&stat=REB&tab=zones");
-    expect(routes.broadcastPlayers("nba", { playerId: "josh-hart", tab: "log" })).toBe("/nba/broadcast/players?player=josh-hart");
+  it("charts a stat and opens a tab, leaving shot zones out", () => {
+    expect(routes.broadcastPlayers("nba", { playerId: "josh-hart", stat: "REB", tab: "zones" })).toBe("/nba/broadcast/players?player=josh-hart&stat=REB");
+    expect(routes.broadcastPlayers("nba", { playerId: "josh-hart", tab: "log" })).toBe("/nba/broadcast/players?player=josh-hart&tab=log");
     expect(broadcastLinks("nba").player("josh-hart", "AST")).toBe("/nba/broadcast/players?player=josh-hart&stat=AST");
   });
 

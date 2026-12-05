@@ -18,11 +18,11 @@ export const ROSTER_COLUMN = "w-60 shrink-0 flex-col bg-panel";
 
 /**
  * The header band, in card shade one step up from the roster and filter panels beside it, so the three do not merge.
- * It runs to the edge of the screen while nothing is docked. Beside the docked side panel it stops one card gap
- * short and rounds its free corner: the panel is a card of the same shade, and the two would merge if they met.
+ * From xl the side panel's column is always reserved, so the band stops one card gap
+ * short and rounds its free corner. The panel is a card of the same shade, and the two would merge if they met.
  */
 export const HEADER_BAND =
-  "shrink-0 bg-card px-4 pt-3.5 sm:px-6 lg:pr-10 xl:[html[data-panel]_&]:mr-5 xl:[html[data-panel]_&]:rounded-br-2xl xl:[html[data-panel]_&]:pr-5";
+  "shrink-0 bg-card px-4 pt-3.5 sm:px-6 lg:pr-10 xl:mr-5 xl:rounded-br-2xl xl:pr-5";
 
 /** The header's cap on wide screens, after its 1.5rem left padding. */
 export const HEADER_WIDTH = "lg:max-w-[66rem]";

@@ -4,9 +4,9 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { InsetRow } from "@/components/ui/InsetRow";
 import type { ProfileScope, ShotZoneSplit } from "@/data/types";
-import { cn } from "@/lib/cn";
 import { READOUTS, ZONE_LABELS, ZONE_SHAPES } from "@/lib/research/courtGeometry";
 import { isSoftMatchup, softZoneShare } from "@/lib/research/matchup";
+import { ZONE_SHADE_ALPHA, zoneShade } from "@/lib/research/zoneShade";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { ScopeToggle } from "./ScopeToggle";
 import { useProfileScope } from "./useProfileScope";
@@ -15,11 +15,6 @@ interface ShotZonesProps {
   zones: Record<ProfileScope, ShotZoneSplit[]>;
   opponentAbbr: string;
 }
-
-const GOOD = "#10b981";
-const BAD = "#ef4444";
-const GOOD_TEXT = "#34d399";
-const BAD_TEXT = "#f87171";
 
 function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; opponentAbbr: string }) {
   const byZone = new Map(zones.map((split) => [split.zone, split]));
@@ -34,15 +29,14 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
       {ZONE_SHAPES.map(({ zone, d }) => {
         const split = byZone.get(zone);
         if (!split) return null;
-        const soft = isSoftMatchup(split.oppRank);
+        const shade = zoneShade(split.oppRank);
         return (
           <path
             key={zone}
             d={d}
-            fill={soft ? GOOD : BAD}
-            // Busier zones are more saturated.
-            fillOpacity={Math.min(0.42, 0.1 + split.share / 130)}
-            stroke={soft ? GOOD : BAD}
+            fill={shade.fill}
+            fillOpacity={ZONE_SHADE_ALPHA}
+            stroke={shade.stroke}
             strokeWidth={zone === "rim" ? 2 : 1.5}
           />
         );
@@ -53,12 +47,12 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
 
       {zones.map((split) => {
         const box = READOUTS[split.zone];
+        const shade = zoneShade(split.oppRank);
         const soft = isSoftMatchup(split.oppRank);
-        const accent = soft ? GOOD_TEXT : BAD_TEXT;
         const short = ZONE_LABELS[split.zone].short;
         return (
           <g key={split.zone} transform={`translate(${box.x}, ${box.y})`}>
-            {/* No outline on the readout: the rank text below carries green or red. */}
+            {/* No outline on the readout: the rank text below carries the zone's shade. */}
             <rect x={-box.w / 2} y={-box.h / 2} width={box.w} height={box.h} rx={7} className="fill-raised" />
             {box.layout === "stacked" ? (
               <>
@@ -68,7 +62,7 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
                 <text y={6} textAnchor="middle" className="fill-fg-subtle" fontSize={8}>
                   {short}
                 </text>
-                <text y={17} textAnchor="middle" fill={accent} fontSize={8.5} fontWeight={700}>
+                <text y={17} textAnchor="middle" fill={shade.text} fontSize={8.5} fontWeight={700}>
                   #{split.oppRank}
                 </text>
               </>
@@ -77,7 +71,7 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
                 <text y={-3} textAnchor="middle" className="fill-fg" fontSize={12} fontWeight={700}>
                   {split.share}% of shots (above the break 3)
                 </text>
-                <text y={12} textAnchor="middle" fill={accent} fontSize={10} fontWeight={600}>
+                <text y={12} textAnchor="middle" fill={shade.text} fontSize={10} fontWeight={600}>
                   {opponentAbbr} defense rank: #{split.oppRank} ({soft ? "soft" : "tough"})
                 </text>
               </>
@@ -86,7 +80,7 @@ function CourtMap({ zones, opponentAbbr }: { zones: readonly ShotZoneSplit[]; op
                 <text y={-2} textAnchor="middle" className="fill-fg" fontSize={10.5} fontWeight={700}>
                   {split.share}% shots
                 </text>
-                <text y={10.5} textAnchor="middle" fill={accent} fontSize={9} fontWeight={600}>
+                <text y={10.5} textAnchor="middle" fill={shade.text} fontSize={9} fontWeight={600}>
                   {short} · {opponentAbbr} #{split.oppRank}
                 </text>
               </>
@@ -130,7 +124,7 @@ export function ShotZones({ zones, opponentAbbr }: ShotZonesProps) {
 
         <ul className="space-y-2.5 @2xl:col-span-5">
           {ordered.map((split) => {
-            const soft = isSoftMatchup(split.oppRank);
+            const shade = zoneShade(split.oppRank);
             return (
               <InsetRow key={split.zone} layout="stack" density="regular" {...flashKey(standOutTargets.split("zone", split.zone))}>
                 <div className="flex items-center justify-between gap-2 text-label">
@@ -138,13 +132,14 @@ export function ShotZones({ zones, opponentAbbr }: ShotZonesProps) {
                   <div className="flex shrink-0 items-center gap-2 font-mono">
                     <span className="hidden text-caption text-fg-subtle @md:inline @2xl:hidden @4xl:inline">{split.fgPct.toFixed(1)}% FG</span>
                     <span className="font-bold text-fg">{split.share}%</span>
-                    <Badge tone={soft ? "good" : "bad"} className="px-2 font-bold">
+                    {/* The court's own paint, so a palette accent cannot turn a tough zone blue. */}
+                    <span className="rounded px-2 py-0.5 font-mono text-caption font-bold" style={{ color: shade.text, backgroundColor: `${shade.fill}26` }}>
                       {opponentAbbr} #{split.oppRank}
-                    </Badge>
+                    </span>
                   </div>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised">
-                  <div className={cn("h-full rounded-full", soft ? "bg-good" : "bg-bad")} style={{ width: `${Math.min(100, split.share * 2.1)}%` }} />
+                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, split.share * 2.1)}%`, backgroundColor: shade.fill }} />
                 </div>
               </InsetRow>
             );

@@ -17,7 +17,7 @@ import { formatSample } from "@/lib/research/hitRate";
 import { isSoftMatchup, isToughMatchup, softZoneShare } from "@/lib/research/matchup";
 import { summarizeComps } from "@/lib/research/similar";
 import { PLAY_NAMES, POSITION_GROUP_NAMES, SHOT_NAMES } from "@/lib/research/studio/breakdownLabels";
-import { StudioHalfCourt } from "./StudioHalfCourt";
+import { StudioCourtView } from "./StudioCourtView";
 import { card, fieldLabel, sectionTitle } from "../shared/styles";
 
 const TABS = [
@@ -150,7 +150,7 @@ export function StudioMatchupCard({
           ) : null}
         </div>
         <div className="min-w-0 flex-1">
-          {tab === "court" ? <CourtView zones={zones} opponent={opponent.abbr} /> : null}
+          {tab === "court" ? <StudioCourtView zones={zones} opponent={opponent.abbr} /> : null}
           {tab === "zones" ? <ZoneStats zones={zones} opponent={opponent.abbr} /> : null}
           {tab === "shots" ? (
             shots.length === 0 ? <EmptyNote>No shot types posted.</EmptyNote> : (
@@ -221,15 +221,6 @@ export function StudioMatchupCard({
         </div>
       </div>
     </section>
-  );
-}
-
-function CourtView({ zones, opponent }: { zones: readonly ShotZoneSplit[]; opponent: string }) {
-  if (zones.length === 0) return <EmptyNote>No shot zones posted.</EmptyNote>;
-  return (
-    <div className="mx-auto max-w-md">
-      <StudioHalfCourt zones={zones} opponent={opponent} />
-    </div>
   );
 }
 

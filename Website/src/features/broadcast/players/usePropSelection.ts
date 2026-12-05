@@ -2,11 +2,9 @@
 
 import { useState } from "react";
 import { gameOpener, pickBroadcastPlayer, type BroadcastPropGame } from "@/lib/research/broadcast/broadcastProps";
-import { compareParam, queueGames, sidePlayers, type PropCategory, type RosterSide } from "@/lib/research/broadcast/propQueue";
+import { compareParam, queueGames, sidePlayers, type RosterSide } from "@/lib/research/broadcast/propQueue";
 import { useStepKeys } from "../shell/useStepKeys";
 import type { PropsParams } from "./propsParams";
-
-type CourtStat = Exclude<PropCategory, "ALL">;
 
 /**
  * Who is chosen on the props page, which game and side the roster shows, and
@@ -23,7 +21,6 @@ export function usePropSelection(games: readonly BroadcastPropGame[], today: str
   const [sideState, setSideState] = useState<{ gameId: string; side: RosterSide }>({ gameId: "", side: "both" });
   const side = sideState.gameId === activeGame?.id ? sideState.side : "both";
   const rosterGame = (activeGame ? queueGames([activeGame], query, category, sort) : [])[0] ?? null;
-  const [courtStat, setCourtStat] = useState<CourtStat>("PTS");
   const playerParam = (id: string) => (id === fallback ? null : id);
 
   const selectPlayer = (id: string) => {
@@ -58,7 +55,6 @@ export function usePropSelection(games: readonly BroadcastPropGame[], today: str
     activeGame,
     rosterGame,
     side,
-    courtStat,
     selectGame,
     selectDate: (next: string) => void setParams({ date: next === today ? null : next, player: null, compare: null, stat: null }),
     setSide: (next: RosterSide) => setSideState({ gameId: activeGame?.id ?? "", side: next }),
@@ -68,15 +64,6 @@ export function usePropSelection(games: readonly BroadcastPropGame[], today: str
       const game = games.find((item) => item.players.some((entry) => entry.id === id));
       if (player && game) setSideState({ gameId: game.id, side: player.teamAbbr === game.homeAbbr ? "home" : "away" });
       selectPlayer(id);
-    },
-    /** The court's stat: the chosen player stays when their prop is that stat. */
-    chooseCourtStat: (stat: CourtStat) => {
-      setCourtStat(stat);
-      const game = activeGame;
-      if (!game) return;
-      const current = game.players.find((player) => player.id === selectedId);
-      const next = current?.prop?.stat === stat ? current.id : game.players.find((player) => player.prop?.stat === stat)?.id ?? current?.id ?? game.players[0]?.id;
-      if (next) selectPlayer(next);
     },
     /** Puts a player beside the one in front, or takes the one beside him away. */
     compareWith: (id: string) => {

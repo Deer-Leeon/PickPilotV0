@@ -104,8 +104,6 @@ export function BroadcastPropsScreen({
                 research={research}
                 researchFor={researchFor}
                 state={state}
-                courtStat={pick.courtStat}
-                onCourtStat={pick.chooseCourtStat}
                 onSwap={pick.swap}
                 onClearPartner={pick.clearPartner}
               />

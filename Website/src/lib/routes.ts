@@ -56,7 +56,7 @@ export interface BroadcastMatchupView {
 
 export const BROADCAST_MATCHUP_DEFAULTS: BroadcastMatchupView = { section: "lineups", rotation: "starters" };
 
-/** The tabs under Broadcast Players' chart. The game log is the default. */
+/** The tabs under Broadcast Players' chart. Shot zones is the default. */
 export const BROADCAST_PLAYER_TABS = ["log", "zones"] as const;
 export type BroadcastPlayerTab = (typeof BROADCAST_PLAYER_TABS)[number];
 
@@ -114,7 +114,7 @@ export const routes = {
       game: options?.gameId,
       date: options?.date,
       stat: options?.stat,
-      tab: options?.tab === "log" ? undefined : options?.tab,
+      tab: options?.tab === "zones" ? undefined : options?.tab,
     }),
   broadcastLeaders: (league: string, date?: string, options?: { gameId?: string; view?: BroadcastLeadersView }) =>
     withQuery(`/${league}/broadcast/leaders`, { date, game: options?.gameId, view: options?.view === "table" ? undefined : options?.view }),

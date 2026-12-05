@@ -21,7 +21,7 @@ const keys = {
   stat: parseAsStringLiteral(STAT_IDS),
   window: parseAsStringLiteral(SAMPLE_WINDOWS).withDefault("l10"),
   trend: parseAsStringLiteral(STUDIO_TRENDS),
-  tab: parseAsStringLiteral(BROADCAST_PLAYER_TABS).withDefault("log"),
+  tab: parseAsStringLiteral(BROADCAST_PLAYER_TABS).withDefault("zones"),
 };
 
 /** The props page's shareable state. Defaults stay out of the URL. */

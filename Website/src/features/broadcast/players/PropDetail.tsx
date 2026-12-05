@@ -19,11 +19,15 @@ import type { PropsParams } from "./propsParams";
 import { ShotZonesTab } from "./ShotZonesTab";
 
 const TABS: readonly { value: BroadcastPlayerTab; label: string }[] = [
-  { value: "log", label: "Game log" },
   { value: "zones", label: "Shot zones" },
+  { value: "log", label: "Game log" },
 ];
 
 type CourtStat = Exclude<PropCategory, "ALL">;
+
+function isCourtStat(stat: string | null | undefined): stat is CourtStat {
+  return stat === "PTS" || stat === "REB" || stat === "AST" || stat === "3PM" || stat === "RA";
+}
 
 interface PropDetailProps {
   league: string;
@@ -34,14 +38,12 @@ interface PropDetailProps {
   research: PlayerResearch | null;
   researchFor: string | null;
   state: PropsParams;
-  courtStat: CourtStat;
-  onCourtStat: (stat: CourtStat) => void;
   onSwap: () => void;
   onClearPartner: () => void;
 }
 
-/** The player in front: who he is, the chart for the market in the URL, then his game log or his shot zones. */
-export function PropDetail({ league, player, partner, tip, research, researchFor, state, courtStat, onCourtStat, onSwap, onClearPartner }: PropDetailProps) {
+/** The player in front: who he is, the chart for the market in the URL, then his shot zones or his game log. */
+export function PropDetail({ league, player, partner, tip, research, researchFor, state, onSwap, onClearPartner }: PropDetailProps) {
   const { params, setParams, sample, tab } = state;
   const loaded = research && research.player.id === player.id ? research : null;
   const ordered = loaded ? orderProps(loaded.props, loaded.gameLog) : [];
@@ -52,7 +54,7 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
   useLocateStandOut((targets, event) => {
     if (tab === "zones" || !targets[0]?.startsWith(standOutTargets.split("zone", ""))) return;
     event.preventDefault();
-    void setParams({ tab: "zones" });
+    void setParams({ tab: null });
   });
 
   return (
@@ -77,15 +79,18 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
       ) : (
         <Skeleton className="h-96 rounded-xl" />
       )}
-      <ButtonTabs label="Below the chart" tabs={TABS} value={tab} onChange={(next) => void setParams({ tab: next })} size="md" />
+      <ButtonTabs label="Below the chart" tabs={TABS} value={tab} onChange={(next) => void setParams({ tab: next === "zones" ? null : next })} size="md" />
       <div role="tabpanel" aria-label={tab === "log" ? "Game log" : "Shot zones"}>
         {tab === "zones" ? (
           <ShotZonesTab
             league={league}
             player={player}
             partner={partner}
-            stat={courtStat}
-            onStat={onCourtStat}
+            stat={isCourtStat(prop?.stat) ? prop.stat : null}
+            onStat={(stat) => {
+              if (!ordered.some((item) => item.stat === stat)) return;
+              void setParams({ stat: stat === defaultStat ? null : stat });
+            }}
             onSwap={onSwap}
             onClearPartner={onClearPartner}
             onShowLog={() => void setParams({ tab: "log" })}

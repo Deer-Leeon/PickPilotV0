@@ -22,7 +22,7 @@ export function ShotZonesTab({
   league: string;
   player: BroadcastPropPlayer;
   partner: BroadcastPropPlayer | null;
-  stat: CourtStat;
+  stat: CourtStat | null;
   onStat: (stat: CourtStat) => void;
   onSwap: () => void;
   onClearPartner: () => void;
@@ -30,18 +30,20 @@ export function ShotZonesTab({
 }) {
   const [zone, setZone] = useState<CourtZoneId | null>(null);
   return (
-    <div className="flex flex-col gap-3 @5xl:flex-row">
-      <CourtCompareStage playerA={player} playerB={partner} stat={stat} zone={zone} onZone={setZone} onStat={onStat} />
-      <CourtDeltaPanel
-        league={league}
-        playerA={player}
-        playerB={partner}
-        zone={zone}
-        onZone={setZone}
-        onSwap={onSwap}
-        onClearB={onClearPartner}
-        onShowLog={onShowLog}
-      />
+    <div className="@container">
+      <div className="flex flex-col gap-3 @xl:flex-row @xl:items-start">
+        <CourtCompareStage playerA={player} playerB={partner} stat={stat} onZone={setZone} onStat={onStat} />
+        <CourtDeltaPanel
+          league={league}
+          playerA={player}
+          playerB={partner}
+          zone={zone}
+          onZone={setZone}
+          onSwap={onSwap}
+          onClearB={onClearPartner}
+          onShowLog={onShowLog}
+        />
+      </div>
     </div>
   );
 }

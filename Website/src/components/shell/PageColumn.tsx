@@ -2,12 +2,11 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * Right padding of the page area. 2.5rem to the edge of the screen while nothing
- * is docked; while the side panel is docked (from xl up, `data-panel` on
- * `<html>`) its card sits there, one card gap away.
+ * Right padding of the page area. 2.5rem from lg, and one card gap from xl,
+ * where the side panel's column is always reserved.
  * The player page has its own layout and uses this to end where every page ends.
  */
-export const PAGE_RIGHT_EDGE = "lg:pr-10 xl:[html[data-panel]_&]:pr-5";
+export const PAGE_RIGHT_EDGE = "lg:pr-10 xl:pr-5";
 
 interface PageColumnProps extends ComponentProps<"div"> {
   /** Classes for the column itself. Everything else lands on the scroll area around it. */
@@ -17,7 +16,7 @@ interface PageColumnProps extends ComponentProps<"div"> {
 /**
  * The column every page sits in. It starts at the left edge of the page area
  * and never grows past the Matchup page's width, so every screen lines up and
- * the room that is left over on the right belongs to the side panel.
+ * the room that is left over on the right is the side panel's column, reserved from xl up.
  *
  * min-h-full lets a page stretch to fill a tall screen without ever clipping on a short one.
  *

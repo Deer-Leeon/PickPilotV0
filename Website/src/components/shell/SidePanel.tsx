@@ -14,8 +14,8 @@ interface SidePanelProps {
 
 /**
  * Classic's side panel: the page's Stand Outs or the research slip, opened
- * from the header or the phone tab bar, closed on a first visit and
- * remembered after that.
+ * from the header or the phone tab bar. Stand Outs is open on a first
+ * visit, and the choice is remembered after that.
  *
  * Docked, it is a card of its own: as far from the top bar as the page's
  * first card and, from 2xl up, as far from the edge of the screen as the page
@@ -35,7 +35,8 @@ export function SidePanel({ standOuts }: SidePanelProps) {
       title={panelTitle(slip, legs.length)}
       heading={<PanelHeading slip={slip} count={legs.length} titleClassName="text-name font-bold tracking-tight text-fg" hintClassName="text-label text-fg-muted" />}
       onClose={panel.close}
-      cardClassName="my-5 mr-5 rounded-2xl bg-panel bg-linear-to-b from-tint to-transparent to-[7rem] shadow-xl 2xl:mr-10"
+      slotClassName="my-5 mr-5 2xl:mr-10"
+      cardClassName="rounded-2xl bg-panel bg-linear-to-b from-tint to-transparent to-[7rem] shadow-xl"
       standOuts={standOuts}
     >
       {slip ? <SlipBody bookTile /> : standOuts}

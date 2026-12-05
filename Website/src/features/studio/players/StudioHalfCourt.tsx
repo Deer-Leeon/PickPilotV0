@@ -1,21 +1,7 @@
 import type { ShotZoneId, ShotZoneSplit } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { ZONE_LABELS, ZONE_SHAPES } from "@/lib/research/courtGeometry";
-import { isSoftMatchup, isToughMatchup } from "@/lib/research/matchup";
-
-type ZoneTone = "soft" | "tough" | "plain";
-
-function zoneTone(rank: number): ZoneTone {
-  if (isSoftMatchup(rank)) return "soft";
-  if (isToughMatchup(rank)) return "tough";
-  return "plain";
-}
-
-const ZONE_PAINT: Record<ZoneTone, { fill: string; opacity: number; stroke: string; text: string }> = {
-  soft: { fill: "#34d399", opacity: 0.28, stroke: "#6ee7b7", text: "#6ee7b7" },
-  tough: { fill: "#fb7185", opacity: 0.28, stroke: "#fda4af", text: "#fda4af" },
-  plain: { fill: "#94a3b8", opacity: 0.12, stroke: "rgba(255,255,255,0.28)", text: "#DDD8CE" },
-};
+import { ZONE_SHADE_ALPHA, zoneShade } from "@/lib/research/zoneShade";
 
 /** Open floor inside each zone, clear of the rim, the lane, and the arc. */
 const LABEL_AT: Record<ShotZoneId, { x: number; y: number }> = {
@@ -37,15 +23,15 @@ export function StudioHalfCourt({ zones, opponent, className }: { zones: readonl
       {ZONE_SHAPES.map(({ zone, d }) => {
         const split = byZone.get(zone);
         if (!split) return null;
-        const paint = ZONE_PAINT[zoneTone(split.oppRank)];
-        return <path key={zone} d={d} fill={paint.fill} fillOpacity={paint.opacity} stroke={paint.stroke} strokeWidth={2} />;
+        const shade = zoneShade(split.oppRank);
+        return <path key={zone} d={d} fill={shade.fill} fillOpacity={ZONE_SHADE_ALPHA} stroke={shade.stroke} strokeWidth={2} />;
       })}
       <path d="M 195,190 A 55,55 0 0,0 305,190" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth={1.6} strokeDasharray="5 4" />
       <line x1={220} y1={32} x2={280} y2={32} stroke="#f8fafc" strokeWidth={3.5} />
       <circle cx={250} cy={43} r={10} fill="none" stroke="#f8fafc" strokeWidth={2.5} />
       {zones.map((split) => {
         const at = LABEL_AT[split.zone];
-        const tone = ZONE_PAINT[zoneTone(split.oppRank)];
+        const shade = zoneShade(split.oppRank);
         const narrow = split.zone === "lc3" || split.zone === "rc3";
         const shareSize = narrow ? 22 : 34;
         const captionSize = narrow ? 12 : 16;
@@ -54,7 +40,7 @@ export function StudioHalfCourt({ zones, opponent, className }: { zones: readonl
             <text y={-4} textAnchor="middle" fill="#F4F1EA" fontSize={shareSize} fontWeight={700} stroke="#181A20" strokeWidth={5} paintOrder="stroke">
               {split.share}%
             </text>
-            <text y={captionSize + 2} textAnchor="middle" fill={tone.text} fontSize={captionSize} fontWeight={700} stroke="#181A20" strokeWidth={4} paintOrder="stroke">
+            <text y={captionSize + 2} textAnchor="middle" fill={shade.text} fontSize={captionSize} fontWeight={700} stroke="#181A20" strokeWidth={4} paintOrder="stroke">
               {ZONE_LABELS[split.zone].short} #{split.oppRank}
             </text>
           </g>
