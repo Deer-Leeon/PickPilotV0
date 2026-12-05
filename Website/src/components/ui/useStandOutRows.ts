@@ -5,8 +5,8 @@ import type { StandOut } from "@/lib/research/standOuts/standOut";
 import { sameStandOutRows, settleStandOutRows, standOutSignature, STAND_OUT_LEAVE_MS, type StandOutRowState } from "./standOutRows";
 
 /**
- * Follows the list across filter changes. The first paint arrives in order.
- * After that, a finding that is still there stays put.
+ * Follows the list across filter changes. A finding that is still there stays
+ * put. A new one is marked so the list can fade it in.
  */
 export function useStandOutRows(items: readonly StandOut[]): StandOutRowState[] {
   const [rows, setRows] = useState<StandOutRowState[]>(() => items.map((item) => ({ item, motion: "enter" })));
@@ -29,14 +29,14 @@ export function useStandOutRows(items: readonly StandOut[]): StandOutRowState[] 
     return () => window.clearTimeout(timeout);
   }, [rows]);
 
-  // The first arrival staggers in. After that, a row that was already in the list must not play it again when a filter brings it on screen.
+  // Once the fade has finished, a first-paint row is settled so it does not fade again.
   useEffect(() => {
     if (!rows.some((row) => row.motion === "enter")) return;
     const timeout = window.setTimeout(() => {
       setRows((current) =>
         current.some((row) => row.motion === "enter") ? current.map((row) => (row.motion === "enter" ? { item: row.item, motion: "stay" } : row)) : current,
       );
-    }, 700);
+    }, 200);
     return () => window.clearTimeout(timeout);
   }, [rows]);
 

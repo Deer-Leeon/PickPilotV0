@@ -295,7 +295,7 @@
   }
 }
 
-/* A stand-out added by a filter. Opacity only, so the rows around it stay put. */
+/* A stand-out that has just appeared. Opacity only, with no movement. */
 @keyframes stand-out-in {
   from {
     opacity: 0;
@@ -306,7 +306,7 @@
 }
 
 .animate-stand-out-in {
-  animation: stand-out-in 180ms ease-out both;
+  animation: stand-out-in 150ms ease-out both;
 }
 
 /*

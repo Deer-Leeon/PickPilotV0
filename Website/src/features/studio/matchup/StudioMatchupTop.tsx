@@ -32,8 +32,8 @@ export function StudioMatchupTop({
   const slate = dates.find((entry) => entry.date === selectedDate);
   const window = game ? tipWindow(game.startsAt) : null;
   return (
-    <div className="grid grid-cols-1 items-center gap-x-4 gap-y-2 px-3 pt-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-5">
-      <div className="flex shrink-0 flex-nowrap items-center gap-x-3 justify-self-start">
+    <div className="grid grid-cols-1 items-center gap-y-2 px-3 pt-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-x-4 sm:px-5">
+      <div className="flex min-w-0 flex-nowrap items-center gap-x-3 justify-self-start">
         <ChoiceMenu
           label="Choose a date"
           value={selectedDate}
@@ -52,7 +52,7 @@ export function StudioMatchupTop({
         {game?.network ? <span className="rounded-full bg-tint px-2 py-0.5 text-caption font-semibold text-fg-muted">{game.network}</span> : null}
       </div>
       {game ? (
-        <div className="flex justify-center">
+        <div className="flex justify-center justify-self-center">
           <ChoiceMenu
             label="Choose a game"
             value={game.id}
@@ -69,7 +69,9 @@ export function StudioMatchupTop({
             </span>
           </ChoiceMenu>
         </div>
-      ) : null}
+      ) : (
+        <div className="hidden sm:block" aria-hidden="true" />
+      )}
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 sm:justify-self-end">
         <StudioPanelButton view="standOuts" className="md:hidden">
           Stand Outs

@@ -1,13 +1,13 @@
 "use client";
 
-import { useId, useState, type CSSProperties } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { locateStandOut } from "@/lib/flash";
 import type { StandOut, StandOutTone } from "@/lib/research/standOuts/standOut";
 import { EmptyState } from "./EmptyState";
 import { Skeleton } from "./Skeleton";
-import { type StandOutMotion, type StandOutRowState } from "./standOutRows";
+import { type StandOutRowState } from "./standOutRows";
 import { useStandOutRows } from "./useStandOutRows";
 
 /** What the list calls its two groups, what each says when empty, and what the whole list says when nothing stands out. */
@@ -34,9 +34,6 @@ const TONE_MARK: Record<StandOutTone, string> = {
   bad: "bg-bad/15 text-bad-fg",
 };
 
-/** Rows arrive one after another, this far apart, the first time the list appears. */
-const STAGGER_MS = 45;
-
 /** An arrow that points up for good and down for bad, used where a finding has no figure. */
 function ToneArrow({ tone, className }: { tone: StandOutTone; className?: string }) {
   return (
@@ -46,10 +43,9 @@ function ToneArrow({ tone, className }: { tone: StandOutTone; className?: string
   );
 }
 
-function StandOutRow({ item, motion, order, fade }: { item: StandOut; motion: StandOutMotion; order: number; fade: boolean }) {
-  const style: CSSProperties | undefined = motion === "enter" ? { animationDelay: `${order * STAGGER_MS}ms` } : undefined;
+function StandOutRow({ item, fade }: { item: StandOut; fade: boolean }) {
   return (
-    <div className={cn(motion === "enter" && "animate-rise-in motion-reduce:animate-none", fade && "animate-stand-out-in motion-reduce:animate-none")} style={style}>
+    <div className={cn(fade && "animate-stand-out-in motion-reduce:animate-none")}>
       <div className="flex items-stretch rounded-xl bg-raised transition hover:bg-active">
         <button
           type="button"
@@ -75,21 +71,10 @@ function StandOutRow({ item, motion, order, fade }: { item: StandOut; motion: St
   );
 }
 
-/** The rows on screen. A folded group keeps a row that is closing up inside the first few, so it can leave in place. */
+/** The rows on screen. A finding that has dropped is already gone, so the rest do not close up around it. */
 function shownRows(rows: readonly StandOutRowState[], open: boolean, visible: number): StandOutRowState[] {
-  if (open) return [...rows];
-  const shown: StandOutRowState[] = [];
-  let kept = 0;
-  for (const row of rows) {
-    if (row.motion === "leave") {
-      if (kept < visible) shown.push(row);
-      continue;
-    }
-    if (kept >= visible) break;
-    shown.push(row);
-    kept += 1;
-  }
-  return shown;
+  const alive = rows.filter((row) => row.motion !== "leave");
+  return open ? alive : alive.slice(0, visible);
 }
 
 interface StandOutListProps {
@@ -105,29 +90,17 @@ interface StandOutListProps {
 /**
  * What stands out on a page, in two groups: positives, then concerns, a few
  * of each with the rest under "Show more". Selecting one lights it up on the
- * page. Changing a filter leaves the rows that are still there and only fades
- * in or closes up what changed. "Show more" stays as it was.
+ * page. Changing a filter leaves the rows that are still there and fades in
+ * a new one. "Show more" stays as it was.
  */
 export function StandOutList({ items, words = DEFAULT_WORDS, visible = DEFAULT_VISIBLE, className }: StandOutListProps) {
   const rows = useStandOutRows(items);
   const [open, setOpen] = useState<Record<StandOutTone, boolean>>({ good: false, bad: false });
   const id = useId();
-  const [remembered, setRemembered] = useState("");
-  const [fading, setFading] = useState<ReadonlySet<string>>(() => new Set());
-  const visibleRows = TONES.flatMap((tone) => shownRows(rows.filter((row) => row.item.tone === tone), open[tone], visible).filter((row) => row.motion !== "leave"));
-  const shownIds = visibleRows.map((row) => row.item.id).join("\n");
-  const rememberedIds = new Set(remembered.split("\n").filter(Boolean));
-  const starting = visibleRows
-    .filter((row) => (row.motion === "arrive" || (row.motion === "stay" && !rememberedIds.has(row.item.id))) && !fading.has(row.item.id))
-    .map((row) => row.item.id);
-  if (starting.length > 0) setFading(new Set([...fading, ...starting]));
-  if (remembered !== shownIds) setRemembered(shownIds);
-  const fadingNow = starting.length > 0 ? new Set([...fading, ...starting]) : fading;
   if (!rows.some((row) => row.motion !== "leave")) {
     return <EmptyState className={cn("flex-1", className)} title="Nothing stands out here" description={words.none} />;
   }
 
-  let entered = 0;
   return (
     <div className={cn("space-y-5 p-4", className)}>
       {TONES.map((tone) => {
@@ -149,26 +122,12 @@ export function StandOutList({ items, words = DEFAULT_WORDS, visible = DEFAULT_V
             {shown.length === 0 ? (
               <p className="text-label text-fg-subtle">{empty}</p>
             ) : (
-              <ul id={listId} className="flex flex-col">
-                {shown.map((row, index) => {
-                  const order = row.motion === "enter" ? entered++ : 0;
-                  const fade = fadingNow.has(row.item.id);
-                  return (
-                    <li
-                      key={row.item.id}
-                      className={cn(
-                        "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
-                        row.motion === "leave" ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
-                      )}
-                    >
-                      <div className="min-h-0 overflow-hidden">
-                        <div className={index > 0 ? "pt-2" : undefined}>
-                          <StandOutRow item={row.item} motion={row.motion} order={order} fade={fade} />
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
+              <ul id={listId} className="space-y-2">
+                {shown.map((row) => (
+                  <li key={row.item.id}>
+                    <StandOutRow item={row.item} fade={row.motion === "enter" || row.motion === "arrive"} />
+                  </li>
+                ))}
               </ul>
             )}
             {folded > 0 ? (
