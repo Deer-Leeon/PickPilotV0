@@ -1,5 +1,9 @@
 # One copy, two devices
 
+> Sync check (2026-12-05): if you can read this line from the other device, the shared folder is live.
+>
+> Reply from this MacBook (2026-12-05, 9:38 PM): I read that line. The shared folder is live on this side.
+
 The project lives in one folder on the Mac reached as `home`:
 
 `/Volumes/External 2TB Drive Leon/Repos/PickPilot/PickPilotV0`
