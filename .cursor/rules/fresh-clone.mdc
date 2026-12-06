@@ -1,0 +1,19 @@
+---
+description: Keep DEVICES.md current when a change would not work on a fresh clone
+alwaysApply: true
+---
+
+# Fresh clone checklist
+
+`DEVICES.md` at the repo root is the list of what a second machine still needs after `git clone`. Both devices share one copy on `home`; that file is how the list stays honest.
+
+Update `DEVICES.md` in the same change when you add any of these:
+
+- A tool or CLI that must be installed first (Node is already listed)
+- An env var, secret, or login
+- A file the app reads that is gitignored or otherwise not committed
+- A manual step before `cd Website && npm install && npm run dev` works
+
+A new npm dependency does not go in that file. `Website/package-lock.json` carries it.
+
+When you commit a file that `DEVICES.md` lists under "Not in git", remove it from that list.

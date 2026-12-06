@@ -6,7 +6,7 @@ It runs entirely on mock data. There is no database, API, sign-in or payment yet
 
 ## Run it
 
-Requires Node 20.9 or newer (built and tested on Node 22).
+Requires Node 20.9 or newer (built and tested on Node 22). What a second computer still has to install, and how both devices share one copy, is in [`DEVICES.md`](../DEVICES.md).
 
 ```bash
 npm install
