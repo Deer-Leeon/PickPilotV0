@@ -3,17 +3,15 @@
 import type { Ref } from "react";
 import { ChevronDownIcon } from "@/components/shell/icons";
 import { GradeBadge } from "@/components/ui/Badge";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { ButtonTabs } from "@/components/ui/Tabs";
 import { Term } from "@/components/ui/Term";
 import type { PlayerGameLogEntry, PlayerProp, StatId } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { explainGrade, explainStat } from "@/lib/glossary";
-import { SAMPLE_LABELS, SAMPLE_WINDOWS, SAMPLE_WINDOW_SIZE, type SampleWindow } from "@/lib/research/sample";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
-import { STAT_FAMILIES, availableStats, getStatValue } from "@/lib/research/stats";
-import { logWindow } from "@/lib/research/logHeadline";
+import { STAT_FAMILIES, availableStats } from "@/lib/research/stats";
 import { PropSides, type PriceLook } from "./PropSides";
+
 interface PropControlsProps {
   look: PriceLook;
   league: string;
@@ -23,9 +21,7 @@ interface PropControlsProps {
   props: readonly PlayerProp[];
   prop: PlayerProp;
   log: readonly PlayerGameLogEntry[];
-  window: SampleWindow;
   onStat: (stat: StatId) => void;
-  onWindow: (window: SampleWindow) => void;
   marketsOpen: boolean;
   marketsId: string;
   marketsToggle: Ref<HTMLButtonElement>;
@@ -33,9 +29,9 @@ interface PropControlsProps {
 }
 
 /**
- * The market tabs, then the line and its grade, its prices, the window and the
- * button that opens every market. On a wide card they share one row; on a
- * narrow one each group takes its own line and never splits.
+ * The market tabs, then the line and its grade, its prices, and the button
+ * that opens every market. On a wide card they share one row; on a narrow one
+ * each group takes its own line and never splits.
  */
 export function PropControls({
   look,
@@ -46,20 +42,13 @@ export function PropControls({
   props,
   prop,
   log,
-  window,
   onStat,
-  onWindow,
   marketsOpen,
   marketsId,
   marketsToggle,
   onToggleMarkets,
 }: PropControlsProps) {
   const tabs = availableStats(props).map((stat) => ({ value: stat, label: STAT_FAMILIES[stat].label }));
-  const values = log.map((game) => getStatValue(game, prop.stat));
-  const windows = SAMPLE_WINDOWS.filter((item) => logWindow(values, prop.line, SAMPLE_WINDOW_SIZE[item]) !== null).map((item) => ({
-    value: item,
-    label: SAMPLE_LABELS[item],
-  }));
   return (
     <div className="px-5 pt-4">
       <ButtonTabs label="Market" tabs={tabs} value={prop.stat} onChange={onStat} size="md" />
@@ -78,8 +67,7 @@ export function PropControls({
             <PropSides league={league} playerId={playerId} playerName={playerName} matchup={matchup} prop={prop} log={log} look={look} layout="inline" />
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 @md:justify-start @md:gap-x-2">
-          {windows.length > 0 ? <SegmentedControl label="Sample window" options={windows} value={window} onChange={onWindow} font="sans" /> : null}
+        <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2">
           <button
             ref={marketsToggle}
             type="button"

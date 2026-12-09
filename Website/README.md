@@ -81,7 +81,7 @@ The prototype's "VIEW" dropdown is gone. What it switched between is now a URL, 
 | `?game=nyk-bos` | Studio players | The roster's game. The selected player's game is left out |
 | `?compare=jaylen-brown` | Studio players | The second player on Shot zones. The positional opponent is left out. `none` clears the slot. Reloads the page |
 | `?stat=REB` | Studio players | The market on the chart, one the player has posted. His featured prop is left out, and a player or date change clears it |
-| `?window=season` | Studio players | `l5`, `l10` (omitted), `season`: the chart's sample and Stand Outs |
+| `?window=season` | Studio players | `l5`, `l10` (omitted), `season`, `h2h`, `prior`: the chart's sample and Stand Outs. L5 and L10 are this season. H2H is against tonight's opponent. `prior` is '25-'26 |
 | `?trend=min` | Studio players | `oppDef`, `min`, `fga`, `usg`: the one overlay added to the chart. None is left out |
 | `?tab=log` | Studio players | `zones` (omitted), `log`: the module under the chart. A player opens on his shot zones |
 | `?cat=RA` | Studio players | `ALL` (omitted), `PTS`, `REB`, `AST`, `3PM`, `RA`: the roster's category |
@@ -367,6 +367,8 @@ src/
                           board, who Players opens on and his partner, which market it charts)
       sample.ts           The sample windows, how many games each takes (SAMPLE_WINDOW_SIZE),
                           and their labels for every switch (SAMPLE_LABELS, sampleOptions)
+      propWindows.ts      The Players chart's five windows (L5, L10, season, head to head,
+                          last season) and each one's hit rate
       logHeadline.ts      The one sentence over a player's chart
       zones.ts            The five shot-zone labels (`COURT_ZONES`) and `zoneRows` for the
                           list under a narrow court; zoneShade.ts paints a zone from the

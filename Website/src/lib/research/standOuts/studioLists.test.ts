@@ -3,7 +3,7 @@ import { getGameLines, getGameMatchup, getLeaders, getPlayerResearch, getSlate, 
 import { resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { LEADER_WINDOWS } from "@/lib/research/leaders";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
-import { SAMPLE_WINDOWS } from "@/lib/research/sample";
+import { PROP_WINDOWS } from "@/lib/research/propWindows";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
 import { STUDIO_LEADERS_DEFAULTS, filterStudioLeaders, rankStudioLeaders } from "@/lib/research/studio/studioLeaders";
 import { studioLinks } from "@/lib/routes";
@@ -39,7 +39,7 @@ beforeAll(async () => {
       const { playerId } = resolveBroadcastPlayer({ game: game.id }, games, matchups);
       const research = playerId ? await getPlayerResearch("nba", playerId) : null;
       for (const { stat } of research?.props ?? []) {
-        for (const window of SAMPLE_WINDOWS) {
+        for (const window of PROP_WINDOWS) {
           lists.push({ page: `players ${playerId} ${stat} ${window}`, items: playerMarketStandOuts({ research: research!, stat, window }, STUDIO_PLAYER_SHOWS) });
         }
       }
@@ -53,7 +53,7 @@ beforeAll(async () => {
 });
 
 const RECORD = /(\d+) of (\d+)( games?)?/g;
-const SAMPLE = /^( games?)? (last \d+|this season)/;
+const SAMPLE = /^( games?)? (last \d+|this season|last season|head to head)/;
 
 describe("Studio's Stand Outs", () => {
   it("has something to say on every page", () => {

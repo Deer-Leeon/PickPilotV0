@@ -1,6 +1,6 @@
 import type { MatchupSample, StatId, StatWindow } from "@/data/types";
 import type { StudioTrend } from "@/lib/research/chart";
-import type { SampleWindow } from "@/lib/research/sample";
+import type { PropWindow } from "@/lib/research/propWindows";
 import type { EdgeStat } from "@/lib/research/studio/scoringEdge";
 
 /**
@@ -88,7 +88,7 @@ export type StudioBreakdown = (typeof STUDIO_BREAKDOWNS)[number];
 /** The reader's choices on Studio Players. A null stat means the player's best market; a null trend, no overlay. */
 export interface StudioPlayerView {
   stat: StatId | null;
-  window: SampleWindow;
+  window: PropWindow;
   breakdown: StudioBreakdown;
   trend: StudioTrend | null;
 }

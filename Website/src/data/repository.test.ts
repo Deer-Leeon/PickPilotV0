@@ -4,6 +4,7 @@ import { computeHitRate } from "@/lib/research/hitRate";
 import { getStatValue } from "@/lib/research/stats";
 import { BOOKS } from "./fixtures/nba/league";
 import { NBA_ROSTERS } from "./fixtures/nba/rosters";
+import { NBA_TEAMS } from "./fixtures/nba/teams";
 import { buildRankTable } from "./generate/ranks";
 import { createRng } from "./generate/rng";
 import { toWholeShares } from "./generate/shotProfile";
@@ -177,6 +178,11 @@ describe("players", () => {
   it("keeps Tatum's page as designed", async () => {
     const tatum = (await getPlayerResearch("nba", "jayson-tatum"))!;
     expect(tatum.gameLog).toHaveLength(12);
+    const logoKey = new Map(NBA_TEAMS.map((team) => [team.abbr, team.logoKey]));
+    expect(tatum.gameLog.every((game) => game.opponentLogoKey === logoKey.get(game.opponentAbbr))).toBe(true);
+    expect(tatum.priorGameLog.length).toBeGreaterThan(0);
+    const thisSeason = new Set(tatum.gameLog.map((game) => game.id));
+    expect(tatum.priorGameLog.some((game) => thisSeason.has(game.id))).toBe(false);
     expect(tatum.opponent.abbr).toBe("NYK");
     expect(tatum.isHome).toBe(true);
     expect(tatum.upcoming).toMatchObject({ restDays: 0, projectedMin: 36.5, projectedFga: 21.5 });

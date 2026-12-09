@@ -182,6 +182,7 @@ export async function getPlayerResearch(leagueId: string, playerId: string): Pro
     isHome,
     props: data.props.get(playerId) ?? [],
     gameLog: data.gameLogs.get(playerId) ?? [],
+    priorGameLog: data.priorGameLogs.get(playerId) ?? [],
     upcoming,
     shotProfile,
     similar: data.similar.get(playerId) ?? [],

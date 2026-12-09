@@ -248,6 +248,8 @@ export interface PlayerGameLogEntry {
   /** "2026-10-22" */
   date: string;
   opponentAbbr: string;
+  /** The opponent's logo key. Null when the team is not known. */
+  opponentLogoKey: string | null;
   isHome: boolean;
   /** Full days off before this game. 0 is the second night of a back-to-back. */
   restDays: number;
@@ -417,8 +419,10 @@ export interface PlayerResearch {
   game: Game;
   isHome: boolean;
   props: PlayerProp[];
-  /** Completed games, oldest first. */
+  /** Completed games this season, oldest first. */
   gameLog: PlayerGameLogEntry[];
+  /** Completed games last season, oldest first. */
+  priorGameLog: PlayerGameLogEntry[];
   upcoming: UpcomingGameContext;
   shotProfile: PlayerShotProfile;
   similar: SimilarPlayerComp[];

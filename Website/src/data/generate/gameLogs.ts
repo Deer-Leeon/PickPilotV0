@@ -18,6 +18,8 @@ interface GameLogOptions {
   /** Per schedule index: injury ids of teammates who did not play. */
   teammatesOut: readonly string[][];
   tables: RankTables;
+  /** The opponent's logo key, or null when that team is not known. */
+  logoKeyFor: (abbr: string) => string | null;
   /** Forces exactly `hits` games over `line` on one stat, so headline hit rates are stable. */
   target?: { stat: StatId; line: number; hits: number };
 }
@@ -119,7 +121,7 @@ function deriveShooting(pts: number, threes: number, base: BaseAverages, rng: Rn
  * last so that every row adds up (points = 2s + 3s + free throws).
  */
 export function buildGameLog(options: GameLogOptions): PlayerGameLogEntry[] {
-  const { playerId, matchupPosition, base, schedule, missed, teammatesOut, tables, target } = options;
+  const { playerId, matchupPosition, base, schedule, missed, teammatesOut, tables, logoKeyFor, target } = options;
   const rng = createRng(`log:${playerId}`);
 
   const rows: Row[] = [];
@@ -162,6 +164,7 @@ export function buildGameLog(options: GameLogOptions): PlayerGameLogEntry[] {
       id: `${playerId}:${game.date}`,
       date: game.date,
       opponentAbbr: game.opponentAbbr,
+      opponentLogoKey: logoKeyFor(game.opponentAbbr),
       isHome: game.isHome,
       restDays: game.restDays,
       min: row.min,
@@ -185,11 +188,13 @@ export function buildPinnedGameLog(
   games: readonly PinnedGame[],
   teammatesOut: readonly string[][],
   tables: RankTables,
+  logoKeyFor: (abbr: string) => string | null,
 ): PlayerGameLogEntry[] {
   return games.map((game, index) => ({
     id: `${playerId}:${game.date}`,
     date: game.date,
     opponentAbbr: game.opp,
+    opponentLogoKey: logoKeyFor(game.opp),
     isHome: game.isHome,
     restDays: game.rest,
     min: game.min,

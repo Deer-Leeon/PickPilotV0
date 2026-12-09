@@ -5,7 +5,7 @@ import { LazySheet } from "@/components/ui/LazySheet";
 import type { PlayerProp, PlayerResearch, StatId } from "@/data/types";
 import { MEDIA, useMediaQuery } from "@/hooks/useMediaQuery";
 import type { StudioTrend } from "@/lib/research/chart";
-import type { SampleWindow } from "@/lib/research/sample";
+import type { PropWindow } from "@/lib/research/propWindows";
 import { MarketsList } from "./MarketsList";
 import { PropControls } from "./PropControls";
 import { PropLogChart } from "./PropLogChart";
@@ -19,11 +19,11 @@ interface PropPanelProps {
   /** The posted markets, best first. */
   ordered: readonly PlayerProp[];
   prop: PlayerProp | null;
-  window: SampleWindow;
+  window: PropWindow;
   /** The chart's overlay. Null is none. */
   trend: StudioTrend | null;
   onStat: (stat: StatId) => void;
-  onWindow: (window: SampleWindow) => void;
+  onWindow: (window: PropWindow) => void;
   onTrend: (trend: StudioTrend | null) => void;
 }
 
@@ -83,9 +83,7 @@ export function PropPanel({ league, research, ordered, prop, window, trend, onSt
         props={ordered}
         prop={prop}
         log={gameLog}
-        window={window}
         onStat={onStat}
-        onWindow={onWindow}
         marketsOpen={marketsOpen}
         marketsId={marketsId}
         marketsToggle={toggle}
@@ -113,9 +111,12 @@ export function PropPanel({ league, research, ordered, prop, window, trend, onSt
       <PropLogChart
         prop={prop}
         log={gameLog}
+        priorLog={research.priorGameLog}
+        opponentAbbr={opponent.abbr}
         upcoming={upcoming}
         position={player.matchupPosition}
         window={window}
+        onWindow={onWindow}
         trend={trend}
         onTrend={onTrend}
       />

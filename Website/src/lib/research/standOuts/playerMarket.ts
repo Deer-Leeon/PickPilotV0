@@ -1,14 +1,14 @@
 import type { PlayerResearch, StatId } from "@/data/types";
 import { formatAverage, formatPercent, formatSigned, lastName } from "@/lib/format";
 import { gradeTone, isTopGrade } from "../grades";
-import { SAMPLE_WINDOW_SIZE, type SampleWindow } from "../sample";
+import { propWindowGames, type PropWindow } from "../propWindows";
 import { summarizeComps } from "../similar";
 import { STAT_FAMILIES, formatPropLine, getStatValue, hasAverage } from "../stats";
 import { POSITION_GROUP_NAMES, splitName } from "../studio/breakdownLabels";
-import { logWindow } from "../logHeadline";
+import { computeHitRate } from "../hitRate";
 import { recentForm, teammateSplit } from "./signals";
 import { defenseTone, splitStandOuts } from "./splits";
-import { hitRateTone, pickStandOuts, type StandOut } from "./standOut";
+import { MIN_STAND_OUT_SAMPLE, hitRateTone, pickStandOuts, type StandOut } from "./standOut";
 import { standOutTargets, type SplitKind } from "./targets";
 import { overRecord, samplePhrase } from "./wording";
 
@@ -30,7 +30,7 @@ export interface PlayerMarketStandOutInput {
   research: PlayerResearch;
   /** The market on screen. A market he has not posted has nothing to say. */
   stat: StatId;
-  window: SampleWindow;
+  window: PropWindow;
 }
 
 /**
@@ -46,17 +46,21 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
   const prop = research.props.find((entry) => entry.stat === stat);
   if (!prop) return [];
   const statLabel = STAT_FAMILIES[stat].shortLabel;
-  const values = gameLog.map((game) => getStatValue(game, stat));
-  const summary = logWindow(values, prop.line, SAMPLE_WINDOW_SIZE[window]);
-  const phrase = summary ? samplePhrase(window, summary.games) : samplePhrase(window);
-  const record = summary && summary.total > 0 ? overRecord(prop.line, stat, summary.hits, summary.total, phrase) : `Over ${formatPropLine(prop.line, stat)} · no games ${phrase}`;
+  const games = propWindowGames(gameLog, research.priorGameLog, opponent.abbr, window);
+  const values = games.map((game) => getStatValue(game, stat));
+  const hit = computeHitRate(values, prop.line);
+  const phrase = samplePhrase(window, games.length);
+  const record =
+    hit.total >= MIN_STAND_OUT_SAMPLE
+      ? overRecord(prop.line, stat, hit.hits, hit.total, phrase)
+      : `Over ${formatPropLine(prop.line, stat)} · ${hit.total > 0 ? phrase : `no games ${phrase}`}`;
   const kinds: StandOut[][] = [];
 
-  // The same games and the same count as the chart's headline. No decided games means nothing to say, never 0%.
-  const rateTone = summary ? hitRateTone(summary.hits, summary.total) : null;
-  if (summary && rateTone && summary.rate !== null) {
+  // The same games and the same count as the chart. No decided games means nothing to say, never 0%.
+  const rateTone = hitRateTone(hit.hits, hit.total);
+  if (rateTone && hit.rate !== null) {
     kinds.push([
-      { id: "hit-rate", tone: rateTone, subject: "Prop hit rate", figure: formatPercent(summary.rate), text: record, href: null, targets: [standOutTargets.hitRate, standOutTargets.chart] },
+      { id: "hit-rate", tone: rateTone, subject: "Prop hit rate", figure: formatPercent(hit.rate), text: record, href: null, targets: [standOutTargets.hitRate, standOutTargets.chart] },
     ]);
   }
 
@@ -86,7 +90,7 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
     ...splitStandOuts(research, stat, splitName, shows.splits),
   ]);
 
-  const form = hasAverage(stat) ? recentForm(values) : null;
+  const form = hasAverage(stat) && window !== "h2h" && window !== "prior" ? recentForm(values) : null;
   if (form) {
     kinds.push([
       {

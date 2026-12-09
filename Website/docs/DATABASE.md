@@ -381,7 +381,7 @@ One row per rostered player per game, whether he played or not. This is what mak
 
 PK (`fixture_id`, `player_id`). Index (`team_id`, `fixture_id`), index (`player_id`, `status`).
 
-The front-end field `PlayerGameLogEntry.teammatesOut` is the list of teammates whose row for that fixture is not `played`.
+The front-end field `PlayerGameLogEntry.teammatesOut` is the list of teammates whose row for that fixture is not `played`. `opponentLogoKey` is that opponent's logo key, copied onto the log row from `team`. `PlayerResearch.priorGameLog` is last season's completed games, the same row shape as `gameLog`, kept apart from this season. None of these is its own column.
 
 #### `lineup_version` and `lineup_slot` · Phase 2
 

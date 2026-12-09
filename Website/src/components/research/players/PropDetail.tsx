@@ -5,10 +5,11 @@ import type { PriceLook } from "@/components/research/prop/PropSides";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ButtonTabs } from "@/components/ui/Tabs";
-import type { PlayerResearch } from "@/data/types";
+import type { PlayerGameLogEntry, PlayerResearch } from "@/data/types";
 import { useLocateStandOut } from "@/hooks/useLocateStandOut";
 import { broadcastMarket, type BroadcastPropPlayer } from "@/lib/research/broadcast/broadcastProps";
-import { propLogBars } from "@/lib/research/broadcast/propLog";
+import { propLogBars, type PropLogGame } from "@/lib/research/broadcast/propLog";
+import { propWindowGames } from "@/lib/research/propWindows";
 import type { PropCategory } from "@/lib/research/broadcast/propQueue";
 import { orderProps } from "@/lib/research/studio/studioPlayer";
 import type { BroadcastPlayerTab } from "@/lib/routes";
@@ -27,6 +28,21 @@ type CourtStat = Exclude<PropCategory, "ALL">;
 
 function isCourtStat(stat: string | null | undefined): stat is CourtStat {
   return stat === "PTS" || stat === "REB" || stat === "AST" || stat === "3PM" || stat === "RA";
+}
+
+/** The log the chart's windows already understand: this season's row, plus the opponent abbreviation. */
+function windowGame(item: PlayerGameLogEntry): PropLogGame & { opponentAbbr: string } {
+  return {
+    id: item.id,
+    date: item.date,
+    opp: item.opponentAbbr,
+    opponentAbbr: item.opponentAbbr,
+    isHome: item.isHome,
+    pts: item.pts,
+    reb: item.reb,
+    ast: item.ast,
+    threes: item.threes,
+  };
 }
 
 interface PropDetailProps {
@@ -53,7 +69,11 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
   const featured = player.prop?.stat ?? null;
   const prop = broadcastMarket(ordered, featured, params.stat);
   const defaultStat = broadcastMarket(ordered, featured, null)?.stat ?? null;
-  const bars = prop ? propLogBars(player.log, prop.stat, prop.line, sample) : [];
+  const currentLog = loaded ? loaded.gameLog.map(windowGame) : player.log.map((game) => ({ ...game, opponentAbbr: game.opp ?? "" }));
+  const priorLog = loaded ? loaded.priorGameLog.map(windowGame) : [];
+  const windowGames = propWindowGames(currentLog, priorLog, loaded?.opponent.abbr ?? player.opponentAbbr, sample);
+  const bars = prop ? propLogBars(windowGames, prop.stat, prop.line, "season") : [];
+  const tableLog = sample === "h2h" || sample === "prior" ? [...priorLog, ...currentLog] : currentLog;
   useLocateStandOut((targets, event) => {
     if (tab === "zones" || !targets[0]?.startsWith(standOutTargets.split("zone", ""))) return;
     event.preventDefault();
@@ -98,7 +118,7 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
             onShowLog={() => void setParams({ tab: "log" })}
           />
         ) : prop ? (
-          <PropLogSummary log={player.log} bars={bars} stat={prop.stat} line={prop.line} />
+          <PropLogSummary log={tableLog} bars={bars} stat={prop.stat} line={prop.line} />
         ) : loaded ? (
           <EmptyState className="rounded-xl bg-card" title="No game log" description="The log appears once a line is posted." />
         ) : null}

@@ -111,6 +111,7 @@ const roundHalf = (value: number) => Math.round(value * 2) / 2;
 
 function buildDataset(): Dataset {
   const teams = new Map(NBA_TEAMS.map((team) => [team.abbr, team]));
+  const logoKeyFor = (abbr: string) => teams.get(abbr)?.logoKey ?? null;
   const rankTables = buildRankTables(NBA_TEAM_ABBRS, RANK_PINS);
   const games = NBA_SLATE.map((seed) => buildGame(seed, teams));
 
@@ -229,7 +230,7 @@ function buildDataset(): Dataset {
       // Game log
       let log: PlayerGameLogEntry[];
       if (isTatum) {
-        log = buildPinnedGameLog(player.id, player.matchupPosition, TATUM_GAMES, teammatesOut, rankTables);
+        log = buildPinnedGameLog(player.id, player.matchupPosition, TATUM_GAMES, teammatesOut, rankTables, logoKeyFor);
       } else {
         const missed = new Set(
           createRng(`missed:${player.id}`)
@@ -244,6 +245,7 @@ function buildDataset(): Dataset {
           missed,
           teammatesOut,
           tables: rankTables,
+          logoKeyFor,
           target: seed.featured,
         });
       }
@@ -259,6 +261,7 @@ function buildDataset(): Dataset {
         missed: new Set(missedPrior.shuffle(priorSchedule.map((_, index) => index)).slice(0, missedPrior.int(0, 2))),
         teammatesOut: priorSchedule.map(() => []),
         tables: rankTables,
+        logoKeyFor,
       });
       priorGameLogs.set(player.id, priorLog);
 

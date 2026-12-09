@@ -19,6 +19,12 @@ export function formatShortDate(isoDate: string): string {
   return `${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}`;
 }
 
+/** "2026-11-24" -> month "Nov" over day "24", for a chart that stacks them. */
+export function formatMonthDay(isoDate: string): { month: string; day: string } {
+  const { month, day } = parseIsoDate(isoDate);
+  return { month: MONTHS[month - 1] ?? "", day: String(day) };
+}
+
 /** "2026-11-14" -> "Sat Nov 14" */
 export function formatWeekdayDate(isoDate: string): string {
   const { year, month, day } = parseIsoDate(isoDate);

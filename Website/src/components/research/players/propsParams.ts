@@ -3,7 +3,7 @@
 import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { isPropCategory, type PropCategory, type PropSort } from "@/lib/research/broadcast/propQueue";
 import { STUDIO_TRENDS } from "@/lib/research/chart";
-import { SAMPLE_WINDOWS } from "@/lib/research/sample";
+import { PROP_WINDOWS } from "@/lib/research/propWindows";
 import { STAT_IDS } from "@/lib/research/stats";
 import { BROADCAST_PLAYER_TABS } from "@/lib/routes";
 
@@ -19,7 +19,7 @@ const keys = {
   cat: parseAsString,
   /** The charted market. None means the player's default market. */
   stat: parseAsStringLiteral(STAT_IDS),
-  window: parseAsStringLiteral(SAMPLE_WINDOWS).withDefault("l10"),
+  window: parseAsStringLiteral(PROP_WINDOWS).withDefault("l10"),
   trend: parseAsStringLiteral(STUDIO_TRENDS),
   tab: parseAsStringLiteral(BROADCAST_PLAYER_TABS).withDefault("zones"),
 };

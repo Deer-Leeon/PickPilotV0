@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatGameCount, formatSlateDate } from "./format";
+import { formatGameCount, formatMonthDay, formatSlateDate } from "./format";
+
+describe("formatMonthDay", () => {
+  it("names the month and leaves the day under it", () => {
+    expect(formatMonthDay("2026-01-05")).toEqual({ month: "Jan", day: "5" });
+    expect(formatMonthDay("2026-11-24")).toEqual({ month: "Nov", day: "24" });
+    expect(formatMonthDay("2026-12-01")).toEqual({ month: "Dec", day: "1" });
+  });
+});
 
 describe("formatSlateDate", () => {
   it("calls today Tonight and names other nights by weekday", () => {

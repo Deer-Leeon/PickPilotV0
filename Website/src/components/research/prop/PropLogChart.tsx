@@ -1,21 +1,29 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { TeamLogo } from "@/components/media/TeamLogo";
 import { SideScroller } from "@/components/ui/SideScroller";
 import type { MatchupPosition, PlayerGameLogEntry, PlayerProp, UpcomingGameContext } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
-import { formatShortDate } from "@/lib/format";
+import { formatMonthDay } from "@/lib/format";
 import { studioTrend, type StudioTrend } from "@/lib/research/chart";
-import { takeSample, type SampleWindow } from "@/lib/research/sample";
+import { propWindowGames, propWindows, type PropWindow } from "@/lib/research/propWindows";
 import { getStatValue } from "@/lib/research/stats";
 import { ChartOverlays } from "./ChartOverlays";
+import { WindowRates } from "./WindowRates";
 
 const column = "min-w-0 flex-1";
 const row = "flex gap-0.5 @md:gap-1";
 
-/** The narrowest a game's column gets, wide enough for its "10/24" label, with the 0.25rem gap after it. Fewer columns than fit stretch to fill. */
-const COLUMN_MIN_REM = 1.875;
+/**
+ * The narrowest a game's column gets once the card is wide enough to scroll.
+ * Wide enough for the fixed logo and the stacked month. Fewer columns than
+ * fit stretch, and the logo stays the same size either way.
+ */
+const COLUMN_MIN_REM = 3.125;
+/** Logo, the gap, and the two date lines. The same on every window, so the card does not grow or shrink. */
+const LABEL_SLOT = "h-16 @md:h-20";
 const GAP_REM = 0.25;
 /** In a card under 448px the label is the opponent alone, so ten games fit a phone without scrolling. */
 const NARROW_COLUMN_MIN_REM = 1.625;
@@ -32,32 +40,66 @@ function formatLogged(value: number): string {
 /**
  * The selected market's log over the chosen window: the bars against the line,
  * and an optional overlay. When the games do not fit, they scroll sideways
- * and open at the newest one.
+ * and open at the newest one. The five hit rates sit under the logos.
  */
 export function PropLogChart({
   prop,
   log,
+  priorLog,
+  opponentAbbr,
   upcoming,
   position,
   window: sampleWindow,
+  onWindow,
   trend,
   onTrend,
 }: {
   prop: PlayerProp;
   log: readonly PlayerGameLogEntry[];
+  priorLog: readonly PlayerGameLogEntry[];
+  opponentAbbr: string;
   upcoming: UpcomingGameContext;
   position: MatchupPosition;
-  window: SampleWindow;
+  window: PropWindow;
+  onWindow: (window: PropWindow) => void;
   trend: StudioTrend | null;
   onTrend: (trend: StudioTrend | null) => void;
 }) {
-  const sample = takeSample(log, sampleWindow);
+  const windows = propWindows(log, priorLog, opponentAbbr, prop.stat, prop.line);
+  const sample = propWindowGames(log, priorLog, opponentAbbr, sampleWindow);
   const bars = sample.map((game) => {
     const value = getStatValue(game, prop.stat);
-    return { id: game.id, value, hit: value > prop.line, opponent: game.opponentAbbr, date: game.date };
+    return {
+      id: game.id,
+      value,
+      hit: value > prop.line,
+      opponent: game.opponentAbbr,
+      logoKey: game.opponentLogoKey,
+      isHome: game.isHome,
+      date: game.date,
+    };
   });
+  const rates = (
+    <div className="col-start-1 mt-6 @md:mt-8">
+      <WindowRates windows={windows} value={sampleWindow} onChange={onWindow} />
+    </div>
+  );
   if (bars.length === 0) {
-    return <p className="px-4 py-10 text-center text-body text-fg-muted">No completed games yet.</p>;
+    return (
+      <div className="px-3 pt-3 pb-5 @md:px-5">
+        <div className="flex justify-end">
+          <ChartOverlays trend={trend} onChange={onTrend} />
+        </div>
+        <div className="mt-4 text-center text-label font-semibold invisible" aria-hidden="true">
+          0
+        </div>
+        <div className="mt-1 flex h-64 items-center justify-center @5xl:h-72">
+          <p className="text-center text-body text-fg-muted">No completed games yet.</p>
+        </div>
+        <div className={cn(LABEL_SLOT, "mt-1")} />
+        {rates}
+      </div>
+    );
   }
   const peak = Math.max(prop.line, ...bars.map((bar) => bar.value), 1);
   const ratio = prop.line / peak;
@@ -138,15 +180,31 @@ export function PropLogChart({
             ) : null}
           </div>
           <div className={cn(row, "mt-1")}>
-            {bars.map((bar) => (
-              <span key={bar.id} data-fit="opponent" className={cn(column, "text-center text-caption text-fg-muted")}>
-                {bar.opponent}
-                <span className="hidden @md:inline">
-                  <br />
-                  {formatShortDate(bar.date)}
+            {bars.map((bar) => {
+              const place = `${bar.isHome ? "versus" : "at"} ${bar.opponent}`;
+              const date = formatMonthDay(bar.date);
+              return (
+                <span
+                  key={bar.id}
+                  data-fit="opponent"
+                  aria-label={`${place}, ${date.month} ${date.day}`}
+                  title={place}
+                  className={cn(column, LABEL_SLOT, "flex flex-col items-center gap-1.5 text-center text-caption text-fg-muted")}
+                >
+                  <span aria-hidden className="flex w-full justify-center">
+                    {/* A phone column is 24px, so the mark sits on a light disc. Wider cards use one size, so two games do not grow the card. */}
+                    <span className="relative block size-6 shrink-0 @md:size-12">
+                      <span className="absolute inset-0 rounded-full bg-fg @md:hidden" />
+                      <TeamLogo bare team={{ abbr: bar.opponent, logoKey: bar.logoKey }} className="relative size-full" />
+                    </span>
+                  </span>
+                  <span aria-hidden className="flex flex-col items-center gap-px leading-none">
+                    <span>{date.month}</span>
+                    <span className="tabular-nums">{date.day}</span>
+                  </span>
                 </span>
-              </span>
-            ))}
+              );
+            })}
           </div>
         </SideScroller>
         <div className={cn("relative col-start-2 mt-1 hidden w-20 @md:block", overlayPoints ? "row-start-3" : "row-start-2")}>
@@ -163,18 +221,15 @@ export function PropLogChart({
             {lineLabel}
           </span>
         </div>
-      </div>
-      {/* A narrow card has no room beside the bars, so the line and tonight's figure are named under them. */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-soft @md:hidden">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="w-4 border-t-2 border-dashed border-accent" />
-          <span className="font-semibold text-accent-fg tabular-nums">{lineLabel}</span>
-        </span>
-        {tonight ? (
-          <span>
-            Tonight {tonight}
+        {/* A narrow card has no room beside the bars, so the line and tonight's figure are named under them. */}
+        <div className="col-start-1 mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-soft @md:hidden">
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="w-4 border-t-2 border-dashed border-accent" />
+            <span className="font-semibold text-accent-fg tabular-nums">{lineLabel}</span>
           </span>
-        ) : null}
+          {tonight ? <span>Tonight {tonight}</span> : null}
+        </div>
+        {rates}
       </div>
     </div>
   );
