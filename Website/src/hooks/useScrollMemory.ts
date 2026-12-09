@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { pagePlace } from "@/lib/navPending";
 import { parseScrollStore, recalledScroll, rememberScroll, scrollKey } from "@/lib/scrollMemory";
@@ -49,26 +49,40 @@ function writeStore(store: ReturnType<typeof readStore>) {
 
 /**
  * Keeps a page scroller's position for the tab's session. Back or Forward to
- * the page puts it where it was; a fresh visit starts at the top. The scroller
- * is also marked as the page's, so tapping the current tab can find it.
+ * the page puts it where it was, and so does showing again a page that was
+ * kept hidden (a tab already visited); a fresh visit starts at the top. The
+ * scroller is also marked as the page's, so tapping the current tab can find it.
  */
 export function useScrollMemory(ref: RefObject<HTMLElement | null>, scroller = "page") {
   const place = `${usePathname()}?${useSearchParams().toString()}`;
+  // The place this scroller last showed. It outlives the page being hidden, so the same place again means the page is shown again.
+  const shown = useRef<string | null>(null);
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
+    const shownAgain = shown.current === place;
+    shown.current = place;
     const key = scrollKey(pagePlace(window.location), scroller);
-    if (traversal) {
-      const top = recalledScroll(readStore(), key);
-      if (top !== null) element.scrollTop = top;
+    const top = traversal || shownAgain ? recalledScroll(readStore(), key) : null;
+    // WebKit drops a hidden element's scroll position and reports the drop as a scroll, so the position is set again a frame later and nothing is saved until then.
+    let restoring = top !== null;
+    let restore = 0;
+    if (top !== null) {
+      element.scrollTop = top;
+      restore = requestAnimationFrame(() => {
+        element.scrollTop = top;
+        restoring = false;
+      });
     }
     let frame = 0;
     const onScroll = () => {
+      if (restoring) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => writeStore(rememberScroll(readStore(), key, element.scrollTop)));
     };
     element.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      cancelAnimationFrame(restore);
       cancelAnimationFrame(frame);
       element.removeEventListener("scroll", onScroll);
     };

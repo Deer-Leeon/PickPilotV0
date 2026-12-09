@@ -1,12 +1,15 @@
 "use client";
 
-import { useId, useState, type MouseEvent } from "react";
+import { useId, useRef, useState, type MouseEvent } from "react";
 import type { Game } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { flightArcs, MAP_VIEW, stateOutlines } from "@/lib/map/projection";
-import { matchesSlateFilter, type SlateFilter } from "@/lib/research/broadcast/slateFilter";
+import type { SlateFilter } from "@/lib/research/broadcast/slateFilter";
 import { MapArenas } from "./MapArenas";
+import { MapFlights } from "./MapFlights";
 import { MapTips, type MapPointer } from "./MapTips";
+import { MapZoomControls } from "./MapZoomControls";
+import { useMapZoom } from "./useMapZoom";
 
 interface BroadcastMapProps {
   games: readonly Game[];
@@ -18,6 +21,8 @@ interface BroadcastMapProps {
   onLight?: (gameId: string | null) => void;
   /** Games outside this filter stay on the map, drawn quieter. */
   filter?: SlateFilter;
+  /** Pinch, drag, the wheel and the zoom buttons zoom into the map, and everything on it grows with it. */
+  zoomable?: boolean;
   className?: string;
 }
 
@@ -26,10 +31,13 @@ const noLight = () => {};
 /**
  * State outlines, every arena, and one curved flight from each visitor to the
  * home floor. At rest the flights are dim and still; the chosen one is lit,
- * and the one lit from the board or the map moves.
+ * and the one lit from the board or the map moves. When zoomable, the
+ * states, flights and arenas scale together inside one group.
  */
-export function BroadcastMap({ games, selectedId, onSelectGame, litId = null, onLight = noLight, filter = "all", className }: BroadcastMapProps) {
+export function BroadcastMap({ games, selectedId, onSelectGame, litId = null, onLight = noLight, filter = "all", zoomable = false, className }: BroadcastMapProps) {
   const ids = useMapIds();
+  const svg = useRef<SVGSVGElement>(null);
+  const zoom = useMapZoom(svg, MAP_VIEW, zoomable);
   const flights = [...flightArcs(games)].sort((a, b) => rank(a.gameId) - rank(b.gameId));
   const [pointer, setPointer] = useState<MapPointer | null>(null);
 
@@ -46,8 +54,9 @@ export function BroadcastMap({ games, selectedId, onSelectGame, litId = null, on
   return (
     <div className={cn("relative min-h-0 flex-1 overflow-hidden", className)}>
       <svg
+        ref={svg}
         viewBox={`0 0 ${MAP_VIEW.width} ${MAP_VIEW.height}`}
-        className="h-full w-full"
+        className={cn("h-full w-full", zoomable && "touch-none")}
         role="img"
         aria-label="Tonight's games on a map of the United States"
       >
@@ -74,77 +83,41 @@ export function BroadcastMap({ games, selectedId, onSelectGame, litId = null, on
         <rect width={MAP_VIEW.width} height={MAP_VIEW.height} className="fill-stage" />
         <rect width={MAP_VIEW.width} height={MAP_VIEW.height} fill={`url(#${ids.spot})`} />
         <rect width={MAP_VIEW.width} height={MAP_VIEW.height} fill={`url(#${ids.grid})`} />
-        {stateOutlines.map((outline) => (
-          <path key={outline.slice(0, 24)} d={outline} fill="var(--color-map-land)" stroke="var(--color-map-line)" strokeWidth="1" />
-        ))}
-        {flights.map((flight) => {
-          const selected = flight.gameId === selectedId;
-          const lit = flight.gameId === litId;
-          const bright = selected || lit;
-          const moving = lit || selected;
-          const game = games.find((entry) => entry.id === flight.gameId);
-          const dim = game !== undefined && !bright && !matchesSlateFilter(game, filter);
-          return (
-            <g
-              key={flight.gameId}
-              role="button"
-              tabIndex={0}
-              aria-pressed={selected}
-              aria-label={`${flight.awayAbbr} at ${flight.homeAbbr}`}
-              onMouseEnter={() => onLight(flight.gameId)}
-              onMouseMove={(event) => point(event, { gameId: flight.gameId })}
-              onMouseLeave={() => {
-                onLight(null);
-                setPointer(null);
-              }}
-              onFocus={() => onLight(flight.gameId)}
-              onBlur={() => onLight(null)}
-              onClick={() => onSelectGame(flight.gameId)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                onSelectGame(flight.gameId);
-              }}
-              className={cn(
-                // Focus lights the flight, which is its focus mark.
-                "cursor-pointer outline-none",
-                bright ? "text-accent" : "text-fg-muted",
-                bright ? undefined : dim ? "opacity-15" : "opacity-30 hover:opacity-100",
-              )}
-            >
-              <path d={flight.path} stroke="transparent" strokeWidth="14" fill="none" />
-              <path
-                d={flight.path}
-                fill="none"
-                stroke={bright ? `url(#${ids.gold})` : "currentColor"}
-                strokeWidth={bright ? 2.5 : 1.5}
-                strokeLinecap="butt"
-                filter={bright ? `url(#${ids.glow})` : undefined}
-                strokeDasharray={moving ? "5 4" : undefined}
-                className={moving ? "animate-flight motion-reduce:animate-none" : undefined}
-              />
-              <path
-                d="M -6 -2.2 L 0 0 L -6 2.2 Z"
-                transform={`translate(${flight.arrow.x} ${flight.arrow.y}) rotate(${flight.arrow.degrees})`}
-                fill={bright ? "var(--color-flight)" : "currentColor"}
-              />
-            </g>
-          );
-        })}
-        <MapArenas
-          games={games}
-          selectedId={selectedId}
-          filter={filter}
-          onSelectGame={onSelectGame}
-          onLight={onLight}
-          onPoint={point}
-          onLeave={() => setPointer(null)}
-        />
+        <g transform={`translate(${zoom.view.x} ${zoom.view.y}) scale(${zoom.view.k})`}>
+          {stateOutlines.map((outline) => (
+            <path key={outline.slice(0, 24)} d={outline} fill="var(--color-map-land)" stroke="var(--color-map-line)" strokeWidth="1" />
+          ))}
+          <MapFlights
+            games={games}
+            flights={flights}
+            selectedId={selectedId}
+            litId={litId}
+            filter={filter}
+            ids={ids}
+            onSelectGame={onSelectGame}
+            onLight={onLight}
+            onPoint={point}
+            onLeave={() => setPointer(null)}
+          />
+          <MapArenas
+            games={games}
+            selectedId={selectedId}
+            filter={filter}
+            onSelectGame={onSelectGame}
+            onLight={onLight}
+            onPoint={point}
+            onLeave={() => setPointer(null)}
+          />
+        </g>
       </svg>
-      <MapTips games={games} selectedFlight={flights.find((flight) => flight.gameId === selectedId)} pointer={pointer} />
+      <MapTips games={games} selectedFlight={flights.find((flight) => flight.gameId === selectedId)} pointer={pointer} view={zoom.view} />
+      {/* On a phone the drawing leaves room under it, where the buttons sit; from md they sit over the ocean above Washington, which has no team. */}
+      {zoomable ? <MapZoomControls view={zoom.view} onZoomIn={zoom.zoomIn} onZoomOut={zoom.zoomOut} onReset={zoom.reset} className="absolute right-3 bottom-3 z-10 md:top-3 md:right-auto md:bottom-auto md:left-3" /> : null}
     </div>
   );
 }
+
+export type MapIds = ReturnType<typeof useMapIds>;
 
 /** Definition ids of this map alone, so two maps on a page never share a gradient. */
 function useMapIds() {

@@ -42,7 +42,7 @@ export function StudioMapScreen({ league, dates, games }: { league: League; date
     <section aria-label="The night on a map" className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
       {night.length > 0 ? (
         <>
-          <div className="flex shrink-0 px-4 py-1 md:hidden">
+          <div className="flex shrink-0 px-4 py-0.5 md:hidden">
             <SegmentedControl label="Show" options={VIEW_OPTIONS} value={view} onChange={setView} font="sans" />
           </div>
           <StudioMapList
@@ -56,7 +56,7 @@ export function StudioMapScreen({ league, dates, games }: { league: League; date
             matchupHref={href}
           />
           <div className={cn(view === "map" ? "flex" : "hidden md:flex", "relative min-h-0 min-w-0 flex-1 flex-col")}>
-            <BroadcastMap games={night} selectedId={chosenId} onSelectGame={choose} litId={litId} onLight={setLitId} className="min-h-0 flex-1" />
+            <BroadcastMap games={night} selectedId={chosenId} onSelectGame={choose} litId={litId} onLight={setLitId} zoomable className="min-h-0 flex-1" />
             {game ? (
               <>
                 <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 hidden px-4 sm:px-6 md:block">

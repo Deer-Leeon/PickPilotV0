@@ -4,6 +4,7 @@ import type { MouseEvent } from "react";
 import type { Game } from "@/data/types";
 import { arenaNodes, labelNudge } from "@/lib/map/projection";
 import { matchesSlateFilter, type SlateFilter } from "@/lib/research/broadcast/slateFilter";
+import { byMouse } from "./byMouse";
 
 interface MapArenasProps {
   games: readonly Game[];
@@ -30,14 +31,17 @@ export function MapArenas({ games, selectedId, filter, onSelectGame, onLight, on
         key={node.abbr}
         opacity={node.active ? (dim ? 0.3 : 1) : 0.25}
         className={node.active ? "cursor-pointer" : undefined}
-        onMouseMove={(event) => onPoint(event, node.active && gameId ? { gameId } : { abbr: node.abbr })}
-        onMouseEnter={() => onLight(node.active ? gameId : null)}
-        onMouseLeave={() => {
+        onPointerMove={(event) => byMouse(event) && onPoint(event, node.active && gameId ? { gameId } : { abbr: node.abbr })}
+        onPointerEnter={(event) => byMouse(event) && onLight(node.active ? gameId : null)}
+        onPointerLeave={(event) => {
+          if (!byMouse(event)) return;
           onLight(null);
           onLeave();
         }}
         onClick={node.active && gameId ? () => onSelectGame(gameId) : undefined}
       >
+        {/* A tap on a city lands on the city, not only on its small dot. */}
+        {node.active ? <circle cx={node.x} cy={node.y} r="11" fill="transparent" /> : null}
         {node.active && node.home ? (
           <>
             <circle cx={node.x} cy={node.y} r="15" fill="none" stroke={node.color} strokeOpacity="0.35" />
