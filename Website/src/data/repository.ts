@@ -8,7 +8,6 @@ import { getDataset, type Dataset } from "./generate/dataset";
 import type { TrendKey } from "./generate/lines";
 import type {
   Game,
-  GameInjuries,
   GameLines,
   GameMatchup,
   GameRoster,
@@ -16,7 +15,6 @@ import type {
   LeaderCategory,
   LeaderRow,
   League,
-  NavIndex,
   Player,
   PlayerResearch,
   RotationPlayer,
@@ -127,29 +125,9 @@ export async function getSlate(leagueId: string, date?: string): Promise<Game[]>
   return data.games.filter((game) => game.date === target);
 }
 
-export async function listGameIds(leagueId: string): Promise<string[]> {
-  return dataset(leagueId)?.games.map((game) => game.id) ?? [];
-}
-
-export async function listPlayerIds(leagueId: string): Promise<string[]> {
-  const data = dataset(leagueId);
-  return data ? [...data.players.keys()] : [];
-}
-
 // ---------------------------------------------------------------------------
 // Game detail
 // ---------------------------------------------------------------------------
-
-export async function getGame(leagueId: string, gameId: string): Promise<Game | null> {
-  const data = dataset(leagueId);
-  return data ? findGame(data, gameId) : null;
-}
-
-export async function getGamePlayers(leagueId: string, gameId: string): Promise<GameRosters | null> {
-  const data = dataset(leagueId);
-  const game = data && findGame(data, gameId);
-  return data && game ? gameRosters(data, game) : null;
-}
 
 export async function getGameMatchup(leagueId: string, gameId: string): Promise<GameMatchup | null> {
   const data = dataset(leagueId);
@@ -176,21 +154,9 @@ export async function getGameLines(leagueId: string, gameId: string): Promise<Ga
   return dataset(leagueId)?.gameLines.get(gameId) ?? null;
 }
 
-export async function getGameInjuries(leagueId: string, gameId: string): Promise<GameInjuries | null> {
-  const data = dataset(leagueId);
-  const game = data && findGame(data, gameId);
-  if (!data || !game) return null;
-  const side = (abbr: string) => ({ team: data.teams.get(abbr)!, entries: data.injuries.get(abbr) ?? [] });
-  return { gameId, away: side(game.away.team.abbr), home: side(game.home.team.abbr) };
-}
-
 // ---------------------------------------------------------------------------
 // Players
 // ---------------------------------------------------------------------------
-
-export async function getPlayer(leagueId: string, playerId: string): Promise<Player | null> {
-  return dataset(leagueId)?.players.get(playerId) ?? null;
-}
 
 /** Everything the player research page needs, in one call. */
 export async function getPlayerResearch(leagueId: string, playerId: string): Promise<PlayerResearch | null> {
@@ -364,29 +330,3 @@ export const getLeaders = cache(async function getLeaders(leagueId: string): Pro
     return a.id.localeCompare(b.id);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Navigation
-// ---------------------------------------------------------------------------
-
-export async function getNavIndex(leagueId: string): Promise<NavIndex> {
-  const data = dataset(leagueId);
-  if (!data) return { dates: [], games: [], players: [], slateDate: "", todayGameCount: 0 };
-  return {
-    dates: await getSlateDates(leagueId),
-    games: data.games.map((game) => ({
-      id: game.id,
-      label: `${game.away.team.abbr} @ ${game.home.team.abbr}`,
-      date: game.date,
-      startsAt: game.startsAt,
-    })),
-    players: [...data.players.values()].map((player) => ({
-      id: player.id,
-      name: player.name,
-      teamAbbr: player.teamId.toUpperCase(),
-      gameId: data.gameByTeam.get(player.teamId.toUpperCase())?.id ?? "",
-    })),
-    slateDate: data.slateDate,
-    todayGameCount: data.games.filter((game) => game.date === data.slateDate).length,
-  };
-}

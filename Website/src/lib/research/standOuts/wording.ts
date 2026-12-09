@@ -5,8 +5,8 @@ import { formatPropLine } from "../stats";
 
 /**
  * Stand Outs say what every percentage and grade covers: the market and the
- * sample, as in "Over 28.5 PTS · 8 of 12 this season". Both designs write
- * their records through these, so a finding reads the same wherever it shows.
+ * sample, as in "Over 28.5 PTS · 8 of 12 this season". Every page writes
+ * its records through these, so a finding reads the same wherever it shows.
  */
 
 type AnyWindow = StatWindow | SampleWindow | LeaderWindow | MatchupSample;

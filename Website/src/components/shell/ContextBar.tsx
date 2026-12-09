@@ -26,7 +26,7 @@ export interface GameCrumb {
 }
 
 export interface ContextBarProps {
-  /** The first crumb: each design draws its own date choice. */
+  /** The first crumb: the page's date choice. */
   date: ReactNode;
   /** Brings the row back to its last crumb when it changes. */
   resetKey: string;

@@ -1,4 +1,4 @@
-import { gradeRank, isTopGrade } from "@/lib/research/grades";
+import { gradeRank } from "@/lib/research/grades";
 import type { BroadcastPropGame, BroadcastPropPlayer } from "./broadcastProps";
 
 export const PROP_CATEGORIES = ["ALL", "PTS", "REB", "AST", "3PM", "RA"] as const;
@@ -25,12 +25,6 @@ export function sidePlayers(game: BroadcastPropGame | null, side: RosterSide): B
   return game.players.filter((player) => player.teamAbbr === abbr);
 }
 
-/** A prop on the Edge Radar, with the game it belongs to. */
-export interface EdgeProp {
-  player: BroadcastPropPlayer;
-  matchup: string;
-}
-
 function gradeOf(player: BroadcastPropPlayer): number {
   return player.prop ? gradeRank(player.prop.grade) : 99;
 }
@@ -46,21 +40,6 @@ export function queueGames(games: readonly BroadcastPropGame[], query: string, s
     const matched = game.players.filter((player) => matchesQueue(player, query, stat));
     const players = sort === "slate" ? matched : [...matched].sort((a, b) => (sort === "grade" ? gradeOf(a) - gradeOf(b) : rateOf(b) - rateOf(a)));
     return players.length > 0 ? [{ ...game, players }] : [];
-  });
-}
-
-/** Props with a season record, from one game or "all". A prop without games is not plotted. */
-export function edgeRows(games: readonly BroadcastPropGame[], gameId: string, stat: PropCategory, gradeAOnly: boolean): EdgeProp[] {
-  return games.flatMap((game) => {
-    if (gameId !== "all" && game.id !== gameId) return [];
-    return game.players.flatMap((player) => {
-      const prop = player.prop;
-      const hits = player.hits;
-      if (!prop || !hits || hits.total <= 0) return [];
-      if (stat !== "ALL" && prop.stat !== stat) return [];
-      if (gradeAOnly && !isTopGrade(prop.grade)) return [];
-      return [{ player, matchup: game.label }];
-    });
   });
 }
 

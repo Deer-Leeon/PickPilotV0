@@ -11,9 +11,8 @@ import { cn } from "@/lib/cn";
 import { explainGrade, explainStat } from "@/lib/glossary";
 import { SAMPLE_LABELS, SAMPLE_WINDOWS, SAMPLE_WINDOW_SIZE, type SampleWindow } from "@/lib/research/sample";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
-import { STAT_FAMILIES, getStatValue } from "@/lib/research/stats";
+import { STAT_FAMILIES, availableStats, getStatValue } from "@/lib/research/stats";
 import { logWindow } from "@/lib/research/logHeadline";
-import { availableStats } from "@/lib/research/view";
 import { PropSides, type PriceLook } from "./PropSides";
 interface PropControlsProps {
   look: PriceLook;

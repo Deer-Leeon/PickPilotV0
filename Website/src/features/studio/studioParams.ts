@@ -11,7 +11,7 @@ import { STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS } from "@/l
 import { useHydrated } from "@/hooks/useHydrated";
 import { defaultSlateDate } from "@/lib/slateDate";
 
-/** The Games colors, Classic's Original and Harbor. Original is left out of the URL. */
+/** Studio's colors, Original and Harbor. Original is left out of the URL. */
 export const STUDIO_PALETTES = ["original", "harbor"] as const;
 export type StudioPalette = (typeof STUDIO_PALETTES)[number];
 

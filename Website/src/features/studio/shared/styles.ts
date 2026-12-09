@@ -27,6 +27,3 @@ export const nested = "rounded-xl bg-raised";
 
 /** The small label over a column or a group of controls. Sentence case. */
 export const fieldLabel = "text-caption font-medium text-fg-subtle";
-
-/** A row inside a card that should read as its own item. */
-export const insetRow = "rounded-lg bg-raised";

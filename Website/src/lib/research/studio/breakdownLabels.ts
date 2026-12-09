@@ -1,9 +1,17 @@
 import type { PlayTypeId, PositionGroup, ShotTypeId, ShotZoneId } from "@/data/types";
 import type { StudioBreakdown } from "@/lib/routes";
-import { ZONE_LABELS } from "../courtGeometry";
 import { splitTarget, standOutTargets, type SplitKind } from "../standOuts/targets";
 
 /** What Studio Players' matchup breakdown calls each split, shared by the card and its Stand Outs. */
+
+const ZONE_NAMES: Record<ShotZoneId, string> = {
+  atb3: "Above the Break 3",
+  rim: "Restricted Area (Rim)",
+  mid: "Mid-Range",
+  lc3: "Left Corner 3",
+  rc3: "Right Corner 3",
+  paint: "In The Paint (Non-RA)",
+};
 
 export const SHOT_NAMES: Record<ShotTypeId, string> = {
   pullUp: "Pull-up jumpers",
@@ -23,7 +31,7 @@ export const PLAY_NAMES: Record<PlayTypeId, string> = {
 export const POSITION_GROUP_NAMES: Record<PositionGroup, string> = { guards: "guards", wings: "forwards", bigs: "centers" };
 
 export function splitName(kind: SplitKind, id: string): string {
-  if (kind === "zone") return ZONE_LABELS[id as ShotZoneId]?.name ?? id;
+  if (kind === "zone") return ZONE_NAMES[id as ShotZoneId] ?? id;
   if (kind === "shot") return SHOT_NAMES[id as ShotTypeId] ?? id;
   return PLAY_NAMES[id as PlayTypeId] ?? id;
 }

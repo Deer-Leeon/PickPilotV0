@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getSlatePlayers } from "@/data/repository";
 import type { Grade, RotationPlayer } from "@/data/types";
-import { classicLinks } from "@/lib/routes";
+import { studioLinks } from "@/lib/routes";
 import { formatPropLine } from "../stats";
 import { featuredPropStandOuts } from "./props";
 import { standOutTargets } from "./targets";
 
-const links = classicLinks("nba");
+const links = studioLinks("nba");
 let starter: RotationPlayer;
 
 beforeAll(async () => {

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { TREND_METRICS, barFraction, buildTrendScale, lineFraction, niceAxisMax, studioTrend, trendFraction } from "./chart";
+import { buildTrendScale, studioTrend, trendFraction } from "./chart";
 import { gradeTone } from "./grades";
-import { computeHitRate, formatHitRate, formatSample, isHit } from "./hitRate";
-import { buildStatBarRows, isSoftMatchup, rankToRadarScore, softZoneShare } from "./matchup";
+import { computeHitRate, isHit } from "./hitRate";
+import { isSoftMatchup } from "./matchup";
 import { formatOdds, formatSpread, impliedProbability, probabilityToAmerican } from "./odds";
 import { SAMPLE_WINDOWS, average, sampleOptions, takeSample } from "./sample";
 import { summarizeComps } from "./similar";
-import { formatPropLine, formatPropTitle, getStatValue, isDoubleDouble, isStatId, statNoun } from "./stats";
-import type { OppRanks, TeamStatKey, TeamWindowProfile } from "@/data/types";
+import { availableStats, formatPropLine, formatPropTitle, getStatValue, isDoubleDouble, isStatId, statNoun } from "./stats";
+import type { OppRanks, PlayerProp, StatId } from "@/data/types";
 
 describe("stats", () => {
   const game = { pts: 31, reb: 12, ast: 6, threes: 4 };
@@ -37,6 +37,12 @@ describe("stats", () => {
     expect(isStatId("STL")).toBe(false);
   });
 
+  it("lists the posted stats in tab order", () => {
+    const prop = (stat: StatId) => ({ stat }) as PlayerProp;
+    expect(availableStats([prop("REB"), prop("PTS"), prop("PRA")])).toEqual(["PTS", "REB", "PRA"]);
+    expect(availableStats([])).toEqual([]);
+  });
+
   it("names a stat in words for a sentence", () => {
     expect(statNoun("PTS")).toBe("points");
     expect(statNoun("RA")).toBe("rebounds + assists");
@@ -61,13 +67,6 @@ describe("hit rate", () => {
   it("has no rate for an empty sample instead of 0%", () => {
     const empty = computeHitRate([], 10);
     expect(empty.rate).toBeNull();
-    expect(formatHitRate(empty)).toBe("—");
-  });
-
-  it("formats rate and sample", () => {
-    const result = computeHitRate([1, 1, 0], 0.5);
-    expect(formatHitRate(result)).toBe("67%");
-    expect(formatSample(result)).toBe("2/3");
   });
 });
 
@@ -100,7 +99,7 @@ describe("sample windows", () => {
     expect(takeSample([1, 2], "l5")).toEqual([1, 2]);
   });
 
-  it("labels the windows the same in both designs, in the order a page asks for", () => {
+  it("labels the windows the same on every page, in the order a page asks for", () => {
     expect(sampleOptions(["l3", "l5", "season"])).toEqual([
       { value: "l3", label: "L3" },
       { value: "l5", label: "L5" },
@@ -120,58 +119,9 @@ describe("matchup", () => {
     expect(isSoftMatchup(19)).toBe(false);
     expect(isSoftMatchup(20)).toBe(true);
   });
-
-  it("sums the shot share that falls in soft zones", () => {
-    expect(softZoneShare([{ share: 40, oppRank: 24 }, { share: 30, oppRank: 8 }, { share: 30, oppRank: 20 }])).toBe(70);
-  });
-
-  it("maps ranks onto the radar", () => {
-    expect(rankToRadarScore(1)).toBe(1);
-    expect(rankToRadarScore(30)).toBeCloseTo(0.275, 5);
-  });
-
-  it("builds stat bars for one offense against the other defense", () => {
-    const side = (rank: number) =>
-      Object.fromEntries(
-        (["pts", "fgPct", "fg3Pct", "reb", "ast", "tov", "pace"] as TeamStatKey[]).map((key) => [key, { value: 100 + rank, rank }]),
-      ) as TeamWindowProfile["offense"];
-    const radar = { off: 1, def: 1, pace: 1, threes: 1, reb: 1, tov: 1 };
-    const away: TeamWindowProfile = { radar, offense: side(4), defense: side(20) };
-    const home: TeamWindowProfile = { radar, offense: side(9), defense: side(12) };
-
-    const rows = buildStatBarRows(away, home, "awayOffense");
-    expect(rows.map((row) => row.label)).toEqual(["Points", "Field-Goal %", "Three-Point %", "Rebounds", "Assists", "Turnovers", "Pace"]);
-    // Away offense (#4) against home defense (#12).
-    expect(rows[0].away.rank).toBe(4);
-    expect(rows[0].home.rank).toBe(12);
-    expect(rows[0].advantage).toBe("away");
-    expect(rows[0].away.barPct).toBe(90);
-    expect(rows[1].away.display).toBe("104.0%");
-    // Pace is context only.
-    expect(rows[6].advantage).toBe("none");
-
-    const flipped = buildStatBarRows(away, home, "homeOffense");
-    expect(flipped[0].away.rank).toBe(20);
-    expect(flipped[0].home.rank).toBe(9);
-    expect(flipped[0].advantage).toBe("home");
-  });
 });
 
 describe("chart scales", () => {
-  it("rounds the axis up with headroom", () => {
-    expect(niceAxisMax(37, 28.5)).toBe(45);
-    expect(niceAxisMax(12, 8.5)).toBe(16);
-    expect(niceAxisMax(1, 0.5)).toBe(2);
-    expect(niceAxisMax(0, 0.5)).toBe(2);
-  });
-
-  it("keeps bars and the line inside the plot", () => {
-    expect(barFraction(22.5, 45)).toBe(0.5);
-    expect(barFraction(0, 45)).toBe(0.035);
-    expect(barFraction(90, 45)).toBe(1);
-    expect(lineFraction(28.5, 45)).toBeCloseTo(0.6333, 4);
-  });
-
   it("uses a fixed 1-30 scale for ranks with soft defenses favourable", () => {
     const scale = buildTrendScale("oppDef", [24, 5], 0, "PF");
     expect(scale.label).toBe("Opponent defense vs PF");
@@ -213,8 +163,7 @@ describe("studio trend", () => {
   const game = (dvp: number, min: number, fga: number, usg: number) => ({ oppRanks: ranks(dvp), min, fga, usg });
   const upcoming = { oppRanks: ranks(1), projectedMin: 36.5, projectedFga: 21.5 };
 
-  it("keeps the classic trend pills and reads a stored defensive rank", () => {
-    expect([...TREND_METRICS]).toEqual(["oppDef", "pnr", "min", "fga"]);
+  it("reads a stored defensive rank", () => {
     const model = studioTrend("oppDef", [game(11, 30, 18, 28), game(24, 34, 16, 22)], [game(11, 30, 18, 28), game(24, 34, 16, 22)], upcoming, "SF");
     expect(model?.points.map((point) => point.text)).toEqual(["#11", "#24"]);
     expect(model?.points[0]?.favorable).toBe(false);

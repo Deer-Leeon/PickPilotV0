@@ -4,7 +4,7 @@ import type { GameLines, GameRosters, SlateGamePlayers } from "@/data/types";
 import { studioLinks } from "@/lib/routes";
 import { FIGURE_MAX_LENGTH, STAND_OUT_LIMIT } from "../standOut";
 import { standOutTargets } from "../targets";
-import { studioMatchupStandOuts, studioMatchupViews } from "./matchup";
+import { studioMatchupViews } from "./matchup";
 
 const links = studioLinks("nba");
 let nykBos: SlateGamePlayers;
@@ -15,9 +15,9 @@ beforeAll(async () => {
   lines = (await getGameLines("nba", "nyk-bos"))!;
 });
 
-describe("studioMatchupStandOuts", () => {
+describe("studioMatchupViews", () => {
   const run = (rosters: GameRosters, withLines: GameLines | null = lines) =>
-    studioMatchupStandOuts({ game: nykBos.game, rosters, lines: withLines, window: "season", stat: "PTS", links });
+    studioMatchupViews({ game: nykBos.game, rosters, lines: withLines, links })("season", "PTS");
 
   it("points line records at their offer on the page and does not link away", () => {
     const record = (wins: number, losses: number) => ({ ...lines.derivatives[0]!.trend, wins, losses });
@@ -32,7 +32,7 @@ describe("studioMatchupStandOuts", () => {
   it("stays within the cap for every sample and stat, with figures that fit", () => {
     for (const window of ["l3", "l5", "l10", "l20", "season", "h2h", "prior"] as const) {
       for (const stat of ["PTS", "REB", "AST", "PRA"] as const) {
-        const found = studioMatchupStandOuts({ game: nykBos.game, rosters: nykBos.rosters, lines, window, stat, links });
+        const found = studioMatchupViews({ game: nykBos.game, rosters: nykBos.rosters, lines, links })(window, stat);
         expect(found.filter((item) => item.tone === "good").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
         expect(found.filter((item) => item.tone === "bad").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
         expect(found.every((item) => item.figure === null || item.figure.length <= FIGURE_MAX_LENGTH)).toBe(true);
@@ -46,14 +46,11 @@ describe("studioMatchupStandOuts", () => {
     const quiet: GameRosters = { ...nykBos.rosters, away: { ...nykBos.rosters.away, starters: [], bench: [], injuries: [] }, home: { ...nykBos.rosters.home, starters: [], bench: [], injuries: [] } };
     expect(run(quiet, null)).toEqual([]);
   });
-});
 
-describe("studioMatchupViews", () => {
-  it("matches studioMatchupStandOuts and shares every finding that does not depend on the view", () => {
+  it("shares every finding that does not depend on the view", () => {
     const view = studioMatchupViews({ game: nykBos.game, rosters: nykBos.rosters, lines, links });
     const season = view("season", "PTS");
     const recent = view("l3", "REB");
-    expect(season).toEqual(studioMatchupStandOuts({ game: nykBos.game, rosters: nykBos.rosters, lines, window: "season", stat: "PTS", links }));
     const shared = season.filter((item) => !item.id.startsWith("form:"));
     expect(shared.length).toBeGreaterThan(0);
     for (const item of shared) {

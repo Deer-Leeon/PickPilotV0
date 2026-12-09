@@ -5,15 +5,6 @@ export function ruledOut(entries: readonly InjuryReportEntry[]): InjuryReportEnt
   return entries.filter((entry) => entry.status === "OUT");
 }
 
-/**
- * For a line with room for one name: the first player ruled out, and how
- * many more are out after them. Null when nobody is ruled out.
- */
-export function outSummary(entries: readonly InjuryReportEntry[]): { named: InjuryReportEntry; more: number } | null {
-  const [named, ...rest] = ruledOut(entries);
-  return named ? { named, more: rest.length } : null;
-}
-
 /** Each status in words, as a reader would say it. */
 export const INJURY_STATUS_LABELS: Record<InjuryStatus, string> = {
   OUT: "Out",

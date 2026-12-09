@@ -141,7 +141,7 @@ export interface TrendRecord {
   label: string;
 }
 
-export type GameLineMarket = "spread" | "total" | "moneyline" | "h1_spread" | "q1_total";
+type GameLineMarket = "spread" | "total" | "moneyline" | "h1_spread" | "q1_total";
 export type GameLineSide = "away" | "home" | "over" | "under";
 
 export interface GameLineOffer {
@@ -397,18 +397,7 @@ export interface GameRosters {
   home: GameRoster;
 }
 
-export interface TeamInjuries {
-  team: Team;
-  entries: InjuryReportEntry[];
-}
-
-export interface GameInjuries {
-  gameId: string;
-  away: TeamInjuries;
-  home: TeamInjuries;
-}
-
-/** One game's players, for the slate-wide player index. */
+/** One game with its players. */
 export interface SlateGamePlayers {
   game: Game;
   rosters: GameRosters;
@@ -479,16 +468,4 @@ export interface LeaderRow {
   target:
     | { kind: "player"; playerId: string; stat: StatId }
     | { kind: "game"; gameId: string };
-}
-
-/** Lightweight lookup the top bar and the navigation use for the breadcrumb and their links. */
-export interface NavIndex {
-  /** The nights that have games, for the breadcrumb's date menu. */
-  dates: SlateDate[];
-  /** `label` is "NYK @ BOS"; `startsAt` is the tip-off time, shown in the game menu. */
-  games: { id: string; label: string; date: string; startsAt: string }[];
-  players: { id: string; name: string; teamAbbr: string; gameId: string }[];
-  /** Tonight's slate date, the night the player pages are about. */
-  slateDate: string;
-  todayGameCount: number;
 }

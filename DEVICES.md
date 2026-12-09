@@ -59,12 +59,7 @@ vercel link        # choose the existing PickPilot project
 
 ## Not in git
 
-These stay on the machine where they were made until someone commits them on purpose:
-
-- `docs/PickPilot_Phase1_Revised.pdf`, the revised Phase 1 quote
-- `docs/history/`, the design screenshots
-
-`node_modules`, `.next`, and the phone tests' `test-results/` and `playwright-report/` are created by the commands above. Do not copy them between machines.
+Nothing the app needs is left out of git. `node_modules`, `.next`, and the phone tests' `test-results/` and `playwright-report/` are created by the commands above. Do not copy them between machines.
 
 ## Keep this file current
 

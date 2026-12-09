@@ -17,11 +17,7 @@ function withQuery(path: string, values: Record<string, string | undefined>): st
   return query ? `${path}?${query}` : path;
 }
 
-/** A game's parts in reading order: Classic's tabs and Broadcast Matchup's sections. */
-export const GAME_SECTIONS = ["odds", "lineups", "injuries", "comparison"] as const;
-export type GameSection = (typeof GAME_SECTIONS)[number];
-
-/** Studio Matchup's sections, in page order. Team comparison stays on Classic and Broadcast. */
+/** Studio Matchup's sections, in page order. */
 export const STUDIO_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "injuries"] as const;
 export type StudioMatchupSection = (typeof STUDIO_MATCHUP_SECTIONS)[number];
 
@@ -39,22 +35,9 @@ export function isStudioMatchupSection(value: string): value is StudioMatchupSec
   return (STUDIO_MATCHUP_SECTIONS as readonly string[]).includes(value);
 }
 
-export const GAME_SECTION_LABELS: Record<GameSection, string> = {
-  odds: "Odds",
-  lineups: "Lineups",
-  injuries: "Injuries",
-  comparison: "Team comparison",
-};
-
 /** Which players a game's lineups show. */
 export const ROTATIONS = ["starters", "full"] as const;
 export type Rotation = (typeof ROTATIONS)[number];
-
-/** The choices of the Starters / Full rotation switch. */
-export const ROTATION_OPTIONS: readonly { value: Rotation; label: string }[] = [
-  { value: "starters", label: "Starters" },
-  { value: "full", label: "Full rotation" },
-];
 
 /** The reader's choices on Studio Matchup. Each one has a default that stays out of the URL. */
 export interface StudioMatchupView {
@@ -81,41 +64,9 @@ export const STUDIO_MATCHUP_DEFAULTS: StudioMatchupView = {
   section: "odds",
 };
 
-/** The reader's choices on Broadcast Matchup. A new matchup opens on Lineups, starters only. */
-export interface BroadcastMatchupView {
-  section: GameSection;
-  rotation: Rotation;
-}
-
-export const BROADCAST_MATCHUP_DEFAULTS: BroadcastMatchupView = { section: "lineups", rotation: "starters" };
-
-/** The tabs under Broadcast Players' chart. Shot zones is the default. */
+/** The tabs under Studio Players' chart. Shot zones is the default. */
 export const BROADCAST_PLAYER_TABS = ["log", "zones"] as const;
 export type BroadcastPlayerTab = (typeof BROADCAST_PLAYER_TABS)[number];
-
-/** Broadcast Leaders' views: the ranked table, or the chart that plots every prop on the slate. */
-export const BROADCAST_LEADERS_VIEWS = ["table", "chart"] as const;
-export type BroadcastLeadersView = (typeof BROADCAST_LEADERS_VIEWS)[number];
-
-/**
- * Where an old Broadcast Players link with `?view=` now goes: Court Lab is the
- * Shot zones tab, and Edge Radar is Leaders' Chart view. Null when the link
- * needs no change.
- */
-export function legacyPropsRedirect(league: string, query: Record<string, string | string[] | undefined>): string | null {
-  const view = query.view;
-  if (view !== "court" && view !== "radar") return null;
-  const read = (key: string) => (typeof query[key] === "string" ? (query[key] as string) : undefined);
-  if (view === "radar") {
-    const game = read("game");
-    return routes.broadcastLeaders(league, read("date"), { gameId: game && game !== "all" ? game : undefined, view: "chart" });
-  }
-  const params = new URLSearchParams();
-  // The old `?stat` was the roster's category, which is `?cat` now.
-  for (const [key, value] of Object.entries(query)) if (key !== "view" && typeof value === "string") params.set(key === "stat" ? "cat" : key, value);
-  params.set("tab", "zones");
-  return `/${league}/broadcast/players?${params.toString()}`;
-}
 
 /** Studio's pages under `/<league>/studio`; Games is the bare path. */
 const STUDIO_PAGES = ["matchup", "players", "leaders", "map"] as const;
@@ -145,25 +96,6 @@ export interface StudioPlayerView {
 export const STUDIO_PLAYER_DEFAULTS: StudioPlayerView = { stat: null, window: "l10", breakdown: "court", trend: null };
 
 export const routes = {
-  games: (league: string, date?: string) => (date ? `/${league}/games?date=${date}` : `/${league}/games`),
-  broadcast: (league: string, gameId?: string, date?: string) => withQuery(`/${league}/broadcast`, { game: gameId, date }),
-  broadcastMatchup: (league: string, gameId?: string, date?: string, view?: Partial<BroadcastMatchupView>) =>
-    withQuery(`/${league}/broadcast/matchup`, {
-      game: gameId,
-      date,
-      section: view?.section === BROADCAST_MATCHUP_DEFAULTS.section ? undefined : view?.section,
-      rotation: view?.rotation === BROADCAST_MATCHUP_DEFAULTS.rotation ? undefined : view?.rotation,
-    }),
-  broadcastPlayers: (league: string, options?: { playerId?: string; date?: string; gameId?: string; stat?: StatId; tab?: BroadcastPlayerTab }) =>
-    withQuery(`/${league}/broadcast/players`, {
-      player: options?.playerId,
-      game: options?.gameId,
-      date: options?.date,
-      stat: options?.stat,
-      tab: options?.tab === "zones" ? undefined : options?.tab,
-    }),
-  broadcastLeaders: (league: string, date?: string, options?: { gameId?: string; view?: BroadcastLeadersView }) =>
-    withQuery(`/${league}/broadcast/leaders`, { date, game: options?.gameId, view: options?.view === "table" ? undefined : options?.view }),
   studioGames: (league: string, date?: string) => (date ? `/${league}/studio?date=${date}` : `/${league}/studio`),
   /** The full-page map. Tonight and that date's first game are left out by the page, not here. */
   studioMap: (league: string, date?: string, gameId?: string) => withQuery(`/${league}/studio/map`, { date, game: gameId }),
@@ -196,45 +128,21 @@ export const routes = {
   },
   studioLeaders: (league: string, date?: string) =>
     date ? `/${league}/studio/leaders?date=${date}` : `/${league}/studio/leaders`,
-  game: (league: string, gameId: string, section: GameSection = "odds", options?: { rotation?: Rotation }) =>
-    options?.rotation === "full" ? `/${league}/games/${gameId}/${section}?rotation=full` : `/${league}/games/${gameId}/${section}`,
-  players: (league: string) => `/${league}/players`,
-  player: (league: string, playerId: string, options?: { stat?: StatId }) =>
-    options?.stat
-      ? `/${league}/players/${playerId}?stat=${encodeURIComponent(options.stat)}`
-      : `/${league}/players/${playerId}`,
-  leaders: (league: string) => `/${league}/leaders`,
 };
 
 /**
- * Where a finding about a player or a game links to. Shared calculations
- * (the stand-outs) take one of these, so each design links into its own pages.
+ * Where a finding about a player or a game links to. The stand-out
+ * calculations take one of these, so they link to the slate date in view.
  */
 export interface ResearchLinks {
   player: (playerId: string, stat?: StatId) => string;
-  game: (gameId: string, section: GameSection) => string;
+  game: (gameId: string, section: StudioMatchupSection) => string;
 }
 
-/** The original app's player and game pages. */
-export function classicLinks(league: string): ResearchLinks {
-  return {
-    player: (playerId, stat) => routes.player(league, playerId, stat ? { stat } : undefined),
-    game: (gameId, section) => routes.game(league, gameId, section),
-  };
-}
-
-/** Studio's pages for the slate date in view. A game tab opens the Matchup section of the same name. Team comparison opens on Odds. */
+/** Studio's pages for the slate date in view. A game link opens the Matchup section it names. */
 export function studioLinks(league: string, date?: string): ResearchLinks {
   return {
     player: (playerId, stat) => routes.studioPlayers(league, playerId, date, undefined, { stat }),
-    game: (gameId, section) => routes.studioMatchup(league, gameId, date, { section: isStudioMatchupSection(section) ? section : undefined }),
-  };
-}
-
-/** Broadcast's pages for the slate date in view. A player link charts the stat it names. */
-export function broadcastLinks(league: string, date?: string): ResearchLinks {
-  return {
-    player: (playerId, stat) => routes.broadcastPlayers(league, { playerId, date, stat }),
-    game: (gameId, section) => routes.broadcastMatchup(league, gameId, date, { section }),
+    game: (gameId, section) => routes.studioMatchup(league, gameId, date, { section }),
   };
 }

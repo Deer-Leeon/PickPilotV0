@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getGameMatchup, getSlate, getSlateDates } from "@/data/repository";
-import type { PlayerProp, StatId } from "@/data/types";
-import { broadcastMarket, broadcastOpener, broadcastPropBoard, courtZones, featuredStat, resolveBroadcastPlayer } from "./broadcastProps";
+import type { Grade, PlayerProp, StatId } from "@/data/types";
+import { broadcastMarket, broadcastPropBoard, courtZones, featuredStat, resolveBroadcastPlayer } from "./broadcastProps";
 import { defaultBroadcastPlayer } from "./propLog";
 
 const four = [
@@ -23,32 +23,19 @@ describe("courtZones", () => {
   });
 });
 
-describe("broadcastOpener", () => {
-  it("opens on the same player as the board the page builds, on every date", async () => {
-    for (const { date } of await getSlateDates("nba")) {
-      const games = await getSlate("nba", date);
-      const matchups = await Promise.all(games.map((game) => getGameMatchup("nba", game.id)));
-      const players = broadcastPropBoard(games, matchups, new Map()).flatMap((game) => game.players);
-      expect(broadcastOpener(matchups)).toBe(defaultBroadcastPlayer(players.map((player) => ({ id: player.id, grade: player.prop?.grade ?? null }))));
-    }
-  });
-
-  it("has nobody to open on without rotations", () => {
-    expect(broadcastOpener([null])).toBeNull();
-  });
-});
-
 describe("resolveBroadcastPlayer", () => {
   it("opens on the named player, else the named game's opener, else the night's", async () => {
     const [{ date }] = await getSlateDates("nba");
     const games = await getSlate("nba", date);
     const matchups = await Promise.all(games.map((game) => getGameMatchup("nba", game.id)));
     const board = broadcastPropBoard(games, matchups, new Map());
-    const night = broadcastOpener(matchups);
+    const opener = (players: readonly { id: string; prop: { grade: Grade } | null }[]) =>
+      defaultBroadcastPlayer(players.map((player) => ({ id: player.id, grade: player.prop?.grade ?? null })));
+    const night = opener(board.flatMap((game) => game.players));
     expect(resolveBroadcastPlayer({}, games, matchups)).toMatchObject({ fallback: night, playerId: night });
 
     const last = board.at(-1)!;
-    const gameOpener = broadcastOpener([matchups[games.findIndex((game) => game.id === last.id)]!]);
+    const gameOpener = opener(last.players);
     expect(resolveBroadcastPlayer({ game: last.id }, games, matchups).playerId).toBe(gameOpener);
 
     const named = last.players.at(-1)!;

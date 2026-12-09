@@ -6,9 +6,9 @@ import { standOutTargets } from "./targets";
 import { samplePhrase } from "./wording";
 
 /**
- * Findings about games' lines and absences, shared by both designs' Games
- * boards, Studio's Matchup and Classic's Odds tab. On a board each one names
- * its game, since the board lists the whole night.
+ * Findings about games' lines and absences, shared by the Games board and
+ * Matchup. On the board each one names its game, since the board lists the
+ * whole night.
  */
 
 export interface GameNaming {

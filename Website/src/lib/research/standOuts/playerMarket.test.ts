@@ -5,9 +5,11 @@ import { isSoftMatchup, isToughMatchup } from "../matchup";
 import { FIGURE_MAX_LENGTH, STAND_OUT_LIMIT } from "./standOut";
 import { standOutTargets } from "./targets";
 import { MIN_SPLIT_SHARE } from "./splits";
-import { BROADCAST_PLAYER_SHOWS, STUDIO_PLAYER_SHOWS, playerMarketStandOuts, type PlayerMarketStandOutInput } from "./playerMarket";
+import { STUDIO_PLAYER_SHOWS, playerMarketStandOuts, type PlayerMarketStandOutInput, type PlayerPageShows } from "./playerMarket";
 
-const studioPlayerStandOuts = (input: PlayerMarketStandOutInput) => playerMarketStandOuts(input, STUDIO_PLAYER_SHOWS);
+/** A page that draws every breakdown and similar players, so each finding can be reached. */
+const EVERYTHING: PlayerPageShows = { splits: ["zone", "shot", "play"], similar: true };
+const studioPlayerStandOuts = (input: PlayerMarketStandOutInput) => playerMarketStandOuts(input, EVERYTHING);
 
 let tatum: PlayerResearch;
 let brunson: PlayerResearch;
@@ -130,24 +132,22 @@ describe("playerMarketStandOuts", () => {
           expect(found.filter((item) => item.tone === "bad").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
           expect(found.every((item) => item.href === null)).toBe(true);
           expect(found.every((item) => item.figure === null || item.figure.length <= FIGURE_MAX_LENGTH)).toBe(true);
-          // No finding points at the Classic filter drawer, which Studio does not have.
-          expect(found.flatMap((item) => item.targets).some((key) => key.startsWith("filter"))).toBe(false);
         }
       }
     }
   });
 
-  it("on Broadcast, calls out only the zones it draws and nothing about similar players", () => {
+  it("on Studio Players, calls out only the zones it draws and nothing about similar players", () => {
     const similar = Array.from({ length: 10 }, (_, index) => ({ ...tatum.similar[0]!, line: 20, actual: index < 9 ? 25 : 15 }));
     for (const research of [brunson, { ...tatum, similar }]) {
       for (const { stat } of research.props) {
-        const found = playerMarketStandOuts({ research, stat, window: "season" }, BROADCAST_PLAYER_SHOWS);
+        const found = playerMarketStandOuts({ research, stat, window: "season" }, STUDIO_PLAYER_SHOWS);
         expect(found.some((item) => item.id === "similar" || item.id.startsWith("split:shot") || item.id.startsWith("split:play"))).toBe(false);
       }
     }
-    // The zones Studio calls out, Broadcast does too.
+    // Every zone a fuller page would call out, Studio Players does too.
     const zones = (found: { id: string }[]) => found.filter((item) => item.id.startsWith("split:zone")).map((item) => item.id);
-    expect(zones(playerMarketStandOuts({ research: brunson, stat: "PTS", window: "season" }, BROADCAST_PLAYER_SHOWS))).toEqual(
+    expect(zones(playerMarketStandOuts({ research: brunson, stat: "PTS", window: "season" }, STUDIO_PLAYER_SHOWS))).toEqual(
       expect.arrayContaining(zones(studioPlayerStandOuts({ research: brunson, stat: "PTS", window: "season" }))),
     );
   });

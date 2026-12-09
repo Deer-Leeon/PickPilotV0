@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRef } from "react";
 import { cn } from "@/lib/cn";
 import { touchClass, usePhoneLook } from "./phoneLook";
@@ -17,28 +16,6 @@ export const tabClass = (active: boolean, size: TabSize = "sm") =>
     size === "sm" ? "text-label" : "text-body",
     active ? "border-indicator font-semibold text-fg" : "border-transparent font-medium text-fg-muted hover:text-fg-soft active:bg-tint",
   );
-
-interface LinkTabsProps {
-  label: string;
-  tabs: readonly { href: string; label: string; active: boolean }[];
-  className?: string;
-}
-
-/** Underlined tabs where each tab is its own page. When they overflow, the side with more tabs fades. */
-export function LinkTabs({ label, tabs, className }: LinkTabsProps) {
-  const list = useRef<HTMLElement>(null);
-  const { update, fades } = useScrollFades(list);
-  const touch = touchClass(usePhoneLook(), TOUCH);
-  return (
-    <nav ref={list} onScroll={update} aria-label={label} className={cn("no-scrollbar flex items-center gap-7 overflow-x-auto", fades, className)}>
-      {tabs.map((tab) => (
-        <Link key={tab.href} href={tab.href} aria-current={tab.active ? "page" : undefined} className={cn(tabClass(tab.active), touch)}>
-          {tab.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
 
 interface ButtonTabsProps<T extends string> {
   label: string;

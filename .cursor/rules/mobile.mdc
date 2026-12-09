@@ -5,18 +5,18 @@ alwaysApply: true
 
 # PickPilot on a phone: Studio and the map
 
-Applies to every change that reaches Studio (`/nba/studio/...`) or the map (`/nba/studio/map`). The rules themselves are in `Website/docs/PHONE.md` (rules 1 to 16); this file says when and how they are checked.
+Applies to every change to the website: Studio (`/nba/studio/...`) and the map (`/nba/studio/map`) are the whole site. The rules themselves are in `Website/docs/PHONE.md` (rules 1 to 16); this file says when and how they are checked.
 
 ## Scope
 
-- Studio and the map are phone-first. Classic and the old Broadcast keep the rules they were built with, and their look must not change.
-- Phone-only styling goes through `max-sm:` classes, `touchClass` or `PhoneLookProvider`, so Classic, the old Broadcast and every width from 640px stay as they are.
-- Before the first Studio or map change in a session, read `Website/docs/PHONE.md`.
+- Studio and the map are phone-first.
+- Phone-only styling goes through `max-sm:` classes, `touchClass` or `PhoneLookProvider`, so every width from 640px stays as it is.
+- Before the first website change in a session, read `Website/docs/PHONE.md`.
 
 ## When the phone tests are required
 
-- They can be skipped only when every changed file is docs, or Classic and old Broadcast code only: `src/app/[league]/(app)/`, `src/app/[league]/(broadcast)/`, `src/features/games/`, `src/features/leaders/`, `src/features/game-detail/` or `src/features/broadcast/`.
-- Everything else needs them: `features/studio/`, `features/slip/`, `features/player-research/` (the Studio Players stand-outs use it), `components/`, `lib/`, `hooks/`, `data/`, `globals.css` and the root layout among them.
+- They can be skipped only when every changed file is docs.
+- Everything else needs them: every file under `src/`, `scripts/page-check.js`, `e2e/`, `globals.css` and the config files among them.
 - If unsure, run them.
 
 ## Before finishing

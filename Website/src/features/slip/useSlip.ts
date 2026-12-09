@@ -24,10 +24,3 @@ export function useSlip() {
     clear,
   };
 }
-
-/** Whether one leg is on the slip. Re-renders only when that answer changes. */
-export function useIsInSlip(legId: string): boolean {
-  const hydrated = useHydrated();
-  const inSlip = useSlipStore((state) => state.legs.some((leg) => leg.id === legId));
-  return hydrated && inSlip;
-}

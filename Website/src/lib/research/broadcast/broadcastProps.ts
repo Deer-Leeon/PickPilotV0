@@ -69,20 +69,6 @@ export function broadcastPropBoard(
   });
 }
 
-/**
- * The player the props page opens on when the URL names none: the best
- * featured-prop grade, in the board's order, worked out from the rotations
- * alone so a route can find him without loading every player's research.
- */
-export function broadcastOpener(matchups: readonly (GameMatchup | null)[]): string | null {
-  const players = matchups.flatMap((matchup) =>
-    matchup
-      ? [matchup.rosters.away, matchup.rosters.home].flatMap((roster) => [...roster.starters.flatMap((entry) => (entry ? [entry] : [])), ...roster.bench])
-      : [],
-  );
-  return defaultBroadcastPlayer(players.map((entry) => ({ id: entry.player.id, grade: entry.featuredProp?.grade ?? null })));
-}
-
 /** The URL values that decide who the props page shows. */
 export interface BroadcastPlayerQuery {
   player?: string | null;

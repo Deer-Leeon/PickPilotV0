@@ -10,7 +10,7 @@ export default function NotFound() {
       <p className="max-w-sm text-xs leading-relaxed text-fg-muted">
         The link may be out of date, or the game or player is not on the current slate.
       </p>
-      <Link href={routes.games(DEFAULT_LEAGUE)} className={buttonClass("primary", "md", "mt-4")}>
+      <Link href={routes.studioGames(DEFAULT_LEAGUE)} className={buttonClass("primary", "md", "mt-4")}>
         Go to tonight&apos;s games
       </Link>
     </div>

@@ -5,8 +5,8 @@ import nextTs from "eslint-config-next/typescript";
 /**
  * Class names that bypass the theme: a raw colour (hex, white or black,
  * a Tailwind palette colour, or rgb() inside an arbitrary value), a pixel or
- * Tailwind font size, or a hand-set letter spacing. Classic and Studio take
- * all of them from their theme scope in globals.css. SVG attributes such as
+ * Tailwind font size, or a hand-set letter spacing. Studio takes all of
+ * them from its theme scope in globals.css. SVG attributes such as
  * fill="#…" are not class names and pass.
  */
 const THEME_BYPASS = [
@@ -38,11 +38,9 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     files: [
-      "src/features/{studio,games,game-detail,player-research,leaders,broadcast}/**/*.{ts,tsx}",
+      "src/features/studio/**/*.{ts,tsx}",
       "src/components/{shell,research}/**/*.{ts,tsx}",
       "src/app/\\[league\\]/\\(studio\\)/**/*.{ts,tsx}",
-      "src/app/\\[league\\]/\\(app\\)/**/*.{ts,tsx}",
-      "src/app/\\[league\\]/\\(broadcast\\)/**/*.{ts,tsx}",
     ],
     rules: {
       "no-restricted-syntax": ["error", ...themeBypassRules],

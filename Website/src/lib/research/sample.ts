@@ -16,7 +16,7 @@ export function takeSample<T>(log: readonly T[], window: SampleWindow): T[] {
   return size === null ? [...log] : log.slice(-size);
 }
 
-/** Every sample a page can offer, labelled the same in both designs. */
+/** Every sample a page can offer, labelled the same on every page. */
 export type AnySampleWindow = SampleWindow | StatWindow;
 
 export const SAMPLE_LABELS: Record<AnySampleWindow, string> = { l3: "L3", l5: "L5", l10: "L10", season: "Season" };

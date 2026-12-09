@@ -16,7 +16,7 @@ interface PanelButtonProps {
 
 /**
  * Opens the side panel on Stand Outs or the slip, swaps to it from the other
- * one, or closes it. Each design draws it its own way.
+ * one, or closes it. The caller draws the button.
  */
 export function PanelButton({ view, className, children }: PanelButtonProps) {
   const panel = usePanel();

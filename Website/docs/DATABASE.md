@@ -809,30 +809,17 @@ Listed for completeness; none of the screens in this project read them yet. See 
 
 | Screen | Route | Tables |
 | --- | --- | --- |
-| Games board | `/nba/games` | `fixture`, `team`, `team_standing`, `market`, `offer_current`, `sportsbook`, `user_sportsbook`; `player_availability_current` for each game's out chips (`getGameInjuries` per game on the date) |
-| Game header (all four game tabs) | `/nba/games/[gameId]/…` | `fixture`, `team`, `team_standing`, `venue`, `market`, `offer_current` |
-| Odds: game lines | `…/odds` | `market`, `offer_current`, `team_game` (trend records) |
-| Lineups: starting lineups and rotation tables | `…/lineups` | One `getGameMatchup` call: `lineup_version`, `lineup_slot`, `roster_membership`, `player`, `player_game` (averages), `market`, `offer_current`, `prop_grade`, `player_availability_current`. Its Stand Outs read the same rotations through `getGamePlayers` |
-| Injuries | `…/injuries` | `player_availability_current`, `availability_event`, `player` |
-| Team comparison (radar, stat bars) | `…/comparison` | `team_rank_snapshot` for today's date and the chosen window, through `getGameMatchup` |
-| Player props index | `/nba/players` | `getLeague` (an unknown league is not found), then `getSlatePlayers`: the rotation tables' data for every game on the slate, starters and bench apart, each player's featured prop with its Over price, book and grade |
-| Player research: header and stat tabs | `/nba/players/[playerId]` | `player`, `team`, `fixture`, `market`, `offer_current`, `stat_definition` |
-| Player research: chart and its headline, stat strip, hit rate | same | `player_game`, `participation`, `team_rank_snapshot` (as of each game date). The chart opens on the last 10 games with no trend line |
-| Player research: filter drawer | same | `filter_definition`, `team_rank_snapshot` (tonight's opponent), `player_availability_current` |
-| Player research: shot zones | same | `player_shot_zone_split`, `team_rank_snapshot` |
-| Player research: shot types | same | `player_shot_type_split`, `team_rank_snapshot` |
-| Player research: play types | same | `player_play_type_split`, `team_rank_snapshot` |
-| Player research: similar players | same | `player_similarity`, `player_game`, `closing_line` |
-| Leaders | `/nba/leaders` | `player_game`, `team_game`, `market`, `offer_current`, `prop_grade`. Each row carries its season record and its last five and last ten results (`lastFive`, `lastTen`), from which the L5 and L10 samples (`?window`) are ranked and the Stand Outs worked out, with no further request |
-| Broadcast hit-rate leaders | `/nba/broadcast/leaders` | Same leader rows as `/nba/leaders`, plus the slate date. The chart (`?view=chart`) also needs the night's rotation tables and every rotation player's game log, loaded only for that view |
-| Broadcast players | `/nba/broadcast/players` | The night's rotation tables for the roster, and player research for two players only: the one in front and his compare partner |
-| Studio games | `/nba/studio` | Same as the games board, plus roster injuries; `sportsbook` for the book tiles |
-| Studio matchup | `/nba/studio/matchup` | Same as the starting lineups, rotation tables, team comparison and injuries for the chosen game; `sportsbook` for the book tiles. The sample on Lineups, Players and Scoring share is computed from `player_game`: this season, last season, and the slices those make (head to head, last 5, last 10, last 20). Team efficiency still reads `team_rank_snapshot` for `l3`, `l5` and `season` |
-| Studio players | `/nba/studio/players` | Same as player research, for the player in front, and the rotation tables for the roster rail |
-| Studio leaders | `/nba/studio/leaders` | Same leader rows as `/nba/leaders`, plus the slate date and game |
-| Classic frame (book tiles on every price and slip leg) | every Classic page | `sportsbook`, loaded once by the Classic layout (`getSportsbooks`) |
-| Studio frame (rail, context bar, slip logos) | every Studio page | `fixture` and `team` for every slate date; the last game and player in front are browser storage |
-| Classic breadcrumb and Research matchup links | every Classic page | `getNavIndex` (loaded once by the Classic layout); the tab last viewed for each game is browser storage |
+| Games | `/nba/studio` | `fixture`, `team`, `team_standing`, `market`, `offer_current`, `sportsbook`, `user_sportsbook`; `player_availability_current` for each game's injury chips (through `getGameMatchup`). Its Stand Outs add the line records (`getGameLines`, `team_game`) and the rotation tables (`getSlatePlayers`) |
+| Matchup: header and odds | `/nba/studio/matchup` | `fixture`, `team`, `team_standing`, `venue`, `market`, `offer_current`, `team_game` (trend records, through `getGameLines`) |
+| Matchup: court, lineups, players, scoring share | same | One `getGameMatchup` call: `lineup_version`, `lineup_slot`, `roster_membership`, `player`, `player_game`, `market`, `offer_current`, `prop_grade`, `player_availability_current`. The samples are computed from `player_game`: this season, last season, and the slices those make (head to head, last 5, last 10, last 20) |
+| Matchup: team efficiency | same | `team_rank_snapshot` for `l3`, `l5` and `season`, through `getGameMatchup` |
+| Matchup: injuries | same | `player_availability_current`, `availability_event`, `player` |
+| Players: roster rail | `/nba/studio/players` | The rotation tables for the night's games (`getSlate`, `getGameMatchup`) |
+| Players: header, prices and game log chart | same | `getPlayerResearch` for the player in front: `player`, `team`, `fixture`, `market`, `offer_current`, `stat_definition`, `player_game`, `participation`, `team_rank_snapshot` (as of each game date) |
+| Players: shot zones, shot types, play types, similar players | same | `player_shot_zone_split`, `player_shot_type_split`, `player_play_type_split`, `team_rank_snapshot`, `player_similarity`, `closing_line` |
+| Leaders | `/nba/studio/leaders` | `player_game`, `team_game`, `market`, `offer_current`, `prop_grade`. Each row carries its season record and its last five and last ten results (`lastFive`, `lastTen`), from which the L5 and L10 samples (`?window`) are ranked and the Stand Outs worked out, with no further request |
+| Map | `/nba/studio/map` | `fixture`, `team`, `team_standing`, `venue`, `market`, `offer_current` for every slate date (`getSlate`) |
+| Studio frame (rail, context bar, slip logos) | every Studio page | `fixture` and `team` for every slate date; `sportsbook` once for the book tiles (`getSportsbooks`); the last game and player in front are browser storage |
 | Research slip | everywhere | Browser storage at launch; `slip`, `slip_leg`, `share_snapshot` later |
 
 ### By repository function
@@ -845,16 +832,12 @@ Every page gets its data through `src/data/repository.ts`. When the API exists, 
 | `getLeagues` | every league, for the league menu | `league`, `season` |
 | `getSlateDates` | dates with games | `fixture` |
 | `getSlate` | slate for a date + odds board | `fixture`, `team_standing`, `market`, `offer_current` |
-| `getGame` | one game | `fixture`, `team_standing`, `market`, `offer_current` |
-| `getGameMatchup` | matchup bundle, read by Classic's Lineups and Team comparison tabs and Studio's matchup | `lineup_version`, `lineup_slot`, `player_game`, `team_rank_snapshot`, `prop_grade` |
-| `getGamePlayers` | rotation bundle, read by the Lineups tab's Stand Outs | `roster_membership`, `player_game`, `market`, `offer_current`, `prop_grade` |
+| `getGameMatchup` | matchup bundle, read by Matchup and Players | `lineup_version`, `lineup_slot`, `player_game`, `team_rank_snapshot`, `prop_grade` |
 | `getGameLines` | game lines bundle | `market`, `offer_current`, `team_game` |
-| `getGameInjuries` | injury report; the Games board also calls it for each game on the date, for the out chips | `player_availability_current`, `availability_event` |
-| `getSportsbooks` | the books with their names and colours, loaded once by the Classic and Studio layouts for the book tiles | `sportsbook` |
+| `getSportsbooks` | the books with their names and colours, loaded once by the Studio layout for the book tiles | `sportsbook` |
 | `getPlayerResearch` | player bundle | `player`, `player_game`, `participation`, `team_rank_snapshot`, the three split tables, `player_similarity`, `closing_line`, `market`, `offer_current` |
-| `getSlatePlayers` | slate-wide rotation bundle | as `getGamePlayers` |
+| `getSlatePlayers` | slate-wide rotation bundle, with each team's injury report | `roster_membership`, `player_game`, `market`, `offer_current`, `prop_grade`, `player_availability_current` |
 | `getLeaders` | leaders bundle | `player_game`, `team_game`, `market`, `offer_current` |
-| `getNavIndex` | breadcrumb and navigation index: the nights with games (`dates`, as `getSlateDates`), each game with its date and tip time (`startsAt`), each player with their team (`teamAbbr`) and game, and tonight's slate date (`slateDate`) for Classic's Players link | `fixture`, `team`, `roster_membership`, `player` |
 
 The player bundle is the important one. It carries the whole game log with the opponent's ranks as of each date, so every filter, sample change and chart on the player page is calculated in the browser from one cached file, with no further requests.
 
@@ -928,7 +911,7 @@ The mock data in `src/data/` is shaped like the API responses, not like the tabl
 
 | In the mock | In the real database |
 | --- | --- |
-| A game's id is `nyk-bos` | Fixture slugs include the date (`2026-11-13-nyk-bos`), because the same teams meet several times a season. `routes.game()` in `src/lib/routes.ts` takes the slug as given, so nothing else changes. |
+| A game's id is `nyk-bos` | Fixture slugs include the date (`2026-11-13-nyk-bos`), because the same teams meet several times a season. `routes.studioMatchup()` in `src/lib/routes.ts` takes the slug as given, so nothing else changes. |
 | One rank per team per metric for the whole season | A snapshot per date (`team_rank_snapshot`). The game-log field `oppRanks` already has the right shape: ranks "as they stood on the day of the game". |
 | Each price is a single best quote with a book code | Every book's quote is stored; the best among the user's books is chosen in the browser |
 | Trend records are generated per team | Counted from `team_game` result columns |

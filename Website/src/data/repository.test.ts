@@ -8,21 +8,16 @@ import { buildRankTable } from "./generate/ranks";
 import { createRng } from "./generate/rng";
 import { toWholeShares } from "./generate/shotProfile";
 import {
-  getGame,
-  getGameInjuries,
   getGameLines,
   getGameMatchup,
   getLeaders,
   getLeague,
   getLeagues,
-  getNavIndex,
   getPlayerResearch,
   getSlate,
   getSlateDates,
   getSlatePlayers,
   getSportsbooks,
-  listGameIds,
-  listPlayerIds,
 } from "./repository";
 
 /**
@@ -30,6 +25,13 @@ import {
  * consistent: every box score adds up, every ranking is a real 1-30 ordering,
  * and the numbers pinned from the prototype come out exactly.
  */
+
+/** Every player on the slate's rosters, starters and bench. */
+async function playerIds(): Promise<string[]> {
+  return (await getSlatePlayers("nba")).flatMap(({ rosters }) =>
+    [rosters.away, rosters.home].flatMap((roster) => [...roster.starters, ...roster.bench].map((entry) => entry.player.id)),
+  );
+}
 
 describe("seeded generator", () => {
   it("gives the same sequence for the same seed", () => {
@@ -62,7 +64,7 @@ describe("slate", () => {
   });
 
   it("keeps the prototype's markets for New York at Boston", async () => {
-    const game = await getGame("nba", "nyk-bos");
+    const game = (await getSlate("nba")).find((entry) => entry.id === "nyk-bos");
     expect(game?.venue.name).toBe("TD Garden");
     expect(game?.markets.spread.away).toMatchObject({ line: 4.5, price: -108, isBest: true });
     expect(game?.markets.spread.home).toMatchObject({ line: -4.5, price: -112, isBest: false });
@@ -96,7 +98,6 @@ describe("slate", () => {
     expect(await getLeague("nfl")).toBeNull();
     expect(await getSlate("nfl")).toEqual([]);
     expect(await getSportsbooks("nfl")).toEqual([]);
-    expect(await getGame("nba", "aaa-bbb")).toBeNull();
     expect(await getGameMatchup("nba", "aaa-bbb")).toBeNull();
     expect(await getPlayerResearch("nba", "nobody")).toBeNull();
   });
@@ -104,7 +105,7 @@ describe("slate", () => {
 
 describe("players", () => {
   it("has 96 players with unique ids, eight per team", async () => {
-    const ids = await listPlayerIds("nba");
+    const ids = await playerIds();
     expect(ids).toHaveLength(96);
     expect(new Set(ids).size).toBe(96);
     const groups = await getSlatePlayers("nba");
@@ -117,7 +118,7 @@ describe("players", () => {
   });
 
   it("builds box scores that add up", async () => {
-    for (const id of await listPlayerIds("nba")) {
+    for (const id of await playerIds()) {
       const research = await getPlayerResearch("nba", id);
       expect(research, id).not.toBeNull();
       for (const game of research!.gameLog) {
@@ -160,7 +161,7 @@ describe("players", () => {
   });
 
   it("gives every player exactly one featured prop and shot shares that total 100", async () => {
-    for (const id of await listPlayerIds("nba")) {
+    for (const id of await playerIds()) {
       const research = (await getPlayerResearch("nba", id))!;
       expect(research.props.filter((p) => p.isFeatured), id).toHaveLength(1);
       for (const scope of ["season", "l5"] as const) {
@@ -190,8 +191,8 @@ describe("players", () => {
 });
 
 describe("game detail", () => {
-  it("returns rosters, comparison and injuries for every game", async () => {
-    for (const gameId of await listGameIds("nba")) {
+  it("returns rosters and comparison for every game", async () => {
+    for (const { id: gameId } of await getSlate("nba")) {
       const matchup = await getGameMatchup("nba", gameId);
       expect(matchup?.spotlightPlayer, gameId).not.toBeNull();
       for (const profile of [matchup!.comparison.away, matchup!.comparison.home]) {
@@ -202,7 +203,6 @@ describe("game detail", () => {
           }
         }
       }
-      expect(await getGameInjuries("nba", gameId)).not.toBeNull();
     }
   });
 
@@ -234,9 +234,9 @@ describe("game detail", () => {
   });
 
   it("has an empty injury report for Philadelphia", async () => {
-    const injuries = (await getGameInjuries("nba", "cle-phi"))!;
-    expect(injuries.home.entries).toEqual([]);
-    expect(injuries.away.entries).toHaveLength(1);
+    const { rosters } = (await getSlatePlayers("nba")).find(({ game }) => game.id === "cle-phi")!;
+    expect(rosters.home.injuries).toEqual([]);
+    expect(rosters.away.injuries).toHaveLength(1);
   });
 });
 
@@ -254,19 +254,5 @@ describe("leaders", () => {
     // 28, 32, 33, 31 and 20 points against a 28.5 line.
     expect(row.lastFive).toEqual([false, true, true, true, false]);
     expect(leaders.some((r) => r.category === "TEAM")).toBe(true);
-  });
-});
-
-describe("navigation index", () => {
-  it("lists every game and player", async () => {
-    const nav = await getNavIndex("nba");
-    expect(nav.games).toHaveLength(6);
-    expect(nav.games[0]).toMatchObject({ id: "nyk-bos", label: "NYK @ BOS" });
-    expect(nav.games[0]!.startsAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    expect(nav.players).toHaveLength(96);
-    expect(nav.players.find((player) => player.id === "josh-hart")).toMatchObject({ teamAbbr: "NYK", gameId: "nyk-bos" });
-    expect(nav.dates).toEqual(await getSlateDates("nba"));
-    expect(nav.todayGameCount).toBe(6);
-    expect(nav.slateDate).toBe(nav.games[0]!.date);
   });
 });

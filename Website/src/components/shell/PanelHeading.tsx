@@ -14,7 +14,7 @@ interface PanelHeadingProps {
   slip: boolean;
   /** Picks on the slip. */
   count: number;
-  /** Each design's title face. */
+  /** The title's face. */
   titleClassName: string;
   /** The line under the Stand Outs title. */
   hintClassName: string;

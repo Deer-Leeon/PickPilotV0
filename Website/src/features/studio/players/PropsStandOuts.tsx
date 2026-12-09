@@ -15,7 +15,7 @@ interface PropsStandOutsProps {
 }
 
 /**
- * Broadcast Players' Stand Outs for the market and sample in the URL, read
+ * Studio Players' Stand Outs for the market and sample in the URL, read
  * with the page's own hook, so the panel and the chart agree. Until the URL is
  * read it shows the default market over the last 10.
  */

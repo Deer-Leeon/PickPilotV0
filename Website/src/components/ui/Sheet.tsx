@@ -40,10 +40,9 @@ interface SheetProps {
 /**
  * A panel that slides over the page: the research slip, Stand Outs, the
  * filter drawer and the roster picker below their docking widths. Focus is
- * trapped and Escape closes it. Every Classic and Studio sheet picks its side
- * with `useSheetSide`, so it rises from the bottom on a phone. Inside a
- * design that sets the `studio` look, the bottom side is a
- * `BottomSheet`.
+ * trapped and Escape closes it. Every sheet picks its side with
+ * `useSheetSide`, so it rises from the bottom on a phone. Inside the
+ * `studio` look, the bottom side is a `BottomSheet`.
  */
 export function Sheet(props: SheetProps) {
   const look = usePhoneLook();

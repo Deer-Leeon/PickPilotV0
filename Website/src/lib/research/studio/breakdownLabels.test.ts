@@ -12,7 +12,7 @@ describe("breakdownForTarget", () => {
 
   it("leaves the breakdown alone for anything it does not show", () => {
     expect(breakdownForTarget(standOutTargets.chart)).toBeNull();
-    expect(breakdownForTarget(standOutTargets.defense)).toBeNull();
+    expect(breakdownForTarget(standOutTargets.hero)).toBeNull();
   });
 });
 

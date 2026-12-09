@@ -1,5 +1,5 @@
 /**
- * The page check. It loads Classic's and Broadcast's pages in hidden frames,
+ * The page check. It loads Studio's pages and the map in hidden frames,
  * from phone to laptop width, and lists what would look broken:
  *
  * - the page is wider than the screen;
@@ -21,9 +21,8 @@
  * - `zooms on focus`: a field with type under 16px, which iOS zooms in on.
  *
  * Run it on a production server: paste this file into the browser console (or
- * evaluate it), then `await pageCheck()` for every Classic set, or
- * `await pageCheck({ cases: pageCheck.SETS.pages })` for one. Broadcast is not
- * part of the default run yet: `await pageCheck({ cases: pageCheck.SETS.broadcast })`. Pass `{ widths }`
+ * evaluate it), then `await pageCheck()` for every set, or
+ * `await pageCheck({ cases: pageCheck.SETS.pages })` for one. Pass `{ widths }`
  * to narrow the widths, `{ phone: true }` for the phone checks, and `{ parallel: 1 }` when a busy browser leaves pages
  * unloaded. Progress and the last report are kept on `pageCheck.state` for
  * tools that cannot wait on a long promise.
@@ -50,8 +49,7 @@
   const BELOW_DOCK = [360, 390, 430, 768, 1024];
   const BELOW_LG = [360, 390, 430, 768];
   const DOCKED = [1280];
-  const PHONE = [360, 390, 430];
-  /** From this width a page may have areas that scroll side by side: the page, the docked panel, the player page's roster and modules. */
+  /** From this width a page may have areas that scroll side by side: the page, the docked panel and Players' roster column. */
   const SIDE_BY_SIDE = 1024;
   const PARALLEL = 4;
   const PANEL_KEY = "pickpilot.panel";
@@ -61,87 +59,38 @@
   const FIELD_TYPE = 16;
   const TYPED_FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), select, textarea';
 
+  const MATCHUP = "/nba/studio/matchup?game=nyk-bos";
+  const PLAYER = "/nba/studio/players?player=josh-hart";
   const PAGES = [
-    "/nba/games",
-    "/nba/games/nyk-bos/odds",
-    "/nba/games/nyk-bos/lineups",
-    "/nba/games/nyk-bos/lineups?rotation=full",
-    "/nba/games/nyk-bos/injuries",
-    "/nba/games/nyk-bos/comparison",
-    "/nba/games/nyk-bos/comparison?dir=home",
-    "/nba/players",
-    "/nba/players/jayson-tatum",
-    "/nba/players/josh-hart?tab=all",
-    "/nba/leaders",
-    "/nba/leaders?cat=TEAM",
-    "/nba/leaders?window=season",
-    "/nba/games/not-a-game/odds",
-    "/nba/players/not-a-player",
-    "/xyz/games",
+    "/nba/studio",
+    MATCHUP,
+    ...["court", "lineups", "players", "share", "injuries"].map((section) => `${MATCHUP}&section=${section}`),
+    PLAYER,
+    `${PLAYER}&tab=log`,
+    `${PLAYER}&trend=min`,
+    "/nba/studio/leaders",
+    "/nba/studio/leaders?window=season",
+    "/nba/studio/map",
+    "/nba/studio/map?view=map",
+    "/xyz/studio",
     "/nba/not-a-page",
   ];
-  /** The filter drawer is a column beside the page from 1024px and a sheet below that. */
-  const FILTERS = "/nba/players/josh-hart?panel=filters";
-  const SHEET_PAGES = ["/nba/games", "/nba/games/nyk-bos/lineups", "/nba/players/jayson-tatum", "/nba/leaders", "/nba/players"];
+  /** The pages with a side panel: docked from 1280px, a sheet below that. The map has none. */
+  const PANEL_PAGES = ["/nba/studio", MATCHUP, PLAYER, "/nba/studio/leaders"];
   const PANEL_TRIGGER = { standOuts: '[data-panel-trigger="standOuts"]', slip: '[data-panel-trigger="slip"]' };
-  const CRUMB_MENU = 'nav[aria-label="Breadcrumb"] button[aria-haspopup]';
   const TERM = 'main button.cursor-help';
 
-  const BROADCAST_PAGES = [
-    "/nba/broadcast",
-    "/nba/broadcast?view=map",
-    "/nba/broadcast/matchup",
-    "/nba/broadcast/matchup?game=lal-mem",
-    "/nba/broadcast/matchup?section=odds",
-    "/nba/broadcast/matchup?section=injuries&rotation=full",
-    "/nba/broadcast/matchup?section=comparison",
-    "/nba/broadcast/matchup?rotation=full",
-    "/nba/broadcast/players",
-    "/nba/broadcast/players?tab=zones",
-    "/nba/broadcast/players?stat=REB&trend=min",
-    "/nba/broadcast/leaders",
-    "/nba/broadcast/leaders?cat=TEAM",
-    "/nba/broadcast/leaders?window=l5",
-    "/nba/broadcast/leaders?view=chart",
-  ];
-  /** Broadcast's side panel: docked from 1280px, a sheet below that. */
-  const BROADCAST_PANEL = [
-    ...["standOuts", "slip"].map((panel) => ({ path: "/nba/broadcast", panel, widths: DOCKED })),
-    ...["/nba/broadcast/players", "/nba/broadcast/leaders"].flatMap((path) => Object.values(PANEL_TRIGGER).map((click) => ({ path, click, widths: BELOW_DOCK }))),
-  ];
-  /** The phone path: every matchup section, a duel and the lineup card in the page, and the player and markets sheets. */
-  const BROADCAST_PHONE = [
-    ...["odds", "injuries", "comparison", "lineups"].map((section) => ({ path: `/nba/broadcast/matchup?section=${section}`, widths: PHONE })),
-    { path: "/nba/broadcast/matchup", press: "[data-matchup-court] button", widths: PHONE },
-    { path: "/nba/broadcast/matchup", press: "[data-open-lineup]", widths: PHONE },
-    { path: "/nba/broadcast/players", open: "Change player", widths: PHONE },
-    { path: "/nba/broadcast/players", open: "All markets", widths: PHONE },
-  ];
-
   const SETS = {
-    pages: [...PAGES, { path: FILTERS, widths: [1024, 1280] }],
-    docked: [...PAGES, FILTERS].flatMap((path) => ["standOuts", "slip"].map((panel) => ({ path, panel, widths: DOCKED }))),
+    pages: PAGES,
+    docked: PANEL_PAGES.flatMap((path) => ["standOuts", "slip"].map((panel) => ({ path, panel, widths: DOCKED }))),
     sheets: [
-      ...SHEET_PAGES.flatMap((path) => Object.values(PANEL_TRIGGER).map((click) => ({ path, click, widths: BELOW_DOCK }))),
-      { path: "/nba/players/josh-hart", open: "Roster", widths: BELOW_LG },
-      { path: FILTERS, sheet: true, widths: BELOW_LG },
+      ...PANEL_PAGES.flatMap((path) => Object.values(PANEL_TRIGGER).map((click) => ({ path, click, widths: BELOW_DOCK }))),
+      { path: PLAYER, open: "Change player", widths: BELOW_LG },
+      { path: PLAYER, open: "All markets", widths: WIDTHS },
     ],
-    // The night is a menu only when there is more than one night; the mock slate has one.
-    menus: [
-      ...[null, "standOuts"].flatMap((panel) => [
-        { path: "/nba/games/nyk-bos/lineups", click: CRUMB_MENU, panel, widths: DOCKED },
-        { path: "/nba/players/jayson-tatum", click: CRUMB_MENU, panel, widths: DOCKED },
-      ]),
-      ...["/nba/players/josh-hart?tab=all", "/nba/games/nyk-bos/lineups", "/nba/games/nyk-bos/comparison", "/nba/leaders", "/nba/players"].map((path) => ({
-        path,
-        click: TERM,
-        widths: [390, 1280],
-      })),
-    ],
-    broadcast: [...BROADCAST_PAGES, ...BROADCAST_PANEL, ...BROADCAST_PHONE],
+    menus: [MATCHUP, PLAYER, "/nba/studio/leaders"].map((path) => ({ path, click: TERM, widths: [390, 1280] })),
   };
-  /** The default run. Broadcast joins it once its redesign is finished. */
-  const CASES = Object.entries(SETS).flatMap(([name, cases]) => (name === "broadcast" ? [] : cases));
+  const CASES = Object.values(SETS).flat();
 
   const state = { running: false, done: false, finished: 0, total: 0, report: null };
 

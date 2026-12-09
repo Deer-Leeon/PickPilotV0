@@ -1,10 +1,8 @@
-import type { GameRosters, MatchupSample, RotationPlayer, StatWindow } from "@/data/types";
+import type { MatchupSample, RotationPlayer, StatWindow } from "@/data/types";
 import { formatAverage, formatSigned } from "@/lib/format";
 import type { ResearchLinks } from "@/lib/routes";
 import { edgeValue, type EdgeStat } from "../studio/scoringEdge";
-import { availabilityStandOut, isStandOut, ruledOut } from "./injuries";
-import { featuredPropStandOuts } from "./props";
-import { formSwing, pickStandOuts, type StandOut } from "./standOut";
+import { formSwing, type StandOut } from "./standOut";
 import { standOutTargets } from "./targets";
 import { samplePhrase } from "./wording";
 
@@ -64,27 +62,4 @@ export function formStandOuts(players: readonly RotationPlayer[], window: StatWi
     });
   }
   return found.sort((a, b) => b.size - a.size || a.item.id.localeCompare(b.item.id)).map(({ item }) => item);
-}
-
-/**
- * The Lineups tab: who is running hot or cold on points, the featured props
- * that have clearly been hitting or missing (or carry a grade at either
- * end), and who is ruled out. Bench players are included; the page opens the
- * full rotation to show one. Only OUT is called out, because the lineup card
- * lists exactly those players, so each one has a spot to light.
- */
-export function lineupStandOuts(rosters: GameRosters, window: StatWindow, links: ResearchLinks): StandOut[] {
-  const players = [rosters.away, rosters.home].flatMap((roster) => [...roster.starters, ...roster.bench]);
-  const absences = ruledOut(
-    [
-      { gameId: rosters.gameId, roster: rosters.away },
-      { gameId: rosters.gameId, roster: rosters.home },
-    ],
-    links,
-  );
-  return pickStandOuts([
-    formStandOuts(players, window, "PTS", links),
-    featuredPropStandOuts(players, links),
-    absences.map(({ entry, abbr, href }) => availabilityStandOut(entry, abbr, href)).filter(isStandOut),
-  ]);
 }

@@ -74,7 +74,7 @@ export function StudioHeader({ league, leagues }: { league: League; leagues: rea
       <div className="ml-auto flex items-center gap-2">
         <ColorsToggle palette={palette} onChange={selectPalette} />
         <Suspense fallback={null}>
-          <PreviewStyleSwitch tone="studio" bare />
+          <PreviewStyleSwitch />
         </Suspense>
       </div>
       <StudioNavProgress />

@@ -1,9 +1,9 @@
 import { StandOutList } from "@/components/ui/StandOutList";
 import { getGameMatchup, getPlayerResearch, getSlate, getSlateDates } from "@/data/repository";
-import { PropsStandOuts } from "@/features/broadcast/players/PropsStandOuts";
+import { PropsStandOuts } from "@/features/studio/players/PropsStandOuts";
 import { broadcastMarket, featuredStat, resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { SAMPLE_WINDOWS } from "@/lib/research/sample";
-import { BROADCAST_PLAYER_SHOWS, playerMarketStandOuts } from "@/lib/research/standOuts/playerMarket";
+import { STUDIO_PLAYER_SHOWS, playerMarketStandOuts } from "@/lib/research/standOuts/playerMarket";
 import { playerViewKey } from "@/lib/research/standOuts/studio/viewKeys";
 import { orderProps } from "@/lib/research/studio/studioPlayer";
 import { defaultSlateDate } from "@/lib/slateDate";
@@ -31,7 +31,7 @@ export default async function StudioPlayersStandOutsSlot({ params, searchParams 
   const fallback = broadcastMarket(ordered, featuredStat(matchups, playerId), null);
   if (!research || !fallback) return <StandOutList items={[]} />;
   const lists = Object.fromEntries(
-    ordered.flatMap(({ stat }) => SAMPLE_WINDOWS.map((window) => [playerViewKey(stat, window), playerMarketStandOuts({ research, stat, window }, BROADCAST_PLAYER_SHOWS)])),
+    ordered.flatMap(({ stat }) => SAMPLE_WINDOWS.map((window) => [playerViewKey(stat, window), playerMarketStandOuts({ research, stat, window }, STUDIO_PLAYER_SHOWS)])),
   );
   return <PropsStandOuts lists={lists} defaultStat={fallback.stat} />;
 }

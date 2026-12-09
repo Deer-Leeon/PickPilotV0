@@ -6,12 +6,14 @@ import { summarizeComps } from "../similar";
 import { STAT_FAMILIES, formatPropLine, getStatValue, hasAverage } from "../stats";
 import { POSITION_GROUP_NAMES, splitName } from "../studio/breakdownLabels";
 import { logWindow } from "../logHeadline";
-import { MIN_ON_SCREEN_SAMPLE } from "./player";
 import { recentForm, teammateSplit } from "./signals";
 import { defenseTone, splitStandOuts } from "./splits";
 import { hitRateTone, pickStandOuts, type StandOut } from "./standOut";
 import { standOutTargets, type SplitKind } from "./targets";
 import { overRecord, samplePhrase } from "./wording";
+
+/** Similar players are few, so the bar is lower here than on the boards: three results are enough to say something. */
+const MIN_COMPS_SAMPLE = 3;
 
 /** What a player page draws, so its findings point only at things on screen. */
 export interface PlayerPageShows {
@@ -21,11 +23,8 @@ export interface PlayerPageShows {
   similar: boolean;
 }
 
-/** Studio Players lists zones, shot and play types, and similar players. */
-export const STUDIO_PLAYER_SHOWS: PlayerPageShows = { splits: ["zone", "shot", "play"], similar: true };
-
-/** Broadcast Players draws the zones on its Shot zones tab, and nothing about similar players. */
-export const BROADCAST_PLAYER_SHOWS: PlayerPageShows = { splits: ["zone"], similar: false };
+/** Studio Players draws the zones on its Shot zones tab, and nothing about similar players. */
+export const STUDIO_PLAYER_SHOWS: PlayerPageShows = { splits: ["zone"], similar: false };
 
 export interface PlayerMarketStandOutInput {
   research: PlayerResearch;
@@ -119,7 +118,7 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
 
   // Similar players are compared on their points line, whatever market is on screen.
   const comps = summarizeComps(research.similar).hitRate;
-  const compsTone = hitRateTone(comps.hits, comps.total, MIN_ON_SCREEN_SAMPLE);
+  const compsTone = hitRateTone(comps.hits, comps.total, MIN_COMPS_SAMPLE);
   if (shows.similar && compsTone) {
     kinds.push([
       {

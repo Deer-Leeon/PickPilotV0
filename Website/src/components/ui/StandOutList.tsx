@@ -6,7 +6,6 @@ import { cn } from "@/lib/cn";
 import { locateStandOut } from "@/lib/flash";
 import type { StandOut, StandOutTone } from "@/lib/research/standOuts/standOut";
 import { EmptyState } from "./EmptyState";
-import { Skeleton } from "./Skeleton";
 import { type StandOutRowState } from "./standOutRows";
 import { useStandOutRows } from "./useStandOutRows";
 
@@ -144,28 +143,6 @@ export function StandOutList({ items, words = DEFAULT_WORDS, visible = DEFAULT_V
           </section>
         );
       })}
-    </div>
-  );
-}
-
-/** Stand-in for the list while a page's data is on the way. */
-export function StandOutListSkeleton() {
-  return (
-    <div role="status" aria-label="Loading stand-outs" className="space-y-5 p-4">
-      {[0, 1].map((group) => (
-        <div key={group} className="space-y-2">
-          <Skeleton className="mb-2.5 h-5 w-16 rounded-full" />
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="flex items-center gap-3 rounded-xl bg-raised p-2.5">
-              <Skeleton className="h-10 w-14 rounded-lg" />
-              <div className="flex-1 space-y-1.5">
-                <Skeleton className="h-3 w-2/3" />
-                <Skeleton className="h-2.5 w-full" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ))}
     </div>
   );
 }

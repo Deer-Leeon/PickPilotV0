@@ -19,12 +19,6 @@ export function formatShortDate(isoDate: string): string {
   return `${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}`;
 }
 
-/** "2026-11-08" -> "Nov 08" */
-export function formatMonthDay(isoDate: string): string {
-  const { month, day } = parseIsoDate(isoDate);
-  return `${MONTHS[month - 1]} ${String(day).padStart(2, "0")}`;
-}
-
 /** "2026-11-14" -> "Sat Nov 14" */
 export function formatWeekdayDate(isoDate: string): string {
   const { year, month, day } = parseIsoDate(isoDate);
@@ -76,14 +70,6 @@ export function formatMatchup(game: { away: { team: { abbr: string } }; home: { 
 /** Whole-number percentage: 0.667 -> "67%" */
 export function formatPercent(rate: number): string {
   return `${Math.round(rate * 100)}%`;
-}
-
-/** 1 -> "1st", 2 -> "2nd", 13 -> "13th", 23 -> "23rd" */
-export function formatOrdinal(value: number): string {
-  const lastTwo = value % 100;
-  if (lastTwo >= 11 && lastTwo <= 13) return `${value}th`;
-  const suffix = ["th", "st", "nd", "rd"][value % 10] ?? "th";
-  return `${value}${suffix}`;
 }
 
 /** "Jayson Tatum" -> "Tatum", "Karl-Anthony Towns" -> "Towns", "Dereck Lively II" -> "Lively" */

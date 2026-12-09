@@ -34,7 +34,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // Classic's and Studio's boot script marks the open side panel on <html> before React hydrates.
+    // Studio's boot script marks the open side panel on <html> before React hydrates.
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <body>
         {/* nuqs keeps page state (stat, sample, filters, tabs) in the URL. */}

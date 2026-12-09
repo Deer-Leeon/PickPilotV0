@@ -3,40 +3,18 @@ import { isSoftMatchup } from "./matchup";
 import { average } from "./sample";
 
 /**
- * Scales for the hit-rate bar chart and its trend-line overlay.
- * Everything returns fractions of the plot height (0 = baseline, 1 = top),
- * so the chart component only has to turn them into percentages.
+ * Scales for the game log's trend-line overlay. Everything returns fractions
+ * of the plot height (0 = baseline, 1 = top), so the chart component only has
+ * to turn them into percentages.
  */
 
-/** Rounds an axis up to a tidy maximum with some headroom above the data. */
-export function niceAxisMax(maxValue: number, line: number): number {
-  const target = Math.max(maxValue, line, 1) * 1.18;
-  if (target <= 2) return 2;
-  const step = target <= 12 ? 2 : target <= 24 ? 4 : target <= 70 ? 5 : 10;
-  return Math.ceil(target / step) * step;
-}
-
-/** Bar height as a fraction of the plot. Zero still shows a sliver so the bar is visible. */
-export function barFraction(value: number, axisMax: number): number {
-  if (axisMax <= 0) return 0;
-  return Math.min(1, Math.max(0.035, value / axisMax));
-}
-
-export function lineFraction(line: number, axisMax: number): number {
-  if (axisMax <= 0) return 0;
-  return Math.min(1, Math.max(0, line / axisMax));
-}
-
-// --- Trend-line overlay ----------------------------------------------------
-
-/** The classic chart's optional trend lines. None is on at first: off is null. */
-export const TREND_METRICS = ["oppDef", "pnr", "min", "fga"] as const;
+/** The trend lines read straight off a game: a rank, minutes or shot attempts. */
+export const TREND_METRICS = ["oppDef", "min", "fga"] as const;
 export type TrendMetric = (typeof TREND_METRICS)[number];
 
-/** What both designs call each number that can be added to the chart. */
+/** What each number that can be added to the chart is called. */
 export const TREND_LABELS: Record<TrendMetric | "usg", string> = {
   oppDef: "Opponent defense",
-  pnr: "Pick-and-roll defense",
   min: "Minutes",
   fga: "Shot attempts",
   usg: "Usage",
@@ -52,8 +30,6 @@ export function trendValue(game: TrendPointSource, metric: TrendMetric): number 
   switch (metric) {
     case "oppDef":
       return game.oppRanks.dvp;
-    case "pnr":
-      return game.oppRanks.pnr;
     case "min":
       return game.min;
     case "fga":
@@ -77,7 +53,7 @@ export interface TrendScale {
 
 /**
  * Builds the right-hand scale for a trend metric.
- * Ranks always span 1-30 with the softest defense at the top. Minutes and shot
+ * The rank always spans 1-30 with the softest defense at the top. Minutes and shot
  * attempts span the sample's own range and are favourable at or above the
  * season average.
  */
@@ -87,10 +63,10 @@ export function buildTrendScale(
   seasonAverage: number,
   position: MatchupPosition,
 ): TrendScale {
-  if (metric === "oppDef" || metric === "pnr") {
+  if (metric === "oppDef") {
     return {
       metric,
-      label: metric === "oppDef" ? `${TREND_LABELS.oppDef} vs ${position}` : TREND_LABELS.pnr,
+      label: `${TREND_LABELS.oppDef} vs ${position}`,
       isRank: true,
       min: 1,
       max: 30,
@@ -129,9 +105,9 @@ export function trendFraction(value: number, scale: Pick<TrendScale, "min" | "ma
   return Math.min(0.9, Math.max(0.1, (value - scale.min) / span));
 }
 
-// --- Studio overlay --------------------------------------------------------
-// Usage is a studio pill only. It stays off TREND_METRICS so the classic chart
-// does not grow a new control.
+// --- Overlay ---------------------------------------------------------------
+// Usage has no rank or game field of its own to scale, so it is drawn on the
+// sample's own range by usageTrend.
 
 /** The optional overlays. None is on at first: off is null. */
 export const STUDIO_TRENDS = ["oppDef", "min", "fga", "usg"] as const;

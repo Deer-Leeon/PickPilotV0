@@ -10,9 +10,9 @@ const nextConfig: NextConfig = {
       // The site opens on Studio. Keep in step with DEFAULT_LEAGUE in src/lib/routes.ts.
       { source: "/", destination: "/nba/studio", permanent: false },
       { source: "/nba", destination: "/nba/studio", permanent: false },
-      // Classic stays in the code, but its addresses open Studio so it is not shown.
+      // Addresses of the retired Classic and Broadcast designs open the matching Studio page.
       { source: "/:league/games", destination: "/:league/studio", permanent: false },
-      { source: "/:league/games/concepts/broadcast", destination: "/:league/broadcast", permanent: false },
+      { source: "/:league/games/concepts/broadcast", destination: "/:league/studio/map", permanent: false },
       { source: "/:league/games/:gameId", destination: "/:league/studio/matchup?game=:gameId", permanent: false },
       { source: "/:league/games/:gameId/lines", destination: "/:league/studio/matchup?game=:gameId&section=odds", permanent: false },
       { source: "/:league/games/:gameId/odds", destination: "/:league/studio/matchup?game=:gameId&section=odds", permanent: false },
@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
       { source: "/:league/players", destination: "/:league/studio/players", permanent: false },
       { source: "/:league/players/:playerId", destination: "/:league/studio/players?player=:playerId", permanent: false },
       { source: "/:league/leaders", destination: "/:league/studio/leaders", permanent: false },
+      { source: "/:league/broadcast", destination: "/:league/studio/map", permanent: false },
+      { source: "/:league/broadcast/matchup", destination: "/:league/studio/matchup", permanent: false },
+      { source: "/:league/broadcast/players", destination: "/:league/studio/players", permanent: false },
+      { source: "/:league/broadcast/leaders", destination: "/:league/studio/leaders", permanent: false },
       // Studio's Props tab became Players. The query string (date, game) is carried over.
       { source: "/:league/studio/props", destination: "/:league/studio/players", permanent: false },
     ];

@@ -4,8 +4,8 @@ import { getStatValue } from "../stats";
 import { formSwing, type FormSwing } from "./standOut";
 
 /**
- * The numbers behind the player findings both designs show. Each design
- * writes its own sentence around them; the judgement stays the same.
+ * The numbers behind the player findings. Each page writes its own sentence
+ * around them; the judgement stays the same.
  */
 
 /** A split needs at least this many games on each side before the two are compared. */

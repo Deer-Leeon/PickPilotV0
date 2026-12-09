@@ -24,11 +24,11 @@ Applies to every change under `Website/`. Before the first change in a session, 
 | Domain UI | `src/features/<area>/` | One folder per product area. A feature may import `features/slip`, never another feature. Anything two features need moves to `components/` or `lib/`. |
 | URLs | `src/lib/routes.ts` | No hand-written hrefs. |
 | Image URLs | `src/components/media/imageUrls.ts` | Data carries keys, never URLs. |
-| Shareable page state | URL via nuqs | A `…Params.ts` file, a View, a Container and a `…Fallback`, as in `features/game-detail/`. |
-| Colours and type | Tokens in `src/app/globals.css` | `bg-card`, `text-fg-muted`, `text-good-fg`. Raw colours only inside hand-drawn SVG charts. Type sizes are tokens too (`text-caption`, `text-label`, `text-body`, `text-name`, `text-title`, `text-headline`), never `text-[Npx]`. Each design sets its values in a theme scope (`.theme-studio`, applied by `ThemeScope`). |
-| Page width | `src/components/shell/PageColumn.tsx` | Every page sits in it: left-aligned, one width. No page sets its own `max-w-…` or centres itself. The player page keeps its own layout and ends at the same right edge. |
-| Layouts that need room | Container variants (`@6xl:grid-cols-2`) | The side panel's card and its margins take about 23rem off the page from 1280px up, so the screen's width does not say how wide a page is. Anything that needs a certain page or card width to fit (two tables side by side, a full name, an extra column) asks its container: `PageColumn`, or a card marked `@container`. Screen breakpoints (`sm:`, `md:`, `lg:`) are for phone against desktop only. Check a change at 1280px, where the page is narrowest; in Studio, with the panel open (872px of page). |
-| Stand Outs | `src/lib/research/standOuts/`, a `…StandOuts` file in the feature, `src/app/[league]/(app)/@standouts/` and `(studio)/@standouts/` | Every page URL has a matching `@standouts` route. Row links come from the `ResearchLinks` the caller passes (`classicLinks` or `studioLinks`). The calculation is a tested pure function, capped by `pickStandOuts`, that reuses the page's thresholds. Each finding carries one figure and the keys of what it points at on the page. Nothing is called out on a small sample or missing data. |
+| Shareable page state | URL via nuqs | A hook in `features/studio/studioParams.ts` (or the feature's `…Params.ts`), with each default in `routes.ts` so links leave it out. |
+| Colours and type | Tokens in `src/app/globals.css` | `bg-card`, `text-fg-muted`, `text-good-fg`. Raw colours only inside hand-drawn SVG charts. Type sizes are tokens too (`text-caption`, `text-label`, `text-body`, `text-name`, `text-title`, `text-headline`), never `text-[Npx]`. Studio sets its values in its theme scope (`.theme-studio`, applied by `ThemeScope`) and its palettes (`.studio-original`, `.studio-harbor`). |
+| Page width | `StudioShell`'s `<main>` (`src/features/studio/shell/StudioShell.tsx`) | Every page fills its page area from the left edge. No page sets its own `max-w-…` or centres itself. |
+| Layouts that need room | Container variants (`@3xl:grid-cols-2`) | The side panel's card and its margins take about 23rem off the page from 1280px up, so the screen's width does not say how wide a page is. Anything that needs a certain page or card width to fit (two tables side by side, a full name, an extra column) asks its container: a page, section or card marked `@container`. Screen breakpoints (`sm:`, `md:`, `lg:`) are for phone against desktop only. Check a change at 1280px with the panel open, where the page is narrowest (872px of page). |
+| Stand Outs | `src/lib/research/standOuts/`, a `…StandOuts` file in the feature, and `src/app/[league]/(studio)/@standouts/` | Every page URL has a matching `@standouts` route. Row links come from the `ResearchLinks` the caller passes (`studioLinks`). The calculation is a tested pure function, capped by `pickStandOuts`, that reuses the page's thresholds. Each finding carries one figure and the keys of what it points at on the page. Nothing is called out on a small sample or missing data. |
 
 ## Lines
 
@@ -37,7 +37,6 @@ Separate regions with background shade and spacing. Show a state (selected, in t
 - The underline on the active tab.
 - Keyboard focus rings.
 - Chart marks: the dashed prop line, the dashed "Tonight" bar, trend dots, the radar's rings and spokes, and the court zones and hoop.
-- The emerald outline on the spotlight starter, which marks the player the research shortcut opens.
 - The brief frame drawn over the spot a stand-out points at. It fades away on its own.
 - The small frames around team logos and player headshots.
 - The top bar, left rail and phone tab bar edges. Their shade is only a small step from the page, so the edge is what separates them. The right-hand side panel (Stand Outs or the research slip) has no edge: it is a rounded card set apart by its shade and the space around it.
@@ -59,6 +58,6 @@ Separate regions with background shade and spacing. Show a state (selected, in t
 ## Before finishing
 
 - `cd Website && npm run check` passes (type check, lint, tests).
-- A change to Studio or the map also needs `npm run verify` (see `mobile.mdc`).
+- Any change outside the docs also needs `npm run verify` (see `mobile.mdc`).
 - If folders, routes, URL parameters or data shapes changed, update `Website/README.md` and `Website/docs/DATABASE.md` in the same change.
 - No backend, no git commit, unless asked.

@@ -1,4 +1,4 @@
-import type { StatId } from "@/data/types";
+import type { PlayerProp, StatId } from "@/data/types";
 
 /** The counting stats a box score row must carry to derive every stat family. */
 export interface BoxScoreStats {
@@ -36,6 +36,11 @@ export const STAT_FAMILIES: Record<StatId, StatFamily> = {
 const PARTS: Record<keyof BoxScoreStats, string> = { pts: "points", reb: "rebounds", ast: "assists", threes: "made threes" };
 
 /** The stat in words, as it reads in a sentence: "points", "rebounds + assists", "double-doubles". */
+/** Stats the player has a posted prop for, in tab order. */
+export function availableStats(props: readonly PlayerProp[]): StatId[] {
+  return STAT_IDS.filter((stat) => props.some((prop) => prop.stat === stat));
+}
+
 export function statNoun(stat: StatId): string {
   if (stat === "DD") return "double-doubles";
   return STAT_FAMILIES[stat].components.map((part) => PARTS[part]).join(" + ");

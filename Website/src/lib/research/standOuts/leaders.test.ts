@@ -1,15 +1,14 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getLeaders } from "@/data/repository";
 import type { LeaderRow } from "@/data/types";
-import { classicLinks, studioLinks } from "@/lib/routes";
-import { LEADER_FILTERS, LEADER_WINDOWS, rankLeaders, selectLeaders } from "../leaders";
-import { filterStudioLeaders, rankStudioLeaders } from "../studio/studioLeaders";
+import { studioLinks } from "@/lib/routes";
+import { LEADER_WINDOWS } from "../leaders";
+import { STUDIO_MARKETS, filterStudioLeaders, rankStudioLeaders } from "../studio/studioLeaders";
 import { leaderStandOuts } from "./leaders";
 import { STAND_OUT_LIMIT } from "./standOut";
 import { standOutTargets } from "./targets";
 
 const links = studioLinks("nba");
-const LINKS = classicLinks("nba");
 let rows: LeaderRow[];
 let row: LeaderRow;
 let team: LeaderRow;
@@ -68,11 +67,11 @@ describe("leaderStandOuts", () => {
     expect(leaderStandOuts([withRuns(flags(3, 5)), withRuns(flags(4, 4))], "l10", links)).toEqual([]);
   });
 
-  it("links a player to their research on that stat and a team line to the game's lines", () => {
-    const found = leaderStandOuts([withRuns(flags(5, 5)), { ...withRuns(flags(5, 5), undefined, team), id: "t" }], "l10", LINKS);
+  it("links a player to their research on that stat and a team line to the game's odds", () => {
+    const found = leaderStandOuts([withRuns(flags(5, 5)), { ...withRuns(flags(5, 5), undefined, team), id: "t" }], "l10", links);
     if (row.target.kind !== "player" || team.target.kind !== "game") throw new Error("Unexpected leader targets");
-    expect(found[0]!.href).toBe(`/nba/players/${row.target.playerId}?stat=${encodeURIComponent(row.target.stat)}`);
-    expect(found[1]!.href).toBe(`/nba/games/${team.target.gameId}/odds`);
+    expect(found[0]!.href).toBe(`/nba/studio/players?player=${row.target.playerId}&stat=${encodeURIComponent(row.target.stat)}`);
+    expect(found[1]!.href).toBe(`/nba/studio/matchup?game=${team.target.gameId}`);
   });
 
   it("follows Studio's board: only the rows on screen, within the cap", () => {
@@ -83,11 +82,11 @@ describe("leaderStandOuts", () => {
     expect(found.filter((item) => item.tone === "bad").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
   });
 
-  it("follows Classic's board for every category and sample", () => {
-    for (const filter of LEADER_FILTERS) {
+  it("follows Studio's board for every market and sample", () => {
+    for (const market of STUDIO_MARKETS) {
       for (const window of LEADER_WINDOWS) {
-        const board = selectLeaders(rankLeaders(rows, window), filter).map(({ row: entry }) => entry);
-        const found = leaderStandOuts(board, window, LINKS);
+        const board = rankStudioLeaders(filterStudioLeaders(tonight, { date: row.date, gameId: null, market, gradeA: false }), window);
+        const found = leaderStandOuts(board, window, links);
         expect(found.every((item) => board.some((entry) => entry.id === item.id))).toBe(true);
         expect(found.filter((item) => item.tone === "good").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);
         expect(found.filter((item) => item.tone === "bad").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);

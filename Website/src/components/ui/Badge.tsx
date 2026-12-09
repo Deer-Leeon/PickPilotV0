@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import type { Grade } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { gradeTone, type Tone } from "@/lib/research/grades";
-import { SOFT_RANK_THRESHOLD } from "@/lib/research/matchup";
 
 export type BadgeTone = Tone | "warn";
 
@@ -32,36 +31,6 @@ export function Badge({ tone = "neutral", children, className }: BadgeProps) {
     >
       {children}
     </span>
-  );
-}
-
-/**
- * Tone for a league rank.
- * "defense": the rank describes an opponent's defense, so a high number (soft) is good for the player.
- * "team": the rank describes a team's own production, so a low number is good.
- */
-export function rankTone(rank: number, kind: "defense" | "team"): Tone {
-  if (kind === "defense") {
-    if (rank >= SOFT_RANK_THRESHOLD) return "good";
-    return rank <= 10 ? "bad" : "neutral";
-  }
-  if (rank <= 10) return "good";
-  return rank >= 21 ? "bad" : "neutral";
-}
-
-interface RankBadgeProps {
-  rank: number;
-  kind: "defense" | "team";
-  /** Text before the rank, e.g. the opponent abbreviation. */
-  prefix?: string;
-  className?: string;
-}
-
-export function RankBadge({ rank, kind, prefix, className }: RankBadgeProps) {
-  return (
-    <Badge tone={rankTone(rank, kind)} className={className}>
-      {prefix ? `${prefix} ` : ""}#{rank}
-    </Badge>
   );
 }
 

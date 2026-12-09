@@ -1,40 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getLeaders, getPlayerResearch } from "@/data/repository";
 import type { LeaderRow } from "@/data/types";
-import { LEADERS_LIMIT, LEADER_FILTERS, MAX_ROWS_PER_NAME, bestPerPlayer, leaderWindowEdge, leaderWindowRecord, rankLeaders, selectLeaders } from "./leaders";
+import { leaderWindowRecord } from "./leaders";
 import { getStatValue } from "./stats";
 
 let rows: LeaderRow[];
 
 beforeAll(async () => {
   rows = await getLeaders("nba");
-});
-
-describe("selectLeaders", () => {
-  it("ranks from 1 and never returns more than the limit", () => {
-    for (const filter of LEADER_FILTERS) {
-      const leaders = selectLeaders(rows, filter);
-      expect(leaders.length).toBeGreaterThan(0);
-      expect(leaders.length).toBeLessThanOrEqual(LEADERS_LIMIT);
-      expect(leaders.map((leader) => leader.rank)).toEqual(leaders.map((_, index) => index + 1));
-    }
-  });
-
-  it("keeps the best-first order it was given", () => {
-    const rates = selectLeaders(rows, "ALL").map(({ row }) => row.hits / row.sample);
-    expect(rates).toEqual([...rates].sort((a, b) => b - a));
-  });
-
-  it("only returns the chosen category", () => {
-    expect(selectLeaders(rows, "REB").every(({ row }) => row.category === "REB")).toBe(true);
-    expect(selectLeaders(rows, "TEAM").every(({ row }) => row.kind === "team")).toBe(true);
-  });
-
-  it("caps how often one name appears in the mixed board", () => {
-    const counts = new Map<string, number>();
-    for (const { row } of selectLeaders(rows, "ALL")) counts.set(row.name, (counts.get(row.name) ?? 0) + 1);
-    expect(Math.max(...counts.values())).toBeLessThanOrEqual(MAX_ROWS_PER_NAME);
-  });
 });
 
 describe("leaderWindowRecord", () => {
@@ -50,28 +23,6 @@ describe("leaderWindowRecord", () => {
     expect(leaderWindowRecord(sample, "l5")).toEqual({ hits: 3, sample: 5 });
     expect(leaderWindowRecord(sample, "l10")).toEqual({ hits: 6, sample: 10 });
     expect(leaderWindowRecord({ ...sample, lastFive: [] }, "l5")).toBeNull();
-    const ranked = rankLeaders([
-      { ...sample, id: "low", hits: 1, sample: 10 },
-      { ...sample, id: "high", hits: 8, sample: 10 },
-    ], "season");
-    expect(ranked.map((row) => row.id)).toEqual(["high", "low"]);
-  });
-
-  it("keeps one edge per player and every team line", () => {
-    const player = rows.find((row) => row.target.kind === "player");
-    const team = rows.find((row) => row.kind === "team");
-    if (!player || player.target.kind !== "player" || !team) throw new Error("Need a player and a team line");
-    const second = { ...player, id: `${player.id}:again`, propLabel: "second" };
-    const kept = bestPerPlayer([player, second, team, { ...team, id: `${team.id}:b` }]);
-    expect(kept.map((row) => row.id)).toEqual([player.id, team.id, `${team.id}:b`]);
-  });
-
-  it("subtracts the line from the stored window mean", () => {
-    const sample = { ...rows[0]!, line: 14, averages: { season: 17, l5: 13, l10: null } };
-    expect(leaderWindowEdge(sample, "season")).toEqual({ average: 17, delta: 3 });
-    expect(leaderWindowEdge(sample, "l5")?.delta).toBe(-1);
-    expect(leaderWindowEdge(sample, "l10")).toBeNull();
-    expect(leaderWindowEdge({ ...sample, averages: null }, "season")).toBeNull();
   });
 
   it("keeps the last five as the end of the last ten", () => {

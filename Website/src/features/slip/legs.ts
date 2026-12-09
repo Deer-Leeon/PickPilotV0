@@ -1,4 +1,4 @@
-import type { BookId, Game, GameLineOffer, LeaderRow, StatId } from "@/data/types";
+import type { BookId, Game, StatId } from "@/data/types";
 import { formatTipTime } from "@/lib/format";
 import { formatSpread } from "@/lib/research/odds";
 import { STAT_FAMILIES } from "@/lib/research/stats";
@@ -38,17 +38,17 @@ export function propLeg(input: PropLegInput): SlipLeg {
     book: input.book,
     hits: input.hits ?? null,
     sample: input.sample ?? null,
-    href: routes.player(input.league, input.playerId, { stat: input.stat }),
+    href: routes.studioPlayers(input.league, input.playerId, undefined, undefined, { stat: input.stat }),
   };
 }
 
 export type BoardMarket = SlateMarket;
 export type BoardSide = SlateSide;
 
-/** A leg for one cell on a game card. Shares its id with the matching offer on the game lines page. */
+/** A leg for one cell on a game card. */
 export function boardLeg(league: string, game: Game, market: BoardMarket, side: BoardSide): SlipLeg | null {
   const subtitle = `${matchupLabel(game)} · ${formatTipTime(game.startsAt)}`;
-  const href = routes.game(league, game.id, "odds");
+  const href = routes.studioMatchup(league, game.id);
   const base = { id: `${game.id}:${market}:${side}`, subtitle, hits: null, sample: null, href };
 
   if (market === "total" && (side === "over" || side === "under")) {
@@ -72,35 +72,4 @@ export function boardLeg(league: string, game: Game, market: BoardMarket, side: 
 export function boardGameId(legId: string): string | null {
   const match = /^([^:]+):(spread|moneyline|total):(away|home|over|under)$/.exec(legId);
   return match?.[1] ?? null;
-}
-
-/** A leg for an offer on the game lines page, with the trend behind it. */
-export function offerLeg(league: string, game: Game, offer: GameLineOffer): SlipLeg {
-  return {
-    id: offer.id,
-    title: offer.slipTitle,
-    subtitle: `${matchupLabel(game)} · ${offer.trend.wins}-${offer.trend.losses} ${offer.trend.label}`,
-    price: offer.price,
-    book: offer.book,
-    hits: offer.trend.wins,
-    sample: offer.trend.wins + offer.trend.losses,
-    href: routes.game(league, game.id, "odds"),
-  };
-}
-
-/** A leg for a row on the leaders page. */
-export function leaderLeg(league: string, row: LeaderRow): SlipLeg {
-  return {
-    id: row.id,
-    title: row.slipTitle,
-    subtitle: row.kind === "player" ? row.matchupLabel : row.slipSubtitle,
-    price: row.price,
-    book: row.book,
-    hits: row.hits,
-    sample: row.sample,
-    href:
-      row.target.kind === "player"
-        ? routes.player(league, row.target.playerId, { stat: row.target.stat })
-        : routes.game(league, row.target.gameId, "odds"),
-  };
 }

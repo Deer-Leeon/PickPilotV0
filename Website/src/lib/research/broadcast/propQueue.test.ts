@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Grade, StatId } from "@/data/types";
 import type { BroadcastPropGame, BroadcastPropPlayer } from "./broadcastProps";
-import { comparedPlayer, compareParam, edgeRows, isPropCategory, matchesQueue, queueGames, sidePlayers } from "./propQueue";
+import { comparedPlayer, compareParam, isPropCategory, matchesQueue, queueGames, sidePlayers } from "./propQueue";
 
 function player(id: string, team: string, stat: StatId | null, grade: Grade = "B", hits: [number, number] | null = [5, 10], opponentName: string | null = null): BroadcastPropPlayer {
   return {
@@ -65,14 +65,6 @@ describe("queueGames", () => {
     expect(queueGames([game], "", "ALL", "grade")[0].players.map((entry) => entry.id)).toEqual(["b", "c", "a", "d"]);
     expect(queueGames([game], "", "PTS", "hitRate")[0].players.map((entry) => entry.id)).toEqual(["c", "a"]);
     expect(queueGames([game], "nobody", "ALL", "slate")).toEqual([]);
-  });
-});
-
-describe("edgeRows", () => {
-  it("plots only props with a record, filtered by stat and top grades", () => {
-    expect(edgeRows([game], "all", "ALL", false).map((row) => row.player.id)).toEqual(["a", "b", "c"]);
-    expect(edgeRows([game], "all", "ALL", true).map((row) => row.player.id)).toEqual(["b", "c"]);
-    expect(edgeRows([game], "other", "ALL", false)).toEqual([]);
   });
 });
 

@@ -34,16 +34,6 @@ export function computeHitRate(values: readonly number[], line: number, side: Pr
   return { hits, misses, pushes, total, rate: total > 0 ? hits / total : null };
 }
 
-/** "67%" or an em dash when the sample is empty. */
-export function formatHitRate(hitRate: HitRate): string {
-  return hitRate.rate === null ? "—" : `${Math.round(hitRate.rate * 100)}%`;
-}
-
-/** "8/12" */
-export function formatSample(hitRate: Pick<HitRate, "hits" | "total">): string {
-  return `${hitRate.hits}/${hitRate.total}`;
-}
-
 /** A hit rate at or above this is shown in emerald, below it in red. */
 export const FAVORABLE_HIT_RATE = 0.55;
 

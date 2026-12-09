@@ -1,8 +1,7 @@
-import type { GameInjuries, GameRoster, InjuryReportEntry, InjuryStatus } from "@/data/types";
+import type { InjuryReportEntry, InjuryStatus } from "@/data/types";
 import { lastName } from "@/lib/format";
 import { INJURY_STATUS_LABELS } from "@/lib/research/availability";
-import type { ResearchLinks } from "@/lib/routes";
-import { pickStandOuts, type StandOut, type StandOutTone } from "./standOut";
+import type { StandOut, StandOutTone } from "./standOut";
 import { standOutTargets } from "./targets";
 
 /**
@@ -28,9 +27,6 @@ const STATUS_FIGURES: Record<InjuryStatus, string | null> = {
 function injuryTargets(entry: InjuryReportEntry): string[] {
   return [standOutTargets.injury(entry.id), standOutTargets.team(entry.teamId)];
 }
-
-/** Most certain first. */
-const STATUS_ORDER: readonly InjuryStatus[] = ["OUT", "DOUBTFUL", "PROBABLE", "QUESTIONABLE"];
 
 /** A player's status as a stand-out, or null when the status says nothing either way. */
 export function availabilityStandOut(entry: InjuryReportEntry, teamAbbr: string, href: string | null): StandOut | null {
@@ -61,41 +57,4 @@ export function impactStandOut(entry: InjuryReportEntry, href: string | null): S
     href,
     targets: injuryTargets(entry),
   };
-}
-
-export function isStandOut(item: StandOut | null): item is StandOut {
-  return item !== null;
-}
-
-/** A player ruled out of a game, with their team and the link to that game's Injuries tab. */
-export interface Absence {
-  entry: InjuryReportEntry;
-  abbr: string;
-  href: string;
-}
-
-/**
- * The players ruled out of these games. Those with a sourced note on who gains
- * come first: they are the ones that change a prop.
- */
-export function ruledOut(rosters: readonly { gameId: string; roster: GameRoster }[], links: ResearchLinks): Absence[] {
-  return rosters
-    .flatMap(({ gameId, roster }) =>
-      roster.injuries
-        .filter((entry) => entry.status === "OUT")
-        .map((entry) => ({ entry, abbr: roster.team.abbr, href: links.game(gameId, "injuries") })),
-    )
-    .sort((a, b) => Number(b.entry.impactNote !== null) - Number(a.entry.impactNote !== null));
-}
-
-/** The Injuries tab: who is out or doubtful, who is expected back, and who gains from an absence. */
-export function injuryStandOuts(injuries: GameInjuries): StandOut[] {
-  const entries = [injuries.away, injuries.home]
-    .flatMap(({ team, entries: list }) => list.map((entry) => ({ entry, abbr: team.abbr })))
-    .sort((a, b) => STATUS_ORDER.indexOf(a.entry.status) - STATUS_ORDER.indexOf(b.entry.status));
-
-  return pickStandOuts([
-    entries.map(({ entry, abbr }) => availabilityStandOut(entry, abbr, null)).filter(isStandOut),
-    entries.map(({ entry }) => impactStandOut(entry, null)).filter(isStandOut),
-  ]);
 }
