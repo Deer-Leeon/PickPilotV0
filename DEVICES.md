@@ -33,6 +33,17 @@ cd Website
 npx playwright install chromium webkit
 ```
 
+## Pushing to GitHub
+
+`home` pushes over SSH with a deploy key for this repo alone: `~/.ssh/github_pickpilot`, which `~/.ssh/config` uses for `github.com`. The remote is `git@github.com:Deer-Leeon/PickPilotV0.git`. The key is in the repo's **Settings → Deploy keys** as `home`, with write access. It does not depend on the keychain, so an agent's shell can push too. A deploy key works for one machine, so another machine makes its own:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/github_pickpilot -N "" -C "<machine> PickPilotV0 deploy key"
+printf 'Host github.com\n  User git\n  IdentityFile ~/.ssh/github_pickpilot\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+cat ~/.ssh/github_pickpilot.pub   # add on GitHub with "Allow write access"
+ssh -T git@github.com             # "Hi Deer-Leeon/PickPilotV0!"
+```
+
 ## A clone is not enough to publish
 
 Pushing to GitHub does not deploy: Vercel is not connected to the repo. The live site is whatever was last deployed from a machine that is linked. To set one up, once per machine:
