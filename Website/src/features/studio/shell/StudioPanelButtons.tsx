@@ -20,8 +20,8 @@ export function StudioPanelButton({ view, bare = false, className, children }: S
       view={view}
       className={(open) =>
         cn(
-          !bare && "shrink-0 rounded-full px-3 py-1.5 text-label font-semibold whitespace-nowrap transition-colors",
-          !bare && (open ? "bg-selected text-selected-fg" : "bg-raised text-fg-soft hover:bg-active hover:text-fg"),
+          !bare && "tap-target shrink-0 rounded-full px-3 py-1.5 text-label font-semibold whitespace-nowrap transition-colors",
+          !bare && (open ? "bg-selected text-selected-fg" : "bg-raised text-fg-soft hover:bg-active hover:text-fg active:bg-active"),
           typeof className === "function" ? className(open) : className,
         )
       }

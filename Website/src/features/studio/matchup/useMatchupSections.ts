@@ -9,7 +9,6 @@ import { sectionElementId } from "./matchupOptions";
 
 interface MatchupSectionsOptions {
   container: RefObject<HTMLElement | null>;
-  header: RefObject<HTMLElement | null>;
   gameId: string;
   date: string;
   view: Omit<StudioMatchupView, "section">;
@@ -20,12 +19,11 @@ interface MatchupSectionsOptions {
  * from a player lands on it again. The game and every choice are remembered
  * too, so a "Research matchup" link back to this game opens it the same way.
  */
-export function useMatchupSections({ container, header, gameId, date, view }: MatchupSectionsOptions) {
+export function useMatchupSections({ container, gameId, date, view }: MatchupSectionsOptions) {
   const [section, setSection] = useStudioMatchupSection();
   const setLastMatchup = useRecentStore((state) => state.setLastMatchup);
   const spy = useSectionSpy({
     container,
-    header,
     ids: STUDIO_MATCHUP_SECTIONS,
     elementId: sectionElementId,
     onChange: (next) => void setSection(next),

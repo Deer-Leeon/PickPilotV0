@@ -5,7 +5,11 @@ import { radarRadii } from "@/lib/research/studio/studioRadar";
 const CENTER = 110;
 const MAX = 68;
 
-/** Both teams' stored radar ranks. Rank 1 is the outer ring. */
+/**
+ * Both teams' stored radar ranks. Rank 1 is the outer ring. The labels are in
+ * viewBox units, so where the card (the container) is narrower than the
+ * radar's 18rem they grow to stay at least 12px on screen.
+ */
 export function StudioTeamRadar({
   awayAbbr,
   homeAbbr,
@@ -39,7 +43,7 @@ export function StudioTeamRadar({
         {RADAR_AXES.map((axis, index) => {
           const [x, y] = vertex(index, MAX + 22);
           return (
-            <text key={axis.id} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill="#B3ADA2" fontSize="11">
+            <text key={axis.id} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill="#B3ADA2" fontSize="11" className="@max-[18rem]:[font-size:12.5px]">
               {axis.label}
             </text>
           );

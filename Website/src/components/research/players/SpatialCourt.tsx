@@ -2,6 +2,10 @@ import { cn } from "@/lib/cn";
 import type { CourtZoneId } from "@/lib/research/broadcast/broadcastProps";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { ZONE_SHADE_ALPHA, zoneShade } from "@/lib/research/zoneShade";
+import { ZONE_LABEL } from "@/lib/research/zones";
+
+/** How strong the other zones stay while one is selected. */
+const UNSELECTED_ALPHA = 0.35;
 
 export interface SpatialZone {
   zone: CourtZoneId;
@@ -29,32 +33,30 @@ const PILL_AT: Record<CourtZoneId, string> = {
   mid: "left-[27%] top-[43%]",
 };
 
-const PILL_LABEL: Record<CourtZoneId, string> = {
-  paint: "Paint",
-  lc3: "Left corner 3",
-  rc3: "Right corner 3",
-  atb3: "Above the break",
-  mid: "Mid-range",
-};
-
 const GRID_X = [50, 100, 150, 200, 250, 300, 350, 400, 450];
 const GRID_Y = [50, 100, 150, 200, 250, 300];
 const HASH_Y = [70, 80, 110, 140];
 
 const ZONE_IDS = Object.keys(ZONE_PATH) as CourtZoneId[];
 
-/** A vertical half-court. The hoop is at the top and the baseline is at `FLOOR`. */
+/**
+ * A vertical half-court. The hoop is at the top and the baseline is at `FLOOR`.
+ * The zone labels show from 448px of the `stage` container; below that the
+ * caller lists the figures under the court.
+ */
 export function SpatialCourt({
   zones,
   partnerZones = null,
   teamAbbr,
   opponentAbbr,
+  selected = null,
   onSelect,
 }: {
   zones: readonly SpatialZone[];
   partnerZones?: readonly SpatialZone[] | null;
   teamAbbr: string;
   opponentAbbr: string;
+  selected?: CourtZoneId | null;
   onSelect: (zone: CourtZoneId) => void;
 }) {
   const comparing = partnerZones !== null;
@@ -87,7 +89,7 @@ export function SpatialCourt({
                 {...flashKey(standOutTargets.split("zone", id))}
                 d={ZONE_PATH[id]}
                 fill={shade ? shade.fill : "transparent"}
-                fillOpacity={shade ? ZONE_SHADE_ALPHA : 1}
+                fillOpacity={shade ? (selected !== null && selected !== id ? UNSELECTED_ALPHA : ZONE_SHADE_ALPHA) : 1}
                 fillRule={id === "mid" ? "evenodd" : undefined}
                 className="cursor-pointer"
                 onClick={() => onSelect(id)}
@@ -110,11 +112,11 @@ export function SpatialCourt({
               type="button"
               onClick={() => onSelect(id)}
               className={cn(
-                "absolute z-10 max-w-[42%] -translate-y-1/2 rounded bg-inset px-2 py-1 text-center text-caption leading-tight text-fg",
+                "absolute z-10 hidden max-w-[42%] -translate-y-1/2 rounded bg-inset px-2 py-1 text-center text-caption leading-tight text-fg @md/stage:block",
                 id === "lc3" ? "top-[16%] left-1 translate-x-0" : id === "rc3" ? "top-[16%] right-1 translate-x-0" : cn("-translate-x-1/2", PILL_AT[id]),
               )}
             >
-              <span className="block font-semibold">{PILL_LABEL[id]}</span>
+              <span className="block font-semibold">{ZONE_LABEL[id]}</span>
               <span className="block tabular-nums">
                 <span style={shade ? { color: shade.text } : undefined}>{zone?.share ?? other?.share}%</span>
                 {comparing && other ? <span className="text-fg-muted"> · B {other.share}%</span> : null}

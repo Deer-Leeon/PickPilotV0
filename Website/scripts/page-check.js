@@ -12,11 +12,19 @@
  * - a tap misses a control: the centre of a button, link, field, tab or radio,
  *   once scrolled into view, lands on something else.
  *
+ * Phone mode (`phone: true`, see `docs/PHONE.md`) adds three checks, and adds
+ * the top bar and every navigation to the controls a tap is tried on:
+ *
+ * - `small tap`: a control answers less than a 44px square around its centre;
+ * - `chrome`: what stays put while the page scrolls (bars, sticky headers)
+ *   takes more than a quarter of the screen's height;
+ * - `zooms on focus`: a field with type under 16px, which iOS zooms in on.
+ *
  * Run it on a production server: paste this file into the browser console (or
  * evaluate it), then `await pageCheck()` for every Classic set, or
  * `await pageCheck({ cases: pageCheck.SETS.pages })` for one. Broadcast is not
  * part of the default run yet: `await pageCheck({ cases: pageCheck.SETS.broadcast })`. Pass `{ widths }`
- * to narrow the widths, and `{ parallel: 1 }` when a busy browser leaves pages
+ * to narrow the widths, `{ phone: true }` for the phone checks, and `{ parallel: 1 }` when a busy browser leaves pages
  * unloaded. Progress and the last report are kept on `pageCheck.state` for
  * tools that cannot wait on a long promise.
  *
@@ -34,7 +42,8 @@
  *   dev server with the network throttled.
  *
  * `pageCheck.here()` checks the page the tab itself shows, at the tab's width,
- * and takes the same `open`, `click`, `sheet` and `loading`.
+ * and takes the same `open`, `click`, `press`, `sheet`, `loading` and `phone`.
+ * The phone tests (`e2e/phone/`) call it in a phone-sized browser.
  */
 (() => {
   const WIDTHS = [360, 390, 430, 768, 1024, 1280];
@@ -46,6 +55,11 @@
   const SIDE_BY_SIDE = 1024;
   const PARALLEL = 4;
   const PANEL_KEY = "pickpilot.panel";
+  /** Phone mode: the smallest square a control answers taps in, the share of the screen the bars may keep, and the smallest field type iOS does not zoom on. */
+  const TAP_SIZE = 44;
+  const CHROME_SHARE = 0.25;
+  const FIELD_TYPE = 16;
+  const TYPED_FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), select, textarea';
 
   const PAGES = [
     "/nba/games",
@@ -195,7 +209,48 @@
     return [...win.document.querySelectorAll("button")].find((el) => visible(el) && label(el).startsWith(entry.open));
   }
 
-  function audit(win, scope) {
+  /**
+   * What stays put while the page scrolls: the main area that scrolls up and down is scrolled a
+   * little, then the centre line is probed from the top and from the bottom until it reaches content
+   * that moves with it. Returns the heights above and below that content, or null for a page with
+   * no such area (the map). Waits after each scroll, so a header that folds on a scroll down has
+   * folded when it is measured. Runs before the audit reads any box, and puts the scroll back.
+   */
+  async function measureChrome(win) {
+    const doc = win.document;
+    const scrolls = (el) => /^(auto|scroll)$/.test(win.getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
+    const scroller = [...doc.querySelectorAll("main, main *")]
+      .filter((el) => el instanceof win.HTMLElement && el.getClientRects().length && scrolls(el))
+      .sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0];
+    if (!scroller) return null;
+
+    const before = scroller.scrollTop;
+    scroller.scrollTop = Math.min(400, scroller.scrollHeight - scroller.clientHeight);
+    await settle(win, 100, 1000);
+    const stays = (el) => {
+      for (let node = el; node && node !== scroller; node = node.parentElement) {
+        if (/^(sticky|fixed)$/.test(win.getComputedStyle(node).position)) return true;
+      }
+      return false;
+    };
+    const moves = (y) => {
+      const hit = doc.elementFromPoint(win.innerWidth / 2, y);
+      return !!hit && scroller.contains(hit) && !stays(hit);
+    };
+    const height = win.innerHeight;
+    let top = 0;
+    while (top < height && !moves(top)) top += 2;
+    let bottom = 0;
+    while (bottom < height - top && !moves(height - 1 - bottom)) bottom += 2;
+    scroller.scrollTop = before;
+    await settle(win, 100, 1000);
+    return { top, bottom };
+  }
+
+  /** The chrome reading the audit needs: only a phone audit of the whole page takes one. */
+  const chromeFor = (win, scope, phone) => (phone && scope === win.document.body ? measureChrome(win) : null);
+
+  function audit(win, scope, phone = false, chrome = null) {
     const doc = win.document;
     const vw = win.innerWidth;
     // Nothing moves while the audit runs, so each element's style and box are looked up once.
@@ -280,6 +335,10 @@
     const inSideScroller = memo((el) => !!el.parentElement && (scrolls(css(el.parentElement).overflowX) || inSideScroller(el.parentElement)));
 
     if (doc.documentElement.scrollWidth > vw + 1) issues.push(`page wider than screen: ${doc.documentElement.scrollWidth}px`);
+    if (chrome && chrome.top + chrome.bottom > win.innerHeight * CHROME_SHARE) {
+      const share = Math.round(((chrome.top + chrome.bottom) / win.innerHeight) * 100);
+      issues.push(`chrome: the bars that stay put take more than a quarter of the screen (top ${chrome.top}px + bottom ${chrome.bottom}px = ${share}%)`);
+    }
 
     const elements = [...scope.querySelectorAll("*")].filter((el) => el instanceof win.HTMLElement && !el.closest("nextjs-portal") && shown(el));
     const pieces = [];
@@ -336,14 +395,33 @@
       issues.push(`${verticalScrollers.length} areas scroll up and down: ${verticalScrollers.map(short).join(" | ")}`);
     }
 
+    if (phone) {
+      for (const field of scope.querySelectorAll(TYPED_FIELDS)) {
+        if (!(field instanceof win.HTMLElement) || !shown(field)) continue;
+        const size = parseFloat(css(field).fontSize);
+        if (size < FIELD_TYPE) add("zooms on focus", field, `${size}px`);
+      }
+    }
+
+    // Phone mode tries every bar's controls too: on a phone they are what the thumb reaches for.
+    const barRoots = phone ? ["header", "nav"] : ['nav[aria-label="Command center"]'];
     const tapRoots = scope.getAttribute("role") === "dialog"
       ? [scope]
-      : [scope.querySelector("main"), ...scope.querySelectorAll('nav[aria-label="Command center"]')].filter(Boolean);
+      : [scope.querySelector("main"), ...scope.querySelectorAll(barRoots.join(", "))].filter(Boolean);
+    const answers = (el, x, y) => {
+      const hit = win.document.elementFromPoint(x, y);
+      return !!hit && (el.contains(hit) || hit.contains(el));
+    };
+    const tried = new Set();
     for (const root of tapRoots) {
       for (const el of root.querySelectorAll("button, a[href], input, select, textarea, [role='tab'], [role='radio']")) {
-        if (!(el instanceof win.HTMLElement) || !shown(el)) continue;
+        if (!(el instanceof win.HTMLElement) || !shown(el) || tried.has(el)) continue;
+        tried.add(el);
         if (el.matches(":disabled") || el.getAttribute("aria-disabled") === "true") continue;
-        el.scrollIntoView({ block: "nearest", inline: "nearest" });
+        // A pointer-only shortcut, such as a card's whole-area link, repeats a control that is checked on its own.
+        if (el.closest("[aria-hidden='true']")) continue;
+        // Centred, so the square is tried where a thumb taps it, not pressed against a fixed bar by a fractional scroll.
+        el.scrollIntoView({ block: "center", inline: "nearest" });
         const box = el.getBoundingClientRect();
         if (box.width < 2 || box.height < 2) continue;
         const x = box.left + box.width / 2;
@@ -352,9 +430,19 @@
           add("tap", el, "centre stays off screen");
           continue;
         }
-        const hit = win.document.elementFromPoint(x, y);
-        if (hit && (el.contains(hit) || hit.contains(el))) continue;
-        add("tap", el, `covered by ${hit ? describe(hit) : "nothing"}`);
+        if (!answers(el, x, y)) {
+          const hit = win.document.elementFromPoint(x, y);
+          add("tap", el, `covered by ${hit ? describe(hit) : "nothing"}`);
+          continue;
+        }
+        if (phone) {
+          // The corners of the square around the centre, kept on screen: the part past the edge cannot be tapped anyway.
+          const reach = TAP_SIZE / 2 - 1;
+          const xs = [Math.max(0, x - reach), Math.min(vw - 1, x + reach)];
+          const ys = [Math.max(0, y - reach), Math.min(win.innerHeight - 1, y + reach)];
+          const short = xs.some((px) => ys.some((py) => !answers(el, px, py)));
+          if (short) add("small tap", el, `${Math.round(box.width)}x${Math.round(box.height)}px`);
+        }
       }
     }
     return issues;
@@ -379,7 +467,8 @@
     }
   }
 
-  async function inspect(win, entry) {
+  /** Waits for the page, then opens what the case asks for. Returns the area to audit, or the setup problem. */
+  async function prepare(win, entry) {
     if (entry.loading) {
       // Judged once the styles have arrived and the skeleton has a size, not on the bare markup.
       const styled = (doc) => [...doc.querySelectorAll('link[rel="stylesheet"]')].every((link) => link.sheet);
@@ -387,46 +476,64 @@
         const doc = win.document;
         return styled(doc) && [...doc.querySelectorAll(loadingSelector)].find((el) => el.getBoundingClientRect().height > 40);
       }, 15000);
-      if (!skeleton) return ["setup: no loading state on screen"];
+      if (!skeleton) return { setup: "setup: no loading state on screen" };
       stillMotion(win.document);
-      return audit(win, win.document.body);
+      return { scope: win.document.body };
     }
     stillMotion(win.document);
-    if (!(await until(() => ready(win), 15000))) return ["setup: the page did not finish loading"];
+    if (!(await until(() => ready(win), 15000))) return { setup: "setup: the page did not finish loading" };
     await settle(win);
 
     let scope = win.document.body;
     if (entry.press) {
       const button = findButton(win, { click: entry.press, nth: entry.nth });
-      if (!button) return [`setup: no visible "${entry.press}" control`];
+      if (!button) return { setup: `setup: no visible "${entry.press}" control` };
       button.click();
       await settle(win);
     }
     const opens = entry.open || entry.click;
     if (opens) {
       const button = findButton(win, entry);
-      if (!button) return [`setup: no visible "${opens}" button`];
+      if (!button) return { setup: `setup: no visible "${opens}" button` };
       button.click();
     }
     if (opens || entry.sheet) {
       const dialog = await until(() => win.document.querySelector('[role="dialog"]'), 10000);
-      if (!dialog) return ["setup: the sheet did not open"];
+      if (!dialog) return { setup: "setup: the sheet did not open" };
       await settle(win);
       scope = dialog;
     }
-    return audit(win, scope);
+    return { scope };
+  }
+
+  async function inspect(win, entry) {
+    const { scope, setup } = await prepare(win, entry);
+    return setup ? [setup] : audit(win, scope, entry.phone, await chromeFor(win, scope, entry.phone));
   }
 
   /** Checks the page this tab shows, at the tab's own width. Use it when frames stall, and for loading states. */
   const here = (entry = {}) => inspect(window, entry);
+
+  /**
+   * `here` in two steps, for a tool that looks at the page in between (the phone tests take their
+   * screenshot there, before the tap check scrolls each control into view): `open` waits and opens
+   * what the case asks for and returns the setup problem, if any; `audit` then checks what was opened.
+   */
+  let opened = null;
+  here.open = async (entry = {}) => {
+    const { scope, setup } = await prepare(window, entry);
+    opened = setup ? null : { scope, entry };
+    return setup ? [setup] : [];
+  };
+  here.audit = async () => (opened ? audit(window, opened.scope, opened.entry.phone, await chromeFor(window, opened.scope, opened.entry.phone)) : ["setup: nothing opened"]);
 
   const nameOf = ({ entry, width }) => {
     const extra = [entry.panel && `panel ${entry.panel}`, entry.open, entry.press && `press ${entry.press}`, entry.click && `${entry.click}${entry.nth ? ` #${entry.nth}` : ""}`, entry.sheet && "sheet"].filter(Boolean);
     return `${width} ${entry.path}${extra.length ? ` [${extra.join(", ")}]` : ""}`;
   };
 
-  async function pageCheck({ cases = CASES, widths = WIDTHS, parallel = PARALLEL } = {}) {
-    const entries = cases.map((entry) => (typeof entry === "string" ? { path: entry } : entry));
+  async function pageCheck({ cases = CASES, widths = WIDTHS, parallel = PARALLEL, phone = false } = {}) {
+    const entries = cases.map((entry) => ({ phone, ...(typeof entry === "string" ? { path: entry } : entry) }));
     const jobs = widths.flatMap((width) => entries.filter((entry) => !entry.widths || entry.widths.includes(width)).map((entry) => ({ entry, width })));
     // Frames share the saved panel choice (a sheet below 1280px is not saved), so each choice runs as its own parallel batch.
     const batches = Object.values(Object.groupBy(jobs, (job) => job.entry.panel ?? "closed"));

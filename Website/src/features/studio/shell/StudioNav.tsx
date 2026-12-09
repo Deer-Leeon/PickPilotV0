@@ -1,13 +1,16 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SlipIcon } from "@/components/shell/icons";
 import { SlipCount } from "@/components/shell/PanelButton";
 import type { Game, SlateDate } from "@/data/types";
+import { scrollPageToTop } from "@/hooks/useScrollMemory";
 import { cn } from "@/lib/cn";
+import { pagePlace } from "@/lib/navPending";
 import { StudioPanelButton } from "./StudioPanelButtons";
+import { useStudioPending } from "./StudioPending";
 import { activeStudioNav, studioNavItems, useStudioNavItems, type StudioNavItem } from "./studioNavItems";
 
 interface StudioNavProps {
@@ -31,17 +34,20 @@ export function StudioRail(props: StudioNavProps) {
   );
 }
 
-/** The phone tab bar: Games, Players, Leaders and the slip with its count. */
+/**
+ * The phone tab bar: Games, Players, Leaders and the slip with its count. The
+ * tabs are 56px tall and the bar grows below them by the home indicator's room.
+ */
 export function StudioTabBar(props: StudioNavProps) {
   return (
-    <nav aria-label="Studio" className="relative z-30 flex h-14 shrink-0 border-t border-border bg-panel pb-safe md:hidden">
+    <nav aria-label="Studio" data-tab-bar className="relative z-30 flex shrink-0 border-t border-border bg-panel pb-safe md:hidden">
       <Suspense fallback={<TabLinks items={studioNavItems(props.league)} />}>
         <TabsFromUrl {...props} />
       </Suspense>
       <StudioPanelButton
         view="slip"
         bare
-        className={(open) => cn("flex h-14 flex-1 flex-col items-center justify-center gap-1 text-caption", open ? "font-semibold text-accent-fg" : "font-medium text-fg-muted")}
+        className={(open) => cn("flex h-14 flex-1 flex-col items-center justify-center gap-1 text-caption transition-colors active:bg-raised", open ? "font-semibold text-accent-fg" : "font-medium text-fg-muted")}
       >
         <SlipIcon className="size-5" />
         <span>
@@ -60,19 +66,35 @@ function TabsFromUrl({ league, dates, games }: StudioNavProps) {
   return <TabLinks items={useStudioNavItems(league, dates, games)} />;
 }
 
+/**
+ * The tab that is current: the page a tapped link is opening, at once, then the
+ * page in view. Tapping the tab already open scrolls its page back to the top.
+ */
+function useCurrentTab() {
+  const pathname = usePathname();
+  const { href } = useStudioPending();
+  const onTap = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (pagePlace(new URL(event.currentTarget.href)) !== pagePlace(window.location)) return;
+    event.preventDefault();
+    scrollPageToTop();
+  };
+  return { active: activeStudioNav(href ?? pathname), onTap };
+}
+
 function RailLinks({ items }: { items: readonly StudioNavItem[] }) {
-  const active = activeStudioNav(usePathname());
+  const { active, onTap } = useCurrentTab();
   return items.map((item) => {
     const current = item.id === active;
     return (
       <Link
         key={item.id}
         href={item.href}
+        onClick={onTap}
         aria-current={current ? "page" : undefined}
         className={cn(
           "mx-1.5 flex flex-col items-center gap-1 rounded-lg py-2",
           item.secondary ? "mt-3 text-caption" : "text-caption font-medium",
-          current ? "bg-accent-soft font-semibold text-accent-fg" : item.secondary ? "text-fg-subtle hover:bg-raised hover:text-fg" : "text-fg-muted hover:bg-raised hover:text-fg",
+          current ? "bg-accent-soft font-semibold text-accent-fg" : item.secondary ? "text-fg-subtle hover:bg-raised hover:text-fg active:bg-raised" : "text-fg-muted hover:bg-raised hover:text-fg active:bg-raised",
         )}
       >
         <item.Icon className={item.secondary ? "size-4" : "size-5"} />
@@ -83,14 +105,15 @@ function RailLinks({ items }: { items: readonly StudioNavItem[] }) {
 }
 
 function TabLinks({ items }: { items: readonly StudioNavItem[] }) {
-  const active = activeStudioNav(usePathname());
+  const { active, onTap } = useCurrentTab();
   return items.map((item) => (
     <Link
       key={item.id}
       href={item.href}
+      onClick={onTap}
       aria-current={item.id === active ? "page" : undefined}
       className={cn(
-        "flex h-14 flex-1 flex-col items-center justify-center gap-1 text-caption",
+        "flex h-14 flex-1 flex-col items-center justify-center gap-1 text-caption transition-colors active:bg-raised",
         item.id === active ? "font-semibold text-accent-fg" : "font-medium text-fg-muted",
       )}
     >

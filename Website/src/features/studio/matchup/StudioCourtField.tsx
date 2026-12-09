@@ -8,6 +8,7 @@ import type { Game, GameMatchup } from "@/data/types";
 import { sameDuel, type SelectedDuel } from "@/lib/research/broadcast/duel";
 import { routes } from "@/lib/routes";
 import { useStudioPalette, withStudioPalette } from "../studioParams";
+import { CourtDuelList } from "./CourtDuelList";
 
 /** The court on its own, as wide as the section: the lines and the ten starters. */
 export function StudioCourtField({ league, game, matchup, date }: { league: string; game: Game; matchup: GameMatchup; date?: string }) {
@@ -32,6 +33,7 @@ export function StudioCourtField({ league, game, matchup, date }: { league: stri
           hovered={hovered}
           onSelect={onSelect}
           onHover={setHovered}
+          listBelow
         />
         <div className="hidden @3xl:contents">
           {selected ? (
@@ -48,6 +50,10 @@ export function StudioCourtField({ league, game, matchup, date }: { league: stri
         </div>
       </div>
       <div className="flex flex-col gap-3 @3xl:hidden">
+        {/* The court's own container is as wide as this one, so the list shows exactly where the tokens stop answering taps. */}
+        <div className="@md:hidden">
+          <CourtDuelList away={rosters.away} home={rosters.home} selected={selected} onSelect={onSelect} />
+        </div>
         {selected ? (
           <CourtDuelOverlay
             key={duelKey(selected)}

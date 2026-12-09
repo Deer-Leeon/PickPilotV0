@@ -17,6 +17,7 @@ export function PropRosterRow({
   selected,
   compared,
   brief = false,
+  touch = false,
   onSelect,
   onCompare,
 }: {
@@ -26,6 +27,8 @@ export function PropRosterRow({
   compared: boolean;
   /** Name, line and grade only. The price and the record stay on the chart. */
   brief?: boolean;
+  /** A 44px compare button, for a phone sheet. */
+  touch?: boolean;
   onSelect: (id: string) => void;
   onCompare?: (id: string) => void;
 }) {
@@ -75,7 +78,7 @@ export function PropRosterRow({
           onClick={() => onSelect(player.id)}
           aria-pressed={selected}
           aria-label={`Show ${player.name}`}
-          className={cn("flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left transition hover:bg-raised/70", brief ? "px-2 py-2" : "py-1.5")}
+          className={cn("flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left transition hover:bg-raised/70 active:bg-raised/70", brief ? "px-2 py-2" : "py-1.5")}
         >
           <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="size-8" />
           <span className="min-w-0 flex-1">
@@ -107,8 +110,9 @@ export function PropRosterRow({
             }
             onClick={() => onCompare(player.id)}
             className={cn(
-              "w-full rounded-md px-2 py-1 text-left text-caption font-medium",
-              compared ? "bg-selected text-selected-fg" : "bg-inset text-fg-soft hover:bg-raised hover:text-fg",
+              "w-full rounded-md px-2 text-left text-caption font-medium",
+              touch ? "h-11" : "py-1",
+              compared ? "bg-selected text-selected-fg" : "bg-inset text-fg-soft hover:bg-raised hover:text-fg active:bg-raised",
             )}
           >
             vs {lastName(across)}

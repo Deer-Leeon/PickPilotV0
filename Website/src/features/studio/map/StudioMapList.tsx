@@ -5,37 +5,46 @@ import { TeamLogo } from "@/components/media/TeamLogo";
 import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
 import { SlateOddsCell, type SlateCellLook } from "@/components/research/SlateOddsCell";
 import type { Game } from "@/data/types";
+import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cn } from "@/lib/cn";
 import { formatRecord, formatTipTime } from "@/lib/format";
 
 const LIST_ODDS: SlateCellLook = {
-  tile: "inline-flex items-center justify-center rounded-md px-1 py-0.5 text-caption",
-  empty: "block h-7 w-full rounded-md bg-inset",
+  tile: "inline-flex items-center justify-center rounded-md px-1 py-0.5 text-caption max-md:min-h-11",
+  empty: "block h-7 w-full rounded-md bg-inset max-md:h-11",
   plain: true,
   compact: true,
 };
 
-/** The night's games beside the map: full names, records, and the three prices. */
+/**
+ * The night's games beside the map: full names, records, and the three prices.
+ * On a phone it is the page's main view; `shown` is false while the map has its turn.
+ */
 export function StudioMapList({
   league,
   games,
   selectedId,
   litId,
+  shown,
   onSelect,
   onLight,
   matchupHref,
 }: {
   league: string;
   games: readonly Game[];
-  selectedId: string;
+  /** Null when no game is chosen. */
+  selectedId: string | null;
   litId: string | null;
+  shown: boolean;
   onSelect: (gameId: string) => void;
   onLight: (gameId: string | null) => void;
   matchupHref: (game: Game) => string;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  useScrollMemory(list);
   return (
-    <aside aria-label="Games" className="flex h-52 shrink-0 flex-col bg-card md:h-auto md:w-96">
-      <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+    <aside aria-label="Games" className={cn(shown ? "flex" : "hidden md:flex", "min-h-0 flex-1 flex-col bg-card md:w-96 md:flex-none")}>
+      <ul ref={list} data-page-scroller className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
         {games.map((game) => (
           <MapGameRow
             key={game.id}
@@ -43,6 +52,7 @@ export function StudioMapList({
             game={game}
             selected={game.id === selectedId}
             lit={game.id === litId}
+            shown={shown}
             onSelect={() => onSelect(game.id)}
             onLight={onLight}
             matchupHref={matchupHref(game)}
@@ -76,6 +86,7 @@ function MapGameRow({
   game,
   selected,
   lit,
+  shown,
   onSelect,
   onLight,
   matchupHref,
@@ -84,16 +95,19 @@ function MapGameRow({
   game: Game;
   selected: boolean;
   lit: boolean;
+  shown: boolean;
   onSelect: () => void;
   onLight: (gameId: string | null) => void;
   matchupHref: string;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   const wasSelected = useRef(selected);
+  const wasShown = useRef(shown);
   useEffect(() => {
-    if (selected && !wasSelected.current) ref.current?.scrollIntoView({ block: "nearest" });
+    if (selected && shown && (!wasSelected.current || !wasShown.current)) ref.current?.scrollIntoView({ block: "nearest" });
     wasSelected.current = selected;
-  }, [selected]);
+    wasShown.current = shown;
+  }, [selected, shown]);
 
   return (
     <li ref={ref}>
@@ -104,7 +118,7 @@ function MapGameRow({
         onMouseLeave={() => onLight(null)}
         className={cn(
           "relative cursor-pointer rounded-xl p-2",
-          selected ? "bg-active" : lit ? "bg-raised/70" : "hover:bg-raised/60",
+          selected ? "bg-active" : lit ? "bg-raised/70" : "hover:bg-raised/60 active:bg-raised/60",
         )}
       >
         {selected ? <span aria-hidden="true" className="absolute inset-y-2 left-1 w-1 rounded-full bg-indicator" /> : null}

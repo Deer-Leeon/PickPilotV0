@@ -99,6 +99,17 @@ export function useStudioMatchup(dates: readonly SlateDate[], games: readonly Ga
   return { selectedDate, selectDate: chooseDate, today, night, gameId, selectGame };
 }
 
+export const STUDIO_MAP_VIEWS = ["list", "map"] as const;
+export type StudioMapView = (typeof STUDIO_MAP_VIEWS)[number];
+
+const mapViewParser = parseAsStringLiteral(STUDIO_MAP_VIEWS).withDefault("list").withOptions({ history: "replace" });
+
+/** The map page's phone view: the list of games (left out of the URL) or the map. Wider screens show both. */
+export function useStudioMapView() {
+  const [view, setView] = useQueryState("view", mapViewParser);
+  return { view, setView: (next: StudioMapView) => void setView(next) };
+}
+
 const matchupViewParsers = {
   window: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.window),
   players: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.players),

@@ -38,7 +38,8 @@ export function StudioFaceOffCard({
 
   return (
     <article className={cn(cardSurface, "@container relative")} aria-label={`${game.away.team.fullName} at ${game.home.team.fullName}`}>
-      <Link href={href} className="absolute inset-0 z-0 rounded-xl" aria-label={`Research matchup, ${game.away.team.fullName} at ${game.home.team.fullName}`} />
+      {/* For the pointer only: Research matchup is the same link for the keyboard and screen readers. */}
+      <Link href={href} aria-hidden="true" tabIndex={-1} className="absolute inset-0 z-0 rounded-xl" />
       <div className="pointer-events-none relative z-10 flex items-center justify-between gap-3 pt-3 pr-3 pl-4 @3xl:pl-5">
         <StudioTipMark startsAt={game.startsAt} network={game.network} />
         <span className="pointer-events-auto">

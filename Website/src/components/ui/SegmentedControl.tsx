@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { touchClass, usePhoneLook } from "./phoneLook";
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -44,6 +45,8 @@ export function SegmentedControl<T extends string>({
   bare = false,
   className,
 }: SegmentedControlProps<T>) {
+  // 36px drawn inside the 5px track; the 44px tap area stays within the track's 46px.
+  const touch = touchClass(usePhoneLook(), "max-sm:min-h-9 max-sm:min-w-11 max-sm:tap-target");
   return (
     <div
       role="radiogroup"
@@ -63,10 +66,11 @@ export function SegmentedControl<T extends string>({
             className={cn(
               "whitespace-nowrap rounded-md transition",
               size === "sm" ? "px-2.5 py-1 text-label" : "px-3 py-1.5 text-xs",
+              touch,
               font === "mono" ? "font-mono" : "font-medium",
               orientation === "vertical" && "text-left",
               orientation === "vertical@lg" && "@lg:text-left",
-              active ? "bg-selected font-semibold text-selected-fg shadow-sm" : "text-fg-muted hover:text-fg-soft",
+              active ? "bg-selected font-semibold text-selected-fg shadow-sm" : "text-fg-muted hover:text-fg-soft active:bg-tint",
             )}
           >
             {option.label}

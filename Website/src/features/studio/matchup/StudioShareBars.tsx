@@ -53,16 +53,21 @@ function TeamShare({ team, players, sample }: { team: GameTeam; players: readonl
     return <p className={`${nested} p-5 text-body text-fg-muted`}>{team.team.abbr} has no points in this sample.</p>;
   }
   return (
-    <section className={`${nested} p-5`}>
+    <section className={`${nested} @container p-5`}>
       <h4 className="text-label font-semibold text-fg">{team.team.abbr}</h4>
       <ul className="mt-4 space-y-3">
         {rows.map((row) => (
-          <li key={row.id ?? "rest"} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2.5rem] items-center gap-3">
+          <li
+            key={row.id ?? "rest"}
+            className="grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-1.5 @xs:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2.5rem] @xs:gap-y-3"
+          >
             <span className="flex min-w-0 items-center gap-2">
               {row.id ? <PlayerAvatar name={row.name} headshotKey={faces.get(row.id) ?? null} className="size-6!" /> : <span className="size-6 shrink-0" />}
-              <span className="truncate text-label text-fg">{row.name}</span>
+              <span data-fit="name" className="min-w-0 text-label text-balance text-fg">
+                {row.name}
+              </span>
             </span>
-            <span className="h-2 overflow-hidden rounded-full bg-inset">
+            <span className="col-span-2 row-start-2 h-2 overflow-hidden rounded-full bg-inset @xs:col-span-1 @xs:row-start-auto">
               <span
                 className="block h-full rounded-full bg-fg-faint"
                 style={row.id ? { width: `${row.share}%`, background: color } : { width: `${row.share}%` }}

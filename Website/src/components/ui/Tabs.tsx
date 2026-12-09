@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { cn } from "@/lib/cn";
+import { touchClass, usePhoneLook } from "./phoneLook";
 import { useKeepInRow, useScrollFades } from "./useScrollFades";
+
+const TOUCH = "max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:justify-center";
 
 export type TabSize = "sm" | "md";
 
 /** The underlined tab. The underline is the one line that marks where you are. */
 export const tabClass = (active: boolean, size: TabSize = "sm") =>
   cn(
-    "-mb-px select-none whitespace-nowrap border-b-2 py-2.5 transition",
+    "-mb-px select-none whitespace-nowrap rounded-t-md border-b-2 py-2.5 transition",
     size === "sm" ? "text-label" : "text-body",
-    active ? "border-indicator font-semibold text-fg" : "border-transparent font-medium text-fg-muted hover:text-fg-soft",
+    active ? "border-indicator font-semibold text-fg" : "border-transparent font-medium text-fg-muted hover:text-fg-soft active:bg-tint",
   );
 
 interface LinkTabsProps {
@@ -25,10 +28,11 @@ interface LinkTabsProps {
 export function LinkTabs({ label, tabs, className }: LinkTabsProps) {
   const list = useRef<HTMLElement>(null);
   const { update, fades } = useScrollFades(list);
+  const touch = touchClass(usePhoneLook(), TOUCH);
   return (
     <nav ref={list} onScroll={update} aria-label={label} className={cn("no-scrollbar flex items-center gap-7 overflow-x-auto", fades, className)}>
       {tabs.map((tab) => (
-        <Link key={tab.href} href={tab.href} aria-current={tab.active ? "page" : undefined} className={tabClass(tab.active)}>
+        <Link key={tab.href} href={tab.href} aria-current={tab.active ? "page" : undefined} className={cn(tabClass(tab.active), touch)}>
           {tab.label}
         </Link>
       ))}
@@ -55,6 +59,7 @@ export function ButtonTabs<T extends string>({ label, tabs, value, onChange, cla
   const list = useRef<HTMLDivElement>(null);
   const { update, fades } = useScrollFades(list);
   useKeepInRow(list, '[aria-selected="true"]', value, update);
+  const touch = touchClass(usePhoneLook(), TOUCH);
   return (
     <div
       ref={list}
@@ -72,7 +77,7 @@ export function ButtonTabs<T extends string>({ label, tabs, value, onChange, cla
             role="tab"
             aria-selected={active}
             onClick={() => onChange(tab.value)}
-            className={cn(tabClass(active, size), stretch && "flex-1 px-2 text-center")}
+            className={cn(tabClass(active, size), touch, stretch && "flex-1 px-2 text-center")}
           >
             {tab.label}
           </button>

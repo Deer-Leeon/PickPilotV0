@@ -16,6 +16,11 @@ interface TacticalCourtProps {
   hovered: CourtHover | null;
   onSelect: (selection: SelectedDuel) => void;
   onHover: (hover: CourtHover | null) => void;
+  /**
+   * The caller lists the duels beside the court below 448px of the `court`
+   * container, so there the starters are drawn as headshots only.
+   */
+  listBelow?: boolean;
 }
 
 /** A top-down court with the ten starters on it, as large as its box allows. The court is a container, so the tokens size to it. */
@@ -30,12 +35,13 @@ export function TacticalCourt({
   hovered,
   onSelect,
   onHover,
+  listBelow = false,
 }: TacticalCourtProps) {
   const awayGlow = `away-glow-${awayAbbr}`;
   const homeGlow = `home-glow-${homeAbbr}`;
   const strength = notesVisible ? 0.28 : 0.55;
   return (
-    <div className="relative grid h-full w-full place-items-center @container">
+    <div className="relative grid h-full w-full place-items-center @container/court">
       <div className="@container relative mx-auto aspect-[940/500] h-[min(100cqh,calc(100cqw*500/940))] w-[min(100cqw,calc(100cqh*940/500))]">
         <svg viewBox="0 0 940 500" className="h-full w-full" role="img" aria-label={`${awayAbbr} at ${homeAbbr} court`}>
           <defs>
@@ -75,7 +81,18 @@ export function TacticalCourt({
             <rect x="708" y="142" width="162" height="216" />
           </g>
         </svg>
-        <CourtLineupTokens away={awayRoster} home={homeRoster} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+        {listBelow ? (
+          <>
+            <div className="@md/court:hidden">
+              <CourtLineupTokens still away={awayRoster} home={homeRoster} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+            </div>
+            <div className="hidden @md/court:contents">
+              <CourtLineupTokens away={awayRoster} home={homeRoster} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+            </div>
+          </>
+        ) : (
+          <CourtLineupTokens away={awayRoster} home={homeRoster} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+        )}
       </div>
     </div>
   );

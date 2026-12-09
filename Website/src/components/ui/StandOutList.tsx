@@ -62,7 +62,7 @@ function StandOutRow({ item, fade }: { item: StandOut; fade: boolean }) {
         </button>
         {/* The row itself shows the spot on this page. The arrow is the way to go and research it. */}
         {item.href ? (
-          <Link href={item.href} aria-label={`Research ${item.subject}`} className="flex shrink-0 items-center pr-3 text-fg-subtle transition hover:text-fg">
+          <Link href={item.href} aria-label={`Research ${item.subject}`} className="tap-target flex shrink-0 items-center pr-3 text-fg-subtle transition hover:text-fg">
             <span aria-hidden="true">→</span>
           </Link>
         ) : null}
@@ -136,7 +136,7 @@ export function StandOutList({ items, words = DEFAULT_WORDS, visible = DEFAULT_V
                 aria-expanded={open[tone]}
                 aria-controls={listId}
                 onClick={() => setOpen((current) => ({ ...current, [tone]: !current[tone] }))}
-                className="mt-2 rounded-md px-1 text-label font-medium text-fg-muted transition hover:text-fg"
+                className="tap-target mt-2 rounded-md px-1 text-label font-medium text-fg-muted transition hover:text-fg"
               >
                 {open[tone] ? "Show fewer" : `Show ${folded} more`}
               </button>

@@ -1,6 +1,8 @@
 import { pickCount, SLIP_TITLE, slipTitle } from "@/features/slip/slipCopy";
 
 const STAND_OUTS = "Stand Outs";
+/** The line under the Stand Outs title. */
+export const STAND_OUTS_HINT = "Select one to see it on the page";
 
 /** What screen readers call the open panel. */
 export function panelTitle(slip: boolean, count: number): string {
@@ -30,7 +32,7 @@ export function PanelHeading({ slip, count, titleClassName, hintClassName }: Pan
   return (
     <>
       <h2 className={titleClassName}>{STAND_OUTS}</h2>
-      <p className={hintClassName}>Select one to see it on the page</p>
+      <p className={hintClassName}>{STAND_OUTS_HINT}</p>
     </>
   );
 }

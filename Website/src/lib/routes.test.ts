@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { broadcastLinks, classicLinks, legacyPropsRedirect, routes, studioLinks } from "./routes";
+import { broadcastLinks, classicLinks, legacyPropsRedirect, routes, studioLinks, switchLeagueHref } from "./routes";
+
+describe("switchLeagueHref", () => {
+  it("keeps the Studio page and the color, and drops what belongs to the league", () => {
+    expect(switchLeagueHref("/nba/studio/matchup", "game=nyk-bos&palette=harbor&section=court", "nfl")).toBe("/nfl/studio/matchup?palette=harbor");
+    expect(switchLeagueHref("/nba/studio/players", "player=josh-hart&date=2026-11-14", "nfl")).toBe("/nfl/studio/players");
+    expect(switchLeagueHref("/nba/studio/leaders", "", "nfl")).toBe("/nfl/studio/leaders");
+    expect(switchLeagueHref("/nba/studio/map", "game=lal-mem", "nfl")).toBe("/nfl/studio/map");
+  });
+
+  it("opens Games from Games and from anywhere it does not know", () => {
+    expect(switchLeagueHref("/nba/studio", "date=2026-11-14", "nfl")).toBe("/nfl/studio");
+    expect(switchLeagueHref("/nba/studio/not-a-page", "", "nfl")).toBe("/nfl/studio");
+    expect(switchLeagueHref("/nba/games/nyk-bos/odds", "palette=harbor", "nfl")).toBe("/nfl/studio?palette=harbor");
+  });
+});
 
 describe("routes.broadcast", () => {
   it("names the game before the date, and leaves out what is not set", () => {

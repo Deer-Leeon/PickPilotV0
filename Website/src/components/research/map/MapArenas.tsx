@@ -7,7 +7,8 @@ import { matchesSlateFilter, type SlateFilter } from "@/lib/research/broadcast/s
 
 interface MapArenasProps {
   games: readonly Game[];
-  selectedId: string;
+  /** Null when no game is chosen. */
+  selectedId: string | null;
   filter: SlateFilter;
   onSelectGame: (gameId: string) => void;
   /** Pointer over an arena playing tonight, or null when it leaves. */

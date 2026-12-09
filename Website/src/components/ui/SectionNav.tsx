@@ -3,7 +3,7 @@
 import { useRef, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
 import { tabClass, type TabSize } from "./Tabs";
-import { useScrollFades } from "./useScrollFades";
+import { useKeepInRow, useScrollFades } from "./useScrollFades";
 
 interface SectionNavProps<T extends string> {
   label: string;
@@ -22,11 +22,13 @@ interface SectionNavProps<T extends string> {
 /**
  * Shortcuts to the sections of one page, drawn as underlined tabs. Each is a
  * link to its section, so it works without script; with it, the page does
- * the scrolling and the underline follows what is being read.
+ * the scrolling and the underline follows what is being read. Each tab is
+ * 44px tall, and the one being read is kept scrolled into view.
  */
 export function SectionNav<T extends string>({ label, items, active, elementId, onSelect, size = "md", className, stretch = false }: SectionNavProps<T>) {
   const list = useRef<HTMLElement>(null);
   const { update, fades } = useScrollFades(list);
+  useKeepInRow(list, '[aria-current="location"]', active, update);
   const select = (event: MouseEvent<HTMLAnchorElement>, id: T) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
@@ -40,7 +42,7 @@ export function SectionNav<T extends string>({ label, items, active, elementId, 
           href={`#${elementId(item.id)}`}
           aria-current={item.id === active ? "location" : undefined}
           onClick={(event) => select(event, item.id)}
-          className={cn(tabClass(item.id === active, size), stretch && "flex-1 px-2 text-center")}
+          className={cn(tabClass(item.id === active, size), "mb-0 inline-flex h-11 shrink-0 items-center py-0", stretch && "flex-1 justify-center px-2")}
         >
           {item.label}
         </a>

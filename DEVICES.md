@@ -26,9 +26,25 @@ There is no env file and no database. The games and research are mock data in th
 
 `npm run dev` on `home` serves localhost on `home`. From the MacBook, use Cursor's port forwarding, or open the site on the home Mac.
 
+The phone tests (`npm run test:phone`) also need Playwright's browsers, once per machine. They are kept outside the repo, in `~/Library/Caches/ms-playwright`:
+
+```bash
+cd Website
+npx playwright install chromium webkit
+```
+
 ## A clone is not enough to publish
 
-Deploy from `Website/` after the Vercel CLI is logged in and the folder is linked to the existing PickPilot project. `.vercel` is gitignored, and the CLI is not installed on `home` yet. The live site is whatever was last deployed from a machine that was linked.
+Pushing to GitHub does not deploy: Vercel is not connected to the repo. The live site is whatever was last deployed from a machine that is linked. To set one up, once per machine:
+
+```bash
+npm i -g vercel    # installed on home
+vercel login
+cd Website
+vercel link        # choose the existing PickPilot project
+```
+
+`vercel link` writes `Website/.vercel`, which is gitignored, so each machine links itself. Then deploy from `Website/` with `vercel --prod`.
 
 ## Not in git
 
@@ -37,7 +53,7 @@ These stay on the machine where they were made until someone commits them on pur
 - `docs/PickPilot_Phase1_Revised.pdf`, the revised Phase 1 quote
 - `docs/history/`, the design screenshots
 
-`node_modules` and `.next` are created by the commands above. Do not copy them between machines.
+`node_modules`, `.next`, and the phone tests' `test-results/` and `playwright-report/` are created by the commands above. Do not copy them between machines.
 
 ## Keep this file current
 

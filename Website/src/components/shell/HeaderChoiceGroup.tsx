@@ -23,10 +23,14 @@ export function HeaderPillGroup({ label, children }: { label: string; children: 
   );
 }
 
-/** The choice inside a header pill group. The selected one is filled; the other sits in the track. */
+/**
+ * The choice inside a header pill group. The selected one is filled; the other sits in the track.
+ * On a phone the type and padding shrink so both groups fit at 360px, and the area that answers a
+ * tap grows past the 28px pill to 44px, inside the 56px bar.
+ */
 export function headerPillClass(selected: boolean): string {
   return cn(
-    "inline-flex h-full items-center rounded-full px-2.5 text-label font-semibold whitespace-nowrap transition-colors",
-    selected ? "bg-selected text-selected-fg" : "text-fg-soft hover:text-fg",
+    "tap-target inline-flex h-full items-center rounded-full px-2 text-header font-semibold whitespace-nowrap transition-colors sm:px-2.5 sm:text-label",
+    selected ? "bg-selected text-selected-fg" : "text-fg-soft hover:text-fg active:bg-tint",
   );
 }

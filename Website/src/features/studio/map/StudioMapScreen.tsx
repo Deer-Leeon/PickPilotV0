@@ -4,40 +4,67 @@ import { useState } from "react";
 import { BroadcastMap } from "@/components/research/map/BroadcastMap";
 import { MapGameCard } from "@/components/research/map/MapGameCard";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { Game, League, SlateDate } from "@/data/types";
+import { cn } from "@/lib/cn";
 import { studioMapOddsLook } from "../shared/OddsButton";
 import { useMatchupHref } from "../shared/useMatchupHref";
-import { useStudioMatchup } from "../studioParams";
+import { useStudioMapView, useStudioMatchup, type StudioMapView } from "../studioParams";
 import { StudioMapList } from "./StudioMapList";
+import { StudioMapSheet } from "./StudioMapSheet";
 
-/** The night on a map. It fills the window and does not scroll. */
+const VIEW_OPTIONS: readonly { value: StudioMapView; label: string }[] = [
+  { value: "list", label: "List" },
+  { value: "map", label: "Map" },
+];
+
+/**
+ * The night on a map. It fills the window and does not scroll. On a phone the
+ * list of games and the map take turns, and the chosen game's card sits under the map.
+ */
 export function StudioMapScreen({ league, dates, games }: { league: League; dates: readonly SlateDate[]; games: readonly Game[] }) {
   const { selectedDate, today, night, gameId, selectGame } = useStudioMatchup(dates, games);
-  const game = night.find((entry) => entry.id === gameId);
+  const { view, setView } = useStudioMapView();
+  const [dismissedId, setDismissedId] = useState<string | null>(null);
+  const game = gameId !== dismissedId ? night.find((entry) => entry.id === gameId) : undefined;
+  const chosenId = game?.id ?? null;
   const [litId, setLitId] = useState<string | null>(null);
   const matchupHref = useMatchupHref(league.id);
   const dated = selectedDate !== today ? selectedDate : undefined;
 
   const href = (entry: (typeof night)[number]) => matchupHref(entry, dated, night[0]?.id);
+  const choose = (next: string) => {
+    setDismissedId(null);
+    selectGame(next);
+  };
 
   return (
     <section aria-label="The night on a map" className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
-      {game ? (
+      {night.length > 0 ? (
         <>
+          <div className="flex shrink-0 px-4 py-1 md:hidden">
+            <SegmentedControl label="Show" options={VIEW_OPTIONS} value={view} onChange={setView} font="sans" />
+          </div>
           <StudioMapList
             league={league.id}
             games={night}
-            selectedId={game.id}
+            selectedId={chosenId}
             litId={litId}
-            onSelect={selectGame}
+            shown={view === "list"}
+            onSelect={choose}
             onLight={setLitId}
             matchupHref={href}
           />
-          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <BroadcastMap games={night} selectedId={game.id} onSelectGame={selectGame} litId={litId} onLight={setLitId} className="min-h-0 flex-1" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 px-4 sm:px-6">
-              <MapGameCard league={league.id} look={studioMapOddsLook} compact game={game} matchupHref={href(game)} className="pointer-events-auto" />
-            </div>
+          <div className={cn(view === "map" ? "flex" : "hidden md:flex", "relative min-h-0 min-w-0 flex-1 flex-col")}>
+            <BroadcastMap games={night} selectedId={chosenId} onSelectGame={choose} litId={litId} onLight={setLitId} className="min-h-0 flex-1" />
+            {game ? (
+              <>
+                <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 hidden px-4 sm:px-6 md:block">
+                  <MapGameCard league={league.id} look={studioMapOddsLook} compact game={game} matchupHref={href(game)} className="pointer-events-auto" />
+                </div>
+                <StudioMapSheet game={game} matchupHref={href(game)} onDismiss={() => setDismissedId(game.id)} className="md:hidden" />
+              </>
+            ) : null}
           </div>
         </>
       ) : (

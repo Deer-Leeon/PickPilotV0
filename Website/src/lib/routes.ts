@@ -117,6 +117,19 @@ export function legacyPropsRedirect(league: string, query: Record<string, string
   return `/${league}/broadcast/players?${params.toString()}`;
 }
 
+/** Studio's pages under `/<league>/studio`; Games is the bare path. */
+const STUDIO_PAGES = ["matchup", "players", "leaders", "map"] as const;
+
+/**
+ * The same Studio page in another league. The game, player and date belong to
+ * the league being left, so only the page and the color (`palette`) carry over.
+ */
+export function switchLeagueHref(pathname: string, search: string, leagueId: string): string {
+  const [, , design, page] = pathname.split("/");
+  const kept = design === "studio" && (STUDIO_PAGES as readonly string[]).includes(page) ? `/${page}` : "";
+  return withQuery(`/${leagueId}/studio${kept}`, { palette: new URLSearchParams(search).get("palette") ?? undefined });
+}
+
 /** The views of Studio Players' matchup breakdown. */
 export const STUDIO_BREAKDOWNS = ["court", "zones", "shots", "plays", "similar"] as const;
 export type StudioBreakdown = (typeof STUDIO_BREAKDOWNS)[number];

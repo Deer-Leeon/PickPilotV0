@@ -37,14 +37,14 @@ export function StudioInjuryImpact({
         </div>
       </div>
       {listed.length === 0 ? null : (
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-3 space-y-2 max-sm:space-y-3">
           {listed.map((entry) => {
             const reading = entry.impactNote ? readBoost(entry.impactNote, names) : null;
             const beneficiary = reading?.name ? players.find((player) => player.name === reading.name) : null;
             return (
               <li key={entry.id} {...flashKey(standOutTargets.injury(entry.id))} className="flex items-stretch gap-3">
                 <span aria-hidden="true" className="w-1 shrink-0 rounded-full" style={{ background: accent }} />
-                <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1 max-sm:gap-y-2">
                   <p className="min-w-0 text-body text-fg-soft">
                     <span className="font-medium text-fg">{shortName(entry.playerName)}</span> · {INJURY_STATUS_LABELS[entry.status]} ·{" "}
                     <span className="text-fg-muted">{entry.injury}</span>
@@ -52,7 +52,7 @@ export function StudioInjuryImpact({
                   {reading?.arrow && beneficiary ? (
                     <Link
                       href={routes.studioPlayers(league, beneficiary.id, date)}
-                      className="shrink-0 rounded-full bg-good/15 px-2.5 py-0.5 text-label font-medium whitespace-nowrap text-good-fg hover:bg-good/25"
+                      className="shrink-0 rounded-full bg-good/15 px-2.5 py-0.5 text-label font-medium whitespace-nowrap text-good-fg hover:bg-good/25 max-sm:tap-target max-sm:py-1.5"
                     >
                       {reading.arrow}
                     </Link>

@@ -7,6 +7,9 @@ import { fieldLabel } from "../shared/styles";
 import { StudioTeamRadar } from "./StudioTeamRadar";
 import type { StudioTeamSlice } from "./studioDuel";
 
+/** Below 384px of the card the name takes its own line over the figures and the bar. */
+const ROW = "grid grid-cols-[minmax(0,1fr)_minmax(3rem,1fr)_minmax(0,1fr)] items-center gap-x-3 @sm:grid-cols-[5rem_minmax(0,1fr)_minmax(3rem,1.25fr)_minmax(0,1fr)]";
+
 const BARS: { label: string; key: TeamStatKey; percent: boolean }[] = [
   { label: "Points", key: "pts", percent: false },
   { label: "FG%", key: "fgPct", percent: true },
@@ -34,7 +37,7 @@ export function StudioTeamEfficiency({
   homeColor: string;
 }) {
   return (
-    <div>
+    <div className="@container">
       <div className="grid grid-cols-1 items-start gap-6">
         <StudioTeamRadar
           awayAbbr={game.away.team.abbr}
@@ -45,8 +48,8 @@ export function StudioTeamEfficiency({
           homeColor={homeColor}
         />
         <div>
-          <div className={`mb-2 grid grid-cols-[5rem_minmax(0,1fr)_minmax(3rem,1.25fr)_minmax(0,1fr)] items-center gap-x-3 ${fieldLabel}`}>
-            <span />
+          <div className={`mb-2 ${ROW} ${fieldLabel}`}>
+            <span className="hidden @sm:block" />
             <span className="text-right">{game.away.team.abbr}</span>
             <span />
             <span>{game.home.team.abbr}</span>
@@ -83,8 +86,8 @@ function EfficiencyRow({
   const edge = rankBar(away.rank, home.rank);
   const color = edge?.side === "home" ? homeColor : awayColor;
   return (
-    <div className="grid grid-cols-[5rem_minmax(0,1fr)_minmax(3rem,1.25fr)_minmax(0,1fr)] items-center gap-x-3 text-body tabular-nums">
-      <span className="text-label text-fg-muted">{bar.label}</span>
+    <div className={`${ROW} gap-y-1 text-body tabular-nums @sm:gap-y-0`}>
+      <span className="col-span-3 text-label text-fg-muted @sm:col-span-1">{bar.label}</span>
       <span className="text-right whitespace-nowrap text-fg">
         {figure(away.value, bar.percent)} <span className="text-fg-subtle">#{away.rank}</span>
       </span>

@@ -13,8 +13,8 @@ const JUMP_MS = 1000;
 interface SectionSpyOptions<T extends string> {
   /** The scroll area the sections sit in. */
   container: RefObject<HTMLElement | null>;
-  /** The sticky header at the top of that area. */
-  header: RefObject<HTMLElement | null>;
+  /** A sticky header inside that area, which covers its top. Leave out when the header sits above the area. */
+  header?: RefObject<HTMLElement | null>;
   /** Section ids in page order. */
   ids: readonly T[];
   /** The element id each section is rendered with. */
@@ -45,7 +45,7 @@ export function useSectionSpy<T extends string>({ container, header, ids, elemen
     const box = container.current;
     if (!box) return null;
     const top = box.getBoundingClientRect().top;
-    const covered = header.current ? header.current.getBoundingClientRect().bottom - top : 0;
+    const covered = header?.current ? header.current.getBoundingClientRect().bottom - top : 0;
     const sections = ids.flatMap((id) => {
       const element = document.getElementById(elementId(id));
       return element ? [{ id, top: element.getBoundingClientRect().top - top }] : [];
@@ -93,7 +93,7 @@ export function useSectionSpy<T extends string>({ container, header, ids, elemen
     const element = document.getElementById(elementId(id));
     if (!box || !element) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const covered = header.current?.offsetHeight ?? 0;
+    const covered = header?.current?.offsetHeight ?? 0;
     const target =
       id === ids[0] ? 0 : box.scrollTop + element.getBoundingClientRect().top - box.getBoundingClientRect().top - covered - LANDING_GAP;
     const token = jump.current + 1;

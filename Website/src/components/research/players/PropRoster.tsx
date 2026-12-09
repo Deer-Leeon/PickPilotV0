@@ -4,6 +4,7 @@ import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { cn } from "@/lib/cn";
 import { GradeBadge } from "@/components/ui/Badge";
 import { SheetPicker } from "@/components/ui/SheetPicker";
+import { MEDIA, useMediaQuery } from "@/hooks/useMediaQuery";
 import type { BroadcastPropPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { STAT_FAMILIES } from "@/lib/research/stats";
 import { PropRosterBody, type PropRosterBodyProps } from "./PropRosterBody";
@@ -18,8 +19,10 @@ interface PropRosterProps extends Omit<PropRosterBodyProps, "listClassName"> {
  * chart from a medium page. Below it, one row names the player in front and
  * opens the roster as a sheet, so the chart is not pushed down by the list.
  */
-export function PropRoster({ current, onSelect, onCompare, brief, ...body }: PropRosterProps) {
+export function PropRoster({ current, onSelect, onCompare, brief, touch, ...body }: PropRosterProps) {
   const prop = current?.prop ?? null;
+  // The sheet rises from the bottom only on a phone; the side sheet from 640px keeps the column's sizes.
+  const phone = !useMediaQuery(MEDIA.sm);
   return (
     <>
       <aside className={cn("hidden shrink-0 flex-col bg-card @3xl:flex", brief ? "@3xl:w-72" : "@3xl:w-64")}>
@@ -28,6 +31,7 @@ export function PropRoster({ current, onSelect, onCompare, brief, ...body }: Pro
       <SheetPicker
         className="mx-3 mt-3 rounded-xl bg-card px-3 py-2.5 @3xl:hidden"
         title="Players"
+        size="tall"
         actionLabel={current ? "Change player" : "Choose a player"}
         disabled={!body.game}
         summary={
@@ -54,6 +58,7 @@ export function PropRoster({ current, onSelect, onCompare, brief, ...body }: Pro
           <PropRosterBody
             {...body}
             brief={brief}
+            touch={touch && phone}
             onSelect={(id) => {
               close();
               onSelect(id);

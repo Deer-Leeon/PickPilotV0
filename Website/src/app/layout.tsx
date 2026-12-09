@@ -28,6 +28,8 @@ export const viewport: Viewport = {
   themeColor: "#09090b",
   colorScheme: "dark",
   viewportFit: "cover",
+  // The on-screen keyboard shrinks the page (Android), so a full-height frame and its sheets end above it.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

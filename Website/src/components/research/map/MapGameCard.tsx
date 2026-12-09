@@ -5,6 +5,7 @@ import type { Game } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { formatRecord, formatTipTime } from "@/lib/format";
 import { travelLine } from "@/lib/map/flightTip";
+import { MapTeamLine, MapTripLine } from "./MapGameLines";
 import { MiniFlight } from "./MiniFlight";
 
 /** The chosen game, centered under the map: the teams, the lines, the trip, and Research matchup. */
@@ -39,11 +40,11 @@ export function MapGameCard({
             <OddsLabel>Spread</OddsLabel>
             <OddsLabel>Moneyline</OddsLabel>
             <OddsLabel>Total</OddsLabel>
-            <TeamLine team={game.away.team} record={formatRecord(game.away.record)} />
+            <MapTeamLine team={game.away.team} record={formatRecord(game.away.record)} />
             <SlateOddsCell league={league} game={game} market="spread" side="away" layout="stack" look={look} />
             <SlateOddsCell league={league} game={game} market="moneyline" side="away" layout="stack" look={look} />
             <SlateOddsCell league={league} game={game} market="total" side="over" layout="stack" look={look} />
-            <TeamLine team={game.home.team} record={formatRecord(game.home.record)} />
+            <MapTeamLine team={game.home.team} record={formatRecord(game.home.record)} />
             <SlateOddsCell league={league} game={game} market="spread" side="home" layout="stack" look={look} />
             <SlateOddsCell league={league} game={game} market="moneyline" side="home" layout="stack" look={look} />
             <SlateOddsCell league={league} game={game} market="total" side="under" layout="stack" look={look} />
@@ -55,21 +56,16 @@ export function MapGameCard({
               {game.network ? ` · ${game.network}` : ""}
             </p>
             <div className="mt-1 flex flex-col gap-1">
-              <TeamLine team={game.away.team} record={formatRecord(game.away.record)} />
-              <TeamLine team={game.home.team} record={formatRecord(game.home.record)} />
+              <MapTeamLine team={game.away.team} record={formatRecord(game.away.record)} />
+              <MapTeamLine team={game.home.team} record={formatRecord(game.home.record)} />
             </div>
           </div>
         )}
-        <div className="mt-1.5 flex items-center justify-between gap-2">
-          {travel ? (
-            <p className="flex min-w-0 items-center gap-1.5 text-caption text-fg-soft tabular-nums" aria-live="polite">
-              <MiniFlight game={game} className="h-5 w-9" />
-              <span className="min-w-0 truncate">{travel}</span>
-            </p>
-          ) : (
-            <span />
-          )}
-          <ResearchMatchupLink href={matchupHref} compact />
+        <div className="mt-1.5 flex items-center gap-2">
+          <MapTripLine game={game} />
+          <span className="ml-auto shrink-0">
+            <ResearchMatchupLink href={matchupHref} compact />
+          </span>
         </div>
       </article>
     );
@@ -107,16 +103,6 @@ export function MapGameCard({
         <ResearchMatchupLink href={matchupHref} />
       </div>
     </article>
-  );
-}
-
-function TeamLine({ team, record }: { team: Game["away"]["team"]; record: string }) {
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      <TeamLogo team={team} className="size-6!" />
-      <span className="min-w-0 truncate text-label font-semibold text-fg">{team.fullName}</span>
-      <span className="shrink-0 text-caption text-fg-muted tabular-nums">{record}</span>
-    </span>
   );
 }
 

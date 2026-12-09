@@ -79,20 +79,20 @@ function TeamMark({ team }: { team: GameTeam }) {
   );
 }
 
-/** One starter: name, position, and points, rebounds and assists. */
+/** One starter: name, position, and points, rebounds and assists. A narrow card drops the headshot and lists the figures as rows. */
 function Starter({ league, date, entry, sample }: { league: string; date?: string; entry: StudioDuelist; sample: MatchupSample }) {
   const { player } = entry.player;
   const href = routes.studioPlayers(league, player.id, date);
   return (
-    <div {...flashKey(standOutTargets.player(player.id))} className="min-w-0 rounded-lg bg-card px-3 py-2.5">
-      <Link href={href} className="group flex min-w-0 items-center gap-3">
-        <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="size-10!" />
+    <div {...flashKey(standOutTargets.player(player.id))} className="@container min-w-0 rounded-lg bg-card px-3 py-2.5">
+      <Link href={href} className="group flex min-w-0 items-center gap-3 max-sm:min-h-11">
+        <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="hidden size-10! @[6.75rem]:flex" />
         <span className="min-w-0">
-          <span className="block text-body font-semibold text-balance text-fg group-hover:text-accent-fg">{player.name}</span>
+          <span className="block text-body font-semibold text-balance break-words text-fg group-hover:text-accent-fg">{player.name}</span>
           <span className="block text-caption text-fg-muted">{player.position}</span>
         </span>
       </Link>
-      <SampleFigures line={entry.player.samples[sample]} layout="stack" />
+      <SampleFigures line={entry.player.samples[sample]} layout="rows" />
     </div>
   );
 }

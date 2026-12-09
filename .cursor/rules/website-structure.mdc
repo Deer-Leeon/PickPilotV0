@@ -59,5 +59,6 @@ Separate regions with background shade and spacing. Show a state (selected, in t
 ## Before finishing
 
 - `cd Website && npm run check` passes (type check, lint, tests).
+- A change to Studio or the map also needs `npm run verify` (see `mobile.mdc`).
 - If folders, routes, URL parameters or data shapes changed, update `Website/README.md` and `Website/docs/DATABASE.md` in the same change.
 - No backend, no git commit, unless asked.

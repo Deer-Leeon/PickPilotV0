@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { cn } from "@/lib/cn";
+import { BottomSheet, type BottomSheetSize } from "./BottomSheet";
+import { usePhoneLook } from "./phoneLook";
 import { usePortalContainer } from "./ThemeScope";
 
 type Side = "right" | "left" | "bottom";
@@ -26,15 +28,31 @@ interface SheetProps {
   className?: string;
   /** Where focus goes once the sheet has closed. Opened without a trigger, it otherwise falls back to the page. */
   onCloseAutoFocus?: (event: Event) => void;
+  /** The rest only apply to the bottom sheet with a grab handle (`BottomSheet`). */
+  size?: BottomSheetSize;
+  description?: ReactNode;
+  /** Replaces `header` in its title row. */
+  titleRow?: ReactNode;
+  /** A selector for what takes focus when it opens. */
+  initialFocus?: string;
 }
 
 /**
  * A panel that slides over the page: the research slip, Stand Outs, the
  * filter drawer and the roster picker below their docking widths. Focus is
  * trapped and Escape closes it. Every Classic and Studio sheet picks its side
- * with `useSheetSide`, so it rises from the bottom on a phone.
+ * with `useSheetSide`, so it rises from the bottom on a phone. Inside a
+ * design that sets the `studio` look, the bottom side is a
+ * `BottomSheet`.
  */
-export function Sheet({ open, onOpenChange, title, side = "right", header, children, className, onCloseAutoFocus }: SheetProps) {
+export function Sheet(props: SheetProps) {
+  const look = usePhoneLook();
+  const { side = "right", header, titleRow, ...rest } = props;
+  if (side === "bottom" && look === "studio") return <BottomSheet {...rest} titleRow={titleRow ?? header} />;
+  return <PlainSheet {...props} />;
+}
+
+function PlainSheet({ open, onOpenChange, title, side = "right", header, children, className, onCloseAutoFocus }: SheetProps) {
   const container = usePortalContainer();
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>

@@ -12,7 +12,7 @@ export function ToggleChip({ pressed, onChange, children, className }: { pressed
       onClick={() => onChange(!pressed)}
       className={cn(
         "shrink-0 select-none rounded-lg px-3 py-1.5 text-label font-medium whitespace-nowrap transition",
-        pressed ? "bg-selected font-semibold text-selected-fg" : "bg-inset text-fg-muted hover:text-fg-soft",
+        pressed ? "bg-selected font-semibold text-selected-fg" : "bg-inset text-fg-muted hover:text-fg-soft active:bg-raised",
         className,
       )}
     >

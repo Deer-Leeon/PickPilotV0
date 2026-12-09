@@ -14,6 +14,7 @@ import {
   getGameMatchup,
   getLeaders,
   getLeague,
+  getLeagues,
   getNavIndex,
   getPlayerResearch,
   getSlate,
@@ -82,6 +83,13 @@ describe("slate", () => {
       game.markets.total.under.book,
     ]);
     expect(used.every((id) => books.some((book) => book.id === id))).toBe(true);
+  });
+
+  it("lists every league once, each the same as its own lookup", async () => {
+    const leagues = await getLeagues();
+    expect(leagues.length).toBeGreaterThan(0);
+    expect(new Set(leagues.map((league) => league.id)).size).toBe(leagues.length);
+    for (const league of leagues) expect(await getLeague(league.id)).toEqual(league);
   });
 
   it("returns nothing for unknown leagues, games and players", async () => {

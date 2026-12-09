@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import type { Game } from "@/data/types";
+import { blurOnEnter } from "@/components/ui/searchInput";
 import { boardGameId } from "@/features/slip/legs";
 import { SLIP_EMPTY } from "@/features/slip/slipCopy";
 import type { SlipLeg } from "@/features/slip/slipStore";
@@ -91,11 +92,14 @@ export function StudioSlip({ games }: { games: readonly Game[] }) {
           <input
             value={stake}
             inputMode="decimal"
+            enterKeyHint="done"
+            autoComplete="off"
+            onKeyDown={blurOnEnter}
             onChange={(event) => {
               setStake(event.target.value);
               setCopied(false);
             }}
-            className="mt-1 w-full rounded-lg bg-inset px-3 py-2 text-body text-fg tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="mt-1 w-full rounded-lg bg-inset px-3 py-2 text-body text-fg tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-accent max-sm:text-name"
           />
         </label>
         <div className="mt-3 grid grid-cols-2 gap-2">

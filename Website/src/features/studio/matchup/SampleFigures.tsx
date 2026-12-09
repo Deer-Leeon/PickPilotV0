@@ -1,4 +1,5 @@
 import type { SampleLine } from "@/data/types";
+import { cn } from "@/lib/cn";
 import { formatAverage } from "@/lib/format";
 
 const LABELS = [
@@ -7,9 +8,13 @@ const LABELS = [
   ["ast", "AST"],
 ] as const;
 
-/** Points, rebounds and assists for one sample. No games in it reads as words, never zeroes. */
-export function SampleFigures({ line, layout }: { line: SampleLine; layout: "stack" | "inline" | "grid" }) {
-  if (!line.averages) return <p className={`${layout === "stack" ? "mt-3 " : ""}text-caption text-fg-muted`}>No games</p>;
+/**
+ * Points, rebounds and assists for one sample. No games in it reads as words, never zeroes.
+ * `rows` sits in a card marked `@container`: a label-and-value line each while
+ * the card is under 6.75rem, the three-column `stack` from there.
+ */
+export function SampleFigures({ line, layout }: { line: SampleLine; layout: "stack" | "rows" | "inline" | "grid" }) {
+  if (!line.averages) return <p className={`${layout === "stack" || layout === "rows" ? "mt-3 " : ""}text-caption text-fg-muted`}>No games</p>;
   const averages = line.averages;
   if (layout === "inline") {
     return (
@@ -36,12 +41,18 @@ export function SampleFigures({ line, layout }: { line: SampleLine; layout: "sta
       </div>
     );
   }
+  const rows = layout === "rows";
   return (
-    <dl className="mt-3 grid w-full grid-cols-3 text-center text-label tabular-nums">
+    <dl
+      className={cn(
+        "mt-3 grid w-full text-label tabular-nums",
+        rows ? "grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 @[6.75rem]:grid-cols-3 @[6.75rem]:gap-0 @[6.75rem]:text-center" : "grid-cols-3 text-center",
+      )}
+    >
       {LABELS.map(([key, label]) => (
-        <div key={key} className="min-w-0">
+        <div key={key} className={cn("min-w-0", rows && "contents @[6.75rem]:block")}>
           <dt className="text-fg-subtle">{label}</dt>
-          <dd className="font-semibold text-fg">{formatAverage(averages[key])}</dd>
+          <dd className={cn("font-semibold text-fg", rows && "text-right @[6.75rem]:text-center")}>{formatAverage(averages[key])}</dd>
         </div>
       ))}
     </dl>

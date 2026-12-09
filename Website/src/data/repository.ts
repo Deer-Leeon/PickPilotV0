@@ -100,6 +100,11 @@ export async function getLeague(leagueId: string): Promise<League | null> {
   return dataset(leagueId)?.league ?? null;
 }
 
+/** Every league the app covers, in menu order. The league menu lists them. */
+export async function getLeagues(): Promise<League[]> {
+  return [getDataset().league];
+}
+
 export async function getSlateDates(leagueId: string): Promise<SlateDate[]> {
   const data = dataset(leagueId);
   if (!data) return [];

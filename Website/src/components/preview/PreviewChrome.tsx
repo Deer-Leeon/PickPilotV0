@@ -21,6 +21,22 @@ export function PreviewWordmark({ href, className }: { href: string; className?:
   );
 }
 
+/**
+ * A placeholder for the PickPilot logo, which does not exist yet: the
+ * favicon's tile and rising arrow (`app/icon.svg`, a placeholder too). Swap
+ * both for the official mark once there is one; `data-placeholder="logo"`
+ * finds every stand-in.
+ */
+export function PlaceholderMark({ className }: { className?: string }) {
+  return (
+    <span data-placeholder="logo" aria-hidden="true" className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg bg-card", className)}>
+      <svg viewBox="0 0 32 32" className="size-5 text-good-fg" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 21l6-6 4 4 8-8M18 11h7v7" />
+      </svg>
+    </span>
+  );
+}
+
 /** Studio stays on this page. Broadcast opens the full map. */
 export function PreviewStyleSwitch({ tone, bare = false }: { tone: PreviewStyle; bare?: boolean }) {
   const pathname = usePathname();

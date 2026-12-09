@@ -3,6 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { AnchoredPopover, useAnchoredPopover } from "./AnchoredPopover";
+import { touchClass, usePhoneLook } from "./phoneLook";
 
 interface TermProps {
   /** What the visitor sees, e.g. "USG%". Defaults to `term`. */
@@ -26,6 +27,8 @@ export function Term({ children, term, definition, after, className }: TermProps
   const { anchor, id, armed, arm, open, setOpen } = useAnchoredPopover();
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressedWithMouse = useRef(false);
+  // The 44px tap area reaches past the word, so whatever sits next to a Term must leave it room.
+  const touch = touchClass(usePhoneLook(), "max-sm:tap-target");
 
   const hoverOpen = (event: React.PointerEvent) => {
     if (event.pointerType !== "mouse") return;
@@ -59,7 +62,11 @@ export function Term({ children, term, definition, after, className }: TermProps
         pressedWithMouse.current = false;
         setOpen((was) => mouse || !was);
       }}
-      className={cn("cursor-help rounded-sm underline decoration-fg-faint decoration-dotted underline-offset-2 hover:decoration-fg-muted", className)}
+      className={cn(
+        "cursor-help rounded-sm underline decoration-fg-faint decoration-dotted underline-offset-2 hover:decoration-fg-muted",
+        touch,
+        className,
+      )}
     >
       {children ?? term}
     </button>

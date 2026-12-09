@@ -17,7 +17,7 @@ export const studioOddsLook: SlateCellLook = { tile: ODDS_TILE, empty: "mx-auto 
  */
 export const studioCardOddsLook: SlateCellLook = {
   tile: ODDS_TILE,
-  rest: "bg-card text-fg hover:bg-active",
+  rest: "bg-card text-fg hover:bg-active active:bg-active",
   empty: "block h-full min-h-12 w-full rounded-lg bg-card",
   plain: true,
 };

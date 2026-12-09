@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { League, SlateDate } from "@/data/types";
+import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { formatWeekdayDate } from "@/lib/format";
-import { StudioContextBar } from "../shell/StudioContextBar";
+import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { StudioFaceOffCard, type StudioCardData } from "./StudioFaceOffCard";
 import { StudioSlateHeader } from "../shared/StudioSlateGrid";
 import { pageTitle } from "../shared/styles";
@@ -33,12 +34,14 @@ export function StudioGamesScreen({
   const date = dates.find((entry) => entry.date === selectedDate);
   const dated = date && !date.isToday ? date.date : undefined;
   const night = cards.filter((card) => card.game.date === selectedDate).sort((a, b) => a.game.startsAt.localeCompare(b.game.startsAt));
+  const scroller = useRef<HTMLDivElement>(null);
+  useScrollMemory(scroller);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-canvas">
-      <StudioContextBar dates={dates} selectedDate={selectedDate} onSelectDate={selectDate} />
+      <StudioPageHeader dates={dates} selectedDate={selectedDate} onSelectDate={selectDate} />
       {/* No top padding: the board's sticky header would stop short of the edge by that much. */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6">
+      <div ref={scroller} data-page-scroller className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6">
         <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-3">
           <h1 className={pageTitle}>
             {date?.isToday ? "Tonight's slate" : date ? formatWeekdayDate(date.date) : "Slate"}

@@ -32,7 +32,7 @@ export function ShotZonesTab({
   return (
     <div className="@container">
       <div className="flex flex-col gap-3 @xl:flex-row @xl:items-start">
-        <CourtCompareStage playerA={player} playerB={partner} stat={stat} onZone={setZone} onStat={onStat} />
+        <CourtCompareStage playerA={player} playerB={partner} stat={stat} zone={zone} onZone={setZone} onStat={onStat} />
         <CourtDeltaPanel
           league={league}
           playerA={player}

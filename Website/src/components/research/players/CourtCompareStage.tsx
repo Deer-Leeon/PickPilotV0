@@ -1,28 +1,34 @@
 "use client";
 
+import { touchClass, usePhoneLook } from "@/components/ui/phoneLook";
 import { cn } from "@/lib/cn";
 import type { BroadcastPropPlayer, CourtZoneId } from "@/lib/research/broadcast/broadcastProps";
+import { zoneRows } from "@/lib/research/zones";
 import { SpatialCourt } from "./SpatialCourt";
+import { ZoneList } from "./ZoneList";
 
 const STATS = ["PTS", "REB", "AST", "3PM", "RA"] as const;
 type CourtStat = (typeof STATS)[number];
 
-/** The half-court for player A, with player B layered on when chosen. */
+/** The half-court for player A, with player B layered on when chosen. A narrow stage lists the zones under the court. */
 export function CourtCompareStage({
   playerA,
   playerB,
   stat,
+  zone,
   onZone,
   onStat,
 }: {
   playerA: BroadcastPropPlayer | null;
   playerB: BroadcastPropPlayer | null;
   stat: CourtStat | null;
+  zone: CourtZoneId | null;
   onZone: (zone: CourtZoneId | null) => void;
   onStat: (stat: CourtStat) => void;
 }) {
+  const touch = touchClass(usePhoneLook(), "max-sm:min-h-11 max-sm:px-3");
   return (
-    <section className="flex min-w-0 flex-1 flex-col rounded-lg bg-card">
+    <section className="@container/stage flex min-w-0 flex-1 flex-col rounded-lg bg-card">
       <header className="flex shrink-0 flex-wrap items-center gap-3 px-3 py-2">
         <div className="flex flex-wrap items-center gap-3 text-caption text-fg-muted">
           {playerA ? <span>{playerA.teamAbbr} zones</span> : null}
@@ -35,7 +41,11 @@ export function CourtCompareStage({
               type="button"
               aria-pressed={stat === item}
               onClick={() => onStat(item)}
-              className={cn("min-h-8 shrink-0 rounded-full px-2 py-1.5 text-caption sm:min-h-0 sm:py-0.5", stat === item ? "bg-accent-soft text-accent-fg" : "text-fg-muted hover:text-fg")}
+              className={cn(
+                "min-h-8 shrink-0 rounded-full px-2 py-1.5 text-caption sm:min-h-0 sm:py-0.5",
+                touch,
+                stat === item ? "bg-accent-soft text-accent-fg" : "text-fg-muted hover:text-fg",
+              )}
             >
               {item === "RA" ? "R+A" : item}
             </button>
@@ -49,12 +59,23 @@ export function CourtCompareStage({
             partnerZones={playerB ? playerB.zones : null}
             teamAbbr={playerA.teamAbbr}
             opponentAbbr={playerA.opponentAbbr}
+            selected={zone}
             onSelect={onZone}
           />
         ) : (
           <p className="grid h-full place-items-center text-body text-fg-muted">No player posted.</p>
         )}
       </div>
+      {playerA ? (
+        <ZoneList
+          className="@md/stage:hidden"
+          rows={zoneRows(playerA.zones, playerB ? playerB.zones : null)}
+          comparing={playerB !== null}
+          opponentAbbr={playerA.opponentAbbr}
+          selected={zone}
+          onSelect={onZone}
+        />
+      ) : null}
     </section>
   );
 }

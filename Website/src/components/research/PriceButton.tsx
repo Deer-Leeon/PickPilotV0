@@ -25,7 +25,7 @@ export function PriceButton({
   onToggle,
   label,
   best = false,
-  rest = "bg-raised text-fg hover:bg-active",
+  rest = "bg-raised text-fg hover:bg-active active:bg-active",
   check = "inline",
   checkClassName,
   className,

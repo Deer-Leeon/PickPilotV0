@@ -10,7 +10,8 @@ import { MapTips, type MapPointer } from "./MapTips";
 
 interface BroadcastMapProps {
   games: readonly Game[];
-  selectedId: string;
+  /** Null when no game is chosen: no flight is lit. */
+  selectedId: string | null;
   onSelectGame: (gameId: string) => void;
   /** The game lit from the board or the map, drawn bright and moving. */
   litId?: string | null;

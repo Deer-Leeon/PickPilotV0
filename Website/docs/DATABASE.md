@@ -842,6 +842,7 @@ Every page gets its data through `src/data/repository.ts`. When the API exists, 
 | Function | Becomes | Main tables |
 | --- | --- | --- |
 | `getLeague` | league config | `league`, `season` |
+| `getLeagues` | every league, for the league menu | `league`, `season` |
 | `getSlateDates` | dates with games | `fixture` |
 | `getSlate` | slate for a date + odds board | `fixture`, `team_standing`, `market`, `offer_current` |
 | `getGame` | one game | `fixture`, `team_standing`, `market`, `offer_current` |

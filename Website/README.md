@@ -21,7 +21,10 @@ npm run dev        # http://localhost:3000
 | `npm run typecheck` | Generates route types, then runs TypeScript |
 | `npm run lint` | ESLint |
 | `npm run test` | Unit tests (Vitest) |
-| `npm run check` | Type check, lint and tests together. Run before every commit. |
+| `npm run check` | Type check, lint and tests together. Run before every commit; a change to Studio or the map runs `verify` instead |
+| `npm run verify` | `check`, then the phone tests on a fresh production build. The bar for done on any change to Studio or the map |
+| `npm run test:phone` | Phone tests (Playwright) for Studio and the map, on a production build. Needs `npx playwright install chromium webkit` once per machine |
+| `npm run test:phone:record` | Rewrites the phone tests' list of open problems and their screenshots |
 
 The header shows the word PickPilot. On Studio, including the map, the top bar is one row that does not change from page to page: **Original** and **Harbor** share one pill, then **Studio** and **Broadcast** share the next, at the right edge. Studio stays on the Studio page you are on. Broadcast opens the full map (`/nba/studio/map`) in Studio's type and colors. Stand Outs and the slip switch on a bar across the top of the docked card, and the card is always one of them, except on the map, where that card is left off. Every tab past Games is open.
 
@@ -35,6 +38,7 @@ The header shows the word PickPilot. On Studio, including the map, the top bar i
 | Zustand | The research slip, saved in the browser |
 | Radix UI | The two-handle rank slider, the phone sheets and the term explainer popover |
 | Vitest | Unit tests for the research maths and the mock data |
+| Playwright | Phone tests for Studio and the map (`e2e/phone/`) |
 
 Charts (hit-rate bars, trend line, radar, shot map) are hand-written SVG and HTML. There is no chart library.
 
@@ -48,7 +52,7 @@ Charts (hit-rate bars, trend line, radar, shot map) are hand-written SVG and HTM
 | `/nba/broadcast/players` | Broadcast **Players**: a compact roster beside one player's chart (market tabs, line, prices, sample, and the bars, with labelled overlays), then his shot zones, or his game log | none |
 | `/nba/broadcast/leaders` | Broadcast **Leaders**: the top three and the ranked board for the slate, or (`?view=chart`) every featured prop's hit rate plotted against the log's distance from the line | none |
 | `/nba/studio` | Studio **Games**: an odds board, one card per game with spread, moneyline and total in shared columns. Each price is the line over the odds. Colors switches Original and Harbor. Leaving the palette off keeps Original | none |
-| `/nba/studio/map` | **Broadcast**: the night on a map. A thin, scrollable list of the games sits on the left (above the map on a phone), each with its odds and **Research matchup**. Clicking a row, a city, or a flight chooses that game; its card stays at the bottom center of the map. Research matchup opens Studio Matchup. The page does not scroll as a whole. Original and Harbor are Studio's | none |
+| `/nba/studio/map` | **Broadcast**: the night on a map. A thin, scrollable list of the games sits on the left, each with its odds and **Research matchup**. Clicking a row, a city, or a flight chooses that game; its card stays at the bottom center of the map. On a phone the list is the page, and **List | Map** under the header switches to the map (`?view=map`), with the chosen game's card under it. Research matchup opens Studio Matchup. The page does not scroll as a whole. Original and Harbor are Studio's | none |
 | `/nba/studio/matchup` | Studio **Matchup**, reached from a game: a game header that stays on screen, then Odds, Lineups and Injuries down one page | none |
 | `/nba/studio/players` | Studio **Players**: the Broadcast Players arrangement in Studio's type and colors. A roster column (a "Change player" sheet below a 48rem page) beside one player's chart, then Shot zones or the game log | none |
 | `/nba/studio/leaders` | Studio **Leaders**: the slate's props ranked by hit rate. One grid lines up the player, the hit rate (green from 80%, amber from 60%, red below), the grade and the price, with no book mark. The whole player column opens his page | none |
@@ -114,6 +118,7 @@ The prototype's "VIEW" dropdown is gone. What it switched between is now a URL, 
 | `?grade=A` | Studio leaders | Grade A only. Off is left out |
 | `?date=2026-11-13` | Studio map | A slate date. Tonight is left out, and a night with no games is left out |
 | `?game=nyk-bos` | Studio map | The game on the card. That date's first game is left out |
+| `?view=map` | Studio map | `list` (omitted), `map`: which one a phone shows. Wider screens show both and ignore it |
 | `?game=min-por` | Broadcast, Broadcast matchup | The matchup in front. Today's first game is left out |
 | `?view=map` | Broadcast | `board` (omitted), `map`: the full map. Switching back keeps `?game` |
 | `?section=odds` | Broadcast matchup | `odds`, `lineups` (omitted), `injuries`, `comparison`: the section in view. It carries over when the game changes |
@@ -164,6 +169,8 @@ Classic, Studio and Broadcast share one side panel (`components/shell/Collapsibl
 From 1280px up it docks beside the page as a rounded card set apart by its shade and the space around it, never an edge. Below that it opens as a sheet, so the page never narrows on a laptop or phone. On a tablet the sheet slides in from the right; on a phone (below 640px, `hooks/useSheetSide.ts`) it rises from the bottom with rounded top corners, as tall as its content up to 85% of the screen, so a short slip stays short. Choosing a stand-out closes the sheet before the spot is lit, and so does following a link in it. Sheets load their code on first open (`components/ui/LazySheet.tsx`).
 
 Every Classic and Studio sheet picks its side with `useSheetSide`, so on a phone all of them rise from the bottom: the slip, Stand Outs, the player page's filter drawer and its roster, and Studio's player picker. The filter drawer is the one with a fixed height (85% of the screen), so its list does not jump while filters are switched on. A sheet scrolls as one area: its title row stays put and only the list under it moves, however many picks the slip holds.
+
+In Studio and on the map a phone sheet is one component, `components/ui/BottomSheet.tsx`. `StudioShell` sets `PhoneLookProvider look="studio"` (`components/ui/phoneLook.tsx`), and `Sheet` then draws its bottom side as a `BottomSheet`; Classic and the old Broadcast keep the plain sheet. The same look gives shared controls their phone sizes below 640px: `touchClass(look, "max-sm:…")` adds the classes only in Studio, so the segmented switches, Term buttons, **Research matchup**, the chart's overlay chips and the A against B buttons answer a 44px tap there while Classic, Broadcast and every wider screen keep their look. It has a grab handle, one title row (the title, or a `titleRow` in its place) with a 44px × close button, an optional `description` line, and a `size`: `fit` is as tall as its content up to 90% of the screen, `tall` always 90%. A drag down on the handle or the title row, or a pull down on the body while it is scrolled to its top, moves it with the finger; let go past 120px (or 30% of a short sheet), or with a flick, it slides away, otherwise it springs back (`hooks/useSheetDrag.ts`, with the rule in `lib/sheetDrag.ts`). Escape and the × close it too, sliding it back down, and focus goes back to what opened it. Stand Outs and the slip share one sheet whose title row is the **Stand Outs | Slip · N** switch, with the Stand Outs hint as its description (`sheetTitleRow`, `sheetDescription` and `sheetSize` on `CollapsiblePanel`); the map's slip sheet has the slip title alone. **Change player** opens a `tall` sheet with 44px chips and a 16px search field (`touch` on `PropRoster`), and below 640px the date, game and league menus (`ChoiceMenu`) open as a `fit` sheet with 48px rows instead of a popover.
 
 Each design dresses the card (`cardClassName`) and writes its own title row: see "Classic's frame" and "Studio's frame and panel" below.
 
@@ -301,6 +308,8 @@ The player page has its own layout instead of `PageColumn`: the roster on the le
 
 A page counts as loaded once its `<main>` has hydrated and no loading skeleton is left on it, in every design.
 
+**Phone mode.** `{ phone: true }` (on `pageCheck` or `pageCheck.here`) adds the phone rules from `docs/PHONE.md`: a control that answers less than a 44px square around its centre (`small tap`), bars that stay put taking more than a quarter of the screen while it scrolls (`chrome`, measured once the page has settled after the scroll, so a header that folds is measured folded), and a field under 16px, which iOS zooms in on (`zooms on focus`). It also tries the taps in the top bar and every navigation. It is off by default, so Classic's and Broadcast's reports are what they were; the phone tests turn it on. `pageCheck.here.open(entry)` and `pageCheck.here.audit()` (both return promises) are `here` in two steps, for a tool that looks at the page in between.
+
 A case is a path, or an object with `path` and any of `widths`, `panel` (`"standOuts"` or `"slip"`, docked before the page loads), `open` (the label of the button that opens a sheet), `click` (a CSS selector, with `nth`), `sheet: true` for a sheet the URL opens itself, and `loading: true`. Pass `{ widths }` to narrow the widths. Cases with the same panel run four at a time, since the panel choice is saved for the whole browser. Progress and the last report are on `pageCheck.state`.
 
 **Loading states.** Production pages are prerendered, so their skeletons never show there. Check them on the dev server with the network throttled (DevTools, or `Network.emulateNetworkConditions`) and `{ loading: true }`: the check waits for the styled skeleton, then audits it.
@@ -313,7 +322,11 @@ A case whose frame does not finish loading is retried once and then reported as 
 
 ### Studio's frame and panel
 
-Studio has its own frame (`features/studio/shell/StudioShell.tsx`), rendered once by `(studio)/layout.tsx` so it stays put between pages. Moving between Games, Players, Leaders and a matchup keeps the current page on screen until the next one is ready. Games and Players are the main items in the rail (the tab bar on phones), Leaders is a smaller one below them, and Matchup counts as Games because it is reached from a game. Each page starts with a context bar (`StudioContextBar.tsx`): the date, then the game, then the player, each a menu where there is a choice. On a phone the crumbs scroll sideways on their own, opening on the last one, and the **Stand Outs** button stays pinned beside them; the game's tip time is left to the page below 640px. Players hides its player crumb below 1024px, where the picker row names the player. The rail remembers the game and the player in front, so Players opens on the player last researched for that night.
+Studio has its own frame (`features/studio/shell/StudioShell.tsx`), rendered once by `(studio)/layout.tsx` so it stays put between pages. Moving between Games, Players, Leaders and a matchup keeps the current page on screen until the next one is ready. Games and Players are the main items in the rail (the tab bar on phones), Leaders is a smaller one below them, and Matchup counts as Games because it is reached from a game. Each page starts with one header (`StudioPageHeader.tsx`), above its scroll area so it stays put: a 44px row with the date, then the game, then the player, each a menu where there is a choice, and on a page with sections a row of section tabs under it. On a phone the crumbs scroll sideways on their own, opening on the last one, and the **Stand Outs** button stays pinned beside them; the game's tip time is left to the page below 640px. Players hides its player crumb below 1024px, where the picker row names the player. Every control in the header answers a 44px tap while drawing at its usual size: `tap-target` in `globals.css` grows the area a tap reaches with a pseudo-element, and the top bar's pills use it too. A page with tabs passes its scroll area as `scroller`: below 768px the crumb row then folds away on a scroll down and slides back on a scroll up (`hooks/useCollapsingHeader.ts`, with the rule in the pure `lib/headerCollapse.ts`), so only the tabs and the bars stay on screen. Folded, the row is inert and hidden. A page that keeps its own desktop row passes it as `wideRow`, which replaces the crumb row from 640px. The rail remembers the game and the player in front, so Players opens on the player last researched for that night.
+
+On a phone Studio behaves like an app. Every control has a pressed fill (`active:`, the same fill as its hover) that shows the moment a finger lands; Studio turns off the browser's grey tap flash and the double-tap zoom (`globals.css`), and `hooks/usePressFeedback.ts` adds the touch listener iOS needs before it shows `:active`. The page on screen stays until the next one is ready, but a tapped tab is lit at once and, if the page takes more than 150ms, a thin line runs along the bottom of the top bar (`StudioPending.tsx`, fed by `hooks/useNavigationPending.ts`, which watches link taps; `lib/navPending.ts` decides which taps open another page). A new page fades in over 150ms (`hooks/usePageArrival.ts`), and sheets slide back down when the × or Escape closes them. Each page's scroll area is marked `data-page-scroller` and remembers its position for the tab's session (`hooks/useScrollMemory.ts`, `lib/scrollMemory.ts`): Back or Forward returns to it, a page already visited keeps it, and tapping the tab already open scrolls back to the top. Search fields ask for a Search key with no autocorrect or capitals, and Enter puts the keyboard away (`components/ui/searchInput.ts`); the slip's stake asks for a Done key and is 16px on a phone. While a field has focus the tab bar steps aside, and `interactive-widget=resizes-content` makes Android's keyboard shrink the page rather than cover it. The browser bar takes the top bar's colour, Harbor's too (`StudioTheme`). PickPilot installs to the home screen (`app/manifest.ts`, icons from `lib/appIcon.tsx`): it opens on Games, full screen, with the status bar over the top bar, which pads itself (`pt-safe`). All motion stops when the system asks for reduced motion.
+
+On a phone (below 640px) the top bar is one 56px row that fits at 360px: the PickPilot mark, then **Original** | **Harbor** and **Studio** | **Broadcast**, in smaller type with a 44px tap area each. The mark is a placeholder (`PlaceholderMark` in `components/preview/PreviewChrome.tsx`, the favicon's tile and arrow) until there is an official logo. It opens a menu (`StudioLeagueMenu.tsx`, on `ChoiceMenu`): **Games**, then every league from `getLeagues`, the current one checked. Choosing another league keeps the Studio page and the color and drops the game, player and date (`switchLeagueHref` in `lib/routes.ts`), so adding a league to the data is enough for it to appear and work there. From 640px the wordmark and the league chip are back and the pills are their usual size. The phone tab bar is on every Studio page, the map included. Its tabs are 56px tall and the bar grows under them by the home indicator's room (`pb-safe`), so nothing sits in it.
 
 The frame fills the window and never scrolls: each page scrolls inside its own areas. The Studio scope is `relative h-dvh overflow-clip`, so absolutely placed screen-reader labels stay inside it, and `clip` (unlike `hidden`) cannot be scrolled by focus or `scrollIntoView`. `globals.css` also turns off the window's overscroll while Studio or Classic is on screen (`html:has(.theme-studio, .theme-classic)`), so the page never bounces past its frame or pulls to refresh.
 
@@ -323,14 +336,14 @@ The widths at 1280px: the rail is 64px, so the page is 1216px with the panel clo
 
 ### The map
 
-**Broadcast** in the header opens `/nba/studio/map`. The top bar stays the one Studio uses, so switching to the map does not move it. The flight map (`components/research/map/BroadcastMap.tsx`) fills the window under the header, with no Stand Outs card and no slip, and a wider list of the night's games on its left (`StudioMapList.tsx`; above the map on a phone). The list scrolls on its own. Each row is a short stack: the tip and network, then each team's full name and record with its spread, moneyline and total on one line under the name, and **Research matchup**, which opens that game without choosing it first. Clicking the row still chooses the game, and so does a city or a flight. The chosen game's card stays at the bottom center of the map, short and narrow so the drawing stays visible. The tip and network sit at the top left, and each team's name lines up with its spread, moneyline and total. The chosen row in the list is filled and marked. The page itself does not scroll. The drawing uses Studio's type and the Original or Harbor field. Land is one step lighter than that field. Flights are white in Original and steel in Harbor. Choosing Broadcast again opens the map, still on that night and that game.
+**Broadcast** in the header opens `/nba/studio/map`. The top bar stays the one Studio uses, so switching to the map does not move it. The flight map (`components/research/map/BroadcastMap.tsx`) fills the window under the header, with no Stand Outs card and no docked slip, and a wider list of the night's games on its left (`StudioMapList.tsx`). The list scrolls on its own. Each row is a short stack: the tip and network, then each team's full name and record with its spread, moneyline and total on one line under the name, and **Research matchup**, which opens that game without choosing it first. Clicking the row still chooses the game, and so does a city or a flight. The chosen game's card stays at the bottom center of the map, short and narrow so the drawing stays visible. The tip and network sit at the top left, and each team's name lines up with its spread, moneyline and total. The chosen row in the list is filled and marked. The page itself does not scroll. The drawing uses Studio's type and the Original or Harbor field. Land is one step lighter than that field. Flights are white in Original and steel in Harbor. Choosing Broadcast again opens the map, still on that night and that game. Below 768px the list and the map take turns. The page opens on the list, which fills the space between the header and the tab bar and is the one thing that scrolls; each price there is 44px tall. **List | Map** sits above it (`?view=map`, kept with `replace`). Choosing a row stays on the list, and coming back from the map scrolls the chosen row into view. The map view draws the whole map with the chosen game's card under it rather than over it (`StudioMapSheet.tsx`): the tip and network, both teams with full names that wrap and their records, the trip that wraps too, and **Research matchup**, without the prices, which are in the list. Its × (`components/ui/CloseButton.tsx`, the same × the bottom sheet uses) leaves no game chosen: no lit flight, no card and no filled row, so the map has the room. Choosing a flight or a city, the same one included, brings the card back. On a phone the map keeps Studio's tab bar, and its **Slip** opens the slip as a sheet (`StudioPanel` with `sheetOnly`: never docked, no switch to Stand Outs, which the map has none of, and no column kept for the card, `dockable={false}` on `CollapsiblePanel`). From 768px the map has neither the rail nor the tab bar.
 
 ### Studio Matchup
 
 The Matchup page is one scrolling page: **Odds**, **Court**, **Lineups**, **Players**, **Scoring share** and **Injuries**, held in one surface that is lighter than the page. The blocks on it are a step lighter again. Every title sits above its box, in the same face and size. Each section says so in words when its data is missing, instead of showing zeros. **Lineups**, **Players** and **Scoring share** each have their own switch under the title: **H2H**, **L5**, **L10**, **L20**, **'26-'27** and **'25-'26**. Lineups is `?window`, Players is `?players`, Scoring share is `?share`, and this season is left out of each. Changing one leaves the others as they are. Stand Outs follow Lineups. H2H is his games against tonight's opponent. L5 and L10 are this season. L20 is the last 20 games he played, from last season when this one is shorter. '25-'26 is last season. A player with no games in that sample reads "No games". **Court** is the drawing on its own, the full width of the section: the lines and the ten starters, with no ground behind it. Each half, and the ring around each starter, glows in that team's colour. A starter on the court opens his duel. **Lineups** follows: the five starters, each with his name, position, and points, rebounds and assists, with team efficiency beside them from a 48rem section. The bench is in Players. Team efficiency keeps **L3**, **L5** and **Season** (`?team`), because those are the windows its ranks are built for. **Players** lists the rotation by points, each player in his own box, three at a time: **Show more** adds the next three and **Show less** returns to the first three. **Scoring share** is next. Each team has a column of bars: a player's bar is his share of that team's points in the sample, and everyone past the five biggest shares is one bar, "The rest". A team with nobody who played in the sample says so. **Injuries** is last, with both teams side by side from a 36rem section. Each team says how many players are injured, or that none are. Each injured player has their own team-color mark.
 
-- The context row names the night, then the tip, the window and the network beside it. The two teams are centered on the row, whatever sits to either side. The sample lives on Lineups, Players and Scoring share, not in this row. The section row under it (`StudioMatchupBar.tsx`) sticks to the top of the scroll area and spans the width: Odds, Court, Lineups, Players, Scoring share and Injuries. The underline follows the section in view. The spread, moneyline and total stay in the Odds card and scroll away with it. The card has no venue line.
-- The shortcuts (`components/ui/SectionNav.tsx`) are links to `#matchup-<section>`. A click scrolls the section to just below the header and moves focus to its title; a middle or modified click works as a normal link. While the page scrolls, the shortcut for the section in view is underlined and the URL's `section` follows it (`hooks/useSectionSpy.ts`, with the pure choice in `lib/activeSection.ts`).
+- From 640px the context row (`StudioMatchupTop.tsx`, the header's `wideRow`) names the night, then the tip, the window and the network beside it. The two teams are centered on the row, whatever sits to either side. Below 640px the header's crumb row takes its place: the date, then the game as a two-line menu (the matchup over the tip and network), then **Stand Outs**; the records are in the Odds card. The sample lives on Lineups, Players and Scoring share, not in this row. The section tabs under it (`StudioMatchupBar.tsx`) sit in the header above the scroll area, so nothing scrolls under them, and span the width: Odds, Court, Lineups, Players, Scoring share and Injuries. Each is 44px tall. The underline follows the section in view, and the row scrolls sideways to keep that tab clear of its fades. On a phone the row above folds while reading down and comes back on a scroll up. The spread, moneyline and total stay in the Odds card and scroll away with it. The card has no venue line.
+- The shortcuts (`components/ui/SectionNav.tsx`) are links to `#matchup-<section>`. A click scrolls the section to the top of the scroll area and moves focus to its title; a middle or modified click works as a normal link. While the page scrolls, the shortcut for the section in view is underlined and the URL's `section` follows it (`hooks/useSectionSpy.ts`, with the pure choice in `lib/activeSection.ts`).
 - **Coming back keeps your choices.** Each section's games, the team-efficiency window, the stat, rotation and section live in the URL, so Back restores them, and with Activity the scroll position too. The last view is also remembered per game (`lastMatchup` in `recentStore`), so a **Research matchup** link to the same game, from the player hero, a game card or a crumb, opens on the same choices (`shared/useMatchupHref.ts`). The remembered view is added only after hydration, so the server and the first paint agree.
 
 ### Studio Players
@@ -341,12 +354,19 @@ The research column is, in order: who he is (name in the headline face, position
 
 The market, sample, overlay, roster filters and compare partner are in the URL (`components/research/players/propsParams.ts`). Choosing another player or date clears the market. Stand Outs follow the market and the sample and name only the chart and the zones. A zone finding opens Shot zones. A positional duel on Matchup links here with its stat already charted.
 
+## Phone
+
+Studio and the map are being made phone-first, in phases. Every change to them follows the phone rules in [`docs/PHONE.md`](docs/PHONE.md): the widths to check, the most the fixed bars may take, the size of a tap target, nothing cut off, one area that scrolls, fields that do not zoom. Where things stood when that work began, and which phase fixes what, is in [`docs/phone-baseline/`](docs/phone-baseline/README.md). The phone tests (see "Tests") hold every page to those rules and to the list of problems still open. A change that reaches Studio or the map is done when `npm run verify` passes, which builds afresh and runs `check` and the phone tests; `.cursor/rules/mobile.mdc` says which changes that covers and what to do when a test fails.
+
 ## Folder map
 
 ```
 src/
   app/                    Routes only. Each file loads data and hands it to a feature.
     layout.tsx            Fonts, metadata, URL-state adapter
+    manifest.ts           The installed app: name, start page, colours, icons
+    apple-icon.tsx        The iOS home-screen icon (180px)
+    app-icon/[size]/      The manifest's icons (192, 512 and a maskable 512)
     globals.css           Design tokens and the few global styles
     [league]/
       layout.tsx          Passthrough, so a route group can opt out of the shell
@@ -376,7 +396,9 @@ src/
   components/
     ui/                   Building blocks with no knowledge of sports: Button, Card, Badge,
                           InsetRow, Tabs, SegmentedControl, ToggleChip, Sheet and LazySheet
-                          (loads on first open), SheetPicker (one row that opens its choices as a sheet), SideScroller (a sideways row that opens at
+                          (loads on first open), BottomSheet (Studio's phone sheet: grab handle,
+                          one title row, swipe down to close), CloseButton (the 44px ×) and phoneLook (a design's phone
+                          look: which sheet, and touchClass for shared controls' tap sizes), SheetPicker (one row that opens its choices as a sheet), SideScroller (a sideways row that opens at
                           either end and fades on the side with more; holdEnd keeps it at
                           the end while its box resizes) and useScrollFades (the same fade
                           for any sideways scroller, and useKeepInRow, which keeps the chosen
@@ -387,7 +409,8 @@ src/
                           ThemeScope (a design's
                           token values, and where its pop-ups portal to); AnchoredPopover (a
                           popover whose body, AnchoredPopoverBody, loads on first use); Term (an abbreviation with its
-                          meaning on hover or tap); ChoiceMenu (a button that opens a short list);
+                          meaning on hover or tap); ChoiceMenu (a button that opens a short list,
+                          or a bottom sheet on a phone in Studio) and ChoiceList (its options);
                           SectionNav (shortcuts to the sections of one page)
     shell/                Classic's frame: AppShell (the frame), TopBar with HeaderCluster, breadcrumb, desktop
                           rail (NavRail), phone tab bar (BottomNav) and navItems (their links),
@@ -411,19 +434,25 @@ src/
                           court/ (the court between the starter strips, shared by Broadcast
                           and Studio Matchup's Court view),
                           map/ (BroadcastMap, the flight map, with MapArenas, MapTips,
-                          MiniFlight and MapGameCard; Studio's Broadcast page and Broadcast's
+                          MiniFlight, MapGameCard and MapGameLines (a team's line and the trip,
+                          cut short on the card or wrapped); Studio's Broadcast page and Broadcast's
                           Games map both draw it),
                           players/ (the roster, chart column, shot zones and game log
-                          shared by Studio Players and Broadcast Players; propsParams
-                          and usePropSelection; useStepKeys in `hooks/` steps the roster),
+                          shared by Studio Players and Broadcast Players; CourtCompareStage
+                          with SpatialCourt and ZoneList under a stage below 448px;
+                          CourtDeltaPanel, the A against B card, with CourtDeltaStats and
+                          CourtDeltaActions; propsParams and usePropSelection; useStepKeys
+                          in `hooks/` steps the roster),
                           RememberedMatchupLink (Classic's, opening Lineups, or the game's last tab) and
                           FormTicks (over and under ticks)
       prop/               The player prop panel Studio and Broadcast share: PropPanel (controls,
                           markets drawer, chart) with PropControls, MarketsList, PropSides
                           (Over and Under prices in a design's look) and PropLogChart with
-                          ChartOverlays (the Add to chart toggles)
-    preview/              PreviewChrome: the wordmark, the Styles switch (Studio, and Broadcast
-                          for the full map; `styleSwitchHref`) and the public preview
+                          ChartOverlays (the Add to chart toggles; below 448px of the card,
+                          L10 fits without scrolling and the Line sits under the bars)
+    preview/              PreviewChrome: the wordmark, the placeholder mark (until there is a logo),
+                          the Styles switch (Studio, and Broadcast for the full map;
+                          `styleSwitchHref`) and the public preview
     media/                TeamLogo, PlayerAvatar, PlayerCutout (the headshot uncropped), BookBadge
                           (a sportsbook's tile) with sportsbooks.tsx (the books it reads),
                           useImageStatus (falls back when an image fails, even before
@@ -466,13 +495,16 @@ src/
                           ?game, ?window, ?q, ?unique, ?view) and LeadersStandOuts (worked out
                           from the board's rows in the browser)
     studio/               The Studio design, one folder per screen:
-      shell/              StudioShell (the frame), StudioHeader (Stand Outs and Slip buttons),
-                          StudioNav and studioNavItems (rail and phone tab bar), StudioContextBar
-                          (date › game › player), StudioPanel and StudioPanelButtons (Studio's
+      shell/              StudioShell (the frame), StudioHeader (the top bar), StudioLeagueMenu
+                          (the phone's mark: Games and the leagues),
+                          StudioNav and studioNavItems (rail and phone tab bar), StudioPageHeader
+                          (every page's header: date › game › player, section tabs, the fold
+                          on a phone), StudioPanel and StudioPanelButtons (Studio's
                           look over the shared PanelButton), StudioSlip,
                           StudioStandOuts (picks the list for the date, or the game,
                           sample and stat, in the URL),
-                          StudioSkeletons
+                          StudioSkeletons, StudioPending (the page a tap is opening, and the
+                          line under the top bar while it loads)
       shared/             What the screens share: styles.ts (title, card and label classes),
                           OddsButton (Studio's size of the shared PriceButton, and
                           studioOddsLook for the shared SlateOddsCell),
@@ -480,19 +512,29 @@ src/
                           StudioTipMark, the search field,
                           useMatchupHref (adds the remembered matchup view), sample options
       map/                StudioMapScreen and StudioMapList: the full-page map at
-                          `/studio/map`, with the night's games and odds on the left
+                          `/studio/map`, with the night's games and odds on the left;
+                          on a phone the list or the map, and StudioMapSheet (the chosen
+                          game's card under the map)
       matchup/            StudioMatchupScreen (the page), StudioMatchupBar (the sticky
                           section row), useMatchupSections (shortcuts, scroll tracking, restore),
                           MatchupSection (a section's frame), matchupOptions; one file per
-                          section: StudioMatchupOdds (the main lines), StudioMatchupLineups
-                          (Duels, or Court via StudioCourtField),
-                          StudioMatchupInjuries, and the cards they use
+                          section: StudioMatchupOdds (the main lines), StudioMatchupLineups,
+                          StudioMatchupCourt (StudioCourtField with TacticalCourt; below 448px
+                          the tokens are still headshots and CourtDuelList opens the duels),
+                          StudioMatchupInjuries, and the cards they use. SampleFigures draws
+                          PTS, REB and AST: `rows` in a lineup card under 6.75rem (a label and
+                          value each), the three-column stack from there. StudioTeamEfficiency
+                          stacks each bar's label over the figures below 384px of the card
       players/            StudioPlayersScreen: Broadcast's roster-and-chart arrangement
                           (`components/research/players/`) in Studio's price look
-      leaders/            StudioLeadersScreen (one grid: rank, player, matchup, hit rate
+      leaders/            StudioLeadersScreen with LeadersControls (sample, market, Grade A
+                          only, search) and LeaderRowView (rank, player, matchup, hit rate
                           coloured green from 80%, amber from 60% and red below, grade
-                          and price, with no book mark; the player column opens his page)
-                          and StudioLeadersStandOuts
+                          and price, with no book mark; the player column opens his page).
+                          From the list's @2xl a row is one grid row (leadersLayout); below
+                          it, two lines: the player and hit rate, then the grade and a
+                          full-width price, so the line and price always show whole.
+                          StudioLeadersStandOuts
       games/
       studioParams.ts     The URL state of every Studio screen
     game-detail/          GameHero and GameNav (the header, the tabs, RememberGameTab),
@@ -552,6 +594,9 @@ src/
                           and their labels for every switch (SAMPLE_LABELS, sampleOptions)
       logHeadline.ts      The one sentence over a player's chart, in both designs
       splitLabels.ts      Classic's names for shot types, play types and zones
+      zones.ts            The five shot-zone labels (`COURT_ZONES`) and `zoneRows` for the
+                          list under a narrow court; zoneShade.ts paints a zone from the
+                          opponent's defensive rank
     map/                  Broadcast's map: projection, flight arcs, the flight tip and the
                           travel line (miles and time-zone shift), miniFlight (one trip cropped
                           for a small drawing); arena data stays in arenas.ts
@@ -560,6 +605,13 @@ src/
     routes.ts             Every in-app URL is built here, with the game's tabs (GAME_SECTIONS)
                           and the rotation choices (ROTATION_OPTIONS) both designs use
     activeSection.ts      Which section of a page is in view
+    headerCollapse.ts     When a page header's first row folds or opens while scrolling
+    sheetDrag.ts          Where a dragged bottom sheet sits, and whether letting go closes it
+    navPending.ts         Whether a tap on a link opens another page in this tab
+    scrollMemory.ts       Where each page was scrolled to, for Back
+    appColors.ts          Studio's Original bar and page colours for the manifest and the
+                          browser bar; appColors.test.ts keeps them equal to globals.css
+    appIcon.tsx           The home-screen icon, drawn as a PNG with next/og
     slateDate.ts          Which slate date a page opens on
     format.ts             Dates ("Tonight" or the weekday, for date menus), names, signed numbers
     flash.ts              Lights up the spot on the page a stand-out points at
@@ -573,17 +625,46 @@ src/
 
   hooks/                  useMediaQuery, useSheetSide (bottom sheets on phones), useHydrated,
                           useLocateStandOut, useSectionSpy (follows the section in view and
-                          scrolls to one below a sticky header), useGameTabMemory (records
+                          scrolls to one, below a sticky header if there is one),
+                          useCollapsingHeader (folds a header row on a scroll down),
+                          useSheetDrag (swipe a bottom sheet down to close it),
+                          usePressFeedback (lets iOS show pressed fills), useNavigationPending
+                          (the page a tapped link is opening), usePageArrival (a page fades in),
+                          useScrollMemory (a page's scroll position for Back; scrollPageToTop),
+                          useGameTabMemory (records
                           a Classic game's tab) and useGameHref (a link that reopens it)
 
 scripts/
-  page-check.js           The page check, run in the browser (see "Checking a page")
+  page-check.js           The page check, run in the browser (see "Checking a page"); the
+                          phone tests load it too
   fingerprint.js          Every element's style and box on a set of pages, run in the browser
   fingerprint-diff.mjs    Compares two fingerprints, run with node
   bundle-sizes.mjs        JavaScript, CSS, fonts and HTML per page from a production build
 
+e2e/phone/                The phone tests (Playwright), configured in playwright.config.ts
+  cases.ts                The Studio and map pages and sheets they check
+  audit.ts                Opens a case, takes its screenshot, runs the page check in phone mode
+  knownIssues.ts          Problem keys, the comparison and the recording
+  known-issues.json       The problems still open, per width and case; it only shrinks
+  studio.spec.ts          One test per case and width
+  homeBar.spec.ts         The tab bar and sheets clear a simulated home indicator
+  header.spec.ts          The page header: a 44px crumb row, the fold on Matchup, the chosen tab in view
+  sheet.spec.ts           The bottom sheet: one handle and title row, a 44px close, swipe and Escape
+  native.spec.ts          A tapped tab lit at once and the loading line, scroll kept for Back and
+                          re-tap to top, the search keyboard and the tab bar stepping aside, the
+                          sheet sliding out, the browser bar colour, the manifest and its icons
+  fit.spec.ts             Names, lines and prices marked data-fit show whole; the L10 chart
+                          fits without scrolling; shot-zone pills stay hidden with a zone list
+                          under the court; Matchup court lists five 44px duels; the map
+                          opens on its list on a phone, its card shows whole and its ×
+                          leaves no game chosen, and a desktop keeps the list beside the map
+  recording.ts            Clears and merges a recording around the run
+
 docs/
   DATABASE.md             Planned database structure (not built)
+  PHONE.md                The phone rules for Studio and the map
+  phone-baseline/         Where the phone work started: what was found, by phase, and the
+                          screenshots of every case at 360, 390 and 430px
 ```
 
 ### The three rules that keep it tidy
@@ -749,7 +830,7 @@ The first URL segment is the league, and every repository function takes it. To 
 2. Add fixtures under `src/data/fixtures/<league>/` and make `src/data/generate/dataset.ts` build a dataset per league (today it builds one).
 3. Add the league to `generateStaticParams` in `src/app/[league]/layout.tsx`.
 4. Move what is specific to basketball behind the league: the stat list (`lib/research/stats.ts`), positions, the filter list, and the half-court map in `ShotZones.tsx`. In the full product this is the `sports-config` package from the tech plan.
-5. Add a league switcher to `components/shell/TopBar.tsx`.
+5. Return it from `getLeagues` in `src/data/repository.ts`. Studio's league menu on phones (`features/studio/shell/StudioLeagueMenu.tsx`) lists it from there and switches with `switchLeagueHref`. The league chip in the top bar from 640px (Studio's `StudioHeader.tsx`, Classic's `components/shell/TopBar.tsx`) is still plain text: make it open the same menu.
 
 ### Connect the real backend
 
@@ -788,20 +869,28 @@ Unit tests sit next to the code they test (`*.test.ts`) and cover the research m
 - `src/lib/research/broadcast/broadcastProps.test.ts`: who Broadcast Players opens on and his compare partner, worked out from the rotations alone, and which market it charts
 - `src/lib/research/studio/*.test.ts`: the Studio screens' duel edges, leaders, tip windows, signals, which date, game and player a Studio page opens on, which market the player chart opens on and the sentence above it, and what each slate price shows (`slateCell.test.ts`: a missing line or price stays empty)
 - `src/features/studio/shell/studioNavItems.test.ts`: which Studio item is active, and that the rail keeps the game and the remembered player
-- `src/lib/routes.test.ts`: the Studio matchup and players URLs leave defaults out and keep one parameter order, a Classic game opens on Odds and adds `?rotation=full` only for the full rotation, a stand-out's game link opens the right tab or section in each design, Broadcast Matchup leaves Lineups and starters out, a stand-out's player link charts its stat (in Broadcast too), Broadcast Players and Leaders leave their defaults out, and old Broadcast Players `?view` links land on Shot zones or Leaders' chart
+- `src/lib/routes.test.ts`: switching league keeps the Studio page and the color and drops the game, player and date; the Studio matchup and players URLs leave defaults out and keep one parameter order, a Classic game opens on Odds and adds `?rotation=full` only for the full rotation, a stand-out's game link opens the right tab or section in each design, Broadcast Matchup leaves Lineups and starters out, a stand-out's player link charts its stat (in Broadcast too), Broadcast Players and Leaders leave their defaults out, and old Broadcast Players `?view` links land on Shot zones or Leaders' chart
 - `src/components/shell/crumbs.test.ts`: Classic's breadcrumb on each page, with a menu only where there is a choice, the game menu keeping the tab, and the game crumb on a player page opening its remembered tab
 - `src/lib/format.test.ts`: ordinals, and the date menu's "Tonight" and game counts
 - `src/lib/activeSection.test.ts`: which section counts as in view, including the bottom of the page and an empty page
+- `src/lib/headerCollapse.test.ts`: a page header's first row stays open near the top, folds after 12px down and opens after 12px up, ignores the bounce at the bottom, and treats its own resize as a new start
+- `src/lib/navPending.test.ts`: which link taps open another page in this tab (not a new tab, a download, another site or a jump on the same page)
+- `src/lib/scrollMemory.test.ts`: positions are recalled by page, capped at 50 pages, never negative, and broken storage reads as empty
+- `src/lib/appColors.test.ts`: the manifest's colours equal Original's in `globals.css`
+- `src/lib/sheetDrag.test.ts`: a dragged sheet follows the finger down and gives only a little upward; letting go past 120px, past 30% of a short sheet, or on a flick closes it, and above its resting place it stays
 - `src/features/slip/legs.test.ts`: the game behind a slip pick, and the slip's wording
 - `src/lib/glossary.test.ts`: that every abbreviation, stat code and grade on screen has a meaning
 - `src/lib/themeContrast.test.ts`: that each theme's text tokens are readable on its surfaces
 - `src/data/repository.test.ts`: that the mock data is complete and consistent, including that every book a price names is described and its tile is readable
 
-There are no browser tests yet. Playwright is the planned tool. Until then, the page check (`scripts/page-check.js`) and the fingerprint (`scripts/fingerprint.js`, compared with `scripts/fingerprint-diff.mjs`) are run by hand in the browser, and `scripts/bundle-sizes.mjs` measures a production build; see "Checking a page".
+The phone tests (`e2e/phone/`, Playwright) load every Studio and map case at 360px (Chromium), 390 and 430px (WebKit), run the page check on each in phone mode and compare what it finds with `e2e/phone/known-issues.json`. A problem not on that list fails, and so does one on the list that has gone, until its entry is removed: the list only shrinks. `npm run test:phone` builds the site and serves it on port 3220, or reuses a server already there (`npx next start -p 3220`). `npm run test:phone:record` rewrites the list and the screenshots in `docs/phone-baseline/`; after a fix, its diff should only remove entries. The rules are in `docs/PHONE.md`. `e2e/phone/homeBar.spec.ts` checks that the tab bar and the sheets clear an iPhone's home indicator: Playwright cannot give a page one, so it sets `--safe-bottom` on `<html>` to 34px, which `pb-safe` reads before `env(safe-area-inset-bottom)`. `e2e/phone/header.spec.ts` checks the page header: the crumb row is 44px on every page, on Matchup it folds after a scroll down so only the tabs sit under the top bar and comes back on a scroll up, the tab row follows the chosen section, and Players shows its date crumb whole. `e2e/phone/sheet.spec.ts` checks Studio's bottom sheet: one handle and one title row with a 44px close that overlaps nothing, Stand Outs named once, a long drag on the handle closing it and handing focus back, a short one springing back, Escape, and (at 360px, through Chromium's touch events) a pull on the body closing it. `e2e/phone/native.spec.ts` checks the app feel: with page loads held back, a tapped tab is current at once and the loading line shows; Back and a return to a tab keep the scroll position, and tapping the open tab scrolls to the top; a search field asks for a Search key and the tab bar steps aside while it has focus; the × plays the sheet's slide-out; the browser bar matches the top bar in Original and Harbor; the manifest is standalone and its icons are PNGs; and a tap shows no grey flash. These tests are not part of `npm run check` yet, because they need a build and installed browsers.
+
+Classic and Broadcast have no browser tests. Their page check (`scripts/page-check.js`) and the fingerprint (`scripts/fingerprint.js`, compared with `scripts/fingerprint-diff.mjs`) are run by hand in the browser, and `scripts/bundle-sizes.mjs` measures a production build; see "Checking a page".
 
 ## Not in this project yet
 
 - Database, API, sign-in, payments and live data feeds
-- App manifest and service worker (the installable, offline part of the PWA)
+- A service worker (the offline part of the PWA; the manifest and icons are built)
 - Leagues other than the NBA
+- An official logo. `PlaceholderMark` (Studio's phone top bar) and `src/app/icon.svg` (the favicon) stand in for it; `data-placeholder="logo"` marks the stand-ins in the page
 - Licensed images: team logos and headshots load from NBA.com, which is fine for development and **not licensed for a public launch**

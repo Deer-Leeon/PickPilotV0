@@ -1,0 +1,38 @@
+---
+description: Studio and the map on a phone - the rules to follow and the checks a change must pass before it is done
+alwaysApply: true
+---
+
+# PickPilot on a phone: Studio and the map
+
+Applies to every change that reaches Studio (`/nba/studio/...`) or the map (`/nba/studio/map`). The rules themselves are in `Website/docs/PHONE.md` (rules 1 to 16); this file says when and how they are checked.
+
+## Scope
+
+- Studio and the map are phone-first. Classic and the old Broadcast keep the rules they were built with, and their look must not change.
+- Phone-only styling goes through `max-sm:` classes, `touchClass` or `PhoneLookProvider`, so Classic, the old Broadcast and every width from 640px stay as they are.
+- Before the first Studio or map change in a session, read `Website/docs/PHONE.md`.
+
+## When the phone tests are required
+
+- They can be skipped only when every changed file is docs, or Classic and old Broadcast code only: `src/app/[league]/(app)/`, `src/app/[league]/(broadcast)/`, `src/features/games/`, `src/features/leaders/`, `src/features/game-detail/` or `src/features/broadcast/`.
+- Everything else needs them: `features/studio/`, `features/slip/`, `features/player-research/` (the Studio Players stand-outs use it), `components/`, `lib/`, `hooks/`, `data/`, `globals.css` and the root layout among them.
+- If unsure, run them.
+
+## Before finishing
+
+- `cd Website && npm run verify` passes. It runs `npm run check`, then the phone tests on a fresh production build. Let it finish.
+- If a browser does not launch (WebKit runs 390 and 430), say which widths ran and which did not. That is not a pass.
+- Remove `playwright-report/` and `test-results/` afterwards; ESLint reads them.
+
+## The list of known problems
+
+- `Website/e2e/phone/known-issues.json` only shrinks. A failure is fixed in the code, never accepted by running `npm run test:phone:record`.
+- Record only to remove entries a change has fixed, then check that the diff of the list only removes lines. Adding one needs a reason stated in the change.
+- Never skip, `.only` or loosen a test to get past a failure.
+
+## A new screen or control
+
+- Add a case to `Website/e2e/phone/cases.ts`.
+- If a rule marked *Enforced* in `PHONE.md` has no check for it yet, add one to the matching spec.
+- Look at it at 360px first, then at 1280px with the panel open.

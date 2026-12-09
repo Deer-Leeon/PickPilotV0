@@ -21,6 +21,8 @@ export interface GameCrumb {
   onSelect: (gameId: string) => void;
   /** A link above the games, e.g. to the matchup of the game in the crumb. */
   lead?: { label: string; href: string };
+  /** What the trigger shows instead of the matchup and tip, e.g. a two-line version on a phone. */
+  label?: ReactNode;
 }
 
 export interface ContextBarProps {
@@ -35,6 +37,8 @@ export interface ContextBarProps {
   playerFrom?: "lg";
   /** Beside the crumbs, outside the scrolling row, e.g. the phone's Stand Outs button. */
   trailing?: ReactNode;
+  /** Replaces the row's spacing. */
+  className?: string;
 }
 
 /**
@@ -42,11 +46,12 @@ export interface ContextBarProps {
  * the page through its own URL rules. On phones the crumbs scroll sideways,
  * ending on the last one, and `trailing` stays beside them.
  */
-export function ContextBar({ date, resetKey, game, player, playerFrom, trailing }: ContextBarProps) {
+export function ContextBar({ date, resetKey, game, player, playerFrom, trailing, className }: ContextBarProps) {
   const playerClass = playerFrom === "lg" ? "hidden lg:inline" : undefined;
   return (
-    <nav aria-label="Context" className="flex shrink-0 items-center gap-1 px-1.5 pt-3 sm:px-3.5">
-      <SideScroller start="end" resetKey={resetKey} className="flex min-w-0 flex-1 items-center gap-1">
+    <nav aria-label="Context" className={cn("flex shrink-0 items-center gap-1", className ?? "px-1.5 pt-3 sm:px-3.5")}>
+      {/* 44px tall where the row draws 32px, so each crumb's tap area fits without scrolling the row up and down. */}
+      <SideScroller start="end" resetKey={resetKey} className="-my-1.5 flex min-w-0 flex-1 items-center gap-1 py-1.5">
         {date}
         {game ? (
           <>
@@ -78,9 +83,11 @@ function GameMenu({ crumb }: { crumb: GameCrumb }) {
       onSelect={crumb.onSelect}
       lead={crumb.lead}
       options={crumb.allGames ? [{ value: ALL_GAMES, label: "All games", detail: `${crumb.night.length} on the slate` }, ...options] : options}
-      className="text-body font-medium text-fg-soft"
+      className="tap-target text-body font-medium text-fg-soft"
     >
-      {shown ? (
+      {crumb.label ? (
+        crumb.label
+      ) : shown ? (
         <>
           {formatMatchup(shown)} <span className="hidden text-fg-muted sm:inline">· {formatTipTime(shown.startsAt)}</span>
         </>

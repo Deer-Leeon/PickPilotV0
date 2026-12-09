@@ -53,12 +53,12 @@ export function StudioMatchupPlayers({
       {ranked.length > STEP ? (
         <div className="mt-3 flex justify-center gap-4">
           {shown > STEP ? (
-            <button type="button" onClick={() => setShown(STEP)} className="rounded-md px-2 py-1 text-label font-medium text-fg-muted hover:text-fg">
+            <button type="button" onClick={() => setShown(STEP)} className="rounded-md px-2 py-1 text-label font-medium text-fg-muted hover:text-fg max-sm:min-h-11 max-sm:px-3">
               Show less
             </button>
           ) : null}
           {remaining > 0 ? (
-            <button type="button" onClick={() => setShown((count) => count + STEP)} className="rounded-md px-2 py-1 text-label font-medium text-fg-muted hover:text-fg">
+            <button type="button" onClick={() => setShown((count) => count + STEP)} className="rounded-md px-2 py-1 text-label font-medium text-fg-muted hover:text-fg max-sm:min-h-11 max-sm:px-3">
               Show {Math.min(STEP, remaining)} more
             </button>
           ) : null}
@@ -90,10 +90,10 @@ function PlayerRow({
   const href = routes.studioPlayers(league, player.id, date);
   return (
     <li {...flashKey(standOutTargets.player(player.id))} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-3 py-2.5">
-      <Link href={href} className="group flex min-w-0 flex-1 items-center gap-3">
+      <Link href={href} className="group flex min-w-0 flex-1 items-center gap-3 max-sm:min-h-11">
         <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="size-10!" />
         <span className="min-w-0">
-          <span className="block truncate text-body font-semibold text-fg group-hover:text-accent-fg">{player.name}</span>
+          <span className="block text-body font-semibold text-balance text-fg group-hover:text-accent-fg">{player.name}</span>
           <span className="block text-caption text-fg-muted">
             {player.position} · {team.abbr} vs {opponent}
           </span>

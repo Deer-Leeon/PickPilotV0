@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useSheetSide } from "@/hooks/useSheetSide";
 import { cn } from "@/lib/cn";
+import type { BottomSheetSize } from "./BottomSheet";
 import { LazySheet } from "./LazySheet";
 
 interface SheetPickerProps {
@@ -15,6 +16,8 @@ interface SheetPickerProps {
   /** The side the sheet comes from on a wide screen. On a phone it rises from the bottom. */
   wide?: "left" | "right";
   className?: string;
+  /** The grab-handle sheet's height on a phone in Studio. */
+  size?: BottomSheetSize;
   /** The choices, given a way to close the sheet once one is made. */
   children: (close: () => void) => ReactNode;
 }
@@ -24,7 +27,7 @@ interface SheetPickerProps {
  * as a sheet. For a list that would otherwise squeeze or bury the page on a
  * narrow screen. Focus returns to the button when the sheet closes.
  */
-export function SheetPicker({ summary, actionLabel, title, disabled = false, wide = "left", className, children }: SheetPickerProps) {
+export function SheetPicker({ summary, actionLabel, title, disabled = false, wide = "left", className, size, children }: SheetPickerProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const side = useSheetSide(wide);
@@ -38,7 +41,7 @@ export function SheetPicker({ summary, actionLabel, title, disabled = false, wid
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className="shrink-0 rounded-lg bg-raised px-3 py-1.5 text-label font-semibold text-fg transition-colors hover:bg-active disabled:opacity-50"
+        className="tap-target shrink-0 rounded-lg bg-raised px-3 py-1.5 text-label font-semibold text-fg transition-colors hover:bg-active disabled:opacity-50"
       >
         {actionLabel}
       </button>
@@ -47,6 +50,7 @@ export function SheetPicker({ summary, actionLabel, title, disabled = false, wid
         onOpenChange={setOpen}
         title={title}
         side={side}
+        size={size}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           trigger.current?.focus();

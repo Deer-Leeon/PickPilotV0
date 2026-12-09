@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import type { BottomSheetSize } from "@/components/ui/BottomSheet";
 import { LazySheet } from "@/components/ui/LazySheet";
 import { useHydrated } from "@/hooks/useHydrated";
 import { useLocateStandOut } from "@/hooks/useLocateStandOut";
@@ -22,6 +23,8 @@ interface CollapsiblePanelProps {
   view: PanelView | null;
   /** Docked beside the page (from 1280px) or a sheet over it. */
   docked: boolean;
+  /** False for a page that only ever shows the panel as a sheet (Studio's map): no column is kept for the card. */
+  dockable?: boolean;
   /** Read by screen readers. */
   title: string;
   /** The title row's content. A close button is added beside it. */
@@ -35,6 +38,10 @@ interface CollapsiblePanelProps {
   slotClassName: string;
   /** The docked card's corners and shade, which differ by design. */
   cardClassName: string;
+  /** On a phone with the grab-handle sheet: its title row in place of `lead` and `heading`, the line under it, and its height. */
+  sheetTitleRow?: ReactNode;
+  sheetDescription?: ReactNode;
+  sheetSize?: BottomSheetSize;
   /** The page's `@standouts` route. Next.js expects it in the tree on every render, so it stays mounted, hidden, while it is not the view. */
   standOuts: ReactNode;
   /** The open view's content. */
@@ -47,7 +54,23 @@ interface CollapsiblePanelProps {
  * that room. Below 1280px it is a sheet, and the page does not narrow: from
  * the right on a tablet, from the bottom on a phone.
  */
-export function CollapsiblePanel({ view, docked, title, heading, lead, onClose, closable = true, slotClassName, cardClassName, standOuts, children }: CollapsiblePanelProps) {
+export function CollapsiblePanel({
+  view,
+  docked,
+  dockable = true,
+  title,
+  heading,
+  lead,
+  onClose,
+  closable = true,
+  slotClassName,
+  cardClassName,
+  sheetTitleRow,
+  sheetDescription,
+  sheetSize,
+  standOuts,
+  children,
+}: CollapsiblePanelProps) {
   const headingRef = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const previous = useRef<string | null | undefined>(undefined);
@@ -87,34 +110,36 @@ export function CollapsiblePanel({ view, docked, title, heading, lead, onClose, 
 
   return (
     <>
-      <aside
-        id={SIDE_PANEL_ID}
-        aria-label={title}
-        aria-hidden={view ? undefined : true}
-        className={cn("relative z-20 hidden min-h-0 w-80 shrink-0 flex-col xl:flex", slotClassName)}
-      >
-        {docked && view ? (
-          <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden motion-safe:animate-panel-in", cardClassName)}>
-            {lead}
-            <div key={view} className="flex min-h-0 flex-1 flex-col overflow-hidden motion-safe:animate-section-fade">
-              <div ref={headingRef} tabIndex={-1} className="flex shrink-0 items-start gap-3 px-4 pt-4 pb-2 outline-none">
-                <div className="min-w-0 flex-1">{heading}</div>
-                {closable ? (
-                  <button
-                    type="button"
-                    aria-label={`Close ${title}`}
-                    onClick={closeAndReturn}
-                    className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-name text-fg-muted hover:bg-raised hover:text-fg"
-                  >
-                    ×
-                  </button>
-                ) : null}
+      {dockable ? (
+        <aside
+          id={SIDE_PANEL_ID}
+          aria-label={title}
+          aria-hidden={view ? undefined : true}
+          className={cn("relative z-20 hidden min-h-0 w-80 shrink-0 flex-col xl:flex", slotClassName)}
+        >
+          {docked && view ? (
+            <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden motion-safe:animate-panel-in", cardClassName)}>
+              {lead}
+              <div key={view} className="flex min-h-0 flex-1 flex-col overflow-hidden motion-safe:animate-section-fade">
+                <div ref={headingRef} tabIndex={-1} className="flex shrink-0 items-start gap-3 px-4 pt-4 pb-2 outline-none">
+                  <div className="min-w-0 flex-1">{heading}</div>
+                  {closable ? (
+                    <button
+                      type="button"
+                      aria-label={`Close ${title}`}
+                      onClick={closeAndReturn}
+                      className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-name text-fg-muted hover:bg-raised hover:text-fg"
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
               </div>
-              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
             </div>
-          </div>
-        ) : null}
-      </aside>
+          ) : null}
+        </aside>
+      ) : null}
 
       <LazySheet
         open={sheetOpen}
@@ -131,6 +156,9 @@ export function CollapsiblePanel({ view, docked, title, heading, lead, onClose, 
           )
         }
         side={sheetSide}
+        titleRow={sheetTitleRow}
+        description={sheetDescription}
+        size={sheetSize}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           focusTrigger();

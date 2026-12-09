@@ -1,6 +1,7 @@
 "use client";
 
 import { GradeBadge } from "@/components/ui/Badge";
+import { touchClass, usePhoneLook } from "@/components/ui/phoneLook";
 import { Term } from "@/components/ui/Term";
 import type { PlayerGameLogEntry, PlayerProp, StatId } from "@/data/types";
 import { cn } from "@/lib/cn";
@@ -36,6 +37,7 @@ export function MarketsList({
   stat: StatId;
   onSelect: (stat: StatId) => void;
 }) {
+  const phoneLook = usePhoneLook();
   if (props.length === 0) return <p className="py-6 text-center text-body text-fg-muted">No props posted for this player yet.</p>;
   return (
     <ul className="space-y-1">
@@ -58,8 +60,9 @@ export function MarketsList({
                 <FormTicks results={recent.map((value) => (value > prop.line ? "over" : value === prop.line ? "push" : "under"))} />
               </span>
             </button>
-            <span className="flex shrink-0 items-center gap-1.5">
-              <Term {...explainGrade(prop.grade)}>
+            <span className={cn("flex shrink-0 items-center gap-1.5", touchClass(phoneLook, "max-sm:gap-3"))}>
+              {/* Above the prices, so the grade's tap area wins where the two meet. */}
+              <Term {...explainGrade(prop.grade)} className={touchClass(phoneLook, "max-sm:z-10")}>
                 <GradeBadge grade={prop.grade} />
               </Term>
               <PropSides league={league} playerId={playerId} playerName={playerName} matchup={matchup} prop={prop} log={log} look={look} />
