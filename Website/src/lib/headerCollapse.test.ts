@@ -59,6 +59,14 @@ describe("nextHeaderState", () => {
   });
 });
 
+describe("initialHeaderState", () => {
+  it("starts folded when the page opens already scrolled past the crumb row", () => {
+    expect(initialHeaderState(view(0), ROW).collapsed).toBe(false);
+    expect(initialHeaderState(view(ROW), ROW).collapsed).toBe(false);
+    expect(initialHeaderState(view(ROW + 1), ROW).collapsed).toBe(true);
+  });
+});
+
 describe("resizedHeaderState", () => {
   it("keeps the fold and starts the next run where the area is", () => {
     const folded = run([100, 400]);

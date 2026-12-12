@@ -24,8 +24,9 @@ interface CollapseOptions {
 /** Within this many pixels of the end counts as the bottom. */
 const BOTTOM_SLACK = 2;
 
-export function initialHeaderState(reading: ScrollReading): HeaderState {
-  return { collapsed: false, turn: reading.top, height: reading.height };
+export function initialHeaderState(reading: ScrollReading, rowHeight = Number.POSITIVE_INFINITY): HeaderState {
+  // A section link opens the page already scrolled. The listener is not attached yet, so the row starts folded.
+  return { collapsed: reading.top > rowHeight, turn: reading.top, height: reading.height };
 }
 
 /** After the scroll area changed height: the fold stays, and the next run of scrolling starts here. */

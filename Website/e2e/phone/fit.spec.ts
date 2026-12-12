@@ -13,9 +13,11 @@ const PAGES: readonly PhoneCase[] = [
 ];
 
 const PLAYERS = PAGES[2];
-const SHARE: PhoneCase = { name: "Matchup empty share", path: "/nba/studio/matchup?date=2026-12-11&game=sas-bos&section=share" };
+/** Sunday has a game and no posted lineup, so the court and the share are still empty. */
+const UNPOSTED = "/nba/studio/matchup?date=2026-12-13&game=bos-bkn";
+const SHARE: PhoneCase = { name: "Matchup empty share", path: `${UNPOSTED}&section=share` };
 const COURT: PhoneCase = { name: "Matchup court", path: "/nba/studio/matchup?date=2026-12-10&game=chi-orl&section=court" };
-const EMPTY_COURT: PhoneCase = { name: "Matchup empty court", path: "/nba/studio/matchup?date=2026-12-11&game=sas-bos&section=court" };
+const EMPTY_COURT: PhoneCase = { name: "Matchup empty court", path: `${UNPOSTED}&section=court` };
 const FINAL_COURT: PhoneCase = { name: "Matchup final court", path: "/nba/studio/matchup?date=2026-12-08&game=bos-atl&section=court" };
 const FINAL_SHARE: PhoneCase = { name: "Matchup final share", path: "/nba/studio/matchup?date=2026-12-08&game=bos-atl&section=share" };
 
@@ -50,22 +52,13 @@ test("the court waits until both teams are posted", async ({ page }) => {
   expect(cut).toBe(false);
 });
 
-test("an expected lineup says it is not locked in", async ({ page }) => {
+test("a finished lineup is not labeled as still expected", async ({ page }) => {
+  // Dec 10 was the projected Chicago lineup. It is final now, and no saved night is still projected.
   expect(await openCase(page, COURT)).toEqual([]);
   await expect(page.locator("[data-matchup-court]")).toBeVisible();
   await expect(page.getByText("The court appears once both teams are posted.")).toHaveCount(0);
-  const captions = page.getByText("Expected starters", { exact: true });
-  await expect(captions.first()).toBeVisible();
-  for (const caption of await captions.all()) {
-    const cut = await caption.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-    expect(cut).toBe(false);
-  }
-  const notes = page.getByText("Not locked in", { exact: true });
-  await expect(notes.first()).toBeVisible();
-  for (const note of await notes.all()) {
-    const cut = await note.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-    expect(cut).toBe(false);
-  }
+  await expect(page.getByText("Expected starters", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Not locked in", { exact: true })).toHaveCount(0);
 });
 
 test("a played game draws both starting fives", async ({ page }) => {
@@ -80,7 +73,7 @@ test("a played game draws both starting fives", async ({ page }) => {
 
 test("the scoring share says when a team has no games in the sample", async ({ page }) => {
   expect(await openCase(page, SHARE)).toEqual([]);
-  for (const abbr of ["SAS", "BOS"]) {
+  for (const abbr of ["BOS", "BKN"]) {
     const notice = page.getByText(`${abbr} has no games in this sample.`);
     await expect(notice).toBeVisible();
     const cut = await notice.evaluate((el) => el.scrollWidth > el.clientWidth + 1);

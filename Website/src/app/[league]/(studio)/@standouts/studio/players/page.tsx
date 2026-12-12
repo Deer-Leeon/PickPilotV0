@@ -31,7 +31,19 @@ export default async function StudioPlayersStandOutsSlot({ params, searchParams 
   const research = night.research.find((item) => item.player.id === playerId) ?? null;
   const ordered = research ? orderProps(research.props, research.gameLog) : [];
   const fallback = broadcastMarket(ordered, featuredStat(night.matchups, playerId), null);
-  if (!research || !fallback) return <StandOutList items={[]} />;
+  if (!research) {
+    return (
+      <StandOutList
+        items={[]}
+        words={{
+          good: { label: "Positives", empty: "No positives stand out here." },
+          bad: { label: "Concerns", empty: "No concerns stand out here." },
+          none: "Nothing is posted for this night yet.",
+        }}
+      />
+    );
+  }
+  if (!fallback) return <StandOutList items={[]} />;
   const lists = Object.fromEntries(
     ordered.flatMap(({ stat }) => PROP_WINDOWS.map((window) => [playerViewKey(stat, window), playerMarketStandOuts({ research, stat, window }, STUDIO_PLAYER_SHOWS)])),
   );

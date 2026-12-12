@@ -16,8 +16,8 @@ export function useCollapsingHeader(scroller: RefObject<HTMLElement | null> | un
     const box = scroller?.current;
     if (!enabled || !box) return;
     const read = () => ({ top: box.scrollTop, height: box.clientHeight, scrollHeight: box.scrollHeight });
-    let state = initialHeaderState(read());
-    let frame = 0;
+    let state = initialHeaderState(read(), rowHeight);
+    let frame = requestAnimationFrame(() => setCollapsed(state.collapsed));
     const onScroll = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {

@@ -1,7 +1,10 @@
 /**
  * One paced save of the NBA GOAT trial: game ids, box scores, lineups, and
  * the current injury list. Not imported by the website. Safe to stop and run
- * again; a page already on disk is not requested a second time.
+ * again. A page already on disk is not requested a second time, except an
+ * empty live prop or a dated projection for a game in the next week, and the
+ * last page of the projection list. Books post those later, so a blank page
+ * is asked again.
  *
  *   node --experimental-strip-types scripts/pull-goat.mts
  *   node --experimental-strip-types scripts/pull-goat.mts 2025
@@ -30,6 +33,8 @@ const GAP_MS = 12_500;
 const LINEUP_BATCH = 15;
 const CURRENT_SEASON = 2026;
 const PRIOR_SEASON = 2025;
+/** How many Eastern days ahead an empty live prop or projection is still asked for. */
+const LIVE_HORIZON_DAYS = 7;
 const averageFeeds: readonly (readonly [string, string])[] = [
   ["general", "base"],
   ["general", "opponent"],
@@ -67,6 +72,38 @@ function loadCheckpoint(): void {
 function remember(page: GoatPage): void {
   appendFileSync(checkpoint, `${JSON.stringify(page)}\n`);
   saved.set(page.key, page);
+}
+
+/** Eastern calendar day, shifted by whole days. Props and projections are dated this way. */
+function easternDay(offsetDays: number): string {
+  const now = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
+}
+
+function inLiveWindow(date: string): boolean {
+  return date >= easternDay(0) && date <= easternDay(LIVE_HORIZON_DAYS);
+}
+
+function listIsEmpty(body: unknown): boolean {
+  const data = (body as { data?: unknown }).data;
+  return Array.isArray(data) && data.length === 0;
+}
+
+/** The projection list stops at the page with no further cursor. Asking for that page again picks up lineups posted since the last save. */
+function dropProjectedTail(): void {
+  let tail: string | null = null;
+  for (const [key, page] of saved) {
+    if (!key.startsWith("projected:") || key.startsWith("projected:date:")) continue;
+    if (!nextCursor(page.body)) tail = key;
+  }
+  if (tail) saved.delete(tail);
+}
+
+/** Forgets empty pages under one key prefix so the next walk requests them. */
+function dropEmptyLive(prefix: string): void {
+  for (const [key, page] of saved) {
+    if (key.startsWith(prefix) && listIsEmpty(page.body)) saved.delete(key);
+  }
 }
 
 function injuryStamp(): string | null {
@@ -294,6 +331,7 @@ for (const group of chunk(startedVendorIds(snapshot.ids, CURRENT_SEASON), LINEUP
   const label = group.join(",");
   await walk("lineups", (cursor) => lineupsUrl(group, cursor), (cursor) => `lineups:${label}:${cursor ?? 0}`, true);
 }
+dropProjectedTail();
 await walk("projected", (cursor) => projectedUrl(cursor), (cursor) => `projected:${cursor ?? 0}`);
 snapshot = publish();
 
@@ -303,6 +341,7 @@ snapshot = publish(savedAt);
 console.log(`Gaps: ${snapshot.gaps.boxDates.length} box dates, ${snapshot.gaps.lineupIds.length} lineups.`);
 
 for (const date of scheduledDates(snapshot.ids, CURRENT_SEASON)) {
+  if (inLiveWindow(date)) dropEmptyLive(`projected:date:${date}:`);
   await walk("projected", (cursor) => projectedDateUrl(date, cursor), (cursor) => `projected:date:${date}:${cursor ?? 0}`, true);
 }
 snapshot = publish();
@@ -328,7 +367,9 @@ for (const game of snapshot.ids) {
   const opening = game.state === "final" || game.state === "in_progress";
   if (!opening && game.state !== "scheduled") continue;
   const pageKey = `props:${opening ? "opening" : "live"}:${game.vendorId}`;
-  if (saved.has(pageKey)) continue;
+  const savedPage = saved.get(pageKey);
+  const stillOpen = !opening && game.state === "scheduled" && inLiveWindow(game.date) && savedPage !== undefined && listIsEmpty(savedPage.body);
+  if (savedPage && !stillOpen) continue;
   const body = await callOptional(propsUrl(game.vendorId, opening));
   if (body === null) continue;
   remember({ key: pageKey, kind: "props", body });

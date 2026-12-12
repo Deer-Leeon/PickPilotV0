@@ -17,7 +17,7 @@ export interface PhoneCase {
   sheet?: boolean;
 }
 
-/** Dec 10 still has the projected Chicago lineup. The live clock has moved on, so the case names that night. */
+/** Dec 10 is Chicago at Orlando, now final, so the clock does not move this case. */
 const MATCHUP = "/nba/studio/matchup?date=2026-12-10&game=chi-orl";
 const PLAYER = "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl";
 const STAND_OUTS = '[data-panel-trigger="standOuts"]';

@@ -113,14 +113,17 @@ export function StudioPlayersScreen({
           lead: gameLead,
           wideOnly: true,
         }}
-        player={shown?.player.name ?? selected?.name}
+        player={hasPlayers ? (shown?.player.name ?? selected?.name) : null}
         playerFrom="lg"
       />
       {/* On a phone the page scrolls as one under the header; from @3xl the roster and the chart scroll on their own. */}
       <div ref={page} data-page-scroller className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-inset @3xl:overflow-hidden">
         {!hasPlayers ? (
           <div className="flex flex-1 items-center justify-center">
-            <EmptyState title="No props posted" description="The roster appears once tonight's rotations are up." />
+            <EmptyState
+              title="No props posted"
+              description={date === today ? "The roster appears once tonight's rotations are up." : "The roster appears once this night's rotations are up."}
+            />
           </div>
         ) : (
           <div className="flex flex-1 flex-col @3xl:min-h-0 @3xl:flex-row">
@@ -163,7 +166,11 @@ export function StudioPlayersScreen({
               ) : (
                 <div className="flex flex-col items-start gap-4">
                   {changePlayer}
-                  <EmptyState className="w-full rounded-xl bg-card" title="No player posted" description="The chart appears once a rotation is on tonight's slate." />
+                  <EmptyState
+                    className="w-full rounded-xl bg-card"
+                    title="No player posted"
+                    description={date === today ? "The chart appears once a rotation is on tonight's slate." : "The chart appears once a rotation is on this night's slate."}
+                  />
                 </div>
               )}
             </div>
