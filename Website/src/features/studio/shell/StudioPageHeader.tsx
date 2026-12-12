@@ -51,6 +51,7 @@ export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, play
         <span className="flex shrink-0 items-center gap-1.5">
           {mark}
           <StudioDateMenu dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} className="tap-target text-body font-semibold text-fg" />
+          <ReturnToTonight dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} quiet className="sm:hidden" />
         </span>
       }
       game={game}
@@ -58,7 +59,7 @@ export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, play
       playerFrom={playerFrom}
       trailing={
         <span className="flex shrink-0 items-center gap-1.5">
-          <ReturnToTonight dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} />
+          <ReturnToTonight dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} className="hidden sm:inline-flex" />
           <StudioPanelButton view="standOuts" className="md:hidden">
             Stand Outs
           </StudioPanelButton>

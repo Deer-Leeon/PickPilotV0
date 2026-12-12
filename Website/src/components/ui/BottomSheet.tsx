@@ -7,11 +7,12 @@ import { cn } from "@/lib/cn";
 import { CloseButton } from "./CloseButton";
 import { usePortalContainer } from "./ThemeScope";
 
-export type BottomSheetSize = "fit" | "tall";
+export type BottomSheetSize = "fit" | "tall" | "full";
 
 const SIZES: Record<BottomSheetSize, string> = {
   fit: "max-h-[90dvh]",
   tall: "h-[90dvh]",
+  full: "h-dvh",
 };
 
 export interface BottomSheetProps {
@@ -23,7 +24,7 @@ export interface BottomSheetProps {
   titleRow?: ReactNode;
   /** A line under the title row that tells what the sheet is for. */
   description?: ReactNode;
-  /** `fit` is as tall as its content, `tall` always most of the screen (a list with a search field). */
+  /** `fit` is as tall as its content, `tall` always most of the screen, `full` fills it. */
   size?: BottomSheetSize;
   children: ReactNode;
   className?: string;

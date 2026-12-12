@@ -656,5 +656,381 @@
         "isBest": false
       }
     }
+  },
+  {
+    "id": "atl-por",
+    "date": "2026-12-12",
+    "book": "FD",
+    "spread": {
+      "away": {
+        "line": 2.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": -2.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "moneyline": {
+      "away": {
+        "line": null,
+        "price": 112,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": null,
+        "price": -132,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "total": {
+      "over": {
+        "line": 225.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "under": {
+        "line": 225.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      }
+    }
+  },
+  {
+    "id": "cha-was",
+    "date": "2026-12-12",
+    "book": "FD",
+    "spread": {
+      "away": {
+        "line": -1.5,
+        "price": -106,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": 1.5,
+        "price": -114,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "moneyline": {
+      "away": {
+        "line": null,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": null,
+        "price": -106,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "total": {
+      "over": {
+        "line": 217.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "under": {
+        "line": 217.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      }
+    }
+  },
+  {
+    "id": "den-uta",
+    "date": "2026-12-12",
+    "book": "FD",
+    "spread": {
+      "away": {
+        "line": -6.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": 6.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "moneyline": {
+      "away": {
+        "line": null,
+        "price": -220,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": null,
+        "price": 184,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "total": {
+      "over": {
+        "line": 231.5,
+        "price": -118,
+        "book": "FD",
+        "isBest": false
+      },
+      "under": {
+        "line": 231.5,
+        "price": -104,
+        "book": "FD",
+        "isBest": false
+      }
+    }
+  },
+  {
+    "id": "gsw-cle",
+    "date": "2026-12-12",
+    "book": "FD",
+    "spread": {
+      "away": {
+        "line": 2.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": -2.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "moneyline": {
+      "away": {
+        "line": null,
+        "price": 114,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": null,
+        "price": -134,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "total": {
+      "over": {
+        "line": 233.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "under": {
+        "line": 233.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      }
+    }
+  },
+  {
+    "id": "mil-mem",
+    "date": "2026-12-12",
+    "book": "FD",
+    "spread": {
+      "away": {
+        "line": 9.5,
+        "price": -114,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": -9.5,
+        "price": -106,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "moneyline": {
+      "away": {
+        "line": null,
+        "price": 310,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": null,
+        "price": -390,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "total": {
+      "over": {
+        "line": 225.5,
+        "price": -112,
+        "book": "FD",
+        "isBest": false
+      },
+      "under": {
+        "line": 225.5,
+        "price": -108,
+        "book": "FD",
+        "isBest": false
+      }
+    }
+  },
+  {
+    "id": "min-phx",
+    "date": "2026-12-12",
+    "book": "FD",
+    "spread": {
+      "away": {
+        "line": -2.5,
+        "price": -115,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": 2.5,
+        "price": -105,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "moneyline": {
+      "away": {
+        "line": null,
+        "price": -148,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": null,
+        "price": 126,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "total": {
+      "over": {
+        "line": 219.5,
+        "price": -106,
+        "book": "FD",
+        "isBest": false
+      },
+      "under": {
+        "line": 219.5,
+        "price": -114,
+        "book": "FD",
+        "isBest": false
+      }
+    }
+  },
+  {
+    "id": "nyk-mia",
+    "date": "2026-12-12",
+    "book": "FD",
+    "spread": {
+      "away": {
+        "line": 2.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": -2.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "moneyline": {
+      "away": {
+        "line": null,
+        "price": 114,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": null,
+        "price": -134,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "total": {
+      "over": {
+        "line": 224.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "under": {
+        "line": 224.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      }
+    }
+  },
+  {
+    "id": "orl-phi",
+    "date": "2026-12-12",
+    "book": "FD",
+    "spread": {
+      "away": {
+        "line": 3.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": -3.5,
+        "price": -110,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "moneyline": {
+      "away": {
+        "line": null,
+        "price": 124,
+        "book": "FD",
+        "isBest": false
+      },
+      "home": {
+        "line": null,
+        "price": -146,
+        "book": "FD",
+        "isBest": false
+      }
+    },
+    "total": {
+      "over": {
+        "line": 215.5,
+        "price": -108,
+        "book": "FD",
+        "isBest": false
+      },
+      "under": {
+        "line": 215.5,
+        "price": -112,
+        "book": "FD",
+        "isBest": false
+      }
+    }
   }
 ]

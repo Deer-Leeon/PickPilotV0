@@ -111,7 +111,7 @@ export function StudioDateMenu({ dates, selectedDate, onSelectDate, className }:
             : undefined
       }
       menuClassName="h-[26rem] max-h-[calc(100dvh-5rem)] w-[22rem]"
-      sheetClassName="h-[32rem]"
+      sheetSize="full"
       className={className}
     >
       <span className="text-body font-semibold">{selected ? formatSlateDate(selected) : selectedDate ? formatWeekdayDate(selectedDate) : "Date"}</span>

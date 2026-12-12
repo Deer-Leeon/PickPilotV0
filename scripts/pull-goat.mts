@@ -277,6 +277,7 @@ if (process.argv[2] === "2025") {
 
 await walk("games", (cursor) => gamesUrl(CURRENT_SEASON, cursor), (cursor) => `games:${CURRENT_SEASON}:${cursor ?? 0}`);
 await walk("games", (cursor) => gamesUrl(PRIOR_SEASON, cursor), (cursor) => `games:${PRIOR_SEASON}:${cursor ?? 0}`);
+writeSchedule(CURRENT_SEASON);
 let snapshot = publish();
 
 for (const date of boxDates(snapshot.ids)) {
@@ -344,22 +345,47 @@ publishFeeds(snapshot.ids);
 await walkSeason(PRIOR_SEASON, snapshot);
 console.log("Feeds saved.");
 
-/** Adds one season's games to the schedule. Rows already saved, including 2026, stay as they are. */
+/** Adds one season's games, and refreshes tip time, status, and score on rows already saved. */
 function writeSchedule(season: number): void {
   const rows = scheduleGames([...saved.values()], season);
   const schedulePath = resolve(fixtureDir, "real-schedule.json");
-  const existing = JSON.parse(readFileSync(schedulePath, "utf8")) as { date: string; startsAt: string; away: string; home: string }[];
-  const seen = new Set(existing.map((row) => `${row.date}|${row.away}|${row.home}`));
+  const existing = JSON.parse(readFileSync(schedulePath, "utf8")) as {
+    date: string;
+    startsAt: string;
+    status?: string;
+    away: string;
+    home: string;
+    awayScore?: number | null;
+    homeScore?: number | null;
+    season?: number;
+  }[];
+  const incoming = new Map(rows.map((row) => [`${row.date}|${row.away}|${row.home}`, row]));
+  let updated = 0;
+  const refreshed = existing.map((row) => {
+    const fresh = incoming.get(`${row.date}|${row.away}|${row.home}`);
+    if (!fresh) return row;
+    const rowSeason = row.season ?? (row.date < "2026-08-01" ? 2025 : 2026);
+    if (rowSeason !== season) return row;
+    const same =
+      row.startsAt === fresh.startsAt &&
+      row.status === fresh.status &&
+      (row.awayScore ?? null) === fresh.awayScore &&
+      (row.homeScore ?? null) === fresh.homeScore;
+    if (same) return row;
+    updated += 1;
+    return { ...row, startsAt: fresh.startsAt, status: fresh.status, awayScore: fresh.awayScore, homeScore: fresh.homeScore };
+  });
+  const seen = new Set(refreshed.map((row) => `${row.date}|${row.away}|${row.home}`));
   const added = rows.filter((row) => !seen.has(`${row.date}|${row.away}|${row.home}`));
-  if (added.length === 0) {
-    console.log(`Schedule already has season ${season}.`);
+  if (updated === 0 && added.length === 0) {
+    console.log(`Schedule already current for ${season}.`);
     return;
   }
-  const next = [...existing, ...added].sort(
+  const next = [...refreshed, ...added].sort(
     (a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt) || a.away.localeCompare(b.away) || a.home.localeCompare(b.home),
   );
   writeFileSync(schedulePath, `${JSON.stringify(next)}\n`);
-  console.log(`Schedule added ${added.length} games for ${season}.`);
+  console.log(`Schedule updated ${updated} and added ${added.length} games for ${season}.`);
 }
 
 /** Lineups, opening lines, props, averages, advanced stats, and regular-season shot charts for one season. Pages already saved are skipped. */

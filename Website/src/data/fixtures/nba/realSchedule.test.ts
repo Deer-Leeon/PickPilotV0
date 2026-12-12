@@ -84,10 +84,21 @@ describe("real schedule", () => {
     expect(final?.away.score).toBe(111);
     expect(final?.home.score).toBe(97);
 
-    const scheduled = games.find((game) => game.date === REAL_SLATE_TONIGHT && game.id === "chi-orl");
+    const finished = games.find((game) => game.date === REAL_SLATE_TONIGHT && game.id === "chi-orl");
+    expect(finished?.status).toBe("final");
+    expect(finished?.away.score).toBe(106);
+    expect(finished?.home.score).toBe(101);
+    expect(finished?.markets?.spread.away.line).toBe(8.5);
+    expect(finished?.markets?.total.over.line).toBe(222.5);
+    expect(finished?.markets?.total.over.line).not.toBe(106 + 101);
+
+    const scheduled = games.find((game) => game.date === "2026-12-11" && game.id === "sas-bos");
     expect(scheduled?.status).toBe("scheduled");
     expect(scheduled?.away.score).toBeNull();
     expect(scheduled?.home.score).toBeNull();
+    expect(scheduled?.markets?.spread.away.line).toBe(-2.5);
+    expect(scheduled?.markets?.total.over.line).toBe(211.5);
+    expect(scheduled?.markets?.total.under.line).toBe(211.5);
     expect(loadRealGames(2025).some((game) => game.date >= "2026-10-20")).toBe(false);
     expect(loadRealGames(2025).find((game) => game.date === "2026-06-13" && game.id === "nyk-sas")).toMatchObject({
       status: "final",
@@ -96,10 +107,6 @@ describe("real schedule", () => {
     });
     if (final?.markets) expect(final.markets.spread.away.book).toBe("FD");
     expect(final?.markets?.total.over.line).not.toBe(111 + 97);
-    expect(scheduled?.markets?.spread.away.line).toBe(8.5);
-    expect(scheduled?.markets?.total.over.line).toBe(222.5);
-    expect(scheduled?.markets?.total.under.line).toBe(222.5);
-    expect(scheduled?.markets?.total.over.line).not.toBe(111 + 97);
 
     const record = recordBefore(games, "BOS", "2026-12-08");
     const side = final?.away.team.abbr === "BOS" ? final.away : final?.home;

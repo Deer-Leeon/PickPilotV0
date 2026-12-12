@@ -43,9 +43,13 @@ const rawDir = resolve(root, "vendor-samples/odds-api");
 mkdirSync(rawDir, { recursive: true });
 writeFileSync(resolve(rawDir, "upcoming-featured.json"), `${JSON.stringify(events, null, 2)}\n`);
 
-const lines = savedLinesFromEvents(events, schedule, NBA_TEAMS, new Date());
+const fresh = savedLinesFromEvents(events, schedule, NBA_TEAMS, new Date());
 const out = resolve(root, "Website/src/data/fixtures/nba/real-lines.json");
+const existing = JSON.parse(readFileSync(out, "utf8")) as { id: string; date: string }[];
+const incoming = new Map(fresh.map((line) => [`${line.date}|${line.id}`, line]));
+const kept = existing.filter((line) => !incoming.has(`${line.date}|${line.id}`));
+const lines = [...kept, ...fresh].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 writeFileSync(out, `${JSON.stringify(lines, null, 2)}\n`);
 
 const remaining = response.headers.get("x-requests-remaining");
-console.log(`Saved ${lines.length} lines. Requests remaining: ${remaining ?? "unknown"}.`);
+console.log(`Saved ${fresh.length} current lines and kept ${kept.length} earlier ones. Requests remaining: ${remaining ?? "unknown"}.`);

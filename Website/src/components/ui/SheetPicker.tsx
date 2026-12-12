@@ -18,6 +18,8 @@ interface SheetPickerProps {
   className?: string;
   /** The grab-handle sheet's height on a phone in Studio. */
   size?: BottomSheetSize;
+  /** Stays under the title while the phone sheet's body scrolls. A side sheet ignores it. */
+  banner?: ReactNode;
   /** The choices, given a way to close the sheet once one is made. */
   children: (close: () => void) => ReactNode;
 }
@@ -27,7 +29,7 @@ interface SheetPickerProps {
  * as a sheet. For a list that would otherwise squeeze or bury the page on a
  * narrow screen. Focus returns to the button when the sheet closes.
  */
-export function SheetPicker({ summary, actionLabel, title, disabled = false, wide = "left", className, size, children }: SheetPickerProps) {
+export function SheetPicker({ summary, actionLabel, title, disabled = false, wide = "left", className, size, banner, children }: SheetPickerProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const side = useSheetSide(wide);
@@ -51,6 +53,7 @@ export function SheetPicker({ summary, actionLabel, title, disabled = false, wid
         title={title}
         side={side}
         size={size}
+        banner={banner}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           trigger.current?.focus();

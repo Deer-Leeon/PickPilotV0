@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { SheetPicker } from "@/components/ui/SheetPicker";
 import { MEDIA, useMediaQuery } from "@/hooks/useMediaQuery";
 import type { BroadcastPropPlayer } from "@/lib/research/broadcast/broadcastProps";
-import { PropRosterBody, type PropRosterBodyProps } from "./PropRosterBody";
+import { PropRosterBody, PropRosterControls, PropRosterList, type PropRosterBodyProps } from "./PropRosterBody";
 
 type RosterProps = Omit<PropRosterBodyProps, "listClassName">;
 
@@ -25,25 +25,51 @@ export function PropRoster({ onSelect, brief, ...body }: RosterProps) {
 export function PlayerChange({ current, onSelect, brief, touch, ...body }: RosterProps & { current: BroadcastPropPlayer | null }) {
   // The sheet rises from the bottom only on a phone; the side sheet from 640px keeps the column's sizes.
   const phone = !useMediaQuery(MEDIA.sm);
+  const choose = (close: () => void) => (id: string) => {
+    close();
+    onSelect(id);
+  };
   return (
     <SheetPicker
       className="shrink-0 @3xl/page:hidden"
       title="Players"
-      size="tall"
+      size="full"
       actionLabel={current ? "Change player" : "Choose a player"}
       disabled={!body.game}
+      banner={
+        phone ? (
+          <PropRosterControls
+            game={body.game}
+            side={body.side}
+            query={body.query}
+            category={body.category}
+            sort={body.sort}
+            onQuery={body.onQuery}
+            onCategory={body.onCategory}
+            onSort={body.onSort}
+            onSide={body.onSide}
+            brief={brief}
+            touch={touch}
+          />
+        ) : undefined
+      }
     >
-      {(close) => (
-        <PropRosterBody
-          {...body}
-          brief={brief}
-          touch={touch && phone}
-          onSelect={(id) => {
-            close();
-            onSelect(id);
-          }}
-        />
-      )}
+      {(close) =>
+        phone ? (
+          <PropRosterList
+            league={body.league}
+            game={body.game}
+            side={body.side}
+            selectedId={body.selectedId}
+            query={body.query}
+            category={body.category}
+            brief={brief}
+            onSelect={choose(close)}
+          />
+        ) : (
+          <PropRosterBody {...body} brief={brief} onSelect={choose(close)} />
+        )
+      }
     </SheetPicker>
   );
 }
