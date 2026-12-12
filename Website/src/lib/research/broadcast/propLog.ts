@@ -55,8 +55,8 @@ export function opponentPropRank(stat: StatId, ranks: OppRanks): { rank: number;
         : stat === "REB" || stat === "PR" || stat === "RA" || stat === "PRA"
           ? { rank: ranks.rebAllowed, label: "REB" }
           : null;
-  if (!match || !Number.isFinite(match.rank)) return null;
-  return match;
+  if (!match || typeof match.rank !== "number" || !Number.isFinite(match.rank)) return null;
+  return { rank: match.rank, label: match.label };
 }
 
 /** Recent games for the chart. The window is a slice of the log, newest games last. */

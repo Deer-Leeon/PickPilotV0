@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import type { InjuryReportEntry, RotationPlayer } from "@/data/types";
-import { getGameLines, getGameMatchup, getLeague, getSlate, getSlateDates } from "@/data/repository";
-import { noteNamesPlayer } from "@/lib/research/studio/boostMatch";
+import { getLeague, getRealGames, getRealMatchupSources, getRealSlateDates, getRealTeamProfiles } from "@/data/repository";
 import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
-import type { StudioDuelist, StudioMatchupBundle } from "@/features/studio/matchup/studioDuel";
+import { bundlesFor } from "@/features/studio/matchup/studioDuel";
+import { seasonFromQuery } from "@/lib/season";
+import { defaultSlateDate } from "@/lib/slateDate";
 
 export const metadata: Metadata = { title: "Matchup" };
 
@@ -25,36 +25,21 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
     next.set("section", "court");
     redirect(`/${leagueId}/studio/matchup?${next.toString()}`);
   }
+  const season = seasonFromQuery(query.season);
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const dates = await getSlateDates(league.id);
-  const slates = await Promise.all(dates.map(async (entry) => [entry.date, await getSlate(league.id, entry.date)] as const));
-  const games = slates.flatMap(([, slate]) => slate);
-  const matchups = await Promise.all(games.map(async (game) => [game.id, await getGameMatchup(league.id, game.id)] as const));
-  const lines = await Promise.all(games.map(async (game) => [game.id, await getGameLines(league.id, game.id)] as const));
-  const lineByGame = new Map(lines);
-  const boostFor = (name: string, injuries: readonly InjuryReportEntry[]) =>
-    injuries.find((entry) => entry.impactNote && noteNamesPlayer(entry.impactNote, name))?.impactNote ?? null;
-  const bundles: StudioMatchupBundle[] = matchups.flatMap(([gameId, matchup]) => {
-    if (!matchup) return [];
-    const injuries = [...matchup.rosters.away.injuries, ...matchup.rosters.home.injuries];
-    const mark = (entry: RotationPlayer): StudioDuelist => ({ player: entry, boost: boostFor(entry.player.name, injuries) });
-    const linesForGame = lineByGame.get(gameId);
-    return [{
-      gameId,
-      rosters: matchup.rosters,
-      awayInjuries: matchup.rosters.away.injuries,
-      homeInjuries: matchup.rosters.home.injuries,
-      awayStarters: matchup.rosters.away.starters.map(mark),
-      homeStarters: matchup.rosters.home.starters.map(mark),
-      awayBench: matchup.rosters.away.bench.map(mark),
-      homeBench: matchup.rosters.home.bench.map(mark),
-      awayTeam: { profile: matchup.comparison.away },
-      homeTeam: { profile: matchup.comparison.home },
-      spread: linesForGame?.spread ?? [],
-      total: linesForGame?.total ?? [],
-      derivatives: linesForGame?.derivatives ?? [],
-    }];
+  const [dates, games] = await Promise.all([getRealSlateDates(league.id, season), getRealGames(league.id, season)]);
+  const today = defaultSlateDate(dates);
+  const requested = typeof query.date === "string" ? query.date : today;
+  const selected = dates.some((entry) => entry.date === requested) ? requested : today;
+  // One night at a time. Sending every saved lineup made this page about 25MB and blocked the server.
+  const night = games.filter((game) => game.date === selected);
+  const profiles = await getRealTeamProfiles(league.id, season);
+  const bundles = bundlesFor(night, await getRealMatchupSources(night)).map((bundle) => {
+    const game = night.find((entry) => entry.id === bundle.gameId);
+    const away = game ? profiles.get(game.away.team.abbr) : undefined;
+    const home = game ? profiles.get(game.home.team.abbr) : undefined;
+    return away && home ? { ...bundle, awayTeam: { profile: away }, homeTeam: { profile: home } } : bundle;
   });
 
   return <StudioMatchupScreen league={league} dates={dates} games={games} bundles={bundles} />;

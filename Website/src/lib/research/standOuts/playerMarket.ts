@@ -46,7 +46,7 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
   const prop = research.props.find((entry) => entry.stat === stat);
   if (!prop) return [];
   const statLabel = STAT_FAMILIES[stat].shortLabel;
-  const games = propWindowGames(gameLog, research.priorGameLog, opponent.abbr, window);
+  const games = propWindowGames(gameLog, opponent.abbr, window);
   const values = games.map((game) => getStatValue(game, stat));
   const hit = computeHitRate(values, prop.line);
   const phrase = samplePhrase(window, games.length);
@@ -65,14 +65,14 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
   }
 
   // The grade is data. It is only sorted into good or bad here.
-  if (isTopGrade(prop.grade) || gradeTone(prop.grade) === "bad") {
+  if (prop.grade && (isTopGrade(prop.grade) || gradeTone(prop.grade) === "bad")) {
     kinds.push([
       { id: "grade", tone: isTopGrade(prop.grade) ? "good" : "bad", subject: "Prop grade", figure: prop.grade, text: record, href: null, targets: [standOutTargets.prop, standOutTargets.chart] },
     ]);
   }
 
   const dvp = upcoming.oppRanks.dvp;
-  const dvpTone = Number.isFinite(dvp) ? defenseTone(dvp) : null;
+  const dvpTone = typeof dvp === "number" && Number.isFinite(dvp) ? defenseTone(dvp) : null;
   kinds.push([
     ...(dvpTone
       ? [
@@ -90,7 +90,7 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
     ...splitStandOuts(research, stat, splitName, shows.splits),
   ]);
 
-  const form = hasAverage(stat) && window !== "h2h" && window !== "prior" ? recentForm(values) : null;
+  const form = hasAverage(stat) && window !== "h2h" ? recentForm(values) : null;
   if (form) {
     kinds.push([
       {

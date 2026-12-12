@@ -12,7 +12,7 @@ import { useStudioDate, useStudioMatchup, useStudioMatchupView } from "../studio
 interface StudioStandOutsProps {
   dates: readonly SlateDate[];
   /** Needed to find a date's first game when the lists are by game. */
-  games: readonly Game[];
+  games: readonly Pick<Game, "id" | "date" | "startsAt">[];
   /** Whether the lists are keyed by slate date, or by game, sample and duel stat (`matchupViewKey`). */
   by: "date" | "gameView";
   lists: Readonly<Record<string, readonly StandOut[]>>;

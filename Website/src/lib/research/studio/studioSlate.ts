@@ -14,7 +14,7 @@ export const STUDIO_FILTER_LABELS: Record<StudioFilter, string> = {
 
 /** A posted home spread of 3.5 points or fewer. A missing line is not close. */
 export function isCloseStudioLine(game: Game): boolean {
-  const line = game.markets.spread.home.line;
+  const line = game.markets?.spread.home.line ?? null;
   return line !== null && Math.abs(line) <= 3.5;
 }
 

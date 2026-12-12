@@ -100,8 +100,12 @@ export function useSectionSpy<T extends string>({ container, header, ids, elemen
     jump.current = token;
     show(id);
     // Not measured on landing: a short last section may leave the page at its end, which would name the section below.
+    // The scroll event's reading is already queued, so the guard stays up through that frame.
     const done = () => {
-      if (jump.current === token) jump.current = 0;
+      if (jump.current !== token) return;
+      requestAnimationFrame(() => {
+        if (jump.current === token) jump.current = 0;
+      });
     };
     box.addEventListener("scrollend", done, { once: true });
     window.setTimeout(done, JUMP_MS);

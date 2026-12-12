@@ -4,20 +4,19 @@ import { useState } from "react";
 import { CourtDuelOverlay } from "@/components/research/court/CourtDuelOverlay";
 import type { CourtHover } from "@/components/research/court/CourtLineupTokens";
 import { TacticalCourt } from "@/components/research/court/TacticalCourt";
-import type { Game, GameMatchup } from "@/data/types";
+import type { Game, GameRosters } from "@/data/types";
 import { sameDuel, type SelectedDuel } from "@/lib/research/broadcast/duel";
 import { routes } from "@/lib/routes";
-import { useStudioPalette, withStudioPalette } from "../studioParams";
+import { useStampStudio } from "../studioParams";
 import { CourtDuelList } from "./CourtDuelList";
 
-/** The court on its own, as wide as the section: the lines and the ten starters. */
-export function StudioCourtField({ league, game, matchup, date }: { league: string; game: Game; matchup: GameMatchup; date?: string }) {
+/** The court on its own, as wide as the section. */
+export function StudioCourtField({ league, game, rosters, date }: { league: string; game: Game; rosters: GameRosters; date?: string }) {
   const [selected, setSelected] = useState<SelectedDuel | null>(null);
   const [hovered, setHovered] = useState<CourtHover | null>(null);
-  const { palette } = useStudioPalette();
-  const playerHref = (playerId: string) => withStudioPalette(routes.studioPlayers(league, playerId, date, game.id), palette);
+  const stamp = useStampStudio();
+  const playerHref = (playerId: string) => stamp(routes.studioPlayers(league, playerId, date, game.id));
   const onSelect = (selection: SelectedDuel) => setSelected((current) => (current && sameDuel(current, selection) ? null : selection));
-  const { rosters } = matchup;
 
   return (
     <div className="flex flex-col gap-3">

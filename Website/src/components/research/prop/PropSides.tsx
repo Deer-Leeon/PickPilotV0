@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { BookBadge } from "@/components/media/BookBadge";
 import { PriceButton } from "@/components/research/PriceButton";
 import type { PlayerGameLogEntry, PlayerProp } from "@/data/types";
@@ -9,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { computeHitRate } from "@/lib/research/hitRate";
 import { formatOdds } from "@/lib/research/odds";
 import { STAT_FAMILIES, getStatValue } from "@/lib/research/stats";
+import { seasonFromQuery } from "@/lib/season";
 
 /** A design's price tile: the tile's own classes and, optionally, its resting fill. */
 export interface PriceLook {
@@ -65,10 +67,11 @@ function PropSideButton({
   layout = "stack",
 }: Omit<PropSidesProps, "log"> & { side: "over" | "under"; hits: number; sample: number }) {
   const { legs, toggle } = useSlip();
+  const season = seasonFromQuery(useSearchParams().get("season"));
   const price = prop[side].price;
   if (price === 0) return null;
   const book = prop[side].book;
-  const leg = propLeg({ league, playerId, playerName, stat: prop.stat, line: prop.line, side, price, book, matchup, hits, sample });
+  const leg = propLeg({ league, playerId, playerName, stat: prop.stat, line: prop.line, side, price, book, matchup, hits, sample, season });
   const saved = legs.some((item) => item.id === leg.id);
   const word = side === "over" ? "Over" : "Under";
   return (

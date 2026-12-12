@@ -1,10 +1,7 @@
 import type { MatchupSample, SampleLine, StatAverages } from "@/data/types";
 
-/** Last season, as the matchup sample switch labels it. */
-export const PRIOR_SEASON_LABEL = "'25-'26";
-
-/** The matchup sample switch, short windows first, then the two seasons. */
-export const MATCHUP_SAMPLES: readonly MatchupSample[] = ["h2h", "l5", "l10", "l20", "season", "prior"];
+/** The matchup sample switch, short windows first, then the season on screen. */
+export const MATCHUP_SAMPLES: readonly MatchupSample[] = ["h2h", "l5", "l10", "l20", "season"];
 
 /** A game the sample maths needs. A full log entry satisfies it. */
 export interface SampleGame {
@@ -29,22 +26,18 @@ export function averageLine(games: readonly SampleGame[]): SampleLine {
 }
 
 /**
- * The six samples the matchup sections offer.
+ * The samples the matchup sections offer.
  *
- * `current` and `prior` are each oldest first. Last 5 and last 10 stay inside
- * this season. Last 20 is the last 20 games he played, so it reaches into last
- * season while this one is shorter than 20. Head to head is every game against
- * tonight's opponent, in either season.
+ * `current` is oldest first and is one season. Last 5, last 10, last 20,
+ * the season, and head to head all stay inside it.
  */
-export function matchupSamples(current: readonly SampleGame[], prior: readonly SampleGame[], opponentAbbr: string): Record<MatchupSample, SampleLine> {
-  const played = [...prior, ...current];
+export function matchupSamples(current: readonly SampleGame[], opponentAbbr: string): Record<MatchupSample, SampleLine> {
   return {
-    h2h: averageLine(played.filter((game) => game.opponentAbbr === opponentAbbr)),
+    h2h: averageLine(current.filter((game) => game.opponentAbbr === opponentAbbr)),
     l5: averageLine(current.slice(-5)),
     l10: averageLine(current.slice(-10)),
-    l20: averageLine(played.slice(-20)),
+    l20: averageLine(current.slice(-20)),
     season: averageLine(current),
-    prior: averageLine(prior),
   };
 }
 
@@ -56,7 +49,6 @@ export function matchupSampleOptions(currentSeason: string): { value: MatchupSam
     l10: "L10",
     l20: "L20",
     season: currentSeason,
-    prior: PRIOR_SEASON_LABEL,
   };
   return MATCHUP_SAMPLES.map((value) => ({ value, label: labels[value] }));
 }

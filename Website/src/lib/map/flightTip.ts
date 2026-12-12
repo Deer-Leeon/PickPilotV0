@@ -14,14 +14,15 @@ export function flightTip(game: Game): FlightTip {
   const away = game.away.team.abbr;
   const home = game.home.team.abbr;
   const parts = [formatTipTime(game.startsAt)];
-  const awayLine = game.markets.spread.away.line;
-  const homeLine = game.markets.spread.home.line;
+  const markets = game.markets;
+  const awayLine = markets?.spread.away.line ?? null;
+  const homeLine = markets?.spread.home.line ?? null;
   if (awayLine !== null && homeLine !== null && (awayLine < 0 || homeLine < 0)) {
     const favourite = homeLine < 0 ? home : away;
     const line = homeLine < 0 ? homeLine : awayLine;
     parts.push(`${favourite} ${formatSpread(line)}`);
   }
-  const total = game.markets.total.over.line;
+  const total = markets?.total.over.line ?? null;
   if (total !== null) parts.push(`O/U ${total}`);
   const awayArena = arenaCode(away);
   const homeArena = arenaCode(home);

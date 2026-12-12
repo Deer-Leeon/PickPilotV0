@@ -5,7 +5,7 @@ import { computeHitRate, isHit } from "./hitRate";
 import { isSoftMatchup } from "./matchup";
 import { formatOdds, formatSpread, impliedProbability, probabilityToAmerican } from "./odds";
 import { SAMPLE_WINDOWS, average, sampleOptions, takeSample } from "./sample";
-import { summarizeComps } from "./similar";
+import { defenseReading, ownPointsReading, summarizeComps } from "./similar";
 import { availableStats, formatPropLine, formatPropTitle, getStatValue, isDoubleDouble, isStatId, statNoun } from "./stats";
 import type { OppRanks, PlayerProp, StatId } from "@/data/types";
 
@@ -199,6 +199,62 @@ describe("similar players", () => {
     const summary = summarizeComps([]);
     expect(summary.averageDiff).toBeNull();
     expect(summary.hitRate.rate).toBeNull();
+  });
+
+  it("reads the forwards who faced the Knicks, and leaves a sixth game off", () => {
+    const comp = (playerName: string, line: number, actual: number, date: string) => ({ date, playerName, teamAbbr: "ORL", headshotKey: null, line, actual });
+    const reading = defenseReading(
+      [
+        comp("Paolo Banchero", 24.5, 31, "2026-11-08"),
+        comp("Franz Wagner", 21.5, 26, "2026-11-04"),
+        comp("Jalen Johnson", 19.5, 23, "2026-11-01"),
+        comp("Brandon Miller", 20.5, 18, "2026-10-29"),
+        comp("Pascal Siakam", 20.5, 25, "2026-10-25"),
+        comp("Left Off", 20.5, 10, "2026-10-20"),
+      ],
+      "forwards",
+      "NYK",
+    );
+    expect(reading).toMatchObject({ group: "forwards", hits: 4, total: 5, opponent: "NYK" });
+    expect(reading?.rows.map((row) => row.name)).toEqual(["Paolo Banchero", "Franz Wagner", "Jalen Johnson", "Brandon Miller", "Pascal Siakam"]);
+    expect(reading?.rows[3]).toMatchObject({ name: "Brandon Miller", result: "under" });
+  });
+
+  it("calls a tie a push and leaves it out of the count", () => {
+    const comp = (playerName: string, actual: number) => ({ date: "2026-11-08", playerName, teamAbbr: "ORL", headshotKey: null, line: 20, actual });
+    const reading = defenseReading([comp("A", 25), comp("B", 21), comp("C", 22), comp("D", 20)], "guards", "PHI");
+    expect(reading).toMatchObject({ hits: 3, total: 3 });
+    expect(reading?.rows[3]?.result).toBe("push");
+  });
+
+  it("says nothing when fewer than three games were decided", () => {
+    const comp = (playerName: string, actual: number) => ({ date: "2026-11-08", playerName, teamAbbr: "ORL", headshotKey: null, line: 20, actual });
+    expect(defenseReading([comp("A", 25), comp("B", 15), comp("C", 20)], "forwards", "BOS")).toBeNull();
+    expect(defenseReading([], "forwards", "BOS")).toBeNull();
+  });
+
+  it("counts the five games it lists, and leaves an older game out", () => {
+    const game = (day: number, pts: number) => ({ date: `2026-10-${String(day).padStart(2, "0")}`, opponentAbbr: "BOS", opponentLogoKey: "bos", isHome: day % 2 === 0, pts });
+    const games = [30, 21, 24, 15, 28, 11].map((pts, index) => game(index + 1, pts));
+    const reading = ownPointsReading(games, 20, "Mitchell");
+    expect(reading).toMatchObject({ name: "Mitchell", hits: 3, total: 5 });
+    expect(reading?.rows.map((row) => row.date)).toEqual(["2026-10-06", "2026-10-05", "2026-10-04", "2026-10-03", "2026-10-02"]);
+    expect(reading?.rows[0]).toMatchObject({ opponent: "BOS", isHome: true, line: 20, result: "under" });
+    expect(reading?.rows[1]?.result).toBe("over");
+    expect(reading?.rows[4]?.result).toBe("over");
+  });
+
+  it("leaves a tie out of his points count and still lists it", () => {
+    const game = (day: number, pts: number) => ({ date: `2026-11-0${day}`, opponentAbbr: "PHI", opponentLogoKey: null, isHome: true, pts });
+    const reading = ownPointsReading([game(1, 25), game(2, 20), game(3, 18), game(4, 22)], 20, "Mitchell");
+    expect(reading).toMatchObject({ hits: 2, total: 3 });
+    expect(reading?.rows.map((row) => row.result)).toEqual(["over", "under", "push", "over"]);
+  });
+
+  it("says nothing about his points when fewer than three games were decided", () => {
+    const game = (pts: number) => ({ date: "2026-11-01", opponentAbbr: "PHI", opponentLogoKey: null, isHome: true, pts });
+    expect(ownPointsReading([game(25), game(20)], 20, "Mitchell")).toBeNull();
+    expect(ownPointsReading([], 20, "Mitchell")).toBeNull();
   });
 });
 

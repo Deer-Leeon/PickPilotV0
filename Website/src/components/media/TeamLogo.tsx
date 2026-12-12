@@ -22,7 +22,7 @@ export function TeamLogo({ team, className, bare = false }: TeamLogoProps) {
   const image = src && !failed;
 
   if (bare) {
-    if (!image) return <span className="text-caption text-fg-muted">{team.abbr}</span>;
+    if (!image) return <span className={cn("text-caption leading-none text-fg-muted", className)}>{team.abbr}</span>;
     return (
       <span aria-hidden className={cn("block shrink-0", className)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- remote SVG logos; next/image adds nothing for them */}

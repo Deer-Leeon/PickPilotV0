@@ -9,12 +9,12 @@ import type { PhoneCase } from "./cases";
  * `docs/PHONE.md`.
  */
 const ROW = 44;
-const MATCHUP: PhoneCase = { name: "Matchup", path: "/nba/studio/matchup?game=nyk-bos" };
+const MATCHUP: PhoneCase = { name: "Matchup", path: "/nba/studio/matchup?game=chi-orl" };
 
 const PAGES: readonly PhoneCase[] = [
   { name: "Games", path: "/nba/studio" },
   MATCHUP,
-  { name: "Players", path: "/nba/studio/players?player=josh-hart" },
+  { name: "Players", path: "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl" },
   { name: "Leaders", path: "/nba/studio/leaders" },
 ];
 
@@ -91,6 +91,31 @@ test("Matchup: the chosen tab is kept in view", async ({ page }) => {
 test("Players: the date crumb is in full view", async ({ page }) => {
   expect(await openCase(page, PAGES[2])).toEqual([]);
   const crumbs = page.locator('nav[aria-label="Context"]');
-  const [row, date] = await Promise.all([crumbs.boundingBox(), crumbs.getByRole("button", { name: /Tonight/ }).boundingBox()]);
+  const [row, date] = await Promise.all([crumbs.boundingBox(), crumbs.getByRole("button", { name: /Dec 8/ }).boundingBox()]);
   expect(date!.x).toBeGreaterThanOrEqual(row!.x);
+});
+
+test("Players: Tonight returns to the current slate in one click", async ({ page }) => {
+  expect(await openCase(page, PAGES[2])).toEqual([]);
+  const tonight = page.getByRole("button", { name: "Back to tonight" });
+  await expect(tonight).toBeVisible();
+  await tonight.click();
+  await expect(page).not.toHaveURL(/date=/);
+  await expect(tonight).toHaveCount(0);
+});
+
+test("2025 opens last season and does not show a 2026-27 game", async ({ page }) => {
+  await page.goto("/nba/studio?season=2025");
+  await expect(page.getByRole("radio", { name: "2025" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Sat Jun 13" })).toBeVisible();
+  await expect(page.getByText("Spurs").first()).toBeVisible();
+  await expect(page.getByText("Magic")).toHaveCount(0);
+});
+
+test("Players: the game on screen is named in full", async ({ page }) => {
+  expect(await openCase(page, PAGES[2])).toEqual([]);
+  const game = page.getByRole("button", { name: /Boston Celtics/ });
+  await expect(game).toBeVisible();
+  await expect(game).toContainText("Atlanta Hawks");
+  await expect(game).toContainText("Final");
 });

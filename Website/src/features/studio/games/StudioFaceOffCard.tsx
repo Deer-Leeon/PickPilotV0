@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
+import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, InjuryReportEntry } from "@/data/types";
 import { cn } from "@/lib/cn";
-import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
 import { useMatchupHref } from "../shared/useMatchupHref";
 import { StudioSlateGrid } from "../shared/StudioSlateGrid";
 import { StudioTipMark } from "../shared/StudioTipMark";
@@ -41,13 +42,16 @@ export function StudioFaceOffCard({
       {/* For the pointer only: Research matchup is the same link for the keyboard and screen readers. */}
       <Link href={href} aria-hidden="true" tabIndex={-1} className="absolute inset-0 z-0 rounded-xl" />
       <div className="pointer-events-none relative z-10 flex items-center justify-between gap-3 pt-3 pr-3 pl-4 @3xl:pl-5">
-        <StudioTipMark startsAt={game.startsAt} network={game.network} />
+        <span className="flex min-w-0 items-center gap-2">
+          <SourceMark source="pulled" />
+          <StudioTipMark startsAt={game.startsAt} network={game.network} status={game.status} />
+        </span>
         <span className="pointer-events-auto">
           <ResearchMatchupLink href={href} />
         </span>
       </div>
       <div className="pointer-events-none relative z-10">
-        <StudioSlateGrid league={league} game={game} awayInjuries={card.awayInjuries} homeInjuries={card.homeInjuries} labels={false} />
+        <StudioSlateGrid league={league} game={game} awayInjuries={card.awayInjuries} homeInjuries={card.homeInjuries} labels={false} markOdds />
       </div>
     </article>
   );

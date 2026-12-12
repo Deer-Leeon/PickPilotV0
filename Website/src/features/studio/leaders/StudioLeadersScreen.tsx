@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SourceMark } from "@/components/ui/SourceMark";
 import { Term } from "@/components/ui/Term";
 import type { Game, LeaderRow, League, SlateDate } from "@/data/types";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
@@ -46,6 +47,7 @@ export function StudioLeadersScreen({
         dates={dates}
         selectedDate={selectedDate}
         onSelectDate={selectDate}
+        mark={<SourceMark source="pulled" />}
         game={{
           night,
           selectedId: gameId,

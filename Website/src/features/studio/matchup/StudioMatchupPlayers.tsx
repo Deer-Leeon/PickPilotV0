@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
+import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, MatchupSample } from "@/data/types";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { routes } from "@/lib/routes";
+import { useStampStudio } from "../studioParams";
 import { nested } from "../shared/styles";
 import { MatchupSampleControl } from "./MatchupSampleControl";
 import { MatchupSection } from "./MatchupSection";
@@ -40,6 +42,7 @@ export function StudioMatchupPlayers({
   return (
     <MatchupSection
       section="players"
+      mark={players.length > 0 ? <SourceMark source="pulled" /> : false}
       filters={<MatchupSampleControl label="Players sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} />}
     >
       <div className={`${nested} p-5`}>
@@ -87,7 +90,8 @@ function PlayerRow({
   const home = player.teamId === game.home.team.id;
   const team = home ? game.home.team : game.away.team;
   const opponent = home ? game.away.team.abbr : game.home.team.abbr;
-  const href = routes.studioPlayers(league, player.id, date);
+  const stamp = useStampStudio();
+  const href = stamp(routes.studioPlayers(league, player.id, date));
   return (
     <li {...flashKey(standOutTargets.player(player.id))} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-3 py-2.5">
       <Link href={href} className="group flex min-w-0 flex-1 items-center gap-3 max-sm:min-h-11">

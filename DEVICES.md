@@ -59,7 +59,9 @@ vercel link        # choose the existing PickPilot project
 
 ## Not in git
 
-Nothing the app needs is left out of git. `node_modules`, `.next`, and the phone tests' `test-results/` and `playwright-report/` are created by the commands above. Do not copy them between machines.
+Nothing the app needs to boot is left out of git. `node_modules`, `.next`, and the phone tests' `test-results/` and `playwright-report/` are created by the commands above. Do not copy them between machines.
+
+`.env` at the repo root holds `BALLDONTLIE_API_KEY` and `ODDS_API_KEY`. The website does not read it; the vendor pull scripts do. Git ignores `.env`, and the shared drive copy is what both machines use. A GitHub clone will not include it. Never commit that file.
 
 ## Keep this file current
 

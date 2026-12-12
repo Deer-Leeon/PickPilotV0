@@ -3,11 +3,12 @@
 import type { CSSProperties } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import { SideScroller } from "@/components/ui/SideScroller";
-import type { MatchupPosition, PlayerGameLogEntry, PlayerProp, UpcomingGameContext } from "@/data/types";
+import type { MatchupPosition, MissedGame, PlayerGameLogEntry, PlayerProp, UpcomingGameContext } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { formatMonthDay } from "@/lib/format";
-import { studioTrend, type StudioTrend } from "@/lib/research/chart";
+import { studioTrend, type StudioTrend, type StudioTrendPoint } from "@/lib/research/chart";
+import { chartColumns } from "@/lib/research/chartTimeline";
 import { propWindowGames, propWindows, type PropWindow } from "@/lib/research/propWindows";
 import { getStatValue } from "@/lib/research/stats";
 import { ChartOverlays } from "./ChartOverlays";
@@ -25,8 +26,8 @@ const COLUMN_MIN_REM = 3.125;
 /** Logo, the gap, and the two date lines. The same on every window, so the card does not grow or shrink. */
 const LABEL_SLOT = "h-16 @md:h-20";
 const GAP_REM = 0.25;
-/** In a card under 448px the label is the opponent alone, so ten games fit a phone without scrolling. */
-const NARROW_COLUMN_MIN_REM = 1.625;
+/** In a card under 448px the label is the opponent alone. Eleven columns, a last 10 plus one missed night, fit a phone without scrolling. */
+const NARROW_COLUMN_MIN_REM = 1.6;
 const NARROW_GAP_REM = 0.125;
 
 function track(games: number, column: number, gap: number): string {
@@ -37,15 +38,21 @@ function formatLogged(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
+/** A minute label has to fit a phone column, so a box-score fraction is shown as a whole minute. */
+function minuteLabel(text: string): string {
+  const match = /^(\d+(?:\.\d+)?)m$/.exec(text);
+  return match ? `${Math.round(Number(match[1]))}m` : text;
+}
+
 /**
  * The selected market's log over the chosen window: the bars against the line,
  * and an optional overlay. When the games do not fit, they scroll sideways
- * and open at the newest one. The five hit rates sit under the logos.
+ * and open at the newest one. The hit rates sit under the logos.
  */
 export function PropLogChart({
   prop,
   log,
-  priorLog,
+  missedLog,
   opponentAbbr,
   upcoming,
   position,
@@ -56,7 +63,8 @@ export function PropLogChart({
 }: {
   prop: PlayerProp;
   log: readonly PlayerGameLogEntry[];
-  priorLog: readonly PlayerGameLogEntry[];
+  /** Team games he missed. Season keeps them after the last game he played. */
+  missedLog: readonly MissedGame[];
   opponentAbbr: string;
   upcoming: UpcomingGameContext;
   position: MatchupPosition;
@@ -65,19 +73,14 @@ export function PropLogChart({
   trend: StudioTrend | null;
   onTrend: (trend: StudioTrend | null) => void;
 }) {
-  const windows = propWindows(log, priorLog, opponentAbbr, prop.stat, prop.line);
-  const sample = propWindowGames(log, priorLog, opponentAbbr, sampleWindow);
-  const bars = sample.map((game) => {
-    const value = getStatValue(game, prop.stat);
-    return {
-      id: game.id,
-      value,
-      hit: value > prop.line,
-      opponent: game.opponentAbbr,
-      logoKey: game.opponentLogoKey,
-      isHome: game.isHome,
-      date: game.date,
-    };
+  const windows = propWindows(log, opponentAbbr, prop.stat, prop.line);
+  const sample = propWindowGames(log, opponentAbbr, sampleWindow);
+  const missed = sampleWindow === "h2h" ? missedLog.filter((game) => game.opponentAbbr === opponentAbbr) : missedLog;
+  const bars = chartColumns(sample, missed, sampleWindow).map((column) => {
+    const shared = { id: column.id, opponent: column.opponentAbbr, logoKey: column.opponentLogoKey, isHome: column.isHome, date: column.date };
+    if (!column.played) return { ...shared, played: false as const };
+    const value = getStatValue(column, prop.stat);
+    return { ...shared, played: true as const, value, hit: value > prop.line };
   });
   const rates = (
     <div className="col-start-1 mt-6 @md:mt-8">
@@ -101,10 +104,18 @@ export function PropLogChart({
       </div>
     );
   }
-  const peak = Math.max(prop.line, ...bars.map((bar) => bar.value), 1);
+  const playedValues = bars.flatMap((bar) => (bar.played ? [bar.value] : []));
+  const peak = Math.max(prop.line, ...playedValues, 1);
   const ratio = prop.line / peak;
   const overlay = trend ? studioTrend(trend, sample, log, upcoming, position) : null;
   const overlayPoints = overlay && overlay.points.length > 0 ? overlay.points : null;
+  const pointFor = new Map<string, StudioTrendPoint>();
+  if (overlayPoints) {
+    sample.forEach((game, index) => {
+      const point = overlayPoints[index];
+      if (point) pointFor.set(game.id, point);
+    });
+  }
   const lineHigh = ratio > 0.5;
   const lineLabel = `Line ${formatLogged(prop.line)}`;
   const tonight = overlay?.tonight ? (
@@ -113,7 +124,11 @@ export function PropLogChart({
   const trendLine =
     overlay && overlayPoints
       ? [
-          ...overlayPoints.map((point, index) => `${(((index + 0.5) / overlayPoints.length) * 100).toFixed(2)},${((1 - point.fraction) * 100).toFixed(2)}`),
+          ...bars.flatMap((bar, index) => {
+            const point = pointFor.get(bar.id);
+            if (!point) return [];
+            return [`${(((index + 0.5) / bars.length) * 100).toFixed(2)},${((1 - point.fraction) * 100).toFixed(2)}`];
+          }),
           ...(overlay.tonight ? [`100,${((1 - overlay.tonight.fraction) * 100).toFixed(2)}`] : []),
         ].join(" ")
       : null;
@@ -141,17 +156,20 @@ export function PropLogChart({
         >
           {overlayPoints ? (
             <div className={cn(row, "mt-4 h-4")}>
-              {overlayPoints.map((point, index) => (
-                <span key={bars[index]?.id ?? index} className={cn(column, "truncate text-center text-caption font-semibold tabular-nums", point.favorable ? "text-good-fg" : "text-fg-soft")}>
-                  {point.text}
-                </span>
-              ))}
+              {bars.map((bar) => {
+                const point = pointFor.get(bar.id);
+                return (
+                  <span key={bar.id} className={cn(column, "truncate text-center text-caption font-semibold tabular-nums", point?.favorable ? "text-good-fg" : "text-fg-soft")}>
+                    {point ? minuteLabel(point.text) : ""}
+                  </span>
+                );
+              })}
             </div>
           ) : null}
           <div className={cn(row, overlayPoints ? "mt-0.5" : "mt-4")}>
             {bars.map((bar) => (
-              <span key={bar.id} className={cn(column, "text-center text-label font-semibold text-fg tabular-nums")}>
-                {formatLogged(bar.value)}
+              <span key={bar.id} className={cn(column, "text-center text-label font-semibold tabular-nums", bar.played ? "text-fg" : "text-caption font-medium text-fg-subtle")}>
+                {bar.played ? formatLogged(bar.value) : "Out"}
               </span>
             ))}
           </div>
@@ -160,7 +178,7 @@ export function PropLogChart({
             <div className={cn(row, "h-full items-end")}>
               {bars.map((bar) => (
                 <span key={bar.id} className={cn(column, "flex h-full items-end")}>
-                  <span className={cn("w-full rounded-sm", bar.hit ? "bg-good" : "bg-bad/70")} style={{ height: `${Math.max(4, (bar.value / peak) * 100)}%` }} />
+                  {bar.played ? <span className={cn("w-full rounded-sm", bar.hit ? "bg-good" : "bg-bad/70")} style={{ height: `${Math.max(4, (bar.value / peak) * 100)}%` }} /> : null}
                 </span>
               ))}
             </div>
@@ -171,11 +189,14 @@ export function PropLogChart({
             ) : null}
             {overlayPoints ? (
               <div className={cn(row, "pointer-events-none absolute inset-0 z-20")}>
-                {overlayPoints.map((point, index) => (
-                  <span key={bars[index]?.id ?? index} className={cn(column, "relative")}>
-                    <span className={cn("absolute left-1/2 size-1.5 -translate-x-1/2 translate-y-1/2 rounded-full", point.favorable ? "bg-good-fg" : "bg-fg-soft")} style={{ bottom: `${point.fraction * 100}%` }} />
-                  </span>
-                ))}
+                {bars.map((bar) => {
+                  const point = pointFor.get(bar.id);
+                  return (
+                    <span key={bar.id} className={cn(column, "relative")}>
+                      {point ? <span className={cn("absolute left-1/2 size-1.5 -translate-x-1/2 translate-y-1/2 rounded-full", point.favorable ? "bg-good-fg" : "bg-fg-soft")} style={{ bottom: `${point.fraction * 100}%` }} /> : null}
+                    </span>
+                  );
+                })}
               </div>
             ) : null}
           </div>
@@ -183,22 +204,23 @@ export function PropLogChart({
             {bars.map((bar) => {
               const place = `${bar.isHome ? "versus" : "at"} ${bar.opponent}`;
               const date = formatMonthDay(bar.date);
+              const absent = bar.played ? "" : ", did not play";
               return (
                 <span
                   key={bar.id}
                   data-fit="opponent"
-                  aria-label={`${place}, ${date.month} ${date.day}`}
-                  title={place}
-                  className={cn(column, LABEL_SLOT, "flex flex-col items-center gap-1.5 text-center text-caption text-fg-muted")}
+                  aria-label={`${place}, ${date.month} ${date.day}${absent}`}
+                  title={bar.played ? place : `${place}, did not play`}
+                  className={cn(column, LABEL_SLOT, "flex flex-col items-center gap-1.5 text-center text-caption", bar.played ? "text-fg-muted" : "text-fg-subtle")}
                 >
-                  <span aria-hidden className="flex w-full justify-center">
-                    {/* A phone column is 24px, so the mark sits on a light disc. Wider cards use one size, so two games do not grow the card. */}
-                    <span className="relative block size-6 shrink-0 @md:size-12">
-                      <span className="absolute inset-0 rounded-full bg-fg @md:hidden" />
-                      <TeamLogo bare team={{ abbr: bar.opponent, logoKey: bar.logoKey }} className="relative size-full" />
+                  <span aria-hidden className={cn("flex w-full min-w-0 justify-center", !bar.played && "opacity-40")}>
+                    {/* The letters are the mark until a logo exists, and they stay inside the column. Wider cards keep one logo size. */}
+                    <span className="relative hidden size-12 shrink-0 @md:block">
+                      <TeamLogo bare team={{ abbr: bar.opponent, logoKey: bar.logoKey }} className="size-full" />
                     </span>
+                    <span className="max-w-full text-center text-caption leading-none tracking-tighter text-fg-muted @md:hidden">{bar.opponent}</span>
                   </span>
-                  <span aria-hidden className="flex flex-col items-center gap-px leading-none">
+                  <span aria-hidden className="flex w-full min-w-0 flex-col items-center gap-px leading-none tracking-tighter">
                     <span>{date.month}</span>
                     <span className="tabular-nums">{date.day}</span>
                   </span>

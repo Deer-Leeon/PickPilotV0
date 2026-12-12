@@ -12,8 +12,8 @@ const TAB_HEIGHT = 56;
 
 const TAB_BAR_PAGES: readonly PhoneCase[] = [
   { name: "Games", path: "/nba/studio" },
-  { name: "Matchup", path: "/nba/studio/matchup?game=nyk-bos" },
-  { name: "Players", path: "/nba/studio/players?player=josh-hart" },
+  { name: "Matchup", path: "/nba/studio/matchup?game=chi-orl" },
+  { name: "Players", path: "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl" },
   { name: "Leaders", path: "/nba/studio/leaders" },
   { name: "Map", path: "/nba/studio/map" },
 ];
@@ -24,7 +24,7 @@ const STAND_OUTS = '[data-panel-trigger="standOuts"]';
 const SHEETS: readonly PhoneCase[] = [
   { name: "Games slip", path: "/nba/studio", click: TAB_BAR_SLIP },
   { name: "Map slip", path: "/nba/studio/map", click: TAB_BAR_SLIP },
-  { name: "Matchup stand outs", path: "/nba/studio/matchup?game=nyk-bos", click: STAND_OUTS },
+  { name: "Matchup stand outs", path: "/nba/studio/matchup?game=chi-orl", click: STAND_OUTS },
 ];
 
 for (const phoneCase of TAB_BAR_PAGES) {

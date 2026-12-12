@@ -7,7 +7,8 @@ import { STAT_WINDOWS } from "@/lib/research/matchup";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
 import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
-import { STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS } from "@/lib/routes";
+import { STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
+import { type SeasonYear } from "@/lib/season";
 import { useHydrated } from "@/hooks/useHydrated";
 import { defaultSlateDate } from "@/lib/slateDate";
 
@@ -62,6 +63,14 @@ export function rememberedStudioPalette(): StudioPalette {
   return "original";
 }
 
+const seasonParser = parseAsStringLiteral(["2025"] as const);
+
+/** The season on screen. 2026 is the default and is left out of the URL. */
+export function useStudioSeason(): SeasonYear {
+  const [season] = useQueryState("season", seasonParser);
+  return season === "2025" ? 2025 : 2026;
+}
+
 /** Keeps the chosen color on a link. Original adds nothing. */
 export function withStudioPalette(href: string, palette: StudioPalette): string {
   if (palette === "original") return href;
@@ -71,19 +80,26 @@ export function withStudioPalette(href: string, palette: StudioPalette): string 
   return `${path}?${params.toString()}`;
 }
 
+/** Keeps the color and the season on a link. The defaults add nothing. */
+export function useStampStudio(): (href: string) => string {
+  const { palette } = useStudioPalette();
+  const season = useStudioSeason();
+  return (href: string) => withStudioSeason(withStudioPalette(href, palette), season);
+}
+
 /** The studio slate date. Tonight is the default and is left out of the URL. */
 export function useStudioDate(dates: readonly SlateDate[]) {
   const today = defaultSlateDate(dates);
   const [date, setDate] = useQueryState("date", parseAsString);
   const selectedDate = date && dates.some((entry) => entry.date === date) ? date : today;
-  const selectDate = (next: string) => {
-    void setDate(next === today ? null : next);
+  const selectDate = (next: string, options?: { shallow?: boolean; scroll?: boolean }) => {
+    void setDate(next === today ? null : next, options);
   };
   return { selectedDate, selectDate, today };
 }
 
 /** Date plus the game in front. Tonight and that date's first game are left out of the URL. */
-export function useStudioMatchup(dates: readonly SlateDate[], games: readonly Game[]) {
+export function useStudioMatchup<T extends Pick<Game, "id" | "date" | "startsAt">>(dates: readonly SlateDate[], games: readonly T[]) {
   const { selectedDate, selectDate, today } = useStudioDate(dates);
   const [game, setGame] = useQueryState("game", parseAsString);
   const night = games.filter((entry) => entry.date === selectedDate).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
@@ -93,7 +109,8 @@ export function useStudioMatchup(dates: readonly SlateDate[], games: readonly Ga
     void setGame(next === firstId ? null : next);
   };
   const chooseDate = (next: string) => {
-    selectDate(next);
+    // That night's lineups are loaded with the page, so the date has to be asked for again.
+    selectDate(next, { shallow: false, scroll: false });
     void setGame(null);
   };
   return { selectedDate, selectDate: chooseDate, today, night, gameId, selectGame };
@@ -152,7 +169,7 @@ export function useStudioMatchupSection() {
 }
 
 /** Date plus an optional game. All games is the default and is left out of the URL. */
-export function useStudioLeaders(dates: readonly SlateDate[], games: readonly Game[]) {
+export function useStudioLeaders<T extends Pick<Game, "id" | "date" | "startsAt">>(dates: readonly SlateDate[], games: readonly T[]) {
   const { selectedDate, selectDate, today } = useStudioDate(dates);
   const [game, setGame] = useQueryState("game", parseAsString);
   const night = games.filter((entry) => entry.date === selectedDate).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
@@ -161,7 +178,7 @@ export function useStudioLeaders(dates: readonly SlateDate[], games: readonly Ga
     void setGame(next ? next : null);
   };
   const chooseDate = (next: string) => {
-    selectDate(next);
+    selectDate(next, { shallow: false, scroll: false });
     void setGame(null);
   };
   return { selectedDate, selectDate: chooseDate, today, night, gameId, selectGame };

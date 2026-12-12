@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 /** A pair of choices in one pill, with no name beside it. */
 export function HeaderPillGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex h-7 shrink-0 items-center rounded-full bg-raised p-0.5">
+    <div role="radiogroup" aria-label={label} className="flex h-7 shrink-0 items-center rounded-full bg-raised p-px sm:p-0.5">
       {children}
     </div>
   );
@@ -17,7 +17,7 @@ export function HeaderPillGroup({ label, children }: { label: string; children: 
  */
 export function headerPillClass(selected: boolean): string {
   return cn(
-    "tap-target inline-flex h-full items-center rounded-full px-2 text-header font-semibold whitespace-nowrap transition-colors sm:px-2.5 sm:text-label",
+    "tap-target inline-flex h-full min-w-11 items-center justify-center rounded-full px-1 text-header font-semibold whitespace-nowrap transition-colors sm:min-w-0 sm:px-2.5 sm:text-label",
     selected ? "bg-selected text-selected-fg" : "text-fg-soft hover:text-fg active:bg-tint",
   );
 }

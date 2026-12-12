@@ -4,6 +4,7 @@ import { routes, studioLinks, switchLeagueHref } from "./routes";
 describe("switchLeagueHref", () => {
   it("keeps the Studio page and the color, and drops what belongs to the league", () => {
     expect(switchLeagueHref("/nba/studio/matchup", "game=nyk-bos&palette=harbor&section=court", "nfl")).toBe("/nfl/studio/matchup?palette=harbor");
+    expect(switchLeagueHref("/nba/studio/players", "player=josh-hart&season=2025", "nfl")).toBe("/nfl/studio/players?season=2025");
     expect(switchLeagueHref("/nba/studio/players", "player=josh-hart&date=2026-11-14", "nfl")).toBe("/nfl/studio/players");
     expect(switchLeagueHref("/nba/studio/leaders", "", "nfl")).toBe("/nfl/studio/leaders");
     expect(switchLeagueHref("/nba/studio/map", "game=lal-mem", "nfl")).toBe("/nfl/studio/map");
@@ -74,5 +75,7 @@ describe("studioLinks.game", () => {
     expect(links.game("g1", "odds")).toBe("/nba/studio/matchup?game=g1&date=2026-11-14");
     expect(links.game("g1", "lineups")).toBe("/nba/studio/matchup?game=g1&date=2026-11-14&section=lineups");
     expect(links.game("g1", "injuries")).toBe("/nba/studio/matchup?game=g1&date=2026-11-14&section=injuries");
+    expect(studioLinks("nba", "2026-06-13", 2025).player("jalen-brunson")).toBe("/nba/studio/players?player=jalen-brunson&date=2026-06-13&season=2025");
+    expect(studioLinks("nba", undefined, 2026).game("nyk-sas", "odds")).toBe("/nba/studio/matchup?game=nyk-sas");
   });
 });

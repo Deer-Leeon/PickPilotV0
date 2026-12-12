@@ -1,11 +1,8 @@
 import type { Team, Venue } from "@/data/types";
 
 /**
- * All 30 NBA teams. Only the 12 on the sample slate have rosters; the rest
- * appear as past opponents in game logs.
- *
- * logoKey is the NBA team id. The media layer is the only code that turns it
- * into a URL (see src/components/media/imageUrls.ts).
+ * All 30 NBA teams. logoKey is the NBA team id. The media layer is the only
+ * code that turns it into a URL (see src/components/media/imageUrls.ts).
  */
 
 type TeamSeed = [abbr: string, city: string, nickname: string, nbaTeamId: number, color: string, venue?: Venue];

@@ -1,17 +1,11 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { SAMPLE_PLAYERS } from "@/data/sampleBoard";
 import { studioLinks } from "@/lib/routes";
-import { getSlatePlayers } from "@/data/repository";
 import type { RotationPlayer } from "@/data/types";
 import { formStandOuts } from "./lineups";
 
 const LINKS = studioLinks("nba");
-
-let players: RotationPlayer[];
-
-beforeAll(async () => {
-  const { rosters } = (await getSlatePlayers("nba")).find(({ game }) => game.id === "nyk-bos")!;
-  players = [...rosters.away.starters, ...rosters.home.starters];
-});
+const players: RotationPlayer[] = SAMPLE_PLAYERS;
 
 /** A real player with the scoring averages a test needs. */
 function scoring(entry: RotationPlayer, l3: number, l5: number, season: number): RotationPlayer {

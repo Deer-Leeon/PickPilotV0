@@ -40,6 +40,8 @@ export interface BroadcastPropGame {
   awayAbbr: string;
   homeAbbr: string;
   tip: string;
+  /** Confirmed once the lineup is locked. Expected until then. */
+  lineup: "confirmed" | "projected";
   players: BroadcastPropPlayer[];
 }
 
@@ -52,8 +54,8 @@ export function broadcastPropBoard(
   return games.flatMap((game, index) => {
     const matchup = matchups[index];
     if (!matchup) return [];
-    const awayDef = finiteRank(matchup.comparison.away.season.radar.def);
-    const homeDef = finiteRank(matchup.comparison.home.season.radar.def);
+    const awayDef = matchup.comparison ? finiteRank(matchup.comparison.away.season.radar.def) : null;
+    const homeDef = matchup.comparison ? finiteRank(matchup.comparison.home.season.radar.def) : null;
     const players = [
       ...sidePlayers(matchup.rosters.away, matchup.rosters.home, homeDef, false, research),
       ...sidePlayers(matchup.rosters.home, matchup.rosters.away, awayDef, true, research),
@@ -64,6 +66,7 @@ export function broadcastPropBoard(
       awayAbbr: game.away.team.abbr,
       homeAbbr: game.home.team.abbr,
       tip: formatTipTime(game.startsAt),
+      lineup: matchup.rosters.lineupStatus,
       players,
     }];
   });
@@ -73,7 +76,6 @@ export function broadcastPropBoard(
 export interface BroadcastPlayerQuery {
   player?: string | null;
   game?: string | null;
-  compare?: string | null;
 }
 
 export interface BroadcastPlayerPick {
@@ -81,7 +83,7 @@ export interface BroadcastPlayerPick {
   fallback: string | null;
   /** The player in front: the one the URL names when he is on the board, else the fallback. */
   playerId: string | null;
-  /** His compare partner: `compare`, else the positional opponent. None for "none". */
+  /** The player lined up across from him, or no one. */
   partnerId: string | null;
 }
 
@@ -97,7 +99,7 @@ export function pickBroadcastPlayer(board: readonly BroadcastPropGame[], query: 
   const fallback = (namedGame ? gameOpener(namedGame) : null) ?? defaultBroadcastPlayer(players.map((player) => ({ id: player.id, grade: player.prop?.grade ?? null })));
   const playerId = query.player && players.some((player) => player.id === query.player) ? query.player : fallback;
   const selected = players.find((player) => player.id === playerId) ?? null;
-  return { fallback, playerId, partnerId: comparedPlayer(query.compare ?? null, selected, board)?.id ?? null };
+  return { fallback, playerId, partnerId: comparedPlayer(selected, board)?.id ?? null };
 }
 
 /** `pickBroadcastPlayer` for a route: the board is built from the rotations, without anyone's research. */
@@ -107,7 +109,7 @@ export function resolveBroadcastPlayer(
   matchups: readonly (GameMatchup | null)[],
 ): BroadcastPlayerPick {
   const read = (key: string) => (typeof query[key] === "string" ? (query[key] as string) : null);
-  return pickBroadcastPlayer(broadcastPropBoard(games, matchups, new Map()), { player: read("player"), game: read("game"), compare: read("compare") });
+  return pickBroadcastPlayer(broadcastPropBoard(games, matchups, new Map()), { player: read("player"), game: read("game") });
 }
 
 /** The stat of the player's featured prop in tonight's rotations. Null when he has none. */
@@ -202,7 +204,7 @@ function finiteRank(rank: number): number | null {
 interface ZoneSplit {
   zone: string;
   share: number;
-  oppRank: number;
+  oppRank: number | null;
 }
 
 /** The five court zones. Mid-range uses its stored row, or the remainder of the other four. */
@@ -210,7 +212,7 @@ export function courtZones(season: readonly ZoneSplit[], defRank: number | null)
   const read = (zone: CourtZoneId) => {
     const split = season.find((item) => item.zone === zone);
     if (!split || !Number.isFinite(split.share)) return null;
-    return { zone, share: split.share, oppRank: Number.isFinite(split.oppRank) ? split.oppRank : null };
+    return { zone, share: split.share, oppRank: typeof split.oppRank === "number" && Number.isFinite(split.oppRank) ? split.oppRank : null };
   };
   const zones = STORED_ZONES.flatMap((zone) => {
     const row = read(zone);

@@ -2,21 +2,19 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PlaceholderMark } from "@/components/preview/PreviewChrome";
-import { ChevronDownIcon } from "@/components/shell/icons";
 import { ChoiceMenu } from "@/components/ui/ChoiceMenu";
 import type { League } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { routes, switchLeagueHref } from "@/lib/routes";
-import { withStudioPalette, type StudioPalette } from "../studioParams";
+import { useStampStudio } from "../studioParams";
 
-/** 44px tall, the smallest tap target on a phone. */
-const TRIGGER = "h-11 gap-1 px-1.5";
+/** 44px square, so the mark stays a thumb target beside the season pills. */
+const TRIGGER = "size-11 justify-center gap-0 p-0";
 
 interface StudioLeagueMenuProps {
   league: League;
   /** Every league, in menu order. */
   leagues: readonly League[];
-  palette: StudioPalette;
 }
 
 /**
@@ -24,18 +22,20 @@ interface StudioLeagueMenuProps {
  * the mark opens Games and the list of leagues. Choosing another league keeps
  * the Studio page.
  */
-export function StudioLeagueMenu({ league, leagues, palette }: StudioLeagueMenuProps) {
+export function StudioLeagueMenu({ league, leagues }: StudioLeagueMenuProps) {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams().toString();
+  const stamp = useStampStudio();
   return (
     <ChoiceMenu
       label="Choose a league"
       triggerLabel="PickPilot menu"
       value={league.id}
       onSelect={(leagueId) => router.push(switchLeagueHref(pathname, search, leagueId))}
-      lead={{ label: "Games", href: withStudioPalette(routes.studioGames(league.id), palette) }}
+      lead={{ label: "Games", href: stamp(routes.studioGames(league.id)) }}
       options={leagues.map((entry) => ({ value: entry.id, label: `${entry.emoji} ${entry.name}`, detail: `${entry.seasonLabel} season` }))}
+      caret={false}
       className={TRIGGER}
     >
       <PlaceholderMark />
@@ -48,7 +48,6 @@ export function StudioLeagueMenuFallback() {
   return (
     <span className={cn("flex items-center", TRIGGER)}>
       <PlaceholderMark />
-      <ChevronDownIcon className="size-3.5 shrink-0 text-fg-subtle" />
     </span>
   );
 }

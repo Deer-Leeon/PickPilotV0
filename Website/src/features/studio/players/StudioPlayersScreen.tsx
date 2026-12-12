@@ -2,18 +2,20 @@
 
 import { useEffect, useRef } from "react";
 import { PropDetail } from "@/components/research/players/PropDetail";
-import { PropRoster } from "@/components/research/players/PropRoster";
+import { PlayerChange, PropRoster } from "@/components/research/players/PropRoster";
 import { usePropsParams } from "@/components/research/players/propsParams";
 import { usePropSelection } from "@/components/research/players/usePropSelection";
 import { useSettledPlayer } from "@/components/research/players/useSettledPlayer";
 import { useRecentStore } from "@/components/shell/recentStore";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, League, PlayerResearch, SlateDate } from "@/data/types";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import type { BroadcastPropGame } from "@/lib/research/broadcast/broadcastProps";
 import { STUDIO_PRICE_LOOK } from "../shared/OddsButton";
 import { useMatchupHref } from "../shared/useMatchupHref";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
+import { PlayerGameBar } from "./PlayerGameBar";
 
 /** Tonight's props, in the broadcast arrangement: the roster beside one player's chart, then his shot zones or game log. */
 export function StudioPlayersScreen({
@@ -40,7 +42,7 @@ export function StudioPlayersScreen({
 }) {
   const state = usePropsParams();
   const matchupHref = useMatchupHref(league.id);
-  const { setParams, query, category, sort, tab } = state;
+  const { setParams, query, category, sort } = state;
   const pick = usePropSelection(games, today, state);
   const hasPlayers = games.some((game) => game.players.length > 0);
   const setLastPlayer = useRecentStore((store) => store.setLastPlayer);
@@ -52,7 +54,6 @@ export function StudioPlayersScreen({
   const activeGameId = pick.activeGame?.id ?? null;
   const activeGame = night.find((game) => game.id === activeGameId);
   const dated = date === today ? undefined : date;
-  const zones = tab === "zones";
   const { selected, partner } = pick;
   const settled = useSettledPlayer({
     selected,
@@ -63,57 +64,56 @@ export function StudioPlayersScreen({
     tip: playerGame?.tip ?? null,
   });
   const shown = settled;
+  const roster = {
+    brief: true,
+    league: league.id,
+    game: pick.rosterGame,
+    side: pick.side,
+    selectedId: pick.selectedId,
+    query,
+    category,
+    sort,
+    onQuery: (value: string) => void setParams({ q: value.trim() ? value : null }),
+    onCategory: (value: typeof category) => void setParams({ cat: value === "ALL" ? null : value }),
+    onSort: (value: typeof sort) => void setParams({ sort: value === "slate" ? null : value }),
+    onSide: pick.setSide,
+    onSelect: pick.chooseFromRoster,
+  };
+  const changePlayer = <PlayerChange current={selected} touch {...roster} />;
   const page = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   useScrollMemory(page);
   useScrollMemory(detail, "detail");
+  const gameLead = activeGame ? { label: "Research matchup", href: matchupHref(activeGame, dated, night[0]?.id) } : undefined;
+  const nextGame = activeGame ? <PlayerGameBar game={activeGame} night={night} onSelect={pick.selectGame} lead={gameLead} /> : null;
+  const expected = playerGame?.lineup === "projected";
 
   return (
-    <div className="@container flex min-h-0 min-w-0 flex-1 flex-col font-sans [&_.font-mono]:font-sans">
+    <div className="@container/page flex min-h-0 min-w-0 flex-1 flex-col font-sans [&_.font-mono]:font-sans">
       <StudioPageHeader
         dates={dates}
         selectedDate={date}
         onSelectDate={pick.selectDate}
+        mark={<SourceMark source="pulled" />}
         game={{
           night,
           selectedId: activeGameId,
           onSelect: pick.selectGame,
-          lead: activeGame ? { label: "Research matchup", href: matchupHref(activeGame, dated, night[0]?.id) } : undefined,
+          lead: gameLead,
+          wideOnly: true,
         }}
         player={shown?.player.name ?? selected?.name}
         playerFrom="lg"
       />
       {/* On a phone the page scrolls as one under the header; from @3xl the roster and the chart scroll on their own. */}
-      <div ref={page} data-page-scroller className="flex min-h-0 flex-1 flex-col overflow-y-auto @3xl:overflow-hidden">
+      <div ref={page} data-page-scroller className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-inset @3xl:overflow-hidden">
         {!hasPlayers ? (
-          <div className="flex flex-1 items-center justify-center bg-inset">
+          <div className="flex flex-1 items-center justify-center">
             <EmptyState title="No props posted" description="The roster appears once tonight's rotations are up." />
           </div>
         ) : (
-          <div className="flex flex-1 flex-col bg-inset @3xl:min-h-0 @3xl:flex-row">
-            <PropRoster
-              brief
-              touch
-              current={selected}
-              league={league.id}
-              game={pick.rosterGame}
-              side={pick.side}
-              selectedId={pick.selectedId}
-              query={query}
-              category={category}
-              sort={sort}
-              onQuery={(value) => void setParams({ q: value.trim() ? value : null })}
-              onCategory={(value) => void setParams({ cat: value === "ALL" ? null : value })}
-              onSort={(value) => void setParams({ sort: value === "slate" ? null : value })}
-              onSide={pick.setSide}
-              onSelect={pick.chooseFromRoster}
-              {...(zones
-                ? {
-                    compareId: shown?.partner?.id ?? null,
-                    onCompare: pick.compareWith,
-                  }
-                : {})}
-            />
+          <div className="flex flex-1 flex-col @3xl:min-h-0 @3xl:flex-row">
+            <PropRoster {...roster} />
             <div ref={detail} data-page-scroller className="@container min-w-0 flex-1 p-4 @3xl:overflow-y-auto sm:p-5">
               {shown ? (
                 <PropDetail
@@ -126,8 +126,11 @@ export function StudioPlayersScreen({
                   state={state}
                   look={STUDIO_PRICE_LOOK}
                   displayName
+                  changePlayer={changePlayer}
+                  hideMatchup={!!activeGame}
+                  game={nextGame}
+                  expected={expected}
                   onSwap={pick.swap}
-                  onClearPartner={pick.clearPartner}
                 />
               ) : selected ? (
                 <PropDetail
@@ -140,11 +143,17 @@ export function StudioPlayersScreen({
                   state={state}
                   look={STUDIO_PRICE_LOOK}
                   displayName
+                  changePlayer={changePlayer}
+                  hideMatchup={!!activeGame}
+                  game={nextGame}
+                  expected={expected}
                   onSwap={pick.swap}
-                  onClearPartner={pick.clearPartner}
                 />
               ) : (
-                <EmptyState className="rounded-xl bg-card" title="No player posted" description="The chart appears once a rotation is on tonight's slate." />
+                <div className="flex flex-col items-start gap-4">
+                  {changePlayer}
+                  <EmptyState className="w-full rounded-xl bg-card" title="No player posted" description="The chart appears once a rotation is on tonight's slate." />
+                </div>
               )}
             </div>
           </div>

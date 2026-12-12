@@ -47,7 +47,7 @@ export function styleSwitchHref(target: PreviewStyle, pathname: string, search =
   const rotation: Rotation | undefined = params.get("rotation") === "full" ? "full" : undefined;
   const place = placeOf(parts);
 
-  return keepPalette(destination(), params);
+  return keepSeason(keepPalette(destination(), params), params);
 
   function destination(): string {
     if (target === "broadcast") return routes.studioMap(league, date, game);
@@ -65,9 +65,18 @@ export function styleSwitchHref(target: PreviewStyle, pathname: string, search =
 
 /** Harbor stays on Studio and the map. */
 function keepPalette(href: string, params: URLSearchParams): string {
-  if (params.get("palette") !== "harbor") return href;
+  return keep(href, params, "palette", "harbor");
+}
+
+/** Last season stays on the page the switch opens. */
+function keepSeason(href: string, params: URLSearchParams): string {
+  return keep(href, params, "season", "2025");
+}
+
+function keep(href: string, params: URLSearchParams, key: string, value: string): string {
+  if (params.get(key) !== value) return href;
   const [path, query] = href.split("?");
   const next = new URLSearchParams(query ?? "");
-  next.set("palette", "harbor");
+  next.set(key, value);
   return `${path}?${next.toString()}`;
 }

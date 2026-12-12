@@ -1,0 +1,409 @@
+/**
+ * One paced save of the NBA GOAT trial: game ids, box scores, lineups, and
+ * the current injury list. Not imported by the website. Safe to stop and run
+ * again; a page already on disk is not requested a second time.
+ *
+ *   node --experimental-strip-types scripts/pull-goat.mts
+ *   node --experimental-strip-types scripts/pull-goat.mts 2025
+ */
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { reduceFeeds } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
+import {
+  boxDates,
+  chunk,
+  nextCursor,
+  reduceGoat,
+  scheduleGames,
+  scheduledDates,
+  startedVendorIds,
+  vendorTeamIds,
+  type GoatKind,
+  type GoatPage,
+} from "../Website/src/data/fixtures/nba/realGoat.ts";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const fixtureDir = resolve(root, "Website/src/data/fixtures/nba");
+const checkpoint = resolve(root, "vendor-samples/balldontlie/pages.jsonl");
+const GAP_MS = 12_500;
+const LINEUP_BATCH = 15;
+const CURRENT_SEASON = 2026;
+const PRIOR_SEASON = 2025;
+const averageFeeds: readonly (readonly [string, string])[] = [
+  ["general", "base"],
+  ["general", "opponent"],
+  ["general", "advanced"],
+  ["shooting", "by_zone_base"],
+  ["shooting", "by_zone_opponent"],
+];
+
+function readKey(): string {
+  const text = readFileSync(resolve(root, ".env"), "utf8");
+  const line = text.split("\n").find((entry) => entry.startsWith("BALLDONTLIE_API_KEY="));
+  const key = line?.slice("BALLDONTLIE_API_KEY=".length).trim();
+  if (!key) throw new Error("BALLDONTLIE_API_KEY is missing from .env");
+  return key;
+}
+
+const key = readKey();
+const saved = new Map<string, GoatPage>();
+
+function loadCheckpoint(): void {
+  mkdirSync(dirname(checkpoint), { recursive: true });
+  try {
+    const text = readFileSync(checkpoint, "utf8");
+    for (const line of text.split("\n")) {
+      if (!line) continue;
+      const page = JSON.parse(line) as GoatPage;
+      saved.set(page.key, page);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  console.log(`Checkpoint has ${saved.size} pages.`);
+}
+
+function remember(page: GoatPage): void {
+  appendFileSync(checkpoint, `${JSON.stringify(page)}\n`);
+  saved.set(page.key, page);
+}
+
+function injuryStamp(): string | null {
+  if (![...saved.values()].some((page) => page.kind === "injuries")) return null;
+  try {
+    const current = JSON.parse(readFileSync(resolve(fixtureDir, "real-injuries.json"), "utf8")) as { savedAt?: unknown };
+    if (typeof current.savedAt === "string") return current.savedAt;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  return new Date().toISOString();
+}
+
+function publish(injuriesSavedAt: string | null = injuryStamp()): ReturnType<typeof reduceGoat> {
+  const snapshot = reduceGoat([...saved.values()], injuriesSavedAt);
+  writeFileSync(resolve(fixtureDir, "real-game-ids.json"), `${JSON.stringify(snapshot.ids)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-player-games.json"), `${JSON.stringify(snapshot.playerGames)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-lineups.json"), `${JSON.stringify(snapshot.lineups)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-injuries.json"), `${JSON.stringify(snapshot.injuries)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-goat-gaps.json"), `${JSON.stringify(snapshot.gaps)}\n`);
+  console.log(
+    `Saved ${snapshot.ids.length} game ids, ${snapshot.playerGames.length} player games, ${snapshot.lineups.length} lineups, ${snapshot.injuries.entries.length} injuries.`,
+  );
+  return snapshot;
+}
+
+function publishFeeds(ids: ReturnType<typeof reduceGoat>["ids"]): void {
+  const feeds = reduceFeeds([...saved.values()], ids);
+  writeFileSync(resolve(fixtureDir, "real-team-averages.json"), `${JSON.stringify(feeds.averages)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-advanced.json"), `${JSON.stringify(feeds.advanced)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-bdl-lines.json"), `${JSON.stringify(feeds.lines)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-props.json"), `${JSON.stringify(feeds.props)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-shot-zones.json"), `${JSON.stringify(feeds.zones)}\n`);
+  console.log(
+    `Feeds: ${feeds.averages.length} team averages, ${feeds.advanced.length} advanced rows, ${feeds.lines.length} lines, ${feeds.props.length} props, ${feeds.zones.length} shot zones.`,
+  );
+}
+
+const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
+
+let nextAt = 0;
+
+function authFailed(status: number): boolean {
+  return status === 401 || status === 402 || status === 403;
+}
+
+async function call(url: string): Promise<unknown> {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const wait = Math.max(0, nextAt - Date.now());
+    if (wait > 0) await sleep(wait);
+    nextAt = Date.now() + GAP_MS;
+    const response = await fetch(url, { headers: { Authorization: key }, signal: AbortSignal.timeout(60_000) });
+    if (response.status === 429) {
+      const retry = Number(response.headers.get("retry-after"));
+      const pause = Math.max(GAP_MS, Number.isFinite(retry) && retry > 0 ? retry * 1000 : 60_000);
+      console.log(`Rate limit, waiting ${Math.round(pause / 1000)}s.`);
+      nextAt = Date.now() + pause;
+      continue;
+    }
+    if (response.status >= 500 && attempt < 5) {
+      console.log(`Server ${response.status}, retrying.`);
+      continue;
+    }
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 180);
+      const error = new Error(`${response.status} ${new URL(url).pathname} ${detail}`) as Error & { status: number };
+      error.status = response.status;
+      if (authFailed(response.status)) throw error;
+      throw error;
+    }
+    return response.json();
+  }
+  throw new Error(`Gave up on ${new URL(url).pathname}`);
+}
+
+async function callOptional(url: string): Promise<unknown | null> {
+  try {
+    return await call(url);
+  } catch (error) {
+    const status = typeof error === "object" && error !== null && "status" in error ? Number(error.status) : 0;
+    if (authFailed(status)) throw error;
+    if (status === 404) return { data: [] };
+    console.log(error instanceof Error ? error.message : String(error));
+    return null;
+  }
+}
+
+function gamesUrl(season: number, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/games");
+  url.searchParams.append("seasons[]", String(season));
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function boxUrl(date: string): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/box_scores");
+  url.searchParams.set("date", date);
+  return url.toString();
+}
+
+function lineupsUrl(ids: readonly number[], cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/lineups");
+  for (const id of ids) url.searchParams.append("game_ids[]", String(id));
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function projectedUrl(cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/projected_lineups");
+  url.searchParams.append("seasons[]", String(CURRENT_SEASON));
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function projectedDateUrl(date: string, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/projected_lineups");
+  url.searchParams.append("dates[]", date);
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function averagesUrl(category: string, type: string, season: number, cursor?: number): string {
+  const url = new URL(`https://api.balldontlie.io/nba/v1/team_season_averages/${category}`);
+  url.searchParams.set("season", String(season));
+  url.searchParams.set("season_type", "regular");
+  url.searchParams.set("type", type);
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function advancedUrl(season: number, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/stats/advanced");
+  url.searchParams.append("seasons[]", String(season));
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function oddsUrl(date: string, opening: boolean, cursor?: number): string {
+  const url = new URL(opening ? "https://api.balldontlie.io/nba/v2/odds/opening" : "https://api.balldontlie.io/v2/odds");
+  url.searchParams.append("dates[]", date);
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function propsUrl(vendorId: number, opening: boolean): string {
+  const url = new URL(opening ? "https://api.balldontlie.io/nba/v2/odds/player_props/opening" : "https://api.balldontlie.io/v2/odds/player_props");
+  url.searchParams.set("game_id", String(vendorId));
+  url.searchParams.append("vendors[]", "fanduel");
+  return url.toString();
+}
+
+function shotsUrl(teamId: number, season: number, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/shot_charts");
+  url.searchParams.append("seasons[]", String(season));
+  url.searchParams.append("team_ids[]", String(teamId));
+  url.searchParams.set("season_type", "regular");
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function injuriesUrl(cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/player_injuries");
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+async function walk(kind: GoatKind, urlFor: (cursor?: number) => string, keyFor: (cursor?: number) => string, optional = false): Promise<void> {
+  let cursor: number | undefined;
+  for (let guard = 0; guard < 500; guard += 1) {
+    const pageKey = keyFor(cursor);
+    const existing = saved.get(pageKey);
+    if (existing) {
+      const next = nextCursor(existing.body);
+      if (!next) return;
+      cursor = next;
+      continue;
+    }
+    const body = optional ? await callOptional(urlFor(cursor)) : await call(urlFor(cursor));
+    if (body === null) return;
+    remember({ key: pageKey, kind, body });
+    const count = Array.isArray((body as { data?: unknown }).data) ? (body as { data: unknown[] }).data.length : 0;
+    console.log(`${pageKey} ${count}`);
+    const next = nextCursor(body);
+    if (!next) return;
+    cursor = next;
+  }
+  throw new Error(`Too many pages for ${kind}`);
+}
+
+loadCheckpoint();
+writeSchedule(PRIOR_SEASON);
+
+// `node scripts/pull-goat.mts 2025` fetches only last season. A full run still does it at the end.
+if (process.argv[2] === "2025") {
+  await walkSeason(PRIOR_SEASON, reduceGoat([...saved.values()], injuryStamp()));
+  console.log("Feeds saved.");
+  process.exit(0);
+}
+
+await walk("games", (cursor) => gamesUrl(CURRENT_SEASON, cursor), (cursor) => `games:${CURRENT_SEASON}:${cursor ?? 0}`);
+await walk("games", (cursor) => gamesUrl(PRIOR_SEASON, cursor), (cursor) => `games:${PRIOR_SEASON}:${cursor ?? 0}`);
+let snapshot = publish();
+
+for (const date of boxDates(snapshot.ids)) {
+  const pageKey = `box:${date}`;
+  if (saved.has(pageKey)) continue;
+  const body = await callOptional(boxUrl(date));
+  if (body === null) continue;
+  remember({ key: pageKey, kind: "box", body });
+  console.log(pageKey);
+}
+snapshot = publish();
+
+for (const group of chunk(startedVendorIds(snapshot.ids, CURRENT_SEASON), LINEUP_BATCH)) {
+  const label = group.join(",");
+  await walk("lineups", (cursor) => lineupsUrl(group, cursor), (cursor) => `lineups:${label}:${cursor ?? 0}`, true);
+}
+await walk("projected", (cursor) => projectedUrl(cursor), (cursor) => `projected:${cursor ?? 0}`);
+snapshot = publish();
+
+const savedAt = injuryStamp() ?? new Date().toISOString();
+await walk("injuries", (cursor) => injuriesUrl(cursor), (cursor) => `injuries:${cursor ?? 0}`);
+snapshot = publish(savedAt);
+console.log(`Gaps: ${snapshot.gaps.boxDates.length} box dates, ${snapshot.gaps.lineupIds.length} lineups.`);
+
+for (const date of scheduledDates(snapshot.ids, CURRENT_SEASON)) {
+  await walk("projected", (cursor) => projectedDateUrl(date, cursor), (cursor) => `projected:date:${date}:${cursor ?? 0}`, true);
+}
+snapshot = publish();
+
+for (const [category, type] of averageFeeds) {
+  await walk("averages", (cursor) => averagesUrl(category, type, CURRENT_SEASON, cursor), (cursor) => `averages:${category}:${type}:${cursor ?? 0}`, true);
+}
+publishFeeds(snapshot.ids);
+
+await walk("advanced", (cursor) => advancedUrl(CURRENT_SEASON, cursor), (cursor) => `advanced:${cursor ?? 0}`, true);
+publishFeeds(snapshot.ids);
+
+for (const date of boxDates(snapshot.ids).filter((date) => snapshot.ids.some((game) => game.date === date && game.season === CURRENT_SEASON))) {
+  await walk("odds", (cursor) => oddsUrl(date, true, cursor), (cursor) => `odds:opening:${date}:${cursor ?? 0}`, true);
+}
+for (const date of scheduledDates(snapshot.ids, CURRENT_SEASON)) {
+  await walk("odds", (cursor) => oddsUrl(date, false, cursor), (cursor) => `odds:live:${date}:${cursor ?? 0}`, true);
+}
+publishFeeds(snapshot.ids);
+
+for (const game of snapshot.ids) {
+  if (game.season !== CURRENT_SEASON) continue;
+  const opening = game.state === "final" || game.state === "in_progress";
+  if (!opening && game.state !== "scheduled") continue;
+  const pageKey = `props:${opening ? "opening" : "live"}:${game.vendorId}`;
+  if (saved.has(pageKey)) continue;
+  const body = await callOptional(propsUrl(game.vendorId, opening));
+  if (body === null) continue;
+  remember({ key: pageKey, kind: "props", body });
+  const count = Array.isArray((body as { data?: unknown }).data) ? (body as { data: unknown[] }).data.length : 0;
+  console.log(`${pageKey} ${count}`);
+}
+publishFeeds(snapshot.ids);
+
+for (const teamId of vendorTeamIds([...saved.values()])) {
+  await walk("shots", (cursor) => shotsUrl(teamId, CURRENT_SEASON, cursor), (cursor) => `shots:${CURRENT_SEASON}:${teamId}:${cursor ?? 0}`, true);
+}
+publishFeeds(snapshot.ids);
+
+await walkSeason(PRIOR_SEASON, snapshot);
+console.log("Feeds saved.");
+
+/** Adds one season's games to the schedule. Rows already saved, including 2026, stay as they are. */
+function writeSchedule(season: number): void {
+  const rows = scheduleGames([...saved.values()], season);
+  const schedulePath = resolve(fixtureDir, "real-schedule.json");
+  const existing = JSON.parse(readFileSync(schedulePath, "utf8")) as { date: string; startsAt: string; away: string; home: string }[];
+  const seen = new Set(existing.map((row) => `${row.date}|${row.away}|${row.home}`));
+  const added = rows.filter((row) => !seen.has(`${row.date}|${row.away}|${row.home}`));
+  if (added.length === 0) {
+    console.log(`Schedule already has season ${season}.`);
+    return;
+  }
+  const next = [...existing, ...added].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt) || a.away.localeCompare(b.away) || a.home.localeCompare(b.home),
+  );
+  writeFileSync(schedulePath, `${JSON.stringify(next)}\n`);
+  console.log(`Schedule added ${added.length} games for ${season}.`);
+}
+
+/** Lineups, opening lines, props, averages, advanced stats, and regular-season shot charts for one season. Pages already saved are skipped. */
+async function walkSeason(season: number, snapshot: ReturnType<typeof reduceGoat>): Promise<void> {
+  for (const group of chunk(startedVendorIds(snapshot.ids, season), LINEUP_BATCH)) {
+    const label = group.join(",");
+    await walk("lineups", (cursor) => lineupsUrl(group, cursor), (cursor) => `lineups:${label}:${cursor ?? 0}`, true);
+  }
+  snapshot = publish();
+
+  for (const [category, type] of averageFeeds) {
+    await walk(
+      "averages",
+      (cursor) => averagesUrl(category, type, season, cursor),
+      (cursor) => `averages:${category}:${type}:${season}:${cursor ?? 0}`,
+      true,
+    );
+  }
+  publishFeeds(snapshot.ids);
+
+  await walk("advanced", (cursor) => advancedUrl(season, cursor), (cursor) => `advanced:${season}:${cursor ?? 0}`, true);
+  publishFeeds(snapshot.ids);
+
+  const dates = boxDates(snapshot.ids).filter((date) => snapshot.ids.some((game) => game.date === date && game.season === season));
+  for (const date of dates) {
+    await walk("odds", (cursor) => oddsUrl(date, true, cursor), (cursor) => `odds:opening:${date}:${cursor ?? 0}`, true);
+  }
+  publishFeeds(snapshot.ids);
+
+  for (const game of snapshot.ids) {
+    if (game.season !== season || (game.state !== "final" && game.state !== "in_progress")) continue;
+    const pageKey = `props:opening:${game.vendorId}`;
+    if (saved.has(pageKey)) continue;
+    const body = await callOptional(propsUrl(game.vendorId, true));
+    if (body === null) continue;
+    remember({ key: pageKey, kind: "props", body });
+    const count = Array.isArray((body as { data?: unknown }).data) ? (body as { data: unknown[] }).data.length : 0;
+    console.log(`${pageKey} ${count}`);
+  }
+  publishFeeds(snapshot.ids);
+
+  for (const teamId of vendorTeamIds([...saved.values()])) {
+    await walk("shots", (cursor) => shotsUrl(teamId, season, cursor), (cursor) => `shots:${season}:${teamId}:${cursor ?? 0}`, true);
+  }
+  publishFeeds(snapshot.ids);
+  console.log(`Season ${season} saved.`);
+}

@@ -1,4 +1,4 @@
-import type { GameLineOffer, GameRosters, InjuryReportEntry, RotationPlayer, TeamProfile } from "@/data/types";
+import type { Game, GameLineOffer, GameRoster, GameRosters, InjuryReportEntry, RealMatchupSource, RotationPlayer, Team, TeamProfile } from "@/data/types";
 
 export interface StudioTeamSlice {
   profile: TeamProfile;
@@ -11,8 +11,12 @@ export interface StudioDuelist {
 }
 
 export interface StudioMatchupBundle {
+  /** With gameId, which night this roster belongs to. The same teams meet again. */
+  date: string;
   gameId: string;
   rosters: GameRosters;
+  /** True once the current injury list has been saved. A final still carries none of it. */
+  injuriesSaved: boolean;
   awayInjuries: InjuryReportEntry[];
   homeInjuries: InjuryReportEntry[];
   awayStarters: StudioDuelist[];
@@ -24,6 +28,54 @@ export interface StudioMatchupBundle {
   spread: GameLineOffer[];
   total: GameLineOffer[];
   derivatives: GameLineOffer[];
+}
+
+const duelist = (player: RotationPlayer): StudioDuelist => ({ player, boost: null });
+
+/** A matchup with no roster, injuries, or book board. The card's prices still come from the game. */
+export function emptyRealBundle(game: Game): StudioMatchupBundle {
+  const roster = (team: Team): GameRoster => ({ team, starters: [], bench: [], injuries: [] });
+  return {
+    date: game.date,
+    gameId: game.id,
+    injuriesSaved: false,
+    rosters: { gameId: game.id, lineupStatus: "projected", away: roster(game.away.team), home: roster(game.home.team) },
+    awayInjuries: [],
+    homeInjuries: [],
+    awayStarters: [],
+    homeStarters: [],
+    awayBench: [],
+    homeBench: [],
+    awayTeam: null,
+    homeTeam: null,
+    spread: [],
+    total: [],
+    derivatives: [],
+  };
+}
+
+/** The saved lineup and samples, with team efficiency left off. Its ranks were not in the pull. */
+export function bundleFromSource(game: Game, source: RealMatchupSource): StudioMatchupBundle {
+  const { away, home } = source.rosters;
+  return {
+    ...emptyRealBundle(game),
+    injuriesSaved: source.injuriesSaved,
+    rosters: source.rosters,
+    awayInjuries: away.injuries,
+    homeInjuries: home.injuries,
+    awayStarters: away.starters.map(duelist),
+    homeStarters: home.starters.map(duelist),
+    awayBench: away.bench.map(duelist),
+    homeBench: home.bench.map(duelist),
+  };
+}
+
+/** One bundle per game. A game with no saved roster stays empty. */
+export function bundlesFor(games: readonly Game[], sources: readonly RealMatchupSource[]): StudioMatchupBundle[] {
+  return games.map((game, index) => {
+    const source = sources[index];
+    return source ? bundleFromSource(game, source) : emptyRealBundle(game);
+  });
 }
 
 /** Everyone in the game's rotation, so an injury note can be matched to the teammate it names. */

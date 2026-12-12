@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { getSlatePlayers } from "@/data/repository";
+import { describe, expect, it } from "vitest";
+import { SAMPLE_ROSTERS } from "@/data/sampleBoard";
 import type { Grade, RotationPlayer } from "@/data/types";
 import { studioLinks } from "@/lib/routes";
 import { formatPropLine } from "../stats";
@@ -7,12 +7,7 @@ import { featuredPropStandOuts } from "./props";
 import { standOutTargets } from "./targets";
 
 const links = studioLinks("nba");
-let starter: RotationPlayer;
-
-beforeAll(async () => {
-  const nykBos = (await getSlatePlayers("nba")).find(({ game }) => game.id === "nyk-bos")!;
-  starter = nykBos.rosters.home.starters.find((entry) => entry.featuredProp)!;
-});
+const starter: RotationPlayer = SAMPLE_ROSTERS.home.starters.find((entry) => entry.featuredProp)!;
 
 function withProp(hits: { hits: number; total: number } | null, grade: Grade = "B"): RotationPlayer {
   return { ...starter, featuredProp: { ...starter.featuredProp!, grade }, featuredHits: hits };

@@ -13,6 +13,7 @@ import { leaderWindowRecord, type LeaderWindow } from "@/lib/research/leaders";
 import { formatOdds } from "@/lib/research/odds";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { routes } from "@/lib/routes";
+import { useStampStudio, useStudioSeason } from "../studioParams";
 import { OddsButton } from "../shared/OddsButton";
 import { LEADER_COLUMNS } from "./leadersLayout";
 
@@ -24,6 +25,7 @@ const RATE_TONE = { good: "text-good-fg", warn: "text-warn-fg", bad: "text-bad-f
  * and the price always show in full. From the list's `@2xl` it is one grid row.
  */
 export function LeaderRowView({ league, row, rank, window, date }: { league: string; row: LeaderRow; rank: number; window: LeaderWindow; date?: string }) {
+  const stamp = useStampStudio();
   const record = leaderWindowRecord(row, window);
   const playerId = row.target.kind === "player" ? row.target.playerId : null;
   const stat = row.target.kind === "player" ? row.target.stat : null;
@@ -36,7 +38,7 @@ export function LeaderRowView({ league, row, rank, window, date }: { league: str
     >
       <span className="hidden text-right text-label font-semibold text-fg-subtle tabular-nums @2xl:block">#{rank}</span>
       <Link
-        href={routes.studioPlayers(league, playerId, date)}
+        href={stamp(routes.studioPlayers(league, playerId, date))}
         aria-label={`Research ${row.name}`}
         className="group flex min-h-11 w-full min-w-0 items-center gap-3 self-stretch @2xl:min-h-0"
       >
@@ -79,6 +81,7 @@ function SlipButton({
   sample: number;
 }) {
   const { legs, toggle } = useSlip();
+  const season = useStudioSeason();
   if (row.line === null) return null;
   const leg = propLeg({
     league,
@@ -90,6 +93,7 @@ function SlipButton({
     price: row.price,
     book: row.book,
     matchup: row.matchupLabel,
+    season,
     hits,
     sample,
   });

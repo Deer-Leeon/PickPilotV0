@@ -35,6 +35,8 @@ interface SheetProps {
   titleRow?: ReactNode;
   /** A selector for what takes focus when it opens. */
   initialFocus?: string;
+  /** Sits under the title and stays put while the body scrolls. The bottom sheet only. */
+  banner?: ReactNode;
 }
 
 /**

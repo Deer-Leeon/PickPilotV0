@@ -111,7 +111,7 @@ export function PropPanel({ league, research, ordered, prop, window, trend, onSt
       <PropLogChart
         prop={prop}
         log={gameLog}
-        priorLog={research.priorGameLog}
+        missedLog={research.missedLog}
         opponentAbbr={opponent.abbr}
         upcoming={upcoming}
         position={player.matchupPosition}

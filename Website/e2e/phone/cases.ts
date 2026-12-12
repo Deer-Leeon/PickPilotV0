@@ -17,8 +17,9 @@ export interface PhoneCase {
   sheet?: boolean;
 }
 
-const MATCHUP = "/nba/studio/matchup?game=nyk-bos";
-const PLAYER = "/nba/studio/players?player=josh-hart";
+/** Dec 10 still has the projected Chicago lineup. The live clock has moved on, so the case names that night. */
+const MATCHUP = "/nba/studio/matchup?date=2026-12-10&game=chi-orl";
+const PLAYER = "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl";
 const STAND_OUTS = '[data-panel-trigger="standOuts"]';
 const SLIP = '[data-panel-trigger="slip"]';
 
@@ -33,6 +34,7 @@ const PANEL_PAGES = [
 export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Games", path: "/nba/studio" },
   { name: "Games date menu", path: "/nba/studio", open: "Tonight" },
+  { name: "Games 2025", path: "/nba/studio?season=2025" },
 
   { name: "Matchup", path: MATCHUP },
   { name: "Matchup court", path: `${MATCHUP}&section=court` },
@@ -40,8 +42,8 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Matchup players", path: `${MATCHUP}&section=players` },
   { name: "Matchup scoring share", path: `${MATCHUP}&section=share` },
   { name: "Matchup injuries", path: `${MATCHUP}&section=injuries` },
-  // The check drops the "@" from a label, and the header's game menu is the first button that starts "NYK".
-  { name: "Matchup game menu", path: MATCHUP, open: "NYK" },
+  // The check drops the "@" from a label, and the header's game menu is the first button that starts "CHI".
+  { name: "Matchup game menu", path: MATCHUP, open: "CHI" },
 
   { name: "Players", path: PLAYER },
   { name: "Players game log", path: `${PLAYER}&tab=log` },
@@ -60,9 +62,9 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "League menu", path: "/nba/studio", click: '[aria-label="PickPilot menu"]' },
 
   { name: "Map", path: "/nba/studio/map" },
-  { name: "Map other game", path: "/nba/studio/map?game=lal-mem" },
+  { name: "Map other game", path: "/nba/studio/map?date=2026-12-10&game=uta-lal" },
   { name: "Map view", path: "/nba/studio/map?view=map" },
-  { name: "Map view other game", path: "/nba/studio/map?view=map&game=lal-mem" },
+  { name: "Map view other game", path: "/nba/studio/map?date=2026-12-10&view=map&game=uta-lal" },
   { name: "Map slip", path: "/nba/studio/map", click: SLIP },
 
   // An unknown game or player opens the night's first one, so not-found is reached by an unknown league or page.

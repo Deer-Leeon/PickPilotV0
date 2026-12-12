@@ -28,7 +28,7 @@ export function CourtDeltaStats({ playerA, playerB }: { playerA: BroadcastPropPl
   const columns = cn("grid grid-cols-4", touchClass(look, "max-sm:grid-cols-[2.75rem_repeat(3,minmax(0,1fr))]"));
   const value = cn("px-2 text-right", touchClass(look, "max-sm:whitespace-nowrap"));
   return (
-    <div className="mt-4 text-label tabular-nums">
+    <div className="text-label tabular-nums">
       <div className={cn(columns, "py-1 text-caption text-fg-muted")}>
         <span className="px-2" />
         <span className="px-2 text-right">A</span>
@@ -36,7 +36,7 @@ export function CourtDeltaStats({ playerA, playerB }: { playerA: BroadcastPropPl
         <span className="px-2 text-right">Δ</span>
       </div>
       {rows.map((row) => (
-        <div key={row.label} className={cn(columns, "py-1.5 text-fg")}>
+        <div key={row.label} className={cn(columns, "py-1 text-fg")}>
           <span className="px-2 text-fg-muted">{row.label}</span>
           <span className={cn(value, "text-away")}>
             <CellText cell={row.a} stacked={look === "studio"} />

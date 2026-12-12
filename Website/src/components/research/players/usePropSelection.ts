@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { gameOpener, pickBroadcastPlayer, type BroadcastPropGame } from "@/lib/research/broadcast/broadcastProps";
-import { compareParam, opponentOf, queueGames, sidePlayers, type RosterSide } from "@/lib/research/broadcast/propQueue";
+import { queueGames, sidePlayers, type RosterSide } from "@/lib/research/broadcast/propQueue";
 import { useStepKeys } from "@/hooks/useStepKeys";
 import type { PropsParams } from "./propsParams";
 
@@ -22,12 +22,14 @@ export function usePropSelection(games: readonly BroadcastPropGame[], today: str
   const side = sideState.gameId === activeGame?.id ? sideState.side : "both";
   const rosterGame = (activeGame ? queueGames([activeGame], query, category, sort) : [])[0] ?? null;
   const playerParam = (id: string) => (id === fallback ? null : id);
+  // An old link could name a second player. The court uses the lineup, so that value comes off the address.
+  useEffect(() => {
+    if (params.compare != null) void setParams({ compare: null });
+  }, [params.compare, setParams]);
 
   const selectPlayer = (id: string) => {
     if (id === selectedId) return;
-    // Choosing the partner swaps the two, so the comparison survives.
-    const compare = partner?.id === id && selected ? { compare: compareParam(selected.id, partner, games) } : {};
-    void setParams({ player: playerParam(id), game: null, stat: null, ...compare });
+    void setParams({ player: playerParam(id), game: null, stat: null, compare: null });
   };
   const selectGame = (id: string) => {
     const game = games.find((item) => item.id === id);
@@ -65,29 +67,10 @@ export function usePropSelection(games: readonly BroadcastPropGame[], today: str
       if (player && game) setSideState({ gameId: game.id, side: player.teamAbbr === game.homeAbbr ? "home" : "away" });
       selectPlayer(id);
     },
-    /**
-     * Compares this player with the one across from him. A second press on
-     * that same pairing takes the opponent off the court. The list does not move.
-     */
-    compareWith: (id: string) => {
-      const player = players.find((item) => item.id === id) ?? null;
-      const opponentId = opponentOf(player, games);
-      if (!player || !opponentId) return;
-      if (selected?.id === id && partner?.id === opponentId) {
-        void setParams({ compare: "none" });
-        return;
-      }
-      void setParams({
-        player: playerParam(id),
-        game: null,
-        compare: compareParam(opponentId, player, games),
-        ...(selected?.id === id ? {} : { stat: null }),
-      });
-    },
+    /** Puts the player across from him in front. His own matchup then faces this one. */
     swap: () => {
-      if (!selected || !partner) return;
-      void setParams({ player: playerParam(partner.id), compare: compareParam(selected.id, partner, games), stat: null });
+      if (!partner) return;
+      void setParams({ player: playerParam(partner.id), game: null, stat: null, compare: null });
     },
-    clearPartner: () => void setParams({ compare: "none" }),
   };
 }

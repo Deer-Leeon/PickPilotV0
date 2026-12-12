@@ -91,6 +91,11 @@ export interface TeamRecord {
 export interface GameTeam {
   team: Team;
   record: TeamRecord;
+  /**
+   * Points scored. Null, or absent, unless the game is final: a scheduled
+   * 0–0 from a feed is not a score.
+   */
+  score?: number | null;
 }
 
 /** One side of a market at its best available price. American odds. */
@@ -124,12 +129,30 @@ export interface Game {
   venue: Venue;
   away: GameTeam;
   home: GameTeam;
-  markets: GameMarkets;
+  /** Null when no line was saved before tip. A missing line is not a price of 0. */
+  markets: GameMarkets | null;
+  /** Which saved file the prices came from. Absent when there is no line. */
+  lineFeed?: "odds" | "bdl";
+}
+
+/** The rail and the slip only need who plays, and when. Scores and prices stay on the page. */
+export interface ShellGame {
+  id: string;
+  date: string;
+  startsAt: string;
+  away: { team: Team };
+  home: { team: Team };
 }
 
 export interface SlateDate {
   date: string;
+  /**
+   * The night the pages open on. One date: today when it has games,
+   * otherwise the next night that does.
+   */
   isToday: boolean;
+  /** This date is today in Eastern time, and it has games. */
+  live: boolean;
   gameCount: number;
 }
 
@@ -216,7 +239,7 @@ export interface PlayerProp {
   /** Best over price among the user's books. */
   over: PriceQuote;
   under: PriceQuote;
-  grade: Grade;
+  grade: Grade | null;
   /** The prop shown next to the player in lineups and rotation tables. */
   isFeatured: boolean;
 }
@@ -241,7 +264,7 @@ export type OppRankMetric =
   | "catchShoot"
   | "corner3";
 
-export type OppRanks = Record<OppRankMetric, number>;
+export type OppRanks = Record<OppRankMetric, number | null>;
 
 export interface PlayerGameLogEntry {
   id: string;
@@ -265,12 +288,21 @@ export interface PlayerGameLogEntry {
   ftm: number;
   fta: number;
   pf: number;
-  /** Usage rate, percent. */
-  usg: number;
+  /** Usage rate, percent. Null when the feed did not give one. */
+  usg: number | null;
   /** Opponent ranks as they stood on the day of the game. */
   oppRanks: OppRanks;
   /** Injury-report ids of teammates who did not play. */
   teammatesOut: string[];
+}
+
+/** A game his team played without him. The chart keeps the night and draws no bar. */
+export interface MissedGame {
+  id: string;
+  date: string;
+  opponentAbbr: string;
+  opponentLogoKey: string | null;
+  isHome: boolean;
 }
 
 /** The player's next game, shown as the dashed "Tonight" bar. */
@@ -280,8 +312,9 @@ export interface UpcomingGameContext {
   opponentAbbr: string;
   isHome: boolean;
   restDays: number;
-  projectedMin: number;
-  projectedFga: number;
+  /** Null when no minutes or shot projection was saved. */
+  projectedMin: number | null;
+  projectedFga: number | null;
   oppRanks: OppRanks;
   teammatesOut: string[];
 }
@@ -296,8 +329,8 @@ export interface ShotZoneSplit {
   /** Share of the player's shots, whole percent. A scope sums to 100. */
   share: number;
   fgPct: number;
-  /** Tonight's opponent's rank defending this zone. */
-  oppRank: number;
+  /** Tonight's opponent's rank defending this zone. Null when it was not saved. */
+  oppRank: number | null;
 }
 
 export interface ShotTypeSplit {
@@ -348,6 +381,11 @@ export interface InjuryReportEntry {
   /** Sourced note on who benefits. Null when the feed has none. */
   impactNote: string | null;
   headshotKey: string | null;
+  /**
+   * Minutes per game. This season when he has played, otherwise last season.
+   * Null when neither season has a game. Never zero for a player who did not play.
+   */
+  minutes: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -362,10 +400,10 @@ export interface StatAverages {
 
 /**
  * Samples the matchup's player sections can show.
- * "season" is this season. "prior" is last season. "l20" is the last 20
- * games he played, reaching into last season when this one is shorter.
+ * Each one stays inside the season on screen. "l20" is the last 20 games
+ * he played in that season.
  */
-export type MatchupSample = "h2h" | "l5" | "l10" | "l20" | "season" | "prior";
+export type MatchupSample = "h2h" | "l5" | "l10" | "l20" | "season";
 
 /** Averages for one sample. Null averages mean he has no games in it, never a zero line. */
 export interface SampleLine {
@@ -399,6 +437,13 @@ export interface GameRosters {
   home: GameRoster;
 }
 
+/** A real game's roster built from the saved pull. Finals carry none of the current injury list. */
+export interface RealMatchupSource {
+  rosters: GameRosters;
+  /** True once the current injury list has been saved. */
+  injuriesSaved: boolean;
+}
+
 /** One game with its players. */
 export interface SlateGamePlayers {
   game: Game;
@@ -407,7 +452,8 @@ export interface SlateGamePlayers {
 
 export interface GameMatchup {
   rosters: GameRosters;
-  comparison: { away: TeamProfile; home: TeamProfile };
+  /** Null when the team ranks were not saved. */
+  comparison: { away: TeamProfile; home: TeamProfile } | null;
   /** The player the "Prop Research" shortcut opens. */
   spotlightPlayer: Player | null;
 }
@@ -419,10 +465,10 @@ export interface PlayerResearch {
   game: Game;
   isHome: boolean;
   props: PlayerProp[];
-  /** Completed games this season, oldest first. */
+  /** Completed games in the season on screen, oldest first. A game he missed is not here. */
   gameLog: PlayerGameLogEntry[];
-  /** Completed games last season, oldest first. */
-  priorGameLog: PlayerGameLogEntry[];
+  /** Team games in the season on screen he did not play, oldest first. */
+  missedLog: MissedGame[];
   upcoming: UpcomingGameContext;
   shotProfile: PlayerShotProfile;
   similar: SimilarPlayerComp[];

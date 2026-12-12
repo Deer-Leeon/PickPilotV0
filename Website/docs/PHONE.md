@@ -9,7 +9,7 @@ Where things stood when these rules were written, and which phase fixes what, is
 
 ## Widths
 
-A phone is anything below 640px, the same cut `useSheetSide` uses to make sheets rise from the bottom. Check 360, 390 and 430px, and 360 first: it is the narrowest, so it breaks first. The phone tests run 360 in Chromium and 390 and 430 in WebKit, the engine every iPhone browser uses.
+A phone is anything below 640px, the same cut `useSheetSide` uses to make sheets rise from the bottom. Check 360, 390 and 430px, and 360 first: it is the narrowest, so it breaks first. The phone tests run 360 in Chromium and 390 and 430 in WebKit, the engine every iPhone browser uses. The three widths run at the same time, and each keeps one browser open for all of its tests. A browser that does not connect is given 20 seconds.
 
 ## The rules
 

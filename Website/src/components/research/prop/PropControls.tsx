@@ -59,9 +59,11 @@ export function PropControls({
               Over {prop.line} {STAT_FAMILIES[prop.stat].shortLabel}
               <span className="sr-only">, {explainStat(prop.stat).definition}</span>
             </p>
-            <Term {...explainGrade(prop.grade)}>
-              <GradeBadge grade={prop.grade} />
-            </Term>
+            {prop.grade ? (
+              <Term {...explainGrade(prop.grade)}>
+                <GradeBadge grade={prop.grade} />
+              </Term>
+            ) : null}
           </div>
           <div className="grid grid-cols-2 gap-2 @md:flex @md:items-center">
             <PropSides league={league} playerId={playerId} playerName={playerName} matchup={matchup} prop={prop} log={log} look={look} layout="inline" />

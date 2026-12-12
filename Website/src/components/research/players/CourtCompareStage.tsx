@@ -23,12 +23,12 @@ export function CourtCompareStage({
   playerB: BroadcastPropPlayer | null;
   stat: CourtStat | null;
   zone: CourtZoneId | null;
-  onZone: (zone: CourtZoneId | null) => void;
+  onZone: (zone: CourtZoneId) => void;
   onStat: (stat: CourtStat) => void;
 }) {
   const touch = touchClass(usePhoneLook(), "max-sm:min-h-11 max-sm:px-3");
   return (
-    <section className="@container/stage flex min-w-0 flex-1 flex-col rounded-lg bg-card">
+    <section className="@container/stage flex w-full min-w-0 max-w-[30rem] grow-0 flex-col self-start rounded-lg bg-card @xl:w-[30rem] @xl:shrink @xl:basis-[30rem]">
       <header className="flex shrink-0 flex-wrap items-center gap-3 px-3 py-2">
         <div className="flex flex-wrap items-center gap-3 text-caption text-fg-muted">
           {playerA ? <span>{playerA.teamAbbr} zones</span> : null}
@@ -52,7 +52,7 @@ export function CourtCompareStage({
           ))}
         </div>
       </header>
-      <div className="relative aspect-[500/340] w-full overflow-hidden px-2 pb-2">
+      <div className="relative aspect-[500/470] w-full overflow-hidden px-2 pb-2">
         {playerA ? (
           <SpatialCourt
             zones={playerA.zones}
@@ -66,11 +66,11 @@ export function CourtCompareStage({
           <p className="grid h-full place-items-center text-body text-fg-muted">No player posted.</p>
         )}
       </div>
-      {playerA ? (
+      {playerA && playerB ? (
         <ZoneList
           className="@md/stage:hidden"
-          rows={zoneRows(playerA.zones, playerB ? playerB.zones : null)}
-          comparing={playerB !== null}
+          rows={zoneRows(playerA.zones, playerB.zones)}
+          comparing
           opponentAbbr={playerA.opponentAbbr}
           selected={zone}
           onSelect={onZone}

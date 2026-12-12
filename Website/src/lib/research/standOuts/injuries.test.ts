@@ -3,13 +3,19 @@ import type { InjuryReportEntry, InjuryStatus } from "@/data/types";
 import { availabilityStandOut, impactStandOut } from "./injuries";
 
 function entry(playerName: string, status: InjuryStatus, impactNote: string | null = null): InjuryReportEntry {
-  return { id: `inj-${playerName}`, teamId: "bos", playerName, position: "G", status, injury: "Left Ankle Sprain", impactNote, headshotKey: null };
+  return { id: `inj-${playerName}`, teamId: "bos", playerName, position: "G", status, injury: "Left Ankle Sprain", impactNote, headshotKey: null, minutes: null };
 }
 
 describe("availabilityStandOut", () => {
   it("calls out and doubtful bad, with the status as the figure", () => {
     expect(availabilityStandOut(entry("D Out", "OUT"), "BOS", null)).toMatchObject({ tone: "bad", subject: "D Out", figure: "OUT", text: "BOS · Left Ankle Sprain" });
     expect(availabilityStandOut(entry("C Doubtful", "DOUBTFUL"), "BOS", null)).toMatchObject({ tone: "bad", figure: "DOUBT", text: "BOS · Left Ankle Sprain" });
+  });
+
+  it("names the reason, not the write-up that follows the report line", () => {
+    const written = entry("Caleb Wilson", "OUT");
+    written.injury = "Injury/Illness - Right Metacarpal Fracture (2026-12-10, CHI@ORL). Prior reporting: he will miss four to six weeks.";
+    expect(availabilityStandOut(written, "CHI", null)?.text).toBe("CHI · Right Metacarpal Fracture");
   });
 
   it("calls probable good and spells it out, and leaves questionable out", () => {

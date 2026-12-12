@@ -556,8 +556,8 @@
   }
 }
 
-/* The top bar's pills. One size in every theme, so switching styles does not move them. */
+/* The top bar's pills on a phone. From 640px the pills use the label size instead. */
 @utility text-header {
-  font-size: 12px;
+  font-size: 11px;
   line-height: 16px;
 }

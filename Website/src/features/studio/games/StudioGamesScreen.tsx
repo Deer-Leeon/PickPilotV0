@@ -44,14 +44,14 @@ export function StudioGamesScreen({
       <div ref={scroller} data-page-scroller className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6">
         <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-3">
           <h1 className={pageTitle}>
-            {date?.isToday ? "Tonight's slate" : date ? formatWeekdayDate(date.date) : "Slate"}
+            {date?.live ? "Tonight's slate" : date ? formatWeekdayDate(date.date) : "Slate"}
             <span className="text-fg-muted">
               {" "}· {slate.length} {slate.length === 1 ? "game" : "games"}
             </span>
           </h1>
           <SegmentedControl label="Show games" options={FILTER_OPTIONS} value={filter} onChange={setFilter} font="sans" />
         </div>
-        <StudioSlateHeader className="sticky top-0 z-10 bg-canvas py-2" />
+        <StudioSlateHeader className="sticky top-0 z-10 hidden bg-canvas py-2 sm:block" />
         {slate.length === 0 ? (
           <EmptyState
             className="mt-2 rounded-xl bg-card"

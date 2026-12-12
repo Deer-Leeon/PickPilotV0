@@ -29,6 +29,8 @@ export interface BottomSheetProps {
   className?: string;
   /** A selector for what takes focus when it opens. Otherwise the first control. */
   initialFocus?: string;
+  /** Sits under the title and stays put while the body scrolls, such as the date menu's jumps. */
+  banner?: ReactNode;
   /** Where focus goes once the sheet has closed. */
   onCloseAutoFocus?: (event: Event) => void;
 }
@@ -50,6 +52,7 @@ export function BottomSheet({
   className,
   initialFocus,
   onCloseAutoFocus,
+  banner,
 }: BottomSheetProps) {
   const container = usePortalContainer();
   const { sheet, overlay, body, zone } = useSheetDrag(open, () => onOpenChange(false));
@@ -64,7 +67,7 @@ export function BottomSheet({
             const target = initialFocus ? sheet.current?.querySelector<HTMLElement>(initialFocus) : null;
             if (!target) return;
             event.preventDefault();
-            target.focus();
+            target.focus({ preventScroll: true });
           }}
           onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
@@ -94,6 +97,7 @@ export function BottomSheet({
               </Dialog.Close>
             </div>
           </div>
+          {banner ? <div className="shrink-0 bg-panel">{banner}</div> : null}
           <div ref={body} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-safe">
             {description ? <Dialog.Description className="px-4 pt-3 text-label text-fg-muted">{description}</Dialog.Description> : null}
             {children}

@@ -56,7 +56,7 @@ function Starter({ entry, end = false }: { entry: RotationPlayer | undefined; en
   return (
     <span {...flashKey(standOutTargets.player(entry.player.id))} className={cn("flex min-w-0 items-center gap-2", end && "flex-row-reverse")}>
       <span className="min-w-0 break-words font-medium text-fg">{lastName(entry.player.name)}</span>
-      {entry.featuredProp ? <GradeBadge grade={entry.featuredProp.grade} className="shrink-0" /> : null}
+      {entry.featuredProp?.grade ? <GradeBadge grade={entry.featuredProp.grade} className="shrink-0" /> : null}
     </span>
   );
 }

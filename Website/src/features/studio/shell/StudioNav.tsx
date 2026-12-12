@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SlipIcon } from "@/components/shell/icons";
 import { SlipCount } from "@/components/shell/PanelButton";
-import type { Game, SlateDate } from "@/data/types";
+import type { ShellGame, SlateDate } from "@/data/types";
 import { scrollPageToTop } from "@/hooks/useScrollMemory";
 import { cn } from "@/lib/cn";
 import { pagePlace } from "@/lib/navPending";
@@ -16,7 +16,7 @@ import { activeStudioNav, studioNavItems, useStudioNavItems, type StudioNavItem 
 interface StudioNavProps {
   league: string;
   dates: readonly SlateDate[];
-  games: readonly Game[];
+  games: readonly ShellGame[];
 }
 
 /**

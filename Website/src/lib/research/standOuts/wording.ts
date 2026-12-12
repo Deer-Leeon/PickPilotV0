@@ -14,13 +14,12 @@ type AnyWindow = StatWindow | SampleWindow | LeaderWindow | MatchupSample;
 const WINDOW_GAMES = { l3: 3, l5: 5, l10: 10, l20: 20 } as const;
 
 /**
- * "last 5", "last 10", "this season", "last season", "head to head".
+ * "last 5", "last 10", "this season", "head to head".
  * `games` is how many games the window really holds, so a short log reads
  * "last 7", as the chart headline does.
  */
 export function samplePhrase(window: AnyWindow, games?: number): string {
   if (window === "season") return "this season";
-  if (window === "prior") return "last season";
   if (window === "h2h") return "head to head";
   return `last ${games ?? WINDOW_GAMES[window]}`;
 }

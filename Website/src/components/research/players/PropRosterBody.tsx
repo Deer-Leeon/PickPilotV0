@@ -34,8 +34,6 @@ export interface PropRosterBodyProps {
   onSort: (sort: PropSort) => void;
   onSide: (side: RosterSide) => void;
   onSelect: (playerId: string) => void;
-  compareId?: string | null;
-  onCompare?: (playerId: string) => void;
   /** Name, line and grade on each row, with room between them. */
   brief?: boolean;
   /** How the list scrolls: in its own area beside the chart, or with the sheet it sits in. */
@@ -58,8 +56,6 @@ export function PropRosterBody({
   onSort,
   onSide,
   onSelect,
-  compareId = null,
-  onCompare,
   brief = false,
   listClassName,
   touch = false,
@@ -145,22 +141,16 @@ export function PropRosterBody({
       </div>
       <div className={listClassName}>
         <ul className={cn(brief ? "space-y-1.5 px-3 py-3" : "space-y-1 px-2 py-2")}>
-          {sidePlayers(game, side).filter((player) => matchesQueue(player, query, category)).map((player) => {
-            const opponentId = player.opponentName ? game?.players.find((entry) => entry.name === player.opponentName)?.id ?? null : null;
-            return (
-              <PropRosterRow
-                key={player.id}
-                league={league}
-                player={player}
-                selected={player.id === selectedId}
-                compared={player.id === selectedId && opponentId !== null && opponentId === compareId}
-                brief={brief}
-                touch={touch}
-                onSelect={onSelect}
-                onCompare={onCompare}
-              />
-            );
-          })}
+          {sidePlayers(game, side).filter((player) => matchesQueue(player, query, category)).map((player) => (
+            <PropRosterRow
+              key={player.id}
+              league={league}
+              player={player}
+              selected={player.id === selectedId}
+              brief={brief}
+              onSelect={onSelect}
+            />
+          ))}
         </ul>
       </div>
     </>

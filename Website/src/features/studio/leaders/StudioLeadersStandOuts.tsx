@@ -8,12 +8,12 @@ import type { LeaderWindow } from "@/lib/research/leaders";
 import { studioLinks } from "@/lib/routes";
 import { defaultSlateDate } from "@/lib/slateDate";
 import { StandOutList } from "@/components/ui/StandOutList";
-import { useStudioLeaders, useStudioLeadersView } from "../studioParams";
+import { useStudioLeaders, useStudioLeadersView, useStudioSeason } from "../studioParams";
 
 interface StudioLeadersStandOutsProps {
   league: string;
   dates: readonly SlateDate[];
-  games: readonly Game[];
+  games: readonly Pick<Game, "id" | "date" | "startsAt">[];
   /** Every posted leader row; the panel narrows them as the board does. */
   rows: readonly LeaderRow[];
 }
@@ -41,6 +41,7 @@ function FromUrl(props: StudioLeadersStandOutsProps) {
 }
 
 function Board({ league, rows, filter, window, dated }: StudioLeadersStandOutsProps & { filter: StudioLeaderFilter; window: LeaderWindow; dated?: string }) {
+  const season = useStudioSeason();
   const ranked = rankStudioLeaders(filterStudioLeaders(rows, filter), window);
-  return <StandOutList items={leaderStandOuts(ranked, window, studioLinks(league, dated))} />;
+  return <StandOutList items={leaderStandOuts(ranked, window, studioLinks(league, dated, season))} />;
 }

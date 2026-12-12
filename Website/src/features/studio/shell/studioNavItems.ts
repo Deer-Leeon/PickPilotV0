@@ -5,10 +5,10 @@ import { parseAsString, useQueryState } from "nuqs";
 import { GamesIcon, LeadersIcon, PropsIcon } from "@/components/shell/icons";
 import { recentPlayerFor } from "@/components/shell/recentPlayer";
 import { useRecentStore } from "@/components/shell/recentStore";
-import type { Game, SlateDate } from "@/data/types";
+import type { ShellGame, SlateDate } from "@/data/types";
 import { useHydrated } from "@/hooks/useHydrated";
 import { routes } from "@/lib/routes";
-import { useStudioDate, useStudioPalette, withStudioPalette } from "../studioParams";
+import { useStampStudio, useStudioDate } from "../studioParams";
 
 export type StudioNavId = "games" | "players" | "leaders";
 
@@ -50,11 +50,12 @@ export function studioNavItems(league: string, context: NavContext = {}): Studio
 }
 
 /**
- * The rail and tab bar links for the page in view. Every link keeps the date;
- * Players keeps the game (on Matchup, the game in front) and returns to the
- * player last opened when they play on that date and in that game.
+ * The rail and tab bar links for the page in view. Every link keeps the saved
+ * date, and tonight is left out of the URL. Players keeps the game (on
+ * Matchup, the game in front) and returns to the player last opened when they
+ * play on that date and in that game.
  */
-export function useStudioNavItems(league: string, dates: readonly SlateDate[], games: readonly Game[]): StudioNavItem[] {
+export function useStudioNavItems(league: string, dates: readonly SlateDate[], games: readonly ShellGame[]): StudioNavItem[] {
   const pathname = usePathname();
   const hydrated = useHydrated();
   const { selectedDate, today } = useStudioDate(dates);
@@ -64,10 +65,10 @@ export function useStudioNavItems(league: string, dates: readonly SlateDate[], g
   const requested = game && night.some((entry) => entry.id === game) ? game : undefined;
   const gameId = pathname.includes("/studio/matchup") ? (requested ?? night[0]?.id) : requested;
   const player = hydrated ? recentPlayerFor(lastPlayer, { date: selectedDate, gameId }) : undefined;
-  const { palette } = useStudioPalette();
-  return studioNavItems(league, {
-    date: selectedDate !== today ? selectedDate : undefined,
-    gameId,
-    playerId: player,
-  }).map((item) => ({ ...item, href: withStudioPalette(item.href, palette) }));
+  const date = selectedDate !== today ? selectedDate : undefined;
+  const stamp = useStampStudio();
+  return studioNavItems(league, { date, gameId, playerId: player }).map((item) => ({
+    ...item,
+    href: stamp(item.href),
+  }));
 }

@@ -6,22 +6,34 @@ import { SportsbooksProvider } from "@/components/media/sportsbooks";
 import { PreviewLock } from "@/components/preview/PreviewChrome";
 import { usePanelAttribute } from "@/components/shell/panelStore";
 import { PhoneLookProvider } from "@/components/ui/phoneLook";
-import type { Game, League, SlateDate, Sportsbook } from "@/data/types";
+import type { League, ShellGame, SlateDate, Sportsbook } from "@/data/types";
+import type { SeasonYear } from "@/lib/season";
+import type { ClubRecord } from "@/lib/slateTeams";
+import { useStudioSeason } from "../studioParams";
 import { usePageArrival } from "@/hooks/usePageArrival";
 import { usePressFeedback } from "@/hooks/usePressFeedback";
 import { useHistoryTraversal } from "@/hooks/useScrollMemory";
 import { StudioHeader } from "./StudioHeader";
 import { StudioRail, StudioTabBar } from "./StudioNav";
 import { StudioPanel } from "./StudioPanel";
+import { StudioGamesProvider } from "./StudioGames";
 import { StudioPendingProvider } from "./StudioPending";
+
+export interface StudioSeasonBundle {
+  season: SeasonYear;
+  dates: readonly SlateDate[];
+  /** Every saved game in that season, slimmed to the tip and the two clubs. */
+  games: readonly ShellGame[];
+  /** Wins and losses from that season's finals. The date menu sorts by these. */
+  records: readonly ClubRecord[];
+}
 
 interface StudioShellProps {
   league: League;
   /** Every league, for the phone's league menu. */
   leagues: readonly League[];
-  dates: readonly SlateDate[];
-  /** Every date's games: the navigation keeps the game in front, and the slip draws team logos from them. */
-  games: readonly Game[];
+  /** Both saved seasons. The shell shows the one in the URL. */
+  seasons: readonly StudioSeasonBundle[];
   /** The books behind every price badge. */
   books: readonly Sportsbook[];
   /** The `@standouts` route that mirrors the page. */
@@ -42,18 +54,22 @@ interface StudioShellProps {
  * tapped tab lit and, if the next page takes a moment, a line under the top
  * bar (`StudioPendingProvider`). Back returns each page to where it was scrolled.
  */
-export function StudioShell({ league, leagues, dates, games, books, standOuts, children }: StudioShellProps) {
+export function StudioShell({ league, leagues, seasons, books, standOuts, children }: StudioShellProps) {
   usePanelAttribute();
   usePressFeedback();
   useHistoryTraversal();
   const pathname = usePathname();
   const map = pathname.includes("/studio/map");
+  const selected = useStudioSeason();
+  const current = seasons.find((item) => item.season === selected) ?? seasons[0]!;
+  const { dates, games, records } = current;
   const main = useRef<HTMLElement>(null);
   usePageArrival(main, pathname);
   return (
     <SportsbooksProvider books={books}>
       <StudioPendingProvider>
         <PhoneLookProvider look="studio">
+          <StudioGamesProvider games={games} records={records}>
           <div className="flex h-full flex-col bg-canvas text-fg">
             <StudioHeader league={league} leagues={leagues} />
             <div className="flex min-h-0 flex-1">
@@ -67,6 +83,7 @@ export function StudioShell({ league, leagues, dates, games, books, standOuts, c
             </div>
             <StudioTabBar league={league.id} dates={dates} games={games} />
           </div>
+          </StudioGamesProvider>
         </PhoneLookProvider>
       </StudioPendingProvider>
     </SportsbooksProvider>

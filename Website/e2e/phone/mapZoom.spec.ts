@@ -5,7 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
  * drag or the zoom buttons zoom in, with the states, flights and arenas
  * growing together.
  */
-const MAP_VIEW = "/nba/studio/map?view=map";
+/** Dec 10 is the saved night that still has Utah at the Lakers. Tonight is a later slate. */
+const MAP_VIEW = "/nba/studio/map?date=2026-12-10&view=map";
 const card = (page: Page) => page.getByRole("article", { name: "Chosen game" }).filter({ visible: true });
 const zoomGroup = (page: Page) => page.locator('svg[aria-label*="on a map"] > g[transform]');
 
@@ -38,10 +39,10 @@ test("one tap on a flight chooses its game", async ({ page }) => {
   await open(page);
   await card(page).getByRole("button", { name: "Close the game card" }).click();
   await expect(card(page)).toHaveCount(0);
-  const { x, y } = await flightSpot(page, "LAL at MEM");
+  const { x, y } = await flightSpot(page, "UTA at LAL");
   await page.touchscreen.tap(x, y);
-  await expect(card(page)).toContainText("Memphis Grizzlies");
-  await expect(page.getByRole("button", { name: "LAL at MEM" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card(page)).toContainText("Los Angeles Lakers");
+  await expect(page.getByRole("button", { name: "UTA at LAL" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the zoom buttons zoom in, and the whole map comes back", async ({ page }) => {

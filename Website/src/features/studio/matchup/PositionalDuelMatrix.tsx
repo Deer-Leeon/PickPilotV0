@@ -4,10 +4,13 @@ import Link from "next/link";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import type { Game, GameTeam, MatchupPosition, MatchupSample } from "@/data/types";
+import type { LineupStanding } from "@/lib/research/expectedLineup";
 import { cn } from "@/lib/cn";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { routes } from "@/lib/routes";
+import { useStampStudio } from "../studioParams";
 import { nested } from "../shared/styles";
+import { ExpectedLineupCaption } from "./ExpectedLineupCaption";
 import { SampleFigures } from "./SampleFigures";
 import type { StudioDuelist } from "./studioDuel";
 
@@ -35,6 +38,7 @@ export function PositionalDuelMatrix({
   game,
   date,
   sample,
+  status,
   awayStarters,
   homeStarters,
 }: {
@@ -42,6 +46,7 @@ export function PositionalDuelMatrix({
   game: Game;
   date?: string;
   sample: MatchupSample;
+  status: LineupStanding;
   awayStarters: readonly StudioDuelist[];
   homeStarters: readonly StudioDuelist[];
 }) {
@@ -52,6 +57,7 @@ export function PositionalDuelMatrix({
 
   return (
     <div className={cn(nested, "p-5")}>
+      <ExpectedLineupCaption status={status} />
       <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center gap-3 pb-4">
         <TeamMark team={game.away} />
         <span />
@@ -82,7 +88,8 @@ function TeamMark({ team }: { team: GameTeam }) {
 /** One starter: name, position, and points, rebounds and assists. A narrow card drops the headshot and lists the figures as rows. */
 function Starter({ league, date, entry, sample }: { league: string; date?: string; entry: StudioDuelist; sample: MatchupSample }) {
   const { player } = entry.player;
-  const href = routes.studioPlayers(league, player.id, date);
+  const stamp = useStampStudio();
+  const href = stamp(routes.studioPlayers(league, player.id, date));
   return (
     <div {...flashKey(standOutTargets.player(player.id))} className="@container min-w-0 rounded-lg bg-card px-3 py-2.5">
       <Link href={href} className="group flex min-w-0 items-center gap-3 max-sm:min-h-11">

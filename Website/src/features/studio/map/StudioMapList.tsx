@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
 import { SlateOddsCell, type SlateCellLook } from "@/components/research/SlateOddsCell";
+import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game } from "@/data/types";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cn } from "@/lib/cn";
@@ -45,6 +46,9 @@ export function StudioMapList({
   return (
     <aside aria-label="Games" className={cn(shown ? "flex" : "hidden md:flex", "min-h-0 flex-1 flex-col bg-card md:w-96 md:flex-none")}>
       <ul ref={list} data-page-scroller className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+        <li className="flex items-center px-1">
+          <SourceMark source="pulled" />
+        </li>
         {games.map((game) => (
           <MapGameRow
             key={game.id}

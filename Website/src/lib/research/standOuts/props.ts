@@ -53,7 +53,7 @@ export function featuredPropStandOuts(players: readonly RotationPlayer[], links:
         total: hits.total,
         item: { ...base, tone: rateTone, figure: formatPercent(rate), text: `${overRecord(prop.line, prop.stat, hits.hits, hits.total, phrase)}${grade}` },
       });
-    } else if (gradeTone) {
+    } else if (gradeTone && prop.grade) {
       const text = hits && hits.total > 0 ? overRecord(prop.line, prop.stat, hits.hits, hits.total, phrase) : `Over ${formatPropLine(prop.line, prop.stat)} · no games on record`;
       graded.push({ rank: gradeRank(prop.grade), item: { ...base, tone: gradeTone, figure: prop.grade, text } });
     }

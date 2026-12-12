@@ -59,8 +59,8 @@
   const FIELD_TYPE = 16;
   const TYPED_FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), select, textarea';
 
-  const MATCHUP = "/nba/studio/matchup?game=nyk-bos";
-  const PLAYER = "/nba/studio/players?player=josh-hart";
+  const MATCHUP = "/nba/studio/matchup?game=chi-orl";
+  const PLAYER = "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl";
   const PAGES = [
     "/nba/studio",
     MATCHUP,
@@ -174,7 +174,9 @@
     if (!scroller) return null;
 
     const before = scroller.scrollTop;
-    scroller.scrollTop = Math.min(400, scroller.scrollHeight - scroller.clientHeight);
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    // Always move down. A scroll up opens the folding header, so the reading would count the row the rule folds away.
+    scroller.scrollTop = Math.min(max, Math.max(before + 400, Math.min(400, max)));
     await settle(win, 100, 1000);
     const stays = (el) => {
       for (let node = el; node && node !== scroller; node = node.parentElement) {

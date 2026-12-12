@@ -121,7 +121,9 @@ The header test's fold check now waits for the 200ms fold to finish before scrol
 
 ### Phase 8: checks that prevent new problems
 
-**Done on 8 December 2026.** No entry belonged to it; the list stays at 12. A change that reaches Studio or the map is now done only when `npm run verify` passes: `npm run check`, then the phone tests on a fresh production build, which refuses to test a server already running on port 3220. `.cursor/rules/mobile.mdc` holds agents to it, names the Classic-only paths that may skip the phone tests, and keeps `known-issues.json` shrinking: a failure is fixed in the code, never recorded onto the list. [`../PHONE.md`](../PHONE.md) says the same under "Before a change is done".
+**Done on 8 December 2026.** No entry belonged to it; the list stayed at 12. A change that reaches Studio or the map is now done only when `npm run verify` passes: `npm run check`, then the phone tests on a fresh production build, which refuses to test a server already running on port 3220. `.cursor/rules/mobile.mdc` holds agents to it, names the Classic-only paths that may skip the phone tests, and keeps `known-issues.json` shrinking: a failure is fixed in the code, never recorded onto the list. [`../PHONE.md`](../PHONE.md) says the same under "Before a change is done".
+
+**10 December 2026.** Those 12 `chrome` entries are gone, and the list is empty. A Matchup section opened from its URL was already scrolled past the point the check used, so the check scrolled up and the crumb row opened again. The check now only scrolls down, which is the state the rule measures: the crumb row stays folded, and the top bar, the section tabs and the tab bar stay within a quarter of the screen.
 
 ## Cases
 

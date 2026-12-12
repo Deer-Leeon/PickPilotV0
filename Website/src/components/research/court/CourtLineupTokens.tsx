@@ -124,7 +124,7 @@ function SideTokens({
             style={ring}
           />
           <span className="absolute -bottom-1 -left-1 hidden rounded bg-inset/90 px-1 text-caption text-fg @md:block">{position}</span>
-          {entry.featuredProp ? <GradeBadge grade={entry.featuredProp.grade} className="absolute -bottom-1 -right-1 @md:-right-2" /> : null}
+          {entry.featuredProp?.grade ? <GradeBadge grade={entry.featuredProp.grade} className="absolute -bottom-1 -right-1 @md:-right-2" /> : null}
           <span className="absolute top-full left-1/2 mt-0.5 hidden max-w-15 -translate-x-1/2 truncate rounded bg-inset/90 px-1.5 py-px text-caption font-medium whitespace-nowrap text-fg @md:block @2xl:mt-1 @2xl:max-w-22 @2xl:px-2 @2xl:py-0.5 @2xl:text-label">
             {lastName(entry.player.name)}
           </span>

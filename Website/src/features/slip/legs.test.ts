@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getSlate, getSlateDates } from "@/data/repository";
+import { SAMPLE_GAME } from "@/data/sampleBoard";
 import { boardGameId, boardLeg, propLeg } from "./legs";
 import { pickCount, slipTitle } from "./slipCopy";
 
 describe("slip legs", () => {
-  it("reads the game back from every game-card leg", async () => {
-    const [date] = await getSlateDates("nba");
-    const [game] = await getSlate("nba", date!.date);
+  it("reads the game back from every game-card leg", () => {
+    const game = SAMPLE_GAME;
     for (const [market, side] of [
       ["spread", "away"],
       ["moneyline", "home"],

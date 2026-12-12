@@ -23,6 +23,8 @@ export interface AnchoredPopoverBodyProps {
   onPointerEnter?: PointerEventHandler;
   onPointerLeave?: PointerEventHandler;
   className?: string;
+  /** A caret in the bubble's fill, pointing at the anchor. */
+  caret?: boolean;
   children: ReactNode;
 }
 
@@ -43,6 +45,7 @@ export default function AnchoredPopoverBody({
   onPointerEnter,
   onPointerLeave,
   className,
+  caret = false,
   children,
 }: AnchoredPopoverBodyProps) {
   const container = usePortalContainer();
@@ -63,7 +66,7 @@ export default function AnchoredPopoverBody({
             event.preventDefault();
             if (!takeFocus) return;
             const root = content.current;
-            (root?.querySelector<HTMLElement>("[data-autofocus]") ?? root?.querySelector<HTMLElement>("a, button"))?.focus();
+            (root?.querySelector<HTMLElement>("[data-autofocus]") ?? root?.querySelector<HTMLElement>("a, button"))?.focus({ preventScroll: true });
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -80,6 +83,7 @@ export default function AnchoredPopoverBody({
           className={cn("z-50 animate-fade-in rounded-lg bg-raised text-left shadow-xl outline-none", className)}
         >
           {children}
+          {caret ? <Popover.Arrow className="fill-raised" width={12} height={6} /> : null}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

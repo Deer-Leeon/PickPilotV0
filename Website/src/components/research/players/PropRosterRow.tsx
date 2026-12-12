@@ -1,38 +1,33 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { GradeBadge } from "@/components/ui/Badge";
 import { propLeg } from "@/features/slip/legs";
 import { useSlip } from "@/features/slip/useSlip";
 import { cn } from "@/lib/cn";
-import { lastName } from "@/lib/format";
 import { formatOdds } from "@/lib/research/odds";
 import { STAT_FAMILIES } from "@/lib/research/stats";
 import type { BroadcastPropPlayer } from "@/lib/research/broadcast/broadcastProps";
+import { seasonFromQuery } from "@/lib/season";
 
-/** One player in the shared roster, with the Over check and an optional compare button. */
+/** One player in the shared roster, with the Over check. */
 export function PropRosterRow({
   league,
   player,
   selected,
-  compared,
   brief = false,
-  touch = false,
   onSelect,
-  onCompare,
 }: {
   league: string;
   player: BroadcastPropPlayer;
   selected: boolean;
-  compared: boolean;
   /** Name, line and grade only. The price and the record stay on the chart. */
   brief?: boolean;
-  /** A 44px compare button, for a phone sheet. */
-  touch?: boolean;
   onSelect: (id: string) => void;
-  onCompare?: (id: string) => void;
 }) {
   const { legs, toggle } = useSlip();
+  const season = seasonFromQuery(useSearchParams().get("season"));
   const prop = player.prop;
   const over = prop ? legs.some((leg) => leg.id === `prop:${player.id}:${prop.stat}:over:${prop.line}`) : false;
   const saveOver = () => {
@@ -49,9 +44,9 @@ export function PropRosterRow({
       matchup: `${player.isHome ? "vs" : "@"} ${player.opponentAbbr}`,
       hits: player.hits?.hits,
       sample: player.hits?.total,
+      season,
     }));
   };
-  const across = player.opponentName;
   return (
     <li className={cn("rounded-lg", selected && "bg-accent-soft")}>
       <div className={cn("flex items-center gap-2", brief ? "px-1" : "pr-1")}>
@@ -97,28 +92,9 @@ export function PropRosterRow({
               </span>
             ) : null}
           </span>
-          {prop ? <GradeBadge grade={prop.grade} /> : null}
+          {prop?.grade ? <GradeBadge grade={prop.grade} /> : null}
         </button>
       </div>
-      {onCompare && across ? (
-        <div className={cn("pb-1.5", brief ? "px-2" : "pr-1 pl-1")}>
-          <button
-            type="button"
-            aria-pressed={compared}
-            aria-label={
-              compared ? `Stop comparing ${player.name} with ${across}` : `Compare ${player.name} with ${across}, the player across from him`
-            }
-            onClick={() => onCompare(player.id)}
-            className={cn(
-              "w-full rounded-md px-2 text-left text-caption font-medium",
-              touch ? "h-11" : "py-1",
-              compared ? "bg-selected text-selected-fg" : "bg-inset text-fg-soft hover:bg-raised hover:text-fg active:bg-raised",
-            )}
-          >
-            vs {lastName(across)}
-          </button>
-        </div>
-      ) : null}
     </li>
   );
 }

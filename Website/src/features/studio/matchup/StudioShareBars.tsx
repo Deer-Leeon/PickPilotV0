@@ -1,4 +1,5 @@
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
+import { SourceMark } from "@/components/ui/SourceMark";
 import type { GameTeam, MatchupSample } from "@/data/types";
 import { scoringShare } from "@/lib/research/studio/scoringShare";
 import { nested } from "../shared/styles";
@@ -28,6 +29,7 @@ export function StudioShareBars({
   return (
     <MatchupSection
       section="share"
+      mark={away.length > 0 || home.length > 0 ? <SourceMark source="pulled" /> : false}
       filters={<MatchupSampleControl label="Scoring share sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} />}
     >
       <div className="grid items-start gap-4 @3xl:grid-cols-2">

@@ -26,7 +26,7 @@ export interface TrendPointSource {
   fga: number;
 }
 
-export function trendValue(game: TrendPointSource, metric: TrendMetric): number {
+export function trendValue(game: TrendPointSource, metric: TrendMetric): number | null {
   switch (metric) {
     case "oppDef":
       return game.oppRanks.dvp;
@@ -117,13 +117,13 @@ export interface StudioTrendGame {
   oppRanks: OppRanks;
   min: number;
   fga: number;
-  usg: number;
+  usg: number | null;
 }
 
 export interface StudioTrendUpcoming {
   oppRanks: OppRanks;
-  projectedMin: number;
-  projectedFga: number;
+  projectedMin: number | null;
+  projectedFga: number | null;
 }
 
 export interface StudioTrendPoint {
@@ -150,22 +150,29 @@ export function studioTrend(
   if (games.length === 0) return null;
   if (metric === "usg") return usageTrend(games, season);
   const trendValues = games.map((game) => trendValue(game, metric));
-  const seasonAverage = average(season.map((game) => trendValue(game, metric))) ?? 0;
-  const scale = buildTrendScale(metric, trendValues, seasonAverage, position);
+  if (trendValues.some((value) => value === null)) return null;
+  const values = trendValues.filter((value): value is number => value !== null);
+  const seasonValues = season.map((game) => trendValue(game, metric)).filter((value): value is number => value !== null);
+  const seasonAverage = average(seasonValues) ?? 0;
+  const scale = buildTrendScale(metric, values, seasonAverage, position);
   const tonightValue = metric === "min" ? upcoming.projectedMin : metric === "fga" ? upcoming.projectedFga : upcoming.oppRanks.dvp;
   const toPoint = (value: number): StudioTrendPoint => ({
     fraction: trendFraction(value, scale),
     text: scale.format(value),
     favorable: scale.isFavorable(value),
   });
+  const points = values.map(toPoint);
+  if (tonightValue === null) return { isRank: scale.isRank, points, tonight: null };
   const tonight = toPoint(tonightValue);
   const caption = metric === "oppDef" ? `${tonight.text} ${isSoftMatchup(tonightValue) ? "Soft" : "Tough"}` : tonight.text;
-  return { isRank: scale.isRank, points: trendValues.map(toPoint), tonight: { ...tonight, caption } };
+  return { isRank: scale.isRank, points, tonight: { ...tonight, caption } };
 }
 
-function usageTrend(games: readonly StudioTrendGame[], season: readonly StudioTrendGame[]): StudioTrendModel {
-  const values = games.map((game) => game.usg);
-  const seasonAverage = average(season.map((game) => game.usg)) ?? 0;
+function usageTrend(games: readonly StudioTrendGame[], season: readonly StudioTrendGame[]): StudioTrendModel | null {
+  const values = games.map((game) => game.usg).filter((value): value is number => value !== null);
+  if (values.length === 0) return null;
+  const seasonValues = season.map((game) => game.usg).filter((value): value is number => value !== null);
+  const seasonAverage = average(seasonValues) ?? 0;
   const scale = numericRange(values, seasonAverage);
   const text = (value: number) => `${Number.isInteger(value) ? String(value) : value.toFixed(1)}%`;
   return {

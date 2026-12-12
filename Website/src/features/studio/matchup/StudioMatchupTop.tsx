@@ -1,12 +1,16 @@
 "use client";
 
-import { TeamLogo } from "@/components/media/TeamLogo";
 import { ChoiceMenu } from "@/components/ui/ChoiceMenu";
-import type { Game, GameTeam, SlateDate } from "@/data/types";
-import { formatGameCount, formatMatchup, formatRecord, formatSlateDate, formatTipTime } from "@/lib/format";
+import { SourceMark } from "@/components/ui/SourceMark";
+import type { Game, GameStatus, SlateDate } from "@/data/types";
+import { formatMatchup, formatTipTime } from "@/lib/format";
 import { tipWindow } from "@/lib/research/studio/tipWindow";
 import { routes } from "@/lib/routes";
+import { useStampStudio } from "../studioParams";
+import { ReturnToTonight } from "../shell/ReturnToTonight";
+import { StudioDateMenu } from "../shell/StudioDateMenu";
 import { StudioPanelButton } from "../shell/StudioPanelButtons";
+import { StudioMatchupPair } from "../shared/StudioMatchupPair";
 
 /** The matchup's top row from 640px: the date, the teams in the middle, and the tip once. */
 export function StudioMatchupTop({
@@ -29,24 +33,18 @@ export function StudioMatchupTop({
   /** Left out of player links when the slate is tonight. */
   date?: string;
 }) {
-  const slate = dates.find((entry) => entry.date === selectedDate);
   const window = game ? tipWindow(game.startsAt) : null;
+  const stamp = useStampStudio();
   return (
     <div className="grid grid-cols-1 items-center gap-y-2 px-3 pt-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-x-4 sm:px-5">
       <div className="@container min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <ChoiceMenu
-            label="Choose a date"
-            value={selectedDate}
-            onSelect={onSelectDate}
-            options={dates.map((entry) => ({ value: entry.date, label: formatSlateDate(entry), detail: formatGameCount(entry) }))}
-            className="text-body font-semibold text-fg"
-          >
-            {slate ? formatSlateDate(slate) : "Slate"}
-          </ChoiceMenu>
+          <SourceMark source="pulled" />
+          <StudioDateMenu dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} className="text-body font-semibold text-fg" />
           {game ? (
             <p className="text-body font-semibold whitespace-nowrap text-fg tabular-nums">
               {formatTipTime(game.startsAt)}
+              {statusText(game.status)}
               {window ? <span className="block text-caption font-medium text-fg-subtle @xs:ml-2 @xs:inline @xs:text-body">{window}</span> : null}
             </p>
           ) : null}
@@ -59,22 +57,17 @@ export function StudioMatchupTop({
             label="Choose a game"
             value={game.id}
             onSelect={onSelectGame}
-            lead={{ label: "Players in this game", href: routes.studioPlayers(league, undefined, date, game.id) }}
+            lead={{ label: "Players in this game", href: stamp(routes.studioPlayers(league, undefined, date, game.id)) }}
             options={night.map((entry) => ({ value: entry.id, label: formatMatchup(entry), detail: formatTipTime(entry.startsAt) }))}
           >
-            <span className="flex items-center gap-2">
-              <TopTeam team={game.away} />
-              <span aria-hidden="true" className="text-body font-medium text-fg-subtle">
-                @
-              </span>
-              <TopTeam team={game.home} />
-            </span>
+            <StudioMatchupPair game={game} />
           </ChoiceMenu>
         </div>
       ) : (
         <div className="hidden sm:block" aria-hidden="true" />
       )}
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 sm:justify-self-end">
+        <ReturnToTonight dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} />
         <StudioPanelButton view="standOuts" className="md:hidden">
           Stand Outs
         </StudioPanelButton>
@@ -90,18 +83,18 @@ export function MatchupCrumbLabel({ game }: { game: Game }) {
       <span className="text-body font-semibold text-fg">{formatMatchup(game)}</span>
       <span className="text-caption text-fg-muted tabular-nums">
         {formatTipTime(game.startsAt)}
+        {statusText(game.status)}
+        {typeof game.away.score === "number" && typeof game.home.score === "number" ? ` · ${game.away.score}–${game.home.score}` : null}
         {game.network ? ` · ${game.network}` : null}
       </span>
     </span>
   );
 }
 
-function TopTeam({ team }: { team: GameTeam }) {
-  return (
-    <span className="flex items-center gap-2">
-      <TeamLogo team={team.team} className="size-7!" />
-      <span className="font-display text-title font-bold tracking-tight text-fg uppercase">{team.team.abbr}</span>
-      <span className="text-label text-fg-muted tabular-nums">{formatRecord(team.record)}</span>
-    </span>
-  );
+function statusText(status: GameStatus): string {
+  if (status === "final") return " · Final";
+  if (status === "postponed") return " · Postponed";
+  if (status === "live") return " · Live";
+  return "";
 }
+

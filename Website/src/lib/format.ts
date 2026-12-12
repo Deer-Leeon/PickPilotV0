@@ -32,9 +32,9 @@ export function formatWeekdayDate(isoDate: string): string {
   return `${WEEKDAYS[weekday]} ${MONTHS[month - 1]} ${day}`;
 }
 
-/** A night of the slate in a date menu: "Tonight", or "Sat Nov 14". */
+/** A night of the slate in a date menu: "Tonight" only for today, otherwise "Sat Nov 14". */
 export function formatSlateDate(entry: SlateDate): string {
-  return entry.isToday ? "Tonight" : formatWeekdayDate(entry.date);
+  return entry.live ? "Tonight" : formatWeekdayDate(entry.date);
 }
 
 /** The quieter line under a night in a date menu: "6 games". */

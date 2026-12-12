@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { getGameLines, getGameMatchup, getLeaders, getPlayerResearch, getSlate, getSlateDates, getSlatePlayers } from "@/data/repository";
+import { SAMPLE_BRUNSON, SAMPLE_GAME, SAMPLE_LEADERS, SAMPLE_MATCHUP, SAMPLE_NIGHT, SAMPLE_TATUM } from "@/data/sampleBoard";
 import { resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { LEADER_WINDOWS } from "@/lib/research/leaders";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
@@ -16,39 +16,35 @@ import { studioMatchupViews } from "./studio/matchup";
 /** Every list Studio's side panel can show, built from the fixtures as its slots build them. */
 const lists: { page: string; items: StandOut[] }[] = [];
 
-beforeAll(async () => {
+beforeAll(() => {
   const links = studioLinks("nba");
-  const dates = await getSlateDates("nba");
-  const slate = await getSlatePlayers("nba");
-  const boards = await Promise.all(slate.map(async ({ game, rosters }) => ({ game, rosters, lines: await getGameLines("nba", game.id) })));
-  const rows = (await getLeaders("nba")).filter((row) => row.kind === "player" && row.price !== 0);
+  const date = SAMPLE_GAME.date;
+  const rows = SAMPLE_LEADERS.filter((row) => row.kind === "player" && row.price !== 0);
+  const games = [SAMPLE_GAME];
+  const matchups = [SAMPLE_MATCHUP];
+  const researchFor = (playerId: string | null) => (playerId === SAMPLE_TATUM.player.id ? SAMPLE_TATUM : playerId === SAMPLE_BRUNSON.player.id ? SAMPLE_BRUNSON : null);
 
-  for (const { date } of dates) {
-    const night = boards.filter(({ game }) => game.date === date);
-    lists.push({ page: `games ${date}`, items: slateStandOuts(night, links) });
-    for (const board of night) {
-      const view = studioMatchupViews({ ...board, links });
-      for (const window of MATCHUP_SAMPLES) {
-        for (const stat of EDGE_STATS) lists.push({ page: `matchup ${board.game.id} ${window} ${stat}`, items: view(window, stat) });
+  lists.push({ page: `games ${date}`, items: slateStandOuts(SAMPLE_NIGHT, links) });
+  for (const board of SAMPLE_NIGHT) {
+    const view = studioMatchupViews({ ...board, links });
+    for (const window of MATCHUP_SAMPLES) {
+      for (const stat of EDGE_STATS) lists.push({ page: `matchup ${board.game.id} ${window} ${stat}`, items: view(window, stat) });
+    }
+  }
+
+  for (const game of games) {
+    const { playerId } = resolveBroadcastPlayer({ game: game.id }, games, matchups);
+    const research = researchFor(playerId);
+    for (const { stat } of research?.props ?? []) {
+      for (const window of PROP_WINDOWS) {
+        lists.push({ page: `players ${playerId} ${stat} ${window}`, items: playerMarketStandOuts({ research: research!, stat, window }, STUDIO_PLAYER_SHOWS) });
       }
     }
+  }
 
-    const games = await getSlate("nba", date);
-    const matchups = await Promise.all(games.map((game) => getGameMatchup("nba", game.id)));
-    for (const game of games) {
-      const { playerId } = resolveBroadcastPlayer({ game: game.id }, games, matchups);
-      const research = playerId ? await getPlayerResearch("nba", playerId) : null;
-      for (const { stat } of research?.props ?? []) {
-        for (const window of PROP_WINDOWS) {
-          lists.push({ page: `players ${playerId} ${stat} ${window}`, items: playerMarketStandOuts({ research: research!, stat, window }, STUDIO_PLAYER_SHOWS) });
-        }
-      }
-    }
-
-    const board = filterStudioLeaders(rows, { date, gameId: null, market: STUDIO_LEADERS_DEFAULTS.market, gradeA: false });
-    for (const window of LEADER_WINDOWS) {
-      lists.push({ page: `leaders ${date} ${window}`, items: leaderStandOuts(rankStudioLeaders(board, window), window, links) });
-    }
+  const board = filterStudioLeaders(rows, { date, gameId: null, market: STUDIO_LEADERS_DEFAULTS.market, gradeA: false });
+  for (const window of LEADER_WINDOWS) {
+    lists.push({ page: `leaders ${date} ${window}`, items: leaderStandOuts(rankStudioLeaders(board, window), window, links) });
   }
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import type { GameRoster, RotationPlayer } from "@/data/types";
 import { useSlip } from "@/features/slip/useSlip";
@@ -9,6 +10,7 @@ import { formatAverage } from "@/lib/format";
 import { STAT_FAMILIES } from "@/lib/research/stats";
 import { duelStatRows, type SelectedDuel } from "@/lib/research/broadcast/duel";
 import { featuredOverLeg } from "@/features/slip/featuredOverLeg";
+import { seasonFromQuery } from "@/lib/season";
 
 const POSITIONS = ["PG", "SG", "SF", "PF", "C"] as const;
 
@@ -45,6 +47,9 @@ export function CourtDuelOverlay({ league, selection, away, home, playerHref, on
   const homeEntry = home.starters[selection.index];
   const position = POSITIONS[selection.index];
   if (!awayEntry || !homeEntry || !position) return null;
+  const awayGames = awayEntry.samples.season.games;
+  const homeGames = homeEntry.samples.season.games;
+  const compared = awayGames > 0 && homeGames > 0;
   const rows = duelStatRows(awayEntry.averages.season, homeEntry.averages.season);
 
   return (
@@ -57,29 +62,28 @@ export function CourtDuelOverlay({ league, selection, away, home, playerHref, on
           <Portrait href={playerHref(homeEntry.player.id)} entry={homeEntry} abbr={home.team.abbr} position={position} tone="home" />
         </div>
         <div className="mt-5 space-y-2.5">
-          {rows.map((row) => (
-            <div key={row.label} className="grid grid-cols-[3rem_minmax(0,1fr)_2.5rem_minmax(0,1fr)_3rem] items-center gap-2">
-              <span className={cn("text-right font-mono text-body tabular-nums", row.leader === "away" ? "font-semibold text-away" : "text-fg-muted")}>
-                {formatAverage(row.away)}
-              </span>
+          {rows.map((row) => {
+            const leader = compared ? row.leader : "none";
+            return (
+            <div key={row.label} className="grid grid-cols-[minmax(3rem,auto)_minmax(0,1fr)_2.5rem_minmax(0,1fr)_minmax(3rem,auto)] items-center gap-2">
+              <Average games={awayGames} value={row.away} leader={leader === "away"} tone="away" />
               <span className="flex h-2 justify-end overflow-hidden rounded-full bg-control">
                 <span
-                  className={cn("h-full rounded-full", row.leader === "away" ? "bg-away shadow-glow-away" : "bg-control-hover")}
-                  style={{ width: `${row.awayPct}%` }}
+                  className={cn("h-full rounded-full", leader === "away" ? "bg-away shadow-glow-away" : "bg-control-hover")}
+                  style={{ width: `${compared ? row.awayPct : 0}%` }}
                 />
               </span>
               <span className="text-center text-caption text-fg-muted">{row.label}</span>
               <span className="flex h-2 overflow-hidden rounded-full bg-control">
                 <span
-                  className={cn("h-full rounded-full", row.leader === "home" ? "bg-good shadow-glow-home" : "bg-control-hover")}
-                  style={{ width: `${row.homePct}%` }}
+                  className={cn("h-full rounded-full", leader === "home" ? "bg-good shadow-glow-home" : "bg-control-hover")}
+                  style={{ width: `${compared ? row.homePct : 0}%` }}
                 />
               </span>
-              <span className={cn("font-mono text-body tabular-nums", row.leader === "home" ? "font-semibold text-good-fg" : "text-fg-muted")}>
-                {formatAverage(row.home)}
-              </span>
+              <Average games={homeGames} value={row.home} leader={leader === "home"} tone="home" />
             </div>
-          ))}
+            );
+          })}
         </div>
         <div className="mt-4 grid grid-cols-2 gap-6">
           <PropButton league={league} entry={awayEntry} opponentAbbr={home.team.abbr} atHome={false} />
@@ -108,17 +112,27 @@ function SoloCard({
   onClose: () => void;
 }) {
   const averages = entry.averages.season;
+  const games = entry.samples.season.games;
   return (
     <div className="animate-rise-in pointer-events-auto relative w-full rounded-2xl bg-inset p-4 shadow-2xl">
       <CloseButton onClose={onClose} />
       <Portrait href={href} entry={entry} abbr={roster.team.abbr} position={entry.player.position} tone={atHome ? "home" : "away"} />
       <p className="mt-3 font-mono text-label tabular-nums text-fg-muted">
-        {formatAverage(averages.pts)}P · {formatAverage(averages.reb)}R · {formatAverage(averages.ast)}A
+        {games > 0 ? `${formatAverage(averages.pts)}P · ${formatAverage(averages.reb)}R · ${formatAverage(averages.ast)}A` : "No games"}
       </p>
       <div className="mt-3">
         <PropButton league={league} entry={entry} opponentAbbr={opponent} atHome={atHome} />
       </div>
     </div>
+  );
+}
+
+function Average({ games, value, leader, tone }: { games: number; value: number; leader: boolean; tone: "away" | "home" }) {
+  if (games === 0) return <span className={cn("text-caption text-fg-muted", tone === "away" && "text-right")}>No games</span>;
+  return (
+    <span className={cn("font-mono text-body tabular-nums", tone === "away" && "text-right", leader ? (tone === "away" ? "font-semibold text-away" : "font-semibold text-good-fg") : "text-fg-muted")}>
+      {formatAverage(value)}
+    </span>
   );
 }
 
@@ -169,9 +183,10 @@ function Portrait({
 
 function PropButton({ league, entry, opponentAbbr, atHome }: { league: string; entry: RotationPlayer; opponentAbbr: string; atHome: boolean }) {
   const { legs, toggle } = useSlip();
+  const season = seasonFromQuery(useSearchParams().get("season"));
   const prop = entry.featuredProp;
   if (!prop) return null;
-  const leg = featuredOverLeg(league, entry, opponentAbbr, atHome);
+  const leg = featuredOverLeg(league, entry, opponentAbbr, atHome, season);
   if (!leg) return null;
   const saved = legs.some((item) => item.id === leg.id);
   return (

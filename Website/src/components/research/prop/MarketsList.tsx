@@ -62,9 +62,11 @@ export function MarketsList({
             </button>
             <span className={cn("flex shrink-0 items-center gap-1.5", touchClass(phoneLook, "max-sm:gap-3"))}>
               {/* Above the prices, so the grade's tap area wins where the two meet. */}
-              <Term {...explainGrade(prop.grade)} className={touchClass(phoneLook, "max-sm:z-10")}>
-                <GradeBadge grade={prop.grade} />
-              </Term>
+              {prop.grade ? (
+                <Term {...explainGrade(prop.grade)} className={touchClass(phoneLook, "max-sm:z-10")}>
+                  <GradeBadge grade={prop.grade} />
+                </Term>
+              ) : null}
               <PropSides league={league} playerId={playerId} playerName={playerName} matchup={matchup} prop={prop} log={log} look={look} />
             </span>
           </li>

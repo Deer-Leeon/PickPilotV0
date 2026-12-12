@@ -16,7 +16,7 @@ export function isNationalTv(network: string): boolean {
 
 /** A posted spread of 3.5 points or fewer. A missing line is not close. */
 export function isCloseLine(game: Game): boolean {
-  const line = game.markets.spread.home.line;
+  const line = game.markets?.spread.home.line ?? null;
   return line !== null && Math.abs(line) <= CLOSE_SPREAD_LIMIT;
 }
 

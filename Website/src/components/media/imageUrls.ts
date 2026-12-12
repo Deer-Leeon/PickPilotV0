@@ -8,7 +8,7 @@
  */
 
 export function teamLogoUrl(logoKey: string | null): string | null {
-  return logoKey ? `https://cdn.nba.com/logos/nba/${logoKey}/global/L/logo.svg` : null;
+  return logoKey ? `https://cdn.nba.com/logos/nba/${logoKey}/primary/L/logo.svg` : null;
 }
 
 export function playerHeadshotUrl(headshotKey: string | null): string | null {

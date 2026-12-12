@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Grade, StatId } from "@/data/types";
 import type { BroadcastPropGame, BroadcastPropPlayer } from "./broadcastProps";
-import { comparedPlayer, compareParam, isPropCategory, matchesQueue, queueGames, sidePlayers } from "./propQueue";
+import { comparedPlayer, isPropCategory, matchesQueue, queueGames, sidePlayers } from "./propQueue";
 
 function player(id: string, team: string, stat: StatId | null, grade: Grade = "B", hits: [number, number] | null = [5, 10], opponentName: string | null = null): BroadcastPropPlayer {
   return {
@@ -30,6 +30,7 @@ const game: BroadcastPropGame = {
   awayAbbr: "NYK",
   homeAbbr: "BOS",
   tip: "7:30 PM",
+  lineup: "confirmed",
   players: [
     player("a", "NYK", "PTS", "B", [6, 10], "Player c"),
     player("b", "NYK", "REB", "A", [3, 10]),
@@ -68,13 +69,11 @@ describe("queueGames", () => {
   });
 });
 
-describe("comparedPlayer and compareParam", () => {
-  it("defaults to the named opponent, and keeps that default out of the URL", () => {
-    const [a, b, c] = game.players;
-    expect(comparedPlayer(null, a, [game])?.id).toBe(c.id);
-    expect(comparedPlayer("b", a, [game])?.id).toBe(b.id);
-    expect(comparedPlayer("none", a, [game])).toBeNull();
-    expect(compareParam(c.id, a, [game])).toBeNull();
-    expect(compareParam(b.id, a, [game])).toBe(b.id);
+describe("comparedPlayer", () => {
+  it("is the player lined up across from him, and no one when the lineup names none", () => {
+    const [a, , c] = game.players;
+    expect(comparedPlayer(a, [game])?.id).toBe(c.id);
+    expect(comparedPlayer(game.players[1], [game])).toBeNull();
+    expect(comparedPlayer(null, [game])).toBeNull();
   });
 });

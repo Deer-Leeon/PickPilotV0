@@ -4,8 +4,8 @@ import { computeHitRate } from "@/lib/research/hitRate";
 import { getStatValue } from "@/lib/research/stats";
 
 /** Best stored grade first, then the higher hit rate. */
-export function compareProps(leftGrade: Grade, leftRate: number | null, rightGrade: Grade, rightRate: number | null): number {
-  const byGrade = gradeRank(leftGrade) - gradeRank(rightGrade);
+export function compareProps(leftGrade: Grade | null, leftRate: number | null, rightGrade: Grade | null, rightRate: number | null): number {
+  const byGrade = (leftGrade ? gradeRank(leftGrade) : 99) - (rightGrade ? gradeRank(rightGrade) : 99);
   if (byGrade !== 0) return byGrade;
   return (rightRate ?? -1) - (leftRate ?? -1);
 }

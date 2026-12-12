@@ -1,16 +1,18 @@
+import type { PointerEvent } from "react";
 import { cn } from "@/lib/cn";
 import type { CourtZoneId } from "@/lib/research/broadcast/broadcastProps";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { zoneShade } from "@/lib/research/zoneShade";
 import type { ZoneRow } from "@/lib/research/zones";
 
-/** The shot zones' figures under a court too narrow to label them. A row selects its zone on the court. */
+/** The shot zones' figures. A row selects its zone on the court. */
 export function ZoneList({
   rows,
   comparing,
   opponentAbbr,
   selected,
   onSelect,
+  onHover,
   className,
 }: {
   rows: readonly ZoneRow[];
@@ -18,8 +20,13 @@ export function ZoneList({
   opponentAbbr: string;
   selected: CourtZoneId | null;
   onSelect: (zone: CourtZoneId) => void;
+  /** A mouse preview. A tap does not count, because it also fires enter and leave. */
+  onHover?: (zone: CourtZoneId | null) => void;
   className?: string;
 }) {
+  const preview = (next: CourtZoneId | null) => (event: PointerEvent) => {
+    if (event.pointerType === "mouse") onHover?.(next);
+  };
   if (rows.length === 0) return <p className={cn("px-3 pb-3 text-body text-fg-muted", className)}>No zone data.</p>;
   return (
     <ul className={cn("flex flex-col gap-1 px-2 pb-2", className)}>
@@ -32,6 +39,8 @@ export function ZoneList({
               {...flashKey(standOutTargets.split("zone", row.id))}
               type="button"
               aria-pressed={active}
+              onPointerEnter={preview(row.id)}
+              onPointerLeave={preview(null)}
               onClick={() => onSelect(row.id)}
               className={cn(
                 "flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left text-label transition-colors",

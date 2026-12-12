@@ -19,6 +19,7 @@ export interface SlateCell {
  * line or price, so a missing price is drawn empty and never as 0.
  */
 export function slateCell(game: Game, market: SlateMarket, side: SlateSide): SlateCell | null {
+  if (!game.markets) return null;
   if (market === "total") {
     if (side !== "over" && side !== "under") return null;
     const cell = game.markets.total[side];

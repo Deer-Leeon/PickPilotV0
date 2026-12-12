@@ -4,7 +4,7 @@ import { Barlow_Condensed } from "next/font/google";
 import { notFound } from "next/navigation";
 import { PreviewCover } from "@/components/preview/PreviewChrome";
 import { PanelBootScript } from "@/components/shell/PanelBootScript";
-import { getLeague, getLeagues, getSlate, getSlateDates, getSportsbooks } from "@/data/repository";
+import { getClubRecords, getLeague, getLeagues, getRealSlateDates, getShellGames, getSportsbooks } from "@/data/repository";
 import { StudioShell } from "@/features/studio/shell/StudioShell";
 import { StudioTheme, StudioThemeFrame } from "@/features/studio/shell/StudioTheme";
 import { StudioFrameSkeleton } from "@/features/studio/shell/StudioSkeletons";
@@ -67,10 +67,22 @@ async function StudioFrame({ params, standOuts, children }: { params: Params; st
   const { league: leagueId } = await params;
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [leagues, dates, books] = await Promise.all([getLeagues(), getSlateDates(league.id), getSportsbooks(league.id)]);
-  const slates = await Promise.all(dates.map((entry) => getSlate(league.id, entry.date)));
+  const [leagues, books, currentDates, currentGames, currentRecords, priorDates, priorGames, priorRecords] = await Promise.all([
+    getLeagues(),
+    getSportsbooks(league.id),
+    getRealSlateDates(league.id, 2026),
+    getShellGames(league.id, 2026),
+    getClubRecords(league.id, 2026),
+    getRealSlateDates(league.id, 2025),
+    getShellGames(league.id, 2025),
+    getClubRecords(league.id, 2025),
+  ]);
+  const seasons = [
+    { season: 2026 as const, dates: currentDates, games: currentGames, records: currentRecords },
+    { season: 2025 as const, dates: priorDates, games: priorGames, records: priorRecords },
+  ];
   return (
-    <StudioShell league={league} leagues={leagues} dates={dates} games={slates.flat()} books={books} standOuts={standOuts}>
+    <StudioShell league={league} leagues={leagues} seasons={seasons} books={books} standOuts={standOuts}>
       {children}
     </StudioShell>
   );

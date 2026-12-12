@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { BookBadge } from "@/components/media/BookBadge";
 import { useSportsbook } from "@/components/media/sportsbooks";
 import { oddsPrice, PriceButton } from "@/components/research/PriceButton";
@@ -10,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { formatOdds } from "@/lib/research/odds";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { slateCell, type SlateCell } from "@/lib/research/studio/slateCell";
+import { seasonFromQuery } from "@/lib/season";
 
 export type SlateCellLayout = "row" | "stack" | "chip";
 
@@ -93,7 +95,8 @@ function PostedCell({
 }) {
   const { legs, toggle } = useSlip();
   const book = useSportsbook(cell.book);
-  const leg = boardLeg(league, game, market, side);
+  const season = seasonFromQuery(useSearchParams().get("season"));
+  const leg = boardLeg(league, game, market, side, season);
   if (!leg) return null;
   const saved = legs.some((item) => item.id === leg.id);
   const figure = cell.line ? (look.plain ? plainLine(cell.line) : cell.line) : formatOdds(cell.price);

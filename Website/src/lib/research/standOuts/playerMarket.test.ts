@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { getPlayerResearch } from "@/data/repository";
+import { describe, expect, it } from "vitest";
+import { SAMPLE_BRUNSON, SAMPLE_TATUM } from "@/data/sampleBoard";
 import type { PlayerGameLogEntry, PlayerResearch } from "@/data/types";
 import { isSoftMatchup, isToughMatchup } from "../matchup";
 import { FIGURE_MAX_LENGTH, STAND_OUT_LIMIT } from "./standOut";
@@ -11,13 +11,8 @@ import { STUDIO_PLAYER_SHOWS, playerMarketStandOuts, type PlayerMarketStandOutIn
 const EVERYTHING: PlayerPageShows = { splits: ["zone", "shot", "play"], similar: true };
 const studioPlayerStandOuts = (input: PlayerMarketStandOutInput) => playerMarketStandOuts(input, EVERYTHING);
 
-let tatum: PlayerResearch;
-let brunson: PlayerResearch;
-
-beforeAll(async () => {
-  tatum = (await getPlayerResearch("nba", "jayson-tatum"))!;
-  brunson = (await getPlayerResearch("nba", "jalen-brunson"))!;
-});
+const tatum: PlayerResearch = SAMPLE_TATUM;
+const brunson: PlayerResearch = SAMPLE_BRUNSON;
 
 const find = (found: ReturnType<typeof studioPlayerStandOuts>, id: string) => found.find((item) => item.id === id);
 
@@ -89,6 +84,8 @@ describe("playerMarketStandOuts", () => {
     for (const item of found) {
       const row = rows.find((entry) => entry.id === item.id)!;
       expect(row.share).toBeGreaterThanOrEqual(MIN_SPLIT_SHARE);
+      expect(row.rank).not.toBeNull();
+      if (row.rank === null) return;
       expect(item.tone === "good" ? isSoftMatchup(row.rank) : isToughMatchup(row.rank)).toBe(true);
       expect(item.text).toMatch(new RegExp(`^${row.share}% of (shots|plays) · (soft|tough)$`));
       expect(item.targets).toEqual([item.id]);

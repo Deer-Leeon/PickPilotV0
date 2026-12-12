@@ -1,14 +1,10 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { getLeaders, getPlayerResearch } from "@/data/repository";
+import { describe, expect, it } from "vitest";
+import { SAMPLE_LEADERS, SAMPLE_TATUM } from "@/data/sampleBoard";
 import type { LeaderRow } from "@/data/types";
 import { leaderWindowRecord } from "./leaders";
 import { getStatValue } from "./stats";
 
-let rows: LeaderRow[];
-
-beforeAll(async () => {
-  rows = await getLeaders("nba");
-});
+const rows: LeaderRow[] = SAMPLE_LEADERS;
 
 describe("leaderWindowRecord", () => {
   it("counts the stored season, last five, and last ten, and drops an empty window", () => {
@@ -31,17 +27,14 @@ describe("leaderWindowRecord", () => {
 });
 
 describe("leader rows", () => {
-  it("agree with the game log shown on the player page", async () => {
+  it("agree with the game log shown on the player page", () => {
     const leader = rows.find((row) => row.target.kind === "player");
     if (!leader || leader.target.kind !== "player") throw new Error("No player leader found");
-    const { playerId, stat } = leader.target;
-
-    const research = await getPlayerResearch("nba", playerId);
-    const prop = research?.props.find((candidate) => candidate.stat === stat);
-    if (!research || !prop) throw new Error("Leader points at a missing prop");
-
-    const hits = research.gameLog.filter((game) => getStatValue(game, stat) > prop.line).length;
+    const { stat } = leader.target;
+    const prop = SAMPLE_TATUM.props.find((candidate) => candidate.stat === stat);
+    if (!prop) throw new Error("Leader points at a missing prop");
+    const hits = SAMPLE_TATUM.gameLog.filter((game) => getStatValue(game, stat) > prop.line).length;
     expect(leader.hits).toBe(hits);
-    expect(leader.sample).toBe(research.gameLog.length);
+    expect(leader.sample).toBe(SAMPLE_TATUM.gameLog.length);
   });
 });

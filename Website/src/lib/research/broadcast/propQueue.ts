@@ -26,7 +26,7 @@ export function sidePlayers(game: BroadcastPropGame | null, side: RosterSide): B
 }
 
 function gradeOf(player: BroadcastPropPlayer): number {
-  return player.prop ? gradeRank(player.prop.grade) : 99;
+  return player.prop?.grade ? gradeRank(player.prop.grade) : 99;
 }
 
 function rateOf(player: BroadcastPropPlayer): number {
@@ -50,16 +50,9 @@ export function opponentOf(player: BroadcastPropPlayer | null, games: readonly B
   return game?.players.find((entry) => entry.name === player.opponentName)?.id ?? null;
 }
 
-/** The `compare` URL value for `nextId`. The default opponent needs none. */
-export function compareParam(nextId: string, playerA: BroadcastPropPlayer | null, games: readonly BroadcastPropGame[]): string | null {
-  return nextId === opponentOf(playerA, games) ? null : nextId;
-}
-
-/** The Shot zones tab's second player: the `compare` value, else the opponent. "none" clears it. */
-export function comparedPlayer(compare: string | null, playerA: BroadcastPropPlayer | null, games: readonly BroadcastPropGame[]): BroadcastPropPlayer | null {
+/** The player lined up across from him. No one, when the lineup does not name an opponent. */
+export function comparedPlayer(playerA: BroadcastPropPlayer | null, games: readonly BroadcastPropGame[]): BroadcastPropPlayer | null {
   const players = games.flatMap((game) => game.players);
-  if (!playerA || compare === "none") return null;
-  if (compare) return players.find((player) => player.id === compare && player.id !== playerA.id) ?? null;
   const id = opponentOf(playerA, games);
   return id ? players.find((player) => player.id === id) ?? null : null;
 }

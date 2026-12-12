@@ -1,6 +1,6 @@
 # PickPilot database structure
 
-This document describes how the PickPilot database should be structured. **Nothing here is built yet.** The website in this folder runs on mock data in `src/data/`; this is the design the real backend should follow so the screens can switch to it without being rewritten.
+This document describes how the PickPilot database should be structured. **Nothing here is built yet.** The website reads the saved NBA files in `src/data/fixtures/nba/`; this is the design the real backend should follow so the screens can switch to it without being rewritten. `real-schedule.json` holds 2026-27 and 2025-26. A 2025-26 row carries `season: 2025`, with its tip time and final score. A 2026-27 row leaves `season` off. The site reads one season at a time (`?season=2025`; 2026 is left out). A final with no saved score is not in the file.
 
 It extends the outline in section 6 of `../../docs/Tech_Stack_and_Plan.md` with the tables the first NBA screens need: shot zone, shot type and play type splits, defense-versus-position rank snapshots, prop grades, the filter catalog, similar-player comparisons, and research slips with legs.
 
@@ -13,7 +13,7 @@ Contents:
 5. [Which screen reads which table](#5-which-screen-reads-which-table)
 6. [Stored or computed](#6-stored-or-computed)
 7. [Build order: Phase 1 and later](#7-build-order-phase-1-and-later)
-8. [How the mock data differs from this design](#8-how-the-mock-data-differs-from-this-design)
+8. [How the saved files differ from this design](#8-how-the-saved-files-differ-from-this-design)
 9. [Open decisions](#9-open-decisions)
 
 ---
@@ -381,7 +381,7 @@ One row per rostered player per game, whether he played or not. This is what mak
 
 PK (`fixture_id`, `player_id`). Index (`team_id`, `fixture_id`), index (`player_id`, `status`).
 
-The front-end field `PlayerGameLogEntry.teammatesOut` is the list of teammates whose row for that fixture is not `played`. `opponentLogoKey` is that opponent's logo key, copied onto the log row from `team`. `PlayerResearch.priorGameLog` is last season's completed games, the same row shape as `gameLog`, kept apart from this season. None of these is its own column.
+The front-end field `PlayerGameLogEntry.teammatesOut` is the list of teammates whose row for that fixture is not `played`. `opponentLogoKey` is that opponent's logo key, copied onto the log row from `team`. `PlayerResearch.gameLog` is the completed games in the season on screen. A game from the other season is not in it. None of these is its own column.
 
 #### `lineup_version` and `lineup_slot` · Phase 2
 
@@ -809,16 +809,16 @@ Listed for completeness; none of the screens in this project read them yet. See 
 
 | Screen | Route | Tables |
 | --- | --- | --- |
-| Games | `/nba/studio` | `fixture`, `team`, `team_standing`, `market`, `offer_current`, `sportsbook`, `user_sportsbook`; `player_availability_current` for each game's injury chips (through `getGameMatchup`). Its Stand Outs add the line records (`getGameLines`, `team_game`) and the rotation tables (`getSlatePlayers`) |
-| Matchup: header and odds | `/nba/studio/matchup` | `fixture`, `team`, `team_standing`, `venue`, `market`, `offer_current`, `team_game` (trend records, through `getGameLines`) |
-| Matchup: court, lineups, players, scoring share | same | One `getGameMatchup` call: `lineup_version`, `lineup_slot`, `roster_membership`, `player`, `player_game`, `market`, `offer_current`, `prop_grade`, `player_availability_current`. The samples are computed from `player_game`: this season, last season, and the slices those make (head to head, last 5, last 10, last 20) |
-| Matchup: team efficiency | same | `team_rank_snapshot` for `l3`, `l5` and `season`, through `getGameMatchup` |
+| Games | `/nba/studio` | `fixture`, `team`, `team_standing`, `market`, `offer_current`, `sportsbook`, `user_sportsbook`; `player_availability_current` for each game's injury chips (through `getRealMatchupSources`). Its Stand Outs add the line records (`getRealGames`, `team_game`) and the rotation tables (`getRealPropMatchups`) |
+| Matchup: header and odds | `/nba/studio/matchup` | `fixture`, `team`, `team_standing`, `venue`, `market`, `offer_current`, `team_game` (trend records, through `getRealGames`) |
+| Matchup: court, lineups, players, scoring share | same | One `getRealMatchupSources` call: `lineup_version`, `lineup_slot`, `roster_membership`, `player`, `player_game`, `market`, `offer_current`, `prop_grade`, `player_availability_current`. The samples are computed from `player_game` in the season on screen: the season, head to head, last 5, last 10 and last 20 |
+| Matchup: team efficiency | same | `team_rank_snapshot` for `l3`, `l5` and `season`, through `getRealMatchupSources` |
 | Matchup: injuries | same | `player_availability_current`, `availability_event`, `player` |
-| Players: roster rail | `/nba/studio/players` | The rotation tables for the night's games (`getSlate`, `getGameMatchup`) |
-| Players: header, prices and game log chart | same | `getPlayerResearch` for the player in front: `player`, `team`, `fixture`, `market`, `offer_current`, `stat_definition`, `player_game`, `participation`, `team_rank_snapshot` (as of each game date) |
+| Players: roster rail | `/nba/studio/players` | The rotation tables for the night's games (`getRealSlate`, `getRealMatchupSources`) |
+| Players: header, prices and game log chart | same | `getRealPlayerResearch` for the player in front: `player`, `team`, `fixture`, `market`, `offer_current`, `stat_definition`, `player_game`, `participation`, `team_rank_snapshot` (as of each game date) |
 | Players: shot zones, shot types, play types, similar players | same | `player_shot_zone_split`, `player_shot_type_split`, `player_play_type_split`, `team_rank_snapshot`, `player_similarity`, `closing_line` |
 | Leaders | `/nba/studio/leaders` | `player_game`, `team_game`, `market`, `offer_current`, `prop_grade`. Each row carries its season record and its last five and last ten results (`lastFive`, `lastTen`), from which the L5 and L10 samples (`?window`) are ranked and the Stand Outs worked out, with no further request |
-| Map | `/nba/studio/map` | `fixture`, `team`, `team_standing`, `venue`, `market`, `offer_current` for every slate date (`getSlate`) |
+| Map | `/nba/studio/map` | `fixture`, `team`, `team_standing`, `venue`, `market`, `offer_current` for every slate date (`getRealSlate`) |
 | Studio frame (rail, context bar, slip logos) | every Studio page | `fixture` and `team` for every slate date; `sportsbook` once for the book tiles (`getSportsbooks`); the last game and player in front are browser storage |
 | Research slip | everywhere | Browser storage at launch; `slip`, `slip_leg`, `share_snapshot` later |
 
@@ -830,14 +830,15 @@ Every page gets its data through `src/data/repository.ts`. When the API exists, 
 | --- | --- | --- |
 | `getLeague` | league config | `league`, `season` |
 | `getLeagues` | every league, for the league menu | `league`, `season` |
-| `getSlateDates` | dates with games | `fixture` |
-| `getSlate` | slate for a date + odds board | `fixture`, `team_standing`, `market`, `offer_current` |
-| `getGameMatchup` | matchup bundle, read by Matchup and Players | `lineup_version`, `lineup_slot`, `player_game`, `team_rank_snapshot`, `prop_grade` |
-| `getGameLines` | game lines bundle | `market`, `offer_current`, `team_game` |
+| `getRealSlateDates` | dates with games | `fixture` |
+| `getRealSlate` | slate for a date + odds board | `fixture`, `team_standing`, `market`, `offer_current` |
+| `getShellGames` | tip and both clubs for every saved game, for the rail and the slip | `fixture`, `team` |
+| `getRealMatchupSources` | matchup bundle, read by Matchup and Players | `lineup_version`, `lineup_slot`, `player_game`, `team_rank_snapshot`, `prop_grade` |
+| `getRealGames` | game lines bundle | `market`, `offer_current`, `team_game` |
 | `getSportsbooks` | the books with their names and colours, loaded once by the Studio layout for the book tiles | `sportsbook` |
-| `getPlayerResearch` | player bundle | `player`, `player_game`, `participation`, `team_rank_snapshot`, the three split tables, `player_similarity`, `closing_line`, `market`, `offer_current` |
-| `getSlatePlayers` | slate-wide rotation bundle, with each team's injury report | `roster_membership`, `player_game`, `market`, `offer_current`, `prop_grade`, `player_availability_current` |
-| `getLeaders` | leaders bundle | `player_game`, `team_game`, `market`, `offer_current` |
+| `getRealPlayerResearch` | player bundle | `player`, `player_game`, `participation`, `team_rank_snapshot`, the three split tables, `player_similarity`, `closing_line`, `market`, `offer_current` |
+| `getRealPropMatchups` | slate-wide rotation bundle, with each team's injury report | `roster_membership`, `player_game`, `market`, `offer_current`, `prop_grade`, `player_availability_current` |
+| `getRealLeaders` | leaders bundle | `player_game`, `team_game`, `market`, `offer_current` |
 
 The player bundle is the important one. It carries the whole game log with the opponent's ranks as of each date, so every filter, sample change and chart on the player page is calculated in the browser from one cached file, with no further requests.
 
@@ -881,7 +882,7 @@ A number is stored only when it is a fact from a provider or is expensive to reb
 Rules the computed values follow (from the blueprint, tested in `research-engine`):
 
 - Over means strictly greater than the line. A result equal to the line is a push and leaves both the hits and the sample.
-- A game the player missed is not in the sample. It is never a zero.
+- A game the player missed is not in the sample. It is never a zero. The chart still shows that night, with no bar, including a boxed team game that left him off the sheet.
 - If fewer games qualify than the window asks for, the smaller number is shown. Samples are never padded.
 - With no qualifying games the hit rate is "no matching games", never 0%.
 
@@ -905,13 +906,14 @@ Two things should start on the first day of Phase 1 even though their screens co
 
 ---
 
-## 8. How the mock data differs from this design
+## 8. How the saved files differ from this design
 
-The mock data in `src/data/` is shaped like the API responses, not like the tables. Known simplifications:
+The saved files in `src/data/fixtures/nba/` are shaped like the API responses, not like the tables. Known simplifications:
 
-| In the mock | In the real database |
+| In the saved files | In the real database |
 | --- | --- |
 | A game's id is `nyk-bos` | Fixture slugs include the date (`2026-11-13-nyk-bos`), because the same teams meet several times a season. `routes.studioMatchup()` in `src/lib/routes.ts` takes the slug as given, so nothing else changes. |
+| Games, Matchup, Players, Leaders and the map read the saved schedule, box scores, lineups, team averages, pace, FanDuel props and shot zones in `src/data/fixtures/nba/`. A score is null unless the game is final. An Odds API line wins; otherwise the saved BallDontLie opening line (FanDuel, then DraftKings, then BetMGM, then the first other book with a spread, moneyline and total); otherwise markets are null. The injury file is the current list, shown on a game that has not started. The odds row names the ruled-out player with the most minutes per game and counts the rest. The injuries list and a stand-out show the report's short reason, not the write-up. Headshot keys are the NBA.com person ids in `real-headshots.json`. A player with no match stays null. Grades, projected minutes, play types and shot types stay null | `fixture`, `player_game`, `lineup_version`, `lineup_slot`, `team_season_average`, `shot_zone` and `player_availability_current` from the provider. Prices come from `offer` |
 | One rank per team per metric for the whole season | A snapshot per date (`team_rank_snapshot`). The game-log field `oppRanks` already has the right shape: ranks "as they stood on the day of the game". |
 | Each price is a single best quote with a book code | Every book's quote is stored; the best among the user's books is chosen in the browser |
 | Trend records are generated per team | Counted from `team_game` result columns |

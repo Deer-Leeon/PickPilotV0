@@ -2,6 +2,7 @@
 node_modules
 .next
 .env*
+/vendor-samples/
 *.pem
 ~$*
 .env

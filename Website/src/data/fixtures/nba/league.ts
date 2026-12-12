@@ -9,15 +9,6 @@ export const NBA: League = {
   teamCount: 30,
 };
 
-/**
- * The sample slate is pinned to one evening so the mock data never drifts.
- * "Today" in the UI means this date, not the real calendar date.
- */
-export const SLATE_DATE = "2026-11-13";
-
-/** Nights the fixture knows about. A night is shown only once it has games. */
-export const SLATE_DATES = ["2026-11-13", "2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18"];
-
 export const BOOKS: readonly BookId[] = ["FD", "DK", "MGM", "CZR", "PIN"];
 
 /** Brand-like shades, darkened or lightened where needed so the code on the tile stays readable. */

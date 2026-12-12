@@ -1,19 +1,14 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { getGameLines, getSlatePlayers } from "@/data/repository";
-import type { GameLines, GameRosters, SlateGamePlayers } from "@/data/types";
+import { describe, expect, it } from "vitest";
+import { SAMPLE_LINES, SAMPLE_SLATE } from "@/data/sampleBoard";
+import type { GameLines, GameRosters } from "@/data/types";
 import { studioLinks } from "@/lib/routes";
 import { FIGURE_MAX_LENGTH, STAND_OUT_LIMIT } from "../standOut";
 import { standOutTargets } from "../targets";
 import { studioMatchupViews } from "./matchup";
 
 const links = studioLinks("nba");
-let nykBos: SlateGamePlayers;
-let lines: GameLines;
-
-beforeAll(async () => {
-  nykBos = (await getSlatePlayers("nba")).find(({ game }) => game.id === "nyk-bos")!;
-  lines = (await getGameLines("nba", "nyk-bos"))!;
-});
+const nykBos = SAMPLE_SLATE[0]!;
+const lines: GameLines = SAMPLE_LINES;
 
 describe("studioMatchupViews", () => {
   const run = (rosters: GameRosters, withLines: GameLines | null = lines) =>
@@ -30,7 +25,7 @@ describe("studioMatchupViews", () => {
   });
 
   it("stays within the cap for every sample and stat, with figures that fit", () => {
-    for (const window of ["l3", "l5", "l10", "l20", "season", "h2h", "prior"] as const) {
+    for (const window of ["l3", "l5", "l10", "l20", "season", "h2h"] as const) {
       for (const stat of ["PTS", "REB", "AST", "PRA"] as const) {
         const found = studioMatchupViews({ game: nykBos.game, rosters: nykBos.rosters, lines, links })(window, stat);
         expect(found.filter((item) => item.tone === "good").length).toBeLessThanOrEqual(STAND_OUT_LIMIT);

@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { getLeaders } from "@/data/repository";
+import { describe, expect, it } from "vitest";
+import { SAMPLE_LEADERS } from "@/data/sampleBoard";
 import type { LeaderRow } from "@/data/types";
 import { studioLinks } from "@/lib/routes";
 import { LEADER_WINDOWS } from "../leaders";
@@ -9,17 +9,10 @@ import { STAND_OUT_LIMIT } from "./standOut";
 import { standOutTargets } from "./targets";
 
 const links = studioLinks("nba");
-let rows: LeaderRow[];
-let row: LeaderRow;
-let team: LeaderRow;
-let tonight: LeaderRow[];
-
-beforeAll(async () => {
-  rows = await getLeaders("nba");
-  row = rows.find((entry) => entry.kind === "player" && entry.price !== 0)!;
-  team = rows.find((entry) => entry.kind === "team")!;
-  tonight = rows.filter((entry) => entry.kind === "player" && entry.price !== 0 && entry.date === row.date);
-});
+const rows: LeaderRow[] = SAMPLE_LEADERS;
+const row: LeaderRow = rows.find((entry) => entry.kind === "player" && entry.price !== 0)!;
+const team: LeaderRow = rows.find((entry) => entry.kind === "team")!;
+const tonight: LeaderRow[] = rows.filter((entry) => entry.kind === "player" && entry.price !== 0 && entry.date === row.date);
 
 const flags = (hits: number, length: number) => Array.from({ length }, (_, index) => index < hits);
 

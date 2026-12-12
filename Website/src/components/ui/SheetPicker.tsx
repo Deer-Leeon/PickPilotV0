@@ -7,8 +7,8 @@ import type { BottomSheetSize } from "./BottomSheet";
 import { LazySheet } from "./LazySheet";
 
 interface SheetPickerProps {
-  /** What is chosen now, drawn to the left of the button. */
-  summary: ReactNode;
+  /** What is chosen now, drawn to the left of the button. Left off when the page already names the choice. */
+  summary?: ReactNode;
   actionLabel: string;
   /** The sheet's heading. */
   title: string;
@@ -33,7 +33,7 @@ export function SheetPicker({ summary, actionLabel, title, disabled = false, wid
   const side = useSheetSide(wide);
   return (
     <div className={cn("flex items-center gap-3", className)}>
-      <div className="flex min-w-0 flex-1 items-center gap-3">{summary}</div>
+      {summary ? <div className="flex min-w-0 flex-1 items-center gap-3">{summary}</div> : null}
       <button
         ref={trigger}
         type="button"
@@ -41,7 +41,7 @@ export function SheetPicker({ summary, actionLabel, title, disabled = false, wid
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className="tap-target shrink-0 rounded-lg bg-raised px-3 py-1.5 text-label font-semibold text-fg transition-colors hover:bg-active disabled:opacity-50"
+        className="tap-target max-sm:min-h-11 shrink-0 rounded-lg bg-raised px-3 py-1.5 text-label font-semibold whitespace-nowrap text-fg transition-colors hover:bg-active disabled:opacity-50"
       >
         {actionLabel}
       </button>

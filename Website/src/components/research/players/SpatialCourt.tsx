@@ -14,8 +14,11 @@ export interface SpatialZone {
 }
 
 const ARC = "M 30 0 L 30 140 A 237.5 237.5 0 0 0 470 140 L 470 0";
-/** The baseline. Closer to the arc than a full half-court, so the drawing stays short. */
-const FLOOR = 340;
+/**
+ * The midcourt line. The drawing is 10 units to a foot: 500 across is the
+ * 50-foot width, and 470 down is the 47 feet from the baseline to half court.
+ */
+const FLOOR = 470;
 
 const ZONE_PATH: Record<CourtZoneId, string> = {
   paint: "M 170 0 H 330 V 190 H 170 Z",
@@ -26,21 +29,21 @@ const ZONE_PATH: Record<CourtZoneId, string> = {
 };
 
 const PILL_AT: Record<CourtZoneId, string> = {
-  paint: "left-1/2 top-[23%]",
-  lc3: "left-[7%] top-[16%]",
-  rc3: "left-[93%] top-[16%]",
-  atb3: "left-1/2 top-[92%]",
-  mid: "left-[27%] top-[43%]",
+  paint: "left-1/2 top-[20%]",
+  lc3: "left-[7%] top-[10%]",
+  rc3: "left-[93%] top-[10%]",
+  atb3: "left-1/2 top-[66%]",
+  mid: "left-[18%] top-[22%]",
 };
 
 const GRID_X = [50, 100, 150, 200, 250, 300, 350, 400, 450];
-const GRID_Y = [50, 100, 150, 200, 250, 300];
+const GRID_Y = [50, 100, 150, 200, 250, 300, 350, 400, 450];
 const HASH_Y = [70, 80, 110, 140];
 
 const ZONE_IDS = Object.keys(ZONE_PATH) as CourtZoneId[];
 
 /**
- * A vertical half-court. The hoop is at the top and the baseline is at `FLOOR`.
+ * A vertical half-court. The hoop is at the top and midcourt is at `FLOOR`.
  * The zone labels show from 448px of the `stage` container; below that the
  * caller lists the figures under the court.
  */
@@ -62,7 +65,7 @@ export function SpatialCourt({
   const comparing = partnerZones !== null;
   return (
     <div className="absolute inset-0 grid place-items-center [container-type:size]">
-      <div className="relative mx-auto aspect-[500/340] h-[min(100cqh,calc(100cqw*340/500))] w-[min(100cqw,calc(100cqh*500/340))]">
+      <div className="relative mx-auto aspect-[500/470] h-[min(100cqh,calc(100cqw*470/500))] w-[min(100cqw,calc(100cqh*500/470))]">
         <svg viewBox={`0 0 500 ${FLOOR}`} preserveAspectRatio="xMidYMid meet" className="h-full w-full" role="img" aria-label={`${teamAbbr} shot zones against ${opponentAbbr}`}>
           <defs>
             <radialGradient id="spatial-spot" cx="46%" cy="50%" r="58%">
@@ -110,10 +113,11 @@ export function SpatialCourt({
               key={id}
               {...flashKey(standOutTargets.split("zone", id))}
               type="button"
+              aria-pressed={selected === id}
               onClick={() => onSelect(id)}
               className={cn(
                 "absolute z-10 hidden max-w-[42%] -translate-y-1/2 rounded bg-inset px-2 py-1 text-center text-caption leading-tight text-fg @md/stage:block",
-                id === "lc3" ? "top-[16%] left-1 translate-x-0" : id === "rc3" ? "top-[16%] right-1 translate-x-0" : cn("-translate-x-1/2", PILL_AT[id]),
+                id === "lc3" ? "top-[10%] left-[8%] translate-x-0" : id === "rc3" ? "top-[10%] right-[8%] translate-x-0" : cn("-translate-x-1/2", PILL_AT[id]),
               )}
             >
               <span className="block font-semibold">{ZONE_LABEL[id]}</span>

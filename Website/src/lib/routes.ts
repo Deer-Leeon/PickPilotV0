@@ -2,6 +2,7 @@ import type { MatchupSample, StatId, StatWindow } from "@/data/types";
 import type { StudioTrend } from "@/lib/research/chart";
 import type { PropWindow } from "@/lib/research/propWindows";
 import type { EdgeStat } from "@/lib/research/studio/scoringEdge";
+import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
 
 /**
  * Every in-app URL is built here, so a route can be renamed in one place.
@@ -73,12 +74,26 @@ const STUDIO_PAGES = ["matchup", "players", "leaders", "map"] as const;
 
 /**
  * The same Studio page in another league. The game, player and date belong to
- * the league being left, so only the page and the color (`palette`) carry over.
+ * the league being left, so the page, the color and the season carry over.
  */
 export function switchLeagueHref(pathname: string, search: string, leagueId: string): string {
   const [, , design, page] = pathname.split("/");
   const kept = design === "studio" && (STUDIO_PAGES as readonly string[]).includes(page) ? `/${page}` : "";
-  return withQuery(`/${leagueId}/studio${kept}`, { palette: new URLSearchParams(search).get("palette") ?? undefined });
+  const params = new URLSearchParams(search);
+  return withQuery(`/${leagueId}/studio${kept}`, {
+    palette: params.get("palette") ?? undefined,
+    season: params.get("season") === "2025" ? "2025" : undefined,
+  });
+}
+
+/** 2026 is left out of the URL. 2025 is `season=2025`. */
+export function withStudioSeason(href: string, season: SeasonYear = DEFAULT_SEASON): string {
+  if (season === DEFAULT_SEASON) return href;
+  const [path, query] = href.split("?");
+  const params = new URLSearchParams(query ?? "");
+  params.set("season", String(season));
+  const next = params.toString();
+  return next ? `${path}?${next}` : path;
 }
 
 /** The views of Studio Players' matchup breakdown. */
@@ -140,9 +155,10 @@ export interface ResearchLinks {
 }
 
 /** Studio's pages for the slate date in view. A game link opens the Matchup section it names. */
-export function studioLinks(league: string, date?: string): ResearchLinks {
+export function studioLinks(league: string, date?: string, season: SeasonYear = DEFAULT_SEASON): ResearchLinks {
+  const stamp = (href: string) => withStudioSeason(href, season);
   return {
-    player: (playerId, stat) => routes.studioPlayers(league, playerId, date, undefined, { stat }),
-    game: (gameId, section) => routes.studioMatchup(league, gameId, date, { section }),
+    player: (playerId, stat) => stamp(routes.studioPlayers(league, playerId, date, undefined, { stat })),
+    game: (gameId, section) => stamp(routes.studioMatchup(league, gameId, date, { section })),
   };
 }

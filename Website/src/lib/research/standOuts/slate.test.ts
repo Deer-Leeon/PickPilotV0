@@ -1,21 +1,15 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { getGameLines, getSlatePlayers } from "@/data/repository";
-import type { GameLineOffer, GameLines, InjuryReportEntry, SlateGamePlayers } from "@/data/types";
+import { describe, expect, it } from "vitest";
+import { SAMPLE_NIGHT, SAMPLE_SLATE } from "@/data/sampleBoard";
+import type { GameLineOffer, GameLines, InjuryReportEntry } from "@/data/types";
 import { studioLinks } from "@/lib/routes";
 import { FIGURE_MAX_LENGTH, STAND_OUT_LIMIT } from "./standOut";
 import { standOutTargets } from "./targets";
 import { slateStandOuts, type SlateBoardGame } from "./slate";
 
 const links = studioLinks("nba");
-let slate: SlateGamePlayers[];
-let night: SlateBoardGame[];
-let nykBos: SlateBoardGame;
-
-beforeAll(async () => {
-  slate = await getSlatePlayers("nba");
-  night = await Promise.all(slate.map(async ({ game, rosters }) => ({ game, rosters, lines: await getGameLines("nba", game.id) })));
-  nykBos = night.find(({ game }) => game.id === "nyk-bos")!;
-});
+const slate = SAMPLE_SLATE;
+const night = SAMPLE_NIGHT;
+const nykBos: SlateBoardGame = night[0]!;
 
 /** One game, with the records a test needs on its board lines and nobody injured. */
 function withRecords(records: Partial<Record<string, [number, number]>>, injuries: InjuryReportEntry[] = []): SlateBoardGame {

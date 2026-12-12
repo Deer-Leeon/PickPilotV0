@@ -42,6 +42,7 @@ describe("styleSwitchHref", () => {
 
   it("drops a palette Studio does not have, and opens Games for an unknown page", () => {
     expect(styleSwitchHref("broadcast", "/nba/studio", "game=nyk-bos&palette=relay")).toBe("/nba/studio/map?game=nyk-bos");
+    expect(styleSwitchHref("broadcast", "/nba/studio", "season=2025&date=2026-06-13")).toBe("/nba/studio/map?date=2026-06-13&season=2025");
     expect(styleSwitchHref("studio", "/nba/not-a-page")).toBe("/nba/studio");
     expect(styleSwitchHref("broadcast", "/nba/not-a-page")).toBe("/nba/studio/map");
   });

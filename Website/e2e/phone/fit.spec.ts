@@ -9,12 +9,15 @@ import type { PhoneCase } from "./cases";
 const PAGES: readonly PhoneCase[] = [
   { name: "Leaders", path: "/nba/studio/leaders" },
   { name: "Leaders season", path: "/nba/studio/leaders?window=season" },
-  { name: "Matchup scoring share", path: "/nba/studio/matchup?game=nyk-bos&section=share" },
-  { name: "Players", path: "/nba/studio/players?player=josh-hart" },
+  { name: "Players", path: "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl" },
 ];
 
-const PLAYERS = PAGES[3];
-const COURT: PhoneCase = { name: "Matchup court", path: "/nba/studio/matchup?game=nyk-bos&section=court" };
+const PLAYERS = PAGES[2];
+const SHARE: PhoneCase = { name: "Matchup empty share", path: "/nba/studio/matchup?date=2026-12-11&game=sas-bos&section=share" };
+const COURT: PhoneCase = { name: "Matchup court", path: "/nba/studio/matchup?date=2026-12-10&game=chi-orl&section=court" };
+const EMPTY_COURT: PhoneCase = { name: "Matchup empty court", path: "/nba/studio/matchup?date=2026-12-11&game=sas-bos&section=court" };
+const FINAL_COURT: PhoneCase = { name: "Matchup final court", path: "/nba/studio/matchup?date=2026-12-08&game=bos-atl&section=court" };
+const FINAL_SHARE: PhoneCase = { name: "Matchup final share", path: "/nba/studio/matchup?date=2026-12-08&game=bos-atl&section=share" };
 
 /** Rule 9: where a chart's labels do not fit, the drawing keeps its marks and the figures are listed under it. */
 test("the L10 chart shows every game without scrolling", async ({ page }) => {
@@ -22,7 +25,8 @@ test("the L10 chart shows every game without scrolling", async ({ page }) => {
   const scroller = page.locator('[data-flash="chart"] [data-flash="hit-rate"]').locator("xpath=ancestor::*[contains(@class,'overflow-x-auto')][1]");
   const { scroll, client } = await scroller.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
   expect(scroll).toBeLessThanOrEqual(client + 1);
-  await expect(page.locator('[data-fit="opponent"]')).toHaveCount(10);
+  // Ten played games, plus the missed night that falls inside them.
+  await expect(page.locator('[data-fit="opponent"]')).toHaveCount(11);
 });
 
 test("the shot zones are listed under a court with no labels on it", async ({ page }) => {
@@ -35,19 +39,66 @@ test("the shot zones are listed under a court with no labels on it", async ({ pa
   for (const row of await rows.all()) expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 });
 
-test("the court's starters are a list of duels under it", async ({ page }) => {
+test("the court waits until both teams are posted", async ({ page }) => {
+  expect(await openCase(page, EMPTY_COURT)).toEqual([]);
+  await expect(page.locator("[data-matchup-court]")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Starting duels" })).toHaveCount(0);
+  await expect(page.getByText("Expected starters")).toHaveCount(0);
+  const notice = page.getByText("The court appears once both teams are posted.");
+  await expect(notice).toBeVisible();
+  const cut = await notice.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  expect(cut).toBe(false);
+});
+
+test("an expected lineup says it is not locked in", async ({ page }) => {
   expect(await openCase(page, COURT)).toEqual([]);
-  const court = page.locator("[data-matchup-court]");
-  for (const token of await court.locator("button").all()) await expect(token).toBeHidden();
-  const rows = page.getByRole("list", { name: "Starting duels" }).locator("button");
-  await expect(rows).toHaveCount(5);
-  for (const row of await rows.all()) expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await rows.first().click();
-  await expect(rows.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-matchup-court]")).toBeVisible();
+  await expect(page.getByText("The court appears once both teams are posted.")).toHaveCount(0);
+  const captions = page.getByText("Expected starters", { exact: true });
+  await expect(captions.first()).toBeVisible();
+  for (const caption of await captions.all()) {
+    const cut = await caption.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(cut).toBe(false);
+  }
+  const notes = page.getByText("Not locked in", { exact: true });
+  await expect(notes.first()).toBeVisible();
+  for (const note of await notes.all()) {
+    const cut = await note.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(cut).toBe(false);
+  }
+});
+
+test("a played game draws both starting fives", async ({ page }) => {
+  expect(await openCase(page, FINAL_COURT)).toEqual([]);
+  await expect(page.locator("[data-matchup-court]")).toBeVisible();
+  const duels = page.getByRole("list", { name: "Starting duels" });
+  await expect(duels).toBeVisible();
+  await expect(duels.getByRole("button")).toHaveCount(5);
+  await expect(page.getByText("The court appears once both teams are posted.")).toHaveCount(0);
+  await expect(page.getByText("Expected starters")).toHaveCount(0);
+});
+
+test("the scoring share says when a team has no games in the sample", async ({ page }) => {
+  expect(await openCase(page, SHARE)).toEqual([]);
+  for (const abbr of ["SAS", "BOS"]) {
+    const notice = page.getByText(`${abbr} has no games in this sample.`);
+    await expect(notice).toBeVisible();
+    const cut = await notice.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(cut).toBe(false);
+  }
+});
+
+test("a played game names each team's scoring share", async ({ page }) => {
+  expect(await openCase(page, FINAL_SHARE)).toEqual([]);
+  await expect(page.getByText("BOS has no games in this sample.")).toHaveCount(0);
+  await expect(page.getByText("ATL has no games in this sample.")).toHaveCount(0);
+  await expect(page.getByText(/\d+%/).first()).toBeVisible();
 });
 
 const MAP: PhoneCase = { name: "Map", path: "/nba/studio/map" };
 const MAP_VIEW: PhoneCase = { name: "Map view", path: "/nba/studio/map?view=map" };
+/** Dec 10 is the saved night that still has Utah at the Lakers. Tonight is a later slate. */
+const MAP_NIGHT: PhoneCase = { name: "Map view", path: "/nba/studio/map?date=2026-12-10&view=map" };
 
 test("the map page opens on the list of games", async ({ page }) => {
   expect(await openCase(page, MAP)).toEqual([]);
@@ -59,7 +110,7 @@ test("the map page opens on the list of games", async ({ page }) => {
 });
 
 test("the map's card shows the chosen game whole, and its × leaves no game chosen", async ({ page }) => {
-  expect(await openCase(page, MAP_VIEW)).toEqual([]);
+  expect(await openCase(page, MAP_NIGHT)).toEqual([]);
   const card = page.getByRole("article", { name: "Chosen game" }).filter({ visible: true });
   await expect(card).toHaveCount(1);
   const cut = await card.evaluate((el) =>
@@ -70,9 +121,9 @@ test("the map's card shows the chosen game whole, and its × leaves no game chos
   await card.getByRole("button", { name: "Close the game card" }).click();
   await expect(card).toHaveCount(0);
   await expect(page.locator('g[role="button"][aria-pressed="true"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "LAL at MEM" }).dispatchEvent("click");
+  await page.getByRole("button", { name: "UTA at LAL" }).dispatchEvent("click");
   await expect(card).toHaveCount(1);
-  await expect(card).toContainText("Memphis Grizzlies");
+  await expect(card).toContainText("Los Angeles Lakers");
 });
 
 test("going back to the list keeps the chosen game in view", async ({ page }) => {

@@ -23,6 +23,10 @@ export interface GameCrumb {
   lead?: { label: string; href: string };
   /** What the trigger shows instead of the matchup and tip, e.g. a two-line version on a phone. */
   label?: ReactNode;
+  /** Sits beside the game button, outside it, so it does not change the button's name. */
+  mark?: ReactNode;
+  /** Hide this crumb below 640px, when the page names the game in its own row. */
+  wideOnly?: boolean;
 }
 
 export interface ContextBarProps {
@@ -37,6 +41,8 @@ export interface ContextBarProps {
   playerFrom?: "lg";
   /** Beside the crumbs, outside the scrolling row, e.g. the phone's Stand Outs button. */
   trailing?: ReactNode;
+  /** Which end the crumbs open on. The date stays in view when the row opens at the start. */
+  start?: "start" | "end";
   /** Replaces the row's spacing. */
   className?: string;
 }
@@ -46,18 +52,18 @@ export interface ContextBarProps {
  * the page through its own URL rules. On phones the crumbs scroll sideways,
  * ending on the last one, and `trailing` stays beside them.
  */
-export function ContextBar({ date, resetKey, game, player, playerFrom, trailing, className }: ContextBarProps) {
+export function ContextBar({ date, resetKey, game, player, playerFrom, trailing, start = "end", className }: ContextBarProps) {
   const playerClass = playerFrom === "lg" ? "hidden lg:inline" : undefined;
   return (
     <nav aria-label="Context" className={cn("flex shrink-0 items-center gap-1", className ?? "px-1.5 pt-3 sm:px-3.5")}>
       {/* 44px tall where the row draws 32px, so each crumb's tap area fits without scrolling the row up and down. */}
-      <SideScroller start="end" resetKey={resetKey} className="-my-1.5 flex min-w-0 flex-1 items-center gap-1 py-1.5">
+      <SideScroller start={start} resetKey={resetKey} className="-my-1.5 flex min-w-0 flex-1 items-center gap-1 py-1.5">
         {date}
         {game ? (
-          <>
+          <span className={game.wideOnly ? "hidden sm:contents" : "contents"}>
             <Separator />
             <GameMenu crumb={game} />
-          </>
+          </span>
         ) : null}
         {player ? (
           <>
@@ -77,7 +83,9 @@ function GameMenu({ crumb }: { crumb: GameCrumb }) {
   const shown = crumb.night.find((entry) => entry.id === (crumb.selectedId ?? crumb.shownId));
   const options = crumb.night.map((entry) => ({ value: entry.id, label: formatMatchup(entry), detail: formatTipTime(entry.startsAt) }));
   return (
-    <ChoiceMenu
+    <span className="flex shrink-0 items-center gap-1.5">
+      {crumb.mark}
+      <ChoiceMenu
       label="Choose a game"
       value={crumb.selectedId ?? ALL_GAMES}
       onSelect={crumb.onSelect}
@@ -95,6 +103,7 @@ function GameMenu({ crumb }: { crumb: GameCrumb }) {
         "All games"
       )}
     </ChoiceMenu>
+    </span>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
-import type { Game } from "@/data/types";
+import type { ShellGame } from "@/data/types";
 import { blurOnEnter } from "@/components/ui/searchInput";
 import { boardGameId } from "@/features/slip/legs";
 import { SLIP_EMPTY } from "@/features/slip/slipCopy";
@@ -21,7 +21,7 @@ const RATE_TONE = { good: "text-good-fg", warn: "text-warn-fg", bad: "text-bad-f
  * The research slip's body inside the side panel, wired to the same store as
  * the rest of the app. The panel draws the title row.
  */
-export function StudioSlip({ games }: { games: readonly Game[] }) {
+export function StudioSlip({ games }: { games: readonly ShellGame[] }) {
   const { legs, remove, clear } = useSlip();
   const [stake, setStake] = useState("10");
   const [copied, setCopied] = useState(false);
@@ -158,7 +158,7 @@ function correlation(legs: readonly SlipLeg[]): string | null {
   return null;
 }
 
-function teamFor(leg: SlipLeg, games: readonly Game[]) {
+function teamFor(leg: SlipLeg, games: readonly ShellGame[]) {
   const gameId = boardGameId(leg.id);
   const game = games.find((entry) => entry.id === gameId);
   if (!game) return null;

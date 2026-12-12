@@ -7,7 +7,7 @@ import { PanelHeading, panelTitle, STAND_OUTS_HINT } from "@/components/shell/Pa
 import { usePanel, type PanelView } from "@/components/shell/panelStore";
 import { useSlip } from "@/features/slip/useSlip";
 import { cn } from "@/lib/cn";
-import type { Game } from "@/data/types";
+import type { ShellGame } from "@/data/types";
 import { sectionTitle } from "../shared/styles";
 import { StudioSlip } from "./StudioSlip";
 
@@ -50,7 +50,7 @@ function PanelSwitch({ inSheet = false }: { inSheet?: boolean }) {
 }
 
 interface StudioPanelProps {
-  games: readonly Game[];
+  games: readonly ShellGame[];
   standOuts: ReactNode;
   /**
    * Never docked, for the map: the tab bar's Slip opens it as a sheet below

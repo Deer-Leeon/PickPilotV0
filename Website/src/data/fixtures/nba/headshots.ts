@@ -1,10 +1,13 @@
+import pairs from "./real-headshots.json";
+
 /**
  * NBA player ids, used as headshot keys.
  *
- * Every id was checked by name against the public nba_api player index, so a
- * photo always belongs to the player it sits next to. A player missing from
- * this map shows an initials avatar instead.
+ * The 112 names here were checked by hand against the public player index.
+ * `real-headshots.json` maps each saved BallDontLie id onto an NBA person id,
+ * and a checked name wins. A player in neither shows an initials avatar.
  */
+
 export const NBA_HEADSHOT_IDS: Record<string, number> = {
   // New York
   "Jalen Brunson": 1628973,
@@ -133,7 +136,14 @@ export const NBA_HEADSHOT_IDS: Record<string, number> = {
   "Pascal Siakam": 1627783,
 };
 
+const BY_VENDOR = new Map(pairs.map((row) => [row.vendorId, row.nbaId]));
+
 export function headshotKeyFor(playerName: string): string | null {
   const id = NBA_HEADSHOT_IDS[playerName];
   return id ? String(id) : null;
+}
+
+/** The saved player's NBA person id, then the checked name list. */
+export function headshotFor(vendorId: number, playerName: string): string | null {
+  return BY_VENDOR.get(String(vendorId)) ?? headshotKeyFor(playerName);
 }

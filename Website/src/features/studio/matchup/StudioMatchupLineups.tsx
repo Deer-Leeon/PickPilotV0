@@ -1,6 +1,7 @@
 "use client";
 
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, MatchupSample, StatWindow } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { STAT_WINDOWS } from "@/lib/research/matchup";
@@ -36,15 +37,25 @@ export function StudioMatchupLineups({
   onTeamWindow: (window: StatWindow) => void;
 }) {
   const { awayTeam, homeTeam } = bundle;
+  const posted = bundle.awayStarters.length > 0 || bundle.homeStarters.length > 0;
   return (
     <MatchupSection
       section="lineups"
+      mark={posted ? <SourceMark source="pulled" /> : false}
       filters={<MatchupSampleControl label="Lineups sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} />}
     >
       <div className="@container">
         <div className="grid items-start gap-4 @3xl:grid-cols-2">
         <div className="min-w-0">
-          <PositionalDuelMatrix league={league} game={game} date={date} sample={sample} awayStarters={bundle.awayStarters} homeStarters={bundle.homeStarters} />
+          <PositionalDuelMatrix
+            league={league}
+            game={game}
+            date={date}
+            sample={sample}
+            status={bundle.rosters.lineupStatus}
+            awayStarters={bundle.awayStarters}
+            homeStarters={bundle.homeStarters}
+          />
         </div>
         {awayTeam && homeTeam ? (
           <section className={cn(nested, "min-w-0 p-5")}>

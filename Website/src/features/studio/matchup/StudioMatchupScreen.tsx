@@ -2,10 +2,11 @@
 
 import { useRef } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, League, SlateDate } from "@/data/types";
 import { routes } from "@/lib/routes";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
-import { useStudioMatchup, useStudioMatchupView } from "../studioParams";
+import { useStampStudio, useStudioMatchup, useStudioMatchupView, useStudioSeason } from "../studioParams";
 import { surface } from "../shared/styles";
 import { StudioMatchupBar } from "./StudioMatchupBar";
 import { StudioMatchupCourt } from "./StudioMatchupCourt";
@@ -33,12 +34,24 @@ export function StudioMatchupScreen({
   games: readonly Game[];
   bundles: readonly StudioMatchupBundle[];
 }) {
-  const { selectedDate, selectDate, night, gameId, selectGame } = useStudioMatchup(dates, games);
+  const matchup = useStudioMatchup(dates, games);
+  // The URL moves to the new night before its lineups arrive. Keep this night up until they do.
+  const ready = bundles.length === 0 || bundles.some((entry) => entry.date === matchup.selectedDate);
+  const selectedDate = ready ? matchup.selectedDate : bundles[0]!.date;
+  const night = ready
+    ? matchup.night
+    : games.filter((entry) => entry.date === selectedDate).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const heldGame = night.some((entry) => entry.id === matchup.gameId) ? matchup.gameId : (night[0]?.id ?? null);
+  const gameId = ready ? matchup.gameId : heldGame;
+  const selectDate = matchup.selectDate;
+  const selectGame = matchup.selectGame;
   const { sample, players, share, teamWindow, stat, rotation, setSample, setPlayers, setShare, setTeamWindow } = useStudioMatchupView();
   const scroller = useRef<HTMLDivElement>(null);
-  const bundle = bundles.find((entry) => entry.gameId === gameId);
   const game = night.find((entry) => entry.id === gameId);
+  const bundle = bundles.find((entry) => entry.gameId === gameId && entry.date === game?.date);
   const dated = dates.find((entry) => entry.date === selectedDate)?.isToday ? undefined : selectedDate;
+  const seasonLabel = useStudioSeason() === 2025 ? "'25-'26" : league.seasonShortLabel;
+  const stamp = useStampStudio();
 
   return (
     <>
@@ -52,8 +65,9 @@ export function StudioMatchupScreen({
                 night,
                 selectedId: game.id,
                 onSelect: selectGame,
-                lead: { label: "Players in this game", href: routes.studioPlayers(league.id, undefined, dated, game.id) },
+                lead: { label: "Players in this game", href: stamp(routes.studioPlayers(league.id, undefined, dated, game.id)) },
                 label: <MatchupCrumbLabel game={game} />,
+                mark: <SourceMark source="pulled" />,
               }
             : undefined
         }
@@ -88,7 +102,7 @@ export function StudioMatchupScreen({
                 bundle={bundle}
                 date={dated}
                 sample={sample}
-                seasonLabel={league.seasonShortLabel}
+                seasonLabel={seasonLabel}
                 onSample={setSample}
                 teamWindow={teamWindow}
                 onTeamWindow={setTeamWindow}
@@ -99,7 +113,7 @@ export function StudioMatchupScreen({
                 game={game}
                 date={dated}
                 sample={players}
-                seasonLabel={league.seasonShortLabel}
+                seasonLabel={seasonLabel}
                 onSample={setPlayers}
                 players={[...bundle.awayStarters, ...bundle.homeStarters, ...bundle.awayBench, ...bundle.homeBench]}
               />
@@ -109,7 +123,7 @@ export function StudioMatchupScreen({
                 away={[...bundle.awayStarters, ...bundle.awayBench]}
                 home={[...bundle.homeStarters, ...bundle.homeBench]}
                 sample={share}
-                seasonLabel={league.seasonShortLabel}
+                seasonLabel={seasonLabel}
                 onSample={setShare}
               />
               <StudioMatchupInjuries league={league.id} game={game} bundle={bundle} date={dated} />

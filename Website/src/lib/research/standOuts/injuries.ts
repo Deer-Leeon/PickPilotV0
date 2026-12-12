@@ -1,6 +1,6 @@
 import type { InjuryReportEntry, InjuryStatus } from "@/data/types";
 import { lastName } from "@/lib/format";
-import { INJURY_STATUS_LABELS } from "@/lib/research/availability";
+import { injuryReason, INJURY_STATUS_LABELS } from "@/lib/research/availability";
 import type { StandOut, StandOutTone } from "./standOut";
 import { standOutTargets } from "./targets";
 
@@ -38,7 +38,7 @@ export function availabilityStandOut(entry: InjuryReportEntry, teamAbbr: string,
     tone,
     subject: entry.playerName,
     figure,
-    text: figure ? `${teamAbbr} · ${entry.injury}` : `${INJURY_STATUS_LABELS[entry.status]} for ${teamAbbr} · ${entry.injury}`,
+    text: figure ? `${teamAbbr} · ${injuryReason(entry.injury)}` : `${INJURY_STATUS_LABELS[entry.status]} for ${teamAbbr} · ${injuryReason(entry.injury)}`,
     href,
     targets: injuryTargets(entry),
   };

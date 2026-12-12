@@ -1,3 +1,4 @@
+import { SourceMark } from "@/components/ui/SourceMark";
 import { pickCount, SLIP_TITLE, slipTitle } from "@/features/slip/slipCopy";
 
 const STAND_OUTS = "Stand Outs";
@@ -31,7 +32,9 @@ export function PanelHeading({ slip, count, titleClassName, hintClassName }: Pan
   }
   return (
     <>
-      <h2 className={titleClassName}>{STAND_OUTS}</h2>
+      <h2 className={titleClassName}>
+        <SourceMark source="pulled" /> {STAND_OUTS}
+      </h2>
       <p className={hintClassName}>{STAND_OUTS_HINT}</p>
     </>
   );

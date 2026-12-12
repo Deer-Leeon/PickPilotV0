@@ -20,28 +20,25 @@ const current = [
   game("MIL", 15),
 ];
 
-const prior = [game("NYK", 30), game("LAL", 10), game("NYK", 10), game("DEN", 20), game("NYK", 30), game("GSW", 10)];
-
 describe("propWindowGames", () => {
-  it("keeps last 5 and last 10 inside this season, and last season on its own", () => {
-    expect(propWindowGames(current, prior, "NYK", "l5").map((item) => item.pts)).toEqual([10, 20, 30, 40, 15]);
-    expect(propWindowGames(current, prior, "NYK", "l10")).toHaveLength(10);
-    expect(propWindowGames(current, prior, "NYK", "season")).toEqual(current);
-    expect(propWindowGames(current, prior, "NYK", "prior")).toEqual(prior);
+  it("keeps last 5, last 10 and the season inside the log it is given", () => {
+    expect(propWindowGames(current, "NYK", "l5").map((item) => item.pts)).toEqual([10, 20, 30, 40, 15]);
+    expect(propWindowGames(current, "NYK", "l10")).toHaveLength(10);
+    expect(propWindowGames(current, "NYK", "season")).toEqual(current);
   });
 
-  it("takes head to head from both seasons, oldest first, against tonight's opponent", () => {
-    expect(propWindowGames(current, prior, "NYK", "h2h").map((item) => item.pts)).toEqual([30, 10, 30, 10, 30, 40, 30, 20, 40]);
-    expect(propWindowGames(current, prior, "SAS", "h2h")).toEqual([]);
+  it("takes head to head from this log, oldest first, against tonight's opponent", () => {
+    expect(propWindowGames(current, "NYK", "h2h").map((item) => item.pts)).toEqual([10, 30, 40, 30, 20, 40]);
+    expect(propWindowGames(current, "SAS", "h2h")).toEqual([]);
   });
 });
 
 describe("propWindows", () => {
-  const figures = propWindows(current, prior, "NYK", "PTS", 15);
+  const figures = propWindows(current, "NYK", "PTS", 15);
 
-  it("lists the five windows in row order", () => {
-    expect(figures.map((figure) => figure.window)).toEqual(["l5", "l10", "season", "h2h", "prior"]);
-    expect(figures.map((figure) => figure.label)).toEqual(["L5", "L10", "Season", "H2H", "'25-'26"]);
+  it("lists the windows in row order", () => {
+    expect(figures.map((figure) => figure.window)).toEqual(["l5", "l10", "season", "h2h"]);
+    expect(figures.map((figure) => figure.label)).toEqual(["L5", "L10", "Season", "H2H"]);
   });
 
   it("leaves a push out of the rate, and says nothing below five decided games", () => {
@@ -57,7 +54,7 @@ describe("propWindows", () => {
   });
 
   it("never calls an empty window 0%", () => {
-    const empty = propWindows(current, [], "SAS", "PTS", 15).find((figure) => figure.window === "prior")!;
+    const empty = propWindows(current, "SAS", "PTS", 15).find((figure) => figure.window === "h2h")!;
     expect(empty.games).toEqual([]);
     expect(empty.rate).toBeNull();
     expect(empty.total).toBe(0);
@@ -69,6 +66,5 @@ describe("propWindows", () => {
     expect(propWindowName("l5", l5.rate, l5.games.length)).toBe("last 5");
     expect(propWindowName("season", season.rate, season.games.length)).toBe(`this season, ${Math.round((season.rate ?? 0) * 100)}%`);
     expect(propWindowName("h2h", null, 0)).toBe("head to head, no matching games");
-    expect(propWindowName("prior", null, 0)).toBe("last season, no matching games");
   });
 });
