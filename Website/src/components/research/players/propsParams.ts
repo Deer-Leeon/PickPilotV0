@@ -7,11 +7,15 @@ import { PROP_WINDOWS } from "@/lib/research/propWindows";
 import { STAT_IDS } from "@/lib/research/stats";
 import { BROADCAST_PLAYER_TABS } from "@/lib/routes";
 
-/** The date and player decide what the server loads (the night, their research, the Stand Outs), so they reload it. `compare` is an old link and is cleared. */
+/**
+ * The date decides which night the server loads, so a new date reloads the page.
+ * The player is already in that night, so choosing one only changes the address.
+ * `compare` is an old link and is cleared.
+ */
 const keys = {
-  player: parseAsString.withOptions({ shallow: false }),
+  player: parseAsString,
   date: parseAsString.withOptions({ shallow: false }),
-  compare: parseAsString.withOptions({ shallow: false }),
+  compare: parseAsString,
   game: parseAsString,
   q: parseAsString,
   sort: parseAsString,

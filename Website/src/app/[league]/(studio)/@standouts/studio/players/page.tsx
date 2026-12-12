@@ -1,5 +1,5 @@
 import { StandOutList } from "@/components/ui/StandOutList";
-import { getRealPlayerResearch, getRealPropMatchups, getRealSlate, getRealSlateDates } from "@/data/repository";
+import { getCachedPlayerNight, getRealSlateDates } from "@/data/repository";
 import { PropsStandOuts } from "@/features/studio/players/PropsStandOuts";
 import { broadcastMarket, featuredStat, resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { PROP_WINDOWS } from "@/lib/research/propWindows";
@@ -17,6 +17,7 @@ export const instant = false;
 /**
  * Side panel for Studio's Players page. The list names only what this page
  * draws: the chart, and the zones under it. A finding that needs a grade is left out.
+ * The first paint uses this list. A later player is read from the night the page already holds.
  */
 export default async function StudioPlayersStandOutsSlot({ params, searchParams }: Props) {
   const { league } = await params;
@@ -25,19 +26,11 @@ export default async function StudioPlayersStandOutsSlot({ params, searchParams 
   const dates = await getRealSlateDates(league, season);
   const requested = typeof query.date === "string" ? query.date : undefined;
   const date = requested && dates.some((entry) => entry.date === requested) ? requested : defaultSlateDate(dates);
-  const games = await getRealSlate(league, date, season);
-  const matchups = await getRealPropMatchups(league, games);
-  const { playerId } = resolveBroadcastPlayer(query, games, matchups);
-  const index = matchups.findIndex((matchup) => {
-    if (!matchup || !playerId) return false;
-    return [matchup.rosters.away, matchup.rosters.home].some((roster) =>
-      [...roster.starters, ...roster.bench].some((entry) => entry.player.id === playerId),
-    );
-  });
-  const game = games[index];
-  const research = playerId && game ? await getRealPlayerResearch(league, playerId, game) : null;
+  const night = await getCachedPlayerNight(season, date);
+  const { playerId } = resolveBroadcastPlayer(query, night.games, night.matchups);
+  const research = night.research.find((item) => item.player.id === playerId) ?? null;
   const ordered = research ? orderProps(research.props, research.gameLog) : [];
-  const fallback = broadcastMarket(ordered, featuredStat(matchups, playerId), null);
+  const fallback = broadcastMarket(ordered, featuredStat(night.matchups, playerId), null);
   if (!research || !fallback) return <StandOutList items={[]} />;
   const lists = Object.fromEntries(
     ordered.flatMap(({ stat }) => PROP_WINDOWS.map((window) => [playerViewKey(stat, window), playerMarketStandOuts({ research, stat, window }, STUDIO_PLAYER_SHOWS)])),

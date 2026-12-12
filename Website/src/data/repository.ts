@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { connection } from "next/server";
 import { easternSlateDay } from "@/lib/slateDate";
 import { clubRecords, type ClubRecord } from "@/lib/slateTeams";
@@ -122,12 +123,63 @@ export async function getRealLeaders(leagueId: string, games: readonly Game[]): 
 /** The saved injury list for the teams in these games. Finals stay empty. */
 export async function getRealInjuryCards(leagueId: string, games: readonly Game[]): Promise<{ away: InjuryReportEntry[]; home: InjuryReportEntry[] }[]> {
   if (leagueId !== "nba") return games.map(() => ({ away: [], home: [] }));
-  const { loadRealInjuries } = await import("./fixtures/nba/realResearchLoad");
-  return games.map((game) =>
-    game.status === "scheduled"
-      ? { away: loadRealInjuries(game.away.team), home: loadRealInjuries(game.home.team) }
-      : { away: [], home: [] },
-  );
+  const { loadScheduledInjuries } = await import("./fixtures/nba/realMatchupLoad");
+  return loadScheduledInjuries(games);
+}
+
+export interface SeasonBoardCard {
+  game: Game;
+  awayInjuries: InjuryReportEntry[];
+  homeInjuries: InjuryReportEntry[];
+}
+
+/**
+ * One season's Games board. The saved files change only when the site is
+ * deployed, so a later visit reads this instead of scanning the logs again.
+ */
+export async function getCachedSeasonCards(season: SeasonYear = DEFAULT_SEASON): Promise<SeasonBoardCard[]> {
+  "use cache";
+  cacheLife("max");
+  const games = await getRealGames("nba", season);
+  const injuries = await getRealInjuryCards("nba", games);
+  return games.map((game, index) => ({
+    game,
+    awayInjuries: injuries[index]?.away ?? [],
+    homeInjuries: injuries[index]?.home ?? [],
+  }));
+}
+
+export interface PlayerNightLoad {
+  games: Game[];
+  matchups: GameMatchup[];
+  research: PlayerResearch[];
+}
+
+/**
+ * Every roster player's research for one night. A player switch reads this
+ * from the page already on screen, so it does not ask the server again.
+ */
+export async function getCachedPlayerNight(season: SeasonYear, date: string): Promise<PlayerNightLoad> {
+  "use cache";
+  cacheLife("max");
+  const games = (await getRealGames("nba", season)).filter((game) => game.date === date);
+  const matchups = await getRealPropMatchups("nba", games);
+  const research: PlayerResearch[] = [];
+  const seen = new Set<string>();
+  for (let index = 0; index < games.length; index++) {
+    const matchup = matchups[index];
+    const game = games[index];
+    if (!matchup || !game) continue;
+    for (const roster of [matchup.rosters.away, matchup.rosters.home]) {
+      for (const entry of [...roster.starters, ...roster.bench]) {
+        if (seen.has(entry.player.id)) continue;
+        seen.add(entry.player.id);
+        const detail = await getRealPlayerResearch("nba", entry.player.id, game);
+        if (detail) research.push(detail);
+      }
+    }
+  }
+  return { games, matchups, research };
 }
 
 /** Team efficiency for the saved season. A team with no averages is absent. */

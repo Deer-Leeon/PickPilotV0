@@ -1,14 +1,18 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
+import { usePropsParams } from "@/components/research/players/propsParams";
 import { StandOutList } from "@/components/ui/StandOutList";
 import type { StatId } from "@/data/types";
+import { broadcastMarket } from "@/lib/research/broadcast/broadcastProps";
 import type { StandOut } from "@/lib/research/standOuts/standOut";
+import { STUDIO_PLAYER_SHOWS, playerMarketStandOuts } from "@/lib/research/standOuts/playerMarket";
 import { playerViewKey } from "@/lib/research/standOuts/studio/viewKeys";
-import { usePropsParams } from "@/components/research/players/propsParams";
+import { orderProps } from "@/lib/research/studio/studioPlayer";
+import { nightIsCurrent, usePlayerNight } from "./playerNightStore";
 
 interface PropsStandOutsProps {
-  /** Keyed by `playerViewKey`, one list per posted market and sample. */
+  /** Keyed by `playerViewKey`, one list per posted market and sample. The first paint, before the night is published. */
   lists: Readonly<Record<string, readonly StandOut[]>>;
   /** The market the page charts when the URL names none or one he has not posted. */
   defaultStat: StatId;
@@ -17,7 +21,8 @@ interface PropsStandOutsProps {
 /**
  * Studio Players' Stand Outs for the market and sample in the URL, read
  * with the page's own hook, so the panel and the chart agree. Until the URL is
- * read it shows the default market over the last 10.
+ * read it shows the default market over the last 10. Once the page has published
+ * the night, a new player is taken from that night.
  */
 export function PropsStandOuts(props: PropsStandOutsProps) {
   const fallback = playerViewKey(props.defaultStat, "l10");
@@ -30,6 +35,19 @@ export function PropsStandOuts(props: PropsStandOutsProps) {
 
 function FromUrl({ lists, defaultStat }: PropsStandOutsProps) {
   const { params, sample } = usePropsParams();
+  const night = usePlayerNight((store) => store.night);
+  const loaded = night !== null && nightIsCurrent(night, params.date) ? night : null;
+  const playerId = params.player ?? loaded?.fallbackId ?? null;
+  const computed = useMemo(() => {
+    if (!loaded || !playerId) return null;
+    const research = loaded.research[playerId] ?? null;
+    if (!research) return [];
+    const ordered = orderProps(research.props, research.gameLog);
+    const market = broadcastMarket(ordered, loaded.featured[playerId] ?? null, params.stat);
+    if (!market) return [];
+    return playerMarketStandOuts({ research, stat: market.stat, window: sample }, STUDIO_PLAYER_SHOWS);
+  }, [loaded, playerId, params.stat, sample]);
+  if (computed !== null) return <StandOutList items={computed} />;
   const shown = params.stat && lists[playerViewKey(params.stat, sample)] ? params.stat : defaultStat;
   return <StandOutList items={lists[playerViewKey(shown, sample)] ?? []} />;
 }

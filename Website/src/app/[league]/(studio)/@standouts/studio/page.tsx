@@ -1,4 +1,4 @@
-import { getRealGames, getRealInjuryCards, getRealSlateDates } from "@/data/repository";
+import { getCachedSeasonCards, getRealSlateDates } from "@/data/repository";
 import { StudioStandOuts } from "@/features/studio/shell/StudioStandOuts";
 import { slateStandOuts } from "@/lib/research/standOuts/slate";
 import { studioLinks } from "@/lib/routes";
@@ -14,24 +14,24 @@ export const instant = false;
 export default async function StudioGamesStandOutsSlot({ params, searchParams }: Props) {
   const { league } = await params;
   const season = seasonFromQuery((await searchParams).season);
-  const [dates, games] = await Promise.all([getRealSlateDates(league, season), getRealGames(league, season)]);
-  const injuries = await getRealInjuryCards(league, games);
+  const [dates, cards] = await Promise.all([getRealSlateDates(league, season), getCachedSeasonCards(season)]);
   const today = defaultSlateDate(dates);
-  const board = games.map((game, index) => ({
-    game,
-    lines: null,
-    rosters: {
-      gameId: game.id,
-      lineupStatus: "projected" as const,
-      away: { team: game.away.team, starters: [], bench: [], injuries: injuries[index]?.away ?? [] },
-      home: { team: game.home.team, starters: [], bench: [], injuries: injuries[index]?.home ?? [] },
-    },
-  }));
   const lists = Object.fromEntries(
     dates.map(({ date }) => [
       date,
       slateStandOuts(
-        board.filter(({ game }) => game.date === date),
+        cards
+          .filter((card) => card.game.date === date)
+          .map((card) => ({
+            game: card.game,
+            lines: null,
+            rosters: {
+              gameId: card.game.id,
+              lineupStatus: "projected" as const,
+              away: { team: card.game.away.team, starters: [], bench: [], injuries: card.awayInjuries },
+              home: { team: card.game.home.team, starters: [], bench: [], injuries: card.homeInjuries },
+            },
+          })),
         studioLinks(league, date === today ? undefined : date, season),
       ),
     ]),

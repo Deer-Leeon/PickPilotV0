@@ -1,0 +1,29 @@
+"use client";
+
+import { create } from "zustand";
+import type { PlayerResearch, StatId } from "@/data/types";
+
+/**
+ * The night the Players page already loaded. The chart and Stand Outs both
+ * read it, so a new name updates them together without asking the server.
+ */
+export interface PlayerNight {
+  /** The night on screen, and the Eastern day the page treated as tonight. */
+  date: string;
+  today: string;
+  /** The player the page opens on when the URL names none. */
+  fallbackId: string | null;
+  research: Readonly<Record<string, PlayerResearch>>;
+  featured: Readonly<Record<string, StatId>>;
+}
+
+/** The address still names this night. Tonight may be omitted or written out. */
+export function nightIsCurrent(night: PlayerNight, queryDate: string | null): boolean {
+  if (queryDate === null || queryDate === night.today) return night.date === night.today;
+  return queryDate === night.date;
+}
+
+export const usePlayerNight = create<{ night: PlayerNight | null; publish: (night: PlayerNight) => void }>((set) => ({
+  night: null,
+  publish: (night) => set({ night }),
+}));

@@ -18,9 +18,10 @@ import type {
   StatAverages,
   StatId,
   Team,
+  TeamProfile,
 } from "../../types";
 import { absenceMinutes } from "@/lib/research/availability";
-import { DEFAULT_SEASON, seasonOfDate } from "@/lib/season";
+import { DEFAULT_SEASON, seasonOfDate, type SeasonYear } from "@/lib/season";
 import { computeHitRate } from "@/lib/research/hitRate";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { STAT_FAMILIES, getStatValue } from "@/lib/research/stats";
@@ -78,12 +79,12 @@ export function buildRealResearch(game: Game, playerId: string, input: RealResea
   const player = side?.player ?? postedPlayer(playerId, prior!.name, prior!.position, team, 5, vendorId);
   const opponent = home ? game.away.team : game.home.team;
   const season = seasonOfDate(game.date);
-  const props = propsFor(game, vendorId, playerId, input.props);
+  const props = propsFor(game, vendorId, playerId, postedProps(input, game, vendorId));
   const gameLog = playerLog(vendorId, input, season);
   const missedLog = missedGames(vendorId, input, season);
-  const profiles = teamProfiles(input.averages, input.logs, input.advanced, season);
+  const profiles = profilesFor(input, season);
   const defense = profiles.get(opponent.abbr) ?? null;
-  const zoneRanks = zoneDefenseRanks(input.averages, opponent.abbr, season);
+  const zoneRanks = zoneDefenseRanks(input, opponent.abbr, season);
   const ranks: OppRanks = {
     ...EMPTY_RANKS,
     defRtg: defense?.season.radar.def ?? null,
@@ -128,7 +129,7 @@ export function buildRealResearch(game: Game, playerId: string, input: RealResea
 
 /** One night's props, with the featured line and its hit rate on the roster the board reads. */
 export function buildRealMatchups(games: readonly Game[], input: RealResearchInput): GameMatchup[] {
-  const profiles = teamProfiles(input.averages, input.logs, input.advanced, games[0] ? seasonOfDate(games[0].date) : DEFAULT_SEASON);
+  const profiles = profilesFor(input, games[0] ? seasonOfDate(games[0].date) : DEFAULT_SEASON);
   return games.map((game) => {
     const source = decorate(game, input);
     const posted = postedBench(game, input, source.rosters);
@@ -229,7 +230,7 @@ function decorate(game: Game, input: RealResearchInput) {
   const apply = (players: typeof source.rosters.away.starters) =>
     players.map((entry) => {
       const vendorId = vendorOf(input.index, entry.player.id);
-      const props = vendorId === null ? [] : propsFor(game, vendorId, entry.player.id, input.props);
+      const props = vendorId === null ? [] : propsFor(game, vendorId, entry.player.id, postedProps(input, game, vendorId));
       const featured = props.find((prop) => prop.isFeatured) ?? null;
       const log = vendorId === null ? [] : playerLog(vendorId, input, seasonOfDate(game.date)).filter((item) => item.date <= game.date);
       const hits = featured ? computeHitRate(log.map((item) => getStatValue(item, featured.stat)), featured.line) : null;
@@ -243,6 +244,24 @@ function decorate(game: Game, input: RealResearchInput) {
       home: { ...source.rosters.home, starters: apply(source.rosters.home.starters), bench: apply(source.rosters.home.bench) },
     },
   };
+}
+
+const propsByInput = new WeakMap<RealResearchInput, Map<string, SavedProp[]>>();
+
+/** One player's posted props for one game. The first call indexes the file; the rest are a lookup. */
+function postedProps(input: RealResearchInput, game: Game, vendorId: number): readonly SavedProp[] {
+  let index = propsByInput.get(input);
+  if (!index) {
+    index = new Map();
+    for (const prop of input.props) {
+      const key = `${prop.date}|${prop.away}|${prop.home}|${prop.playerId}`;
+      const list = index.get(key);
+      if (list) list.push(prop);
+      else index.set(key, [prop]);
+    }
+    propsByInput.set(input, index);
+  }
+  return index.get(`${game.date}|${game.away.team.abbr}|${game.home.team.abbr}|${vendorId}`) ?? [];
 }
 
 function propsFor(game: Game, vendorId: number, playerId: string, props: readonly SavedProp[]): PlayerProp[] {
@@ -303,11 +322,28 @@ function missedGames(vendorId: number, input: RealResearchInput, season: number)
   return [...missed.values()].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 
-function playerLog(vendorId: number, input: RealResearchInput, season: number): PlayerGameLogEntry[] {
-  const usage = new Map<string, number>();
-  for (const row of input.advanced) {
-    if (row.playerId === vendorId && row.season === season && row.usage !== null && row.usage > 0) usage.set(row.date, row.usage);
+const usageByInput = new WeakMap<RealResearchInput, Map<string, Map<string, number>>>();
+const NO_USAGE = new Map<string, number>();
+
+/** Usage by date for one player. The advanced file is indexed once per saved input. */
+function usageFor(input: RealResearchInput, vendorId: number, season: number): Map<string, number> {
+  let index = usageByInput.get(input);
+  if (!index) {
+    index = new Map();
+    for (const row of input.advanced) {
+      if (row.usage === null || row.usage <= 0) continue;
+      const key = `${row.season}|${row.playerId}`;
+      const dates = index.get(key) ?? new Map<string, number>();
+      dates.set(row.date, row.usage);
+      index.set(key, dates);
+    }
+    usageByInput.set(input, index);
   }
+  return index.get(`${season}|${vendorId}`) ?? NO_USAGE;
+}
+
+function playerLog(vendorId: number, input: RealResearchInput, season: number): PlayerGameLogEntry[] {
+  const usage = usageFor(input, vendorId, season);
   const rows = (input.index.logs.get(vendorId) ?? []).filter((row) => row.season === season && played(row.min));
   let previous: string | null = null;
   return rows.map((row) => {
@@ -348,20 +384,33 @@ const ZONE_TOKENS: Record<ShotZone, readonly string[]> = {
   mid: ["mid-range"],
 };
 
-/** League rank of the opponent's zone field-goal percentage. Lower allowed percentage is rank 1. Empty when the feed has no zone row. */
-function zoneDefenseRanks(averages: RealResearchInput["averages"], opponent: string, season: number): Partial<Record<ShotZone, number>> {
-  const rows = averages.filter((row) => row.season === season && row.category === "shooting" && row.type === "by_zone_opponent");
-  const ranks: Partial<Record<ShotZone, number>> = {};
-  for (const zone of ZONES) {
-    const values = rows.flatMap((row) => {
-      const value = zonePercent(row.stats, zone);
-      return value === null ? [] : [{ team: row.team, value }];
-    });
-    const mine = values.find((row) => row.team === opponent);
-    if (!mine) continue;
-    ranks[zone] = values.filter((row) => row.value < mine.value).length + 1;
+const zoneRanksByInput = new WeakMap<RealResearchInput, Map<number, Map<string, Partial<Record<ShotZone, number>>>>>();
+
+/** League rank of each team's zone field-goal percentage. Lower allowed percentage is rank 1. */
+function zoneDefenseRanks(input: RealResearchInput, opponent: string, season: number): Partial<Record<ShotZone, number>> {
+  let bySeason = zoneRanksByInput.get(input);
+  if (!bySeason) {
+    bySeason = new Map();
+    zoneRanksByInput.set(input, bySeason);
   }
-  return ranks;
+  let byTeam = bySeason.get(season);
+  if (!byTeam) {
+    byTeam = new Map();
+    const rows = input.averages.filter((row) => row.season === season && row.category === "shooting" && row.type === "by_zone_opponent");
+    for (const zone of ZONES) {
+      const values = rows.flatMap((row) => {
+        const value = zonePercent(row.stats, zone);
+        return value === null ? [] : [{ team: row.team, value }];
+      });
+      for (const mine of values) {
+        const ranks = byTeam.get(mine.team) ?? {};
+        ranks[zone] = values.filter((row) => row.value < mine.value).length + 1;
+        byTeam.set(mine.team, ranks);
+      }
+    }
+    bySeason.set(season, byTeam);
+  }
+  return byTeam.get(opponent) ?? {};
 }
 
 function zonePercent(stats: Record<string, number>, zone: ShotZone): number | null {
@@ -396,15 +445,57 @@ function zoneSplits(rows: readonly SavedShotZone[], ranks: Partial<Record<ShotZo
   return splits;
 }
 
-function similarPoints(opponent: string, group: PositionGroup, vendorId: number, input: RealResearchInput, before: string, season: number): PlayerResearch["similar"] {
-  const rows = input.props.filter((prop) => prop.stat === "PTS" && prop.playerId !== vendorId && prop.date < before && seasonOfDate(prop.date) === season);
-  const found: PlayerResearch["similar"] = [];
-  for (const prop of rows.sort((a, b) => b.date.localeCompare(a.date))) {
+interface SimilarSeed {
+  playerId: number;
+  date: string;
+  playerName: string;
+  teamAbbr: string;
+  headshotKey: string | null;
+  line: number;
+  actual: number;
+}
+
+const similarByInput = new WeakMap<RealResearchInput, Map<string, SimilarSeed[]>>();
+
+/**
+ * Points props already grouped by the opponent they faced, newest first.
+ * Built once; each player then takes the first five before his own tip.
+ */
+function similarSeeds(input: RealResearchInput): Map<string, SimilarSeed[]> {
+  const cached = similarByInput.get(input);
+  if (cached) return cached;
+  const buckets = new Map<string, SimilarSeed[]>();
+  for (const prop of input.props) {
+    if (prop.stat !== "PTS") continue;
+    const season = seasonOfDate(prop.date);
     const playedGame = (input.index.logs.get(prop.playerId) ?? []).find((row) => row.date === prop.date && row.season === season && played(row.min));
-    if (!playedGame || groupOf(playedGame.position) !== group) continue;
+    if (!playedGame) continue;
     const faced = playedGame.team === prop.away ? prop.home : playedGame.team === prop.home ? prop.away : null;
-    if (faced !== opponent) continue;
-    found.push({ date: prop.date, playerName: playedGame.name, teamAbbr: playedGame.team, headshotKey: headshotFor(prop.playerId, playedGame.name), line: prop.line, actual: playedGame.pts });
+    if (!faced) continue;
+    const key = `${season}|${faced}|${groupOf(playedGame.position)}`;
+    const seed: SimilarSeed = {
+      playerId: prop.playerId,
+      date: prop.date,
+      playerName: playedGame.name,
+      teamAbbr: playedGame.team,
+      headshotKey: headshotFor(prop.playerId, playedGame.name),
+      line: prop.line,
+      actual: playedGame.pts,
+    };
+    const list = buckets.get(key);
+    if (list) list.push(seed);
+    else buckets.set(key, [seed]);
+  }
+  for (const list of buckets.values()) list.sort((a, b) => b.date.localeCompare(a.date));
+  similarByInput.set(input, buckets);
+  return buckets;
+}
+
+function similarPoints(opponent: string, group: PositionGroup, vendorId: number, input: RealResearchInput, before: string, season: number): PlayerResearch["similar"] {
+  const found: PlayerResearch["similar"] = [];
+  for (const row of similarSeeds(input).get(`${season}|${opponent}|${group}`) ?? []) {
+    if (row.playerId === vendorId || row.date >= before) continue;
+    found.push({ date: row.date, playerName: row.playerName, teamAbbr: row.teamAbbr, headshotKey: row.headshotKey, line: row.line, actual: row.actual });
     if (found.length === 5) break;
   }
   return found;
@@ -417,9 +508,32 @@ function groupOf(position: string): PositionGroup {
   return "wings";
 }
 
+const slugByIndex = new WeakMap<GoatIndex, Map<string, number>>();
+
 function vendorOf(index: GoatIndex, playerId: string): number | null {
-  for (const [vendorId, slug] of index.slugs) if (slug === playerId) return vendorId;
-  return null;
+  let reverse = slugByIndex.get(index);
+  if (!reverse) {
+    reverse = new Map();
+    for (const [vendorId, slug] of index.slugs) if (!reverse.has(slug)) reverse.set(slug, vendorId);
+    slugByIndex.set(index, reverse);
+  }
+  return reverse.get(playerId) ?? null;
+}
+
+const profilesByInput = new WeakMap<RealResearchInput, Map<number, Map<string, TeamProfile>>>();
+
+/** League profiles for one saved input and season. The log scan runs once. */
+function profilesFor(input: RealResearchInput, season: SeasonYear): Map<string, TeamProfile> {
+  let bySeason = profilesByInput.get(input);
+  if (!bySeason) {
+    bySeason = new Map();
+    profilesByInput.set(input, bySeason);
+  }
+  const hit = bySeason.get(season);
+  if (hit) return hit;
+  const profiles = teamProfiles(input.averages, input.logs, input.advanced, season);
+  bySeason.set(season, profiles);
+  return profiles;
 }
 
 /** The latest box score for this game's two teams on or before the tip. */

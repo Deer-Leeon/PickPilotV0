@@ -53,6 +53,7 @@ export function usePropSelection(games: readonly BroadcastPropGame[], today: str
   return {
     selected,
     selectedId,
+    fallbackId: fallback,
     partner,
     activeGame,
     rosterGame,

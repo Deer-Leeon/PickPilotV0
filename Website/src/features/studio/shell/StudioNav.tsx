@@ -89,6 +89,7 @@ function RailLinks({ items }: { items: readonly StudioNavItem[] }) {
       <Link
         key={item.id}
         href={item.href}
+        prefetch={item.id === "leaders" ? "auto" : true}
         onClick={onTap}
         aria-current={current ? "page" : undefined}
         className={cn(
@@ -110,6 +111,7 @@ function TabLinks({ items }: { items: readonly StudioNavItem[] }) {
     <Link
       key={item.id}
       href={item.href}
+      prefetch={item.id === "leaders" ? "auto" : true}
       onClick={onTap}
       aria-current={item.id === active ? "page" : undefined}
       className={cn(

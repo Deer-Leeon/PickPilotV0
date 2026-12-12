@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { PropDetail } from "@/components/research/players/PropDetail";
 import { PlayerChange, PropRoster } from "@/components/research/players/PropRoster";
 import { usePropsParams } from "@/components/research/players/propsParams";
@@ -9,13 +9,14 @@ import { useSettledPlayer } from "@/components/research/players/useSettledPlayer
 import { useRecentStore } from "@/components/shell/recentStore";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SourceMark } from "@/components/ui/SourceMark";
-import type { Game, League, PlayerResearch, SlateDate } from "@/data/types";
+import type { Game, League, PlayerResearch, SlateDate, StatId } from "@/data/types";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import type { BroadcastPropGame } from "@/lib/research/broadcast/broadcastProps";
 import { STUDIO_PRICE_LOOK } from "../shared/OddsButton";
 import { useMatchupHref } from "../shared/useMatchupHref";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { PlayerGameBar } from "./PlayerGameBar";
+import { usePlayerNight } from "./playerNightStore";
 
 /** Tonight's props, in the broadcast arrangement: the roster beside one player's chart, then his shot zones or game log. */
 export function StudioPlayersScreen({
@@ -25,9 +26,7 @@ export function StudioPlayersScreen({
   today,
   night,
   games,
-  research,
-  researchFor,
-  partnerFor,
+  researchById,
 }: {
   league: League;
   dates: readonly SlateDate[];
@@ -35,10 +34,8 @@ export function StudioPlayersScreen({
   today: string;
   night: readonly Game[];
   games: readonly BroadcastPropGame[];
-  research: PlayerResearch | null;
-  researchFor: string | null;
-  /** The compare partner the loaded board was built for. */
-  partnerFor: string | null;
+  /** Research for every player on this night, so a new name does not wait on the server. */
+  researchById: Readonly<Record<string, PlayerResearch>>;
 }) {
   const state = usePropsParams();
   const matchupHref = useMatchupHref(league.id);
@@ -55,12 +52,26 @@ export function StudioPlayersScreen({
   const activeGame = night.find((game) => game.id === activeGameId);
   const dated = date === today ? undefined : date;
   const { selected, partner } = pick;
+  const research = pick.selectedId ? (researchById[pick.selectedId] ?? null) : null;
+  const featured = useMemo(() => {
+    const stats: Record<string, StatId> = {};
+    for (const game of games) {
+      for (const player of game.players) {
+        if (player.prop) stats[player.id] = player.prop.stat;
+      }
+    }
+    return stats;
+  }, [games]);
+  const publish = usePlayerNight((store) => store.publish);
+  useLayoutEffect(() => {
+    publish({ date, today, fallbackId: pick.fallbackId, research: researchById, featured });
+  }, [publish, date, today, pick.fallbackId, researchById, featured]);
   const settled = useSettledPlayer({
     selected,
     partner,
     research,
-    researchFor,
-    partnerFor,
+    researchFor: research?.player.id ?? null,
+    partnerFor: partner?.id ?? null,
     tip: playerGame?.tip ?? null,
   });
   const shown = settled;
@@ -139,7 +150,7 @@ export function StudioPlayersScreen({
                   partner={partner}
                   tip={playerGame?.tip ?? null}
                   research={research}
-                  researchFor={researchFor}
+                  researchFor={research?.player.id ?? null}
                   state={state}
                   look={STUDIO_PRICE_LOOK}
                   displayName
