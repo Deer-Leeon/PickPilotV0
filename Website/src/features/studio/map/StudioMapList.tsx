@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
+import { TeamWash } from "@/components/media/TeamWash";
 import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
 import { SlateOddsCell, type SlateCellLook } from "@/components/research/SlateOddsCell";
 import { SourceMark } from "@/components/ui/SourceMark";
@@ -71,7 +72,8 @@ function TeamPrices({ league, game, side, selected }: { league: string; game: Ga
   const team = side === "away" ? game.away : game.home;
   return (
     <div className="mt-1.5">
-      <div className="flex items-center gap-1.5">
+      <div className="relative z-0 flex items-center gap-1.5">
+        <TeamWash color={team.team.color} />
         <TeamLogo team={team.team} className="size-6!" />
         <p className={cn("min-w-0 flex-1 text-label leading-none text-fg", selected ? "font-bold" : "font-semibold")}>{team.team.fullName}</p>
         <p className="shrink-0 text-caption text-fg-muted tabular-nums">{formatRecord(team.record)}</p>

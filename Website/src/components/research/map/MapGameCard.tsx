@@ -1,4 +1,5 @@
 import { TeamLogo } from "@/components/media/TeamLogo";
+import { MatchupWash } from "@/components/media/TeamWash";
 import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
 import { SlateOddsCell, type SlateCellLook } from "@/components/research/SlateOddsCell";
 import type { Game } from "@/data/types";
@@ -72,7 +73,8 @@ export function MapGameCard({
   }
   return (
     <article aria-label="Chosen game" className={cn("mx-auto max-w-xl rounded-xl bg-card/90 p-4 shadow-2xl backdrop-blur-md", className)}>
-      <div className="flex items-center gap-3">
+      <div className="relative z-0 flex items-center gap-3">
+        <MatchupWash away={game.away.team.color} home={game.home.team.color} />
         <span className="flex shrink-0 flex-col items-center gap-1">
           <TeamLogo team={game.away.team} className="size-9" />
           <span className="text-caption text-fg-muted tabular-nums">{formatRecord(game.away.record)}</span>

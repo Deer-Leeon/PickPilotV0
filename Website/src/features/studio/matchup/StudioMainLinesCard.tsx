@@ -17,7 +17,7 @@ export function StudioMainLinesCard({
   homeInjuries: readonly InjuryReportEntry[];
 }) {
   return (
-    <section className={nested}>
+    <section className={`${nested} overflow-hidden`}>
       <StudioSlateGrid league={league} game={game} awayInjuries={awayInjuries} homeInjuries={homeInjuries} labels layout="card" />
     </section>
   );

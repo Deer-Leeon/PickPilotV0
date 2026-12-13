@@ -6,9 +6,11 @@ import type { PhoneCase } from "./cases";
  * Rule 11 in `docs/PHONE.md`: names wrap rather than end in "…", and the line
  * and the price are never what gets cut. Every `[data-fit]` text shows whole.
  */
+/** Dec 13 has games and no posted props, so an unpinned Leaders is an empty list. Dec 10 keeps the rows these checks measure. */
+const LEADERS = "/nba/studio/leaders?date=2026-12-10";
 const PAGES: readonly PhoneCase[] = [
-  { name: "Leaders", path: "/nba/studio/leaders" },
-  { name: "Leaders season", path: "/nba/studio/leaders?window=season" },
+  { name: "Leaders", path: LEADERS },
+  { name: "Leaders season", path: `${LEADERS}&window=season` },
   { name: "Players", path: "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl" },
 ];
 

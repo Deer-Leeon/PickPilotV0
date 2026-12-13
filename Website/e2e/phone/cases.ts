@@ -19,6 +19,8 @@ export interface PhoneCase {
 
 /** Dec 10 is Chicago at Orlando, now final, so the clock does not move this case. */
 const MATCHUP = "/nba/studio/matchup?date=2026-12-10&game=chi-orl";
+/** Dec 13 has games and no posted props, so an unpinned Leaders is an empty list. */
+const LEADERS = "/nba/studio/leaders?date=2026-12-10";
 const PLAYER = "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl";
 const STAND_OUTS = '[data-panel-trigger="standOuts"]';
 const SLIP = '[data-panel-trigger="slip"]';
@@ -28,7 +30,7 @@ const PANEL_PAGES = [
   { name: "Games", path: "/nba/studio" },
   { name: "Matchup", path: MATCHUP },
   { name: "Players", path: PLAYER },
-  { name: "Leaders", path: "/nba/studio/leaders" },
+  { name: "Leaders", path: LEADERS },
 ];
 
 export const PHONE_CASES: readonly PhoneCase[] = [
@@ -51,8 +53,8 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Players change player", path: PLAYER, open: "Change player" },
   { name: "Players all markets", path: PLAYER, open: "All markets" },
 
-  { name: "Leaders", path: "/nba/studio/leaders" },
-  { name: "Leaders season", path: "/nba/studio/leaders?window=season" },
+  { name: "Leaders", path: LEADERS },
+  { name: "Leaders season", path: `${LEADERS}&window=season` },
 
   ...PANEL_PAGES.flatMap(({ name, path }) => [
     { name: `${name} stand outs`, path, click: STAND_OUTS },

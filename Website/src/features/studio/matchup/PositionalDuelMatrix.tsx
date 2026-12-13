@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { TeamLogo } from "@/components/media/TeamLogo";
+import { TeamWash } from "@/components/media/TeamWash";
 import type { Game, GameTeam, MatchupPosition, MatchupSample } from "@/data/types";
 import type { LineupStanding } from "@/lib/research/expectedLineup";
 import { cn } from "@/lib/cn";
@@ -66,9 +67,9 @@ export function PositionalDuelMatrix({
       <div className="space-y-3">
         {starters.map((duel) => (
           <div key={duel.key} className="grid grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center gap-3">
-            <Starter league={league} date={date} entry={duel.away} sample={sample} />
+            <Starter league={league} date={date} entry={duel.away} sample={sample} color={game.away.team.color} />
             <span className="grid size-9 place-items-center justify-self-center rounded-full bg-card text-caption font-semibold text-fg-muted">{duel.position}</span>
-            <Starter league={league} date={date} entry={duel.home} sample={sample} />
+            <Starter league={league} date={date} entry={duel.home} sample={sample} color={game.home.team.color} />
           </div>
         ))}
       </div>
@@ -78,7 +79,8 @@ export function PositionalDuelMatrix({
 
 function TeamMark({ team }: { team: GameTeam }) {
   return (
-    <p className="flex min-w-0 items-center gap-2">
+    <p className="relative z-0 flex min-w-0 items-center gap-2">
+      <TeamWash color={team.team.color} quiet />
       <TeamLogo team={team.team} className="size-6!" />
       <span className="truncate text-label font-semibold text-fg">{team.team.abbr}</span>
     </p>
@@ -86,12 +88,13 @@ function TeamMark({ team }: { team: GameTeam }) {
 }
 
 /** One starter: name, position, and points, rebounds and assists. A narrow card drops the headshot and lists the figures as rows. */
-function Starter({ league, date, entry, sample }: { league: string; date?: string; entry: StudioDuelist; sample: MatchupSample }) {
+function Starter({ league, date, entry, sample, color }: { league: string; date?: string; entry: StudioDuelist; sample: MatchupSample; color: string }) {
   const { player } = entry.player;
   const stamp = useStampStudio();
   const href = stamp(routes.studioPlayers(league, player.id, date));
   return (
-    <div {...flashKey(standOutTargets.player(player.id))} className="@container min-w-0 rounded-lg bg-card px-3 py-2.5">
+    <div {...flashKey(standOutTargets.player(player.id))} className="relative z-0 @container min-w-0 rounded-lg bg-card px-3 py-2.5">
+      <TeamWash color={color} quiet />
       <Link href={href} className="group flex min-w-0 items-center gap-3 max-sm:min-h-11">
         <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="hidden size-10! @[6.75rem]:flex" />
         <span className="min-w-0">

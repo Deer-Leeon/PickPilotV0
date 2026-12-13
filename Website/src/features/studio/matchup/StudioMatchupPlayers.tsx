@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
+import { TeamWash } from "@/components/media/TeamWash";
 import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, MatchupSample } from "@/data/types";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
@@ -93,7 +94,8 @@ function PlayerRow({
   const stamp = useStampStudio();
   const href = stamp(routes.studioPlayers(league, player.id, date));
   return (
-    <li {...flashKey(standOutTargets.player(player.id))} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-3 py-2.5">
+    <li {...flashKey(standOutTargets.player(player.id))} className="relative z-0 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-3 py-2.5">
+      <TeamWash color={team.color} quiet />
       <Link href={href} className="group flex min-w-0 flex-1 items-center gap-3 max-sm:min-h-11">
         <PlayerAvatar name={player.name} headshotKey={player.headshotKey} className="size-10!" />
         <span className="min-w-0">

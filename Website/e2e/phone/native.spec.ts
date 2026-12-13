@@ -5,7 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
  * they move in, Back returns to the scroll position, the keyboard has room,
  * and the browser bar and the installed app take Studio's colours.
  */
-const LEADERS = "/nba/studio/leaders";
+/** Dec 13 has games and no posted props, so tonight's Leaders cannot scroll. Dec 10 keeps the long list. */
+const LEADERS = "/nba/studio/leaders?date=2026-12-10";
 const tabBar = (page: Page) => page.locator("[data-tab-bar]");
 // Pages already visited stay in the document, hidden, so the scroller is the one on screen.
 const pageScroller = (page: Page) => page.locator("[data-page-scroller]").filter({ visible: true }).first();

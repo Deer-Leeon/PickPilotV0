@@ -1,4 +1,5 @@
 import { TeamLogo } from "@/components/media/TeamLogo";
+import { TeamWash } from "@/components/media/TeamWash";
 import type { Game } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { travelLine } from "@/lib/map/flightTip";
@@ -7,7 +8,8 @@ import { MiniFlight } from "./MiniFlight";
 /** One team on a map card: logo, full name and record. `wrap` lets a long name take a second line instead of being cut. */
 export function MapTeamLine({ team, record, wrap = false }: { team: Game["away"]["team"]; record: string; wrap?: boolean }) {
   return (
-    <span className={cn("flex min-w-0 gap-1.5", wrap ? "items-start" : "items-center")}>
+    <span className={cn("relative z-0 flex min-w-0 gap-1.5", wrap ? "items-start" : "items-center")}>
+      <TeamWash color={team.color} />
       <TeamLogo team={team} className="size-6!" />
       <span className={cn("min-w-0 text-label font-semibold text-fg", wrap ? "flex-1 break-words" : "truncate")}>{team.fullName}</span>
       <span className="shrink-0 text-caption text-fg-muted tabular-nums">{record}</span>

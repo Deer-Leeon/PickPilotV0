@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { TeamLogo } from "@/components/media/TeamLogo";
+import { TeamWash } from "@/components/media/TeamWash";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import type { InjuryReportEntry, InjuryStatus, Team } from "@/data/types";
 import { shortName } from "@/lib/format";
@@ -37,7 +38,8 @@ export function StudioInjuryImpact({
   const stamp = useStampStudio();
   return (
     <div className="rounded-lg bg-card p-4">
-      <div className="flex items-center gap-2.5">
+      <div className="relative z-0 flex items-center gap-2.5">
+        <TeamWash color={team.color} />
         <TeamLogo team={team} className="size-7!" />
         <div className="min-w-0">
           <p className="text-name font-semibold text-fg">{team.nickname}</p>

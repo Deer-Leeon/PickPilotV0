@@ -1,6 +1,7 @@
 "use client";
 
 import { TeamLogo } from "@/components/media/TeamLogo";
+import { TeamWash } from "@/components/media/TeamWash";
 import type { Game, GameTeam } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { formatRecord } from "@/lib/format";
@@ -20,7 +21,8 @@ export function StudioMatchupPair({ game, open = false }: { game: Game; open?: b
 
 function MatchupTeam({ team, open }: { team: GameTeam; open: boolean }) {
   return (
-    <span className={cn("flex items-center", open ? "gap-2 max-sm:gap-1 sm:gap-2.5" : "gap-2")}>
+    <span className={cn("relative z-0 flex items-center", open ? "gap-2 max-sm:gap-1 sm:gap-2.5" : "gap-2")}>
+      <TeamWash color={team.team.color} hint />
       <TeamLogo team={team.team} className={open ? "size-7! max-sm:size-6!" : "size-7!"} />
       <span className={cn("font-display font-bold tracking-tight text-fg uppercase", open ? "text-title max-sm:text-body" : "text-title")}>{team.team.abbr}</span>
       <span className="text-label text-fg-muted tabular-nums">{formatRecord(team.record)}</span>

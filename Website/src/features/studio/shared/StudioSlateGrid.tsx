@@ -2,6 +2,7 @@
 
 import { Fragment } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
+import { TeamWash } from "@/components/media/TeamWash";
 import { RuledOutChips } from "@/components/research/RuledOutChips";
 import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, GameTeam, InjuryReportEntry } from "@/data/types";
@@ -172,8 +173,8 @@ export function StudioSlateGrid({
 
 function TeamLine({ team, injuries }: { team: GameTeam; injuries: readonly InjuryReportEntry[] }) {
   return (
-    <div {...flashKey(standOutTargets.team(team.team.id))} className="flex min-w-0 items-center gap-3">
-      <span aria-hidden="true" className="h-9 w-1 shrink-0 rounded-full" style={{ background: team.team.color }} />
+    <div {...flashKey(standOutTargets.team(team.team.id))} className="relative z-0 flex min-w-0 items-center gap-3 self-stretch">
+      <TeamWash color={team.team.color} bleed row />
       <TeamLogo team={team.team} className="size-9!" />
       {/* The name has its line to itself, so a long one never pushes the record down on only some rows. */}
       <div className="min-w-0">

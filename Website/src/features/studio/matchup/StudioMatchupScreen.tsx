@@ -94,39 +94,39 @@ export function StudioMatchupScreen({
         {game && bundle ? (
           <>
             <div className={`${surface} mt-3 px-3 py-2 sm:px-4 sm:py-3`}>
-              <StudioMatchupOdds league={league.id} game={game} bundle={bundle} />
-              <StudioMatchupCourt league={league.id} game={game} bundle={bundle} date={dated} />
-              <StudioMatchupLineups
-                league={league.id}
-                game={game}
-                bundle={bundle}
-                date={dated}
-                sample={sample}
-                seasonLabel={seasonLabel}
-                onSample={setSample}
-                teamWindow={teamWindow}
-                onTeamWindow={setTeamWindow}
-              />
-              <StudioMatchupPlayers
-                key={`${game.id}-${players}`}
-                league={league.id}
-                game={game}
-                date={dated}
-                sample={players}
-                seasonLabel={seasonLabel}
-                onSample={setPlayers}
-                players={[...bundle.awayStarters, ...bundle.homeStarters, ...bundle.awayBench, ...bundle.homeBench]}
-              />
-              <StudioShareBars
-                gameAway={game.away}
-                gameHome={game.home}
-                away={[...bundle.awayStarters, ...bundle.awayBench]}
-                home={[...bundle.homeStarters, ...bundle.homeBench]}
-                sample={share}
-                seasonLabel={seasonLabel}
-                onSample={setShare}
-              />
-              <StudioMatchupInjuries league={league.id} game={game} bundle={bundle} date={dated} />
+                <StudioMatchupOdds league={league.id} game={game} bundle={bundle} />
+                <StudioMatchupCourt league={league.id} game={game} bundle={bundle} date={dated} />
+                <StudioMatchupLineups
+                  league={league.id}
+                  game={game}
+                  bundle={bundle}
+                  date={dated}
+                  sample={sample}
+                  seasonLabel={seasonLabel}
+                  onSample={setSample}
+                  teamWindow={teamWindow}
+                  onTeamWindow={setTeamWindow}
+                />
+                <StudioMatchupPlayers
+                  key={`${game.id}-${players}`}
+                  league={league.id}
+                  game={game}
+                  date={dated}
+                  sample={players}
+                  seasonLabel={seasonLabel}
+                  onSample={setPlayers}
+                  players={[...bundle.awayStarters, ...bundle.homeStarters, ...bundle.awayBench, ...bundle.homeBench]}
+                />
+                <StudioShareBars
+                  gameAway={game.away}
+                  gameHome={game.home}
+                  away={[...bundle.awayStarters, ...bundle.awayBench]}
+                  home={[...bundle.homeStarters, ...bundle.homeBench]}
+                  sample={share}
+                  seasonLabel={seasonLabel}
+                  onSample={setShare}
+                />
+                <StudioMatchupInjuries league={league.id} game={game} bundle={bundle} date={dated} />
             </div>
           </>
         ) : (

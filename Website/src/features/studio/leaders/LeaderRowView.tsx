@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
+import { TeamWash } from "@/components/media/TeamWash";
 import { GradeBadge } from "@/components/ui/Badge";
 import type { LeaderRow } from "@/data/types";
 import { propLeg } from "@/features/slip/legs";
@@ -34,8 +35,9 @@ export function LeaderRowView({ league, row, rank, window, date }: { league: str
   return (
     <li
       {...flashKey(standOutTargets.leader(row.id))}
-      className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2.5 transition-colors hover:bg-tint active:bg-tint @2xl:gap-y-0", LEADER_COLUMNS)}
+      className={cn("relative z-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2.5 transition-colors hover:bg-tint active:bg-tint @2xl:gap-y-0", LEADER_COLUMNS)}
     >
+      <TeamWash color={row.team.color} quiet />
       <span className="hidden text-right text-label font-semibold text-fg-subtle tabular-nums @2xl:block">#{rank}</span>
       <Link
         href={stamp(routes.studioPlayers(league, playerId, date))}
