@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { openPlayerClick } from "@/lib/openPlayerClick";
 import { CheckIcon } from "@/components/shell/icons";
 import { cn } from "@/lib/cn";
 
@@ -12,6 +13,8 @@ export interface ChoiceOption {
   detail?: ReactNode;
   /** The row's name when `detail` is not text, so the clubs are still read aloud. */
   name?: string;
+  /** When set, the row is a link, so the choice works before the page's scripts attach. */
+  href?: string;
   /** Which `ChoiceGroup` this option sits under. */
   group?: string;
 }
@@ -188,6 +191,42 @@ export function ChoiceList({ options, groups, value, onChoose, lead, onLead, roo
               ) : null}
               {chunk.options.map((option) => {
                 const selected = option.value === value;
+                const row = (
+                  <>
+                    <span className="flex min-w-0 flex-1 items-baseline justify-between gap-4">
+                      <span className={cn("min-w-0 text-body", selected ? "font-semibold" : "font-medium")}>{option.label}</span>
+                      {option.detail ? <span className="shrink-0 text-label text-fg-muted tabular-nums">{option.detail}</span> : null}
+                    </span>
+                    {selected ? <CheckIcon className="size-3.5 shrink-0 text-menu-check" /> : null}
+                  </>
+                );
+                const rowClass = cn(
+                  "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:bg-active",
+                  roomy ? "min-h-12" : "",
+                  selected ? "bg-active text-fg" : "text-fg-soft hover:bg-active hover:text-fg active:bg-active",
+                );
+                if (option.href) {
+                  return (
+                    <Link
+                      key={option.value}
+                      href={option.href}
+                      aria-label={option.name}
+                      aria-current={selected ? "true" : undefined}
+                      data-night={onHighlight ? "" : undefined}
+                      data-autofocus={selected ? "" : undefined}
+                      onPointerEnter={onHighlight ? () => onHighlight(option.value) : undefined}
+                      onFocus={onHighlight ? () => onHighlight(option.value) : undefined}
+                      onClick={(event) => {
+                        const popover = event.currentTarget.closest("[popover]");
+                        if (popover instanceof HTMLElement && popover.matches(":popover-open")) popover.hidePopover();
+                        openPlayerClick(event, () => onChoose(option.value));
+                      }}
+                      className={rowClass}
+                    >
+                      {row}
+                    </Link>
+                  );
+                }
                 return (
                   <button
                     key={option.value}
@@ -199,17 +238,9 @@ export function ChoiceList({ options, groups, value, onChoose, lead, onLead, roo
                     onPointerEnter={onHighlight ? () => onHighlight(option.value) : undefined}
                     onFocus={onHighlight ? () => onHighlight(option.value) : undefined}
                     onClick={() => onChoose(option.value)}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:bg-active",
-                      roomy ? "min-h-12" : "",
-                      selected ? "bg-active text-fg" : "text-fg-soft hover:bg-active hover:text-fg active:bg-active",
-                    )}
+                    className={rowClass}
                   >
-                    <span className="flex min-w-0 flex-1 items-baseline justify-between gap-4">
-                      <span className={cn("min-w-0 text-body", selected ? "font-semibold" : "font-medium")}>{option.label}</span>
-                      {option.detail ? <span className="shrink-0 text-label text-fg-muted tabular-nums">{option.detail}</span> : null}
-                    </span>
-                    {selected ? <CheckIcon className="size-3.5 shrink-0 text-menu-check" /> : null}
+                    {row}
                   </button>
                 );
               })}

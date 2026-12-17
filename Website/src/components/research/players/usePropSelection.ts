@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { gameOpener, pickBroadcastPlayer, type BroadcastPropGame } from "@/lib/research/broadcast/broadcastProps";
-import { queueGames, sidePlayers, type RosterSide } from "@/lib/research/broadcast/propQueue";
+import { matchesQueue, queueGames, sidePlayers, type RosterSide } from "@/lib/research/broadcast/propQueue";
 import { useStepKeys } from "@/hooks/useStepKeys";
 import type { PropsParams } from "./propsParams";
 
@@ -20,34 +20,37 @@ export function usePropSelection(games: readonly BroadcastPropGame[], today: str
   const activeGame = (params.game ? games.find((game) => game.id === params.game) : null) ?? playerGame;
   const [sideState, setSideState] = useState<{ gameId: string; side: RosterSide }>({ gameId: "", side: "both" });
   const side = sideState.gameId === activeGame?.id ? sideState.side : "both";
-  const rosterGame = (activeGame ? queueGames([activeGame], query, category, sort) : [])[0] ?? null;
-  const playerParam = (id: string) => (id === fallback ? null : id);
+  // The roster draws every name that matches the search. The team, the stat and the sort are radios, so they can change the list before this handler runs.
+  const rosterGame = activeGame
+    ? { ...activeGame, players: activeGame.players.filter((player) => matchesQueue(player, query, "ALL")) }
+    : null;
   // An old link could name a second player. The court uses the lineup, so that value comes off the address.
   useEffect(() => {
     if (params.compare != null) void setParams({ compare: null });
   }, [params.compare, setParams]);
 
   const selectPlayer = (id: string) => {
-    if (id === selectedId) return;
-    void setParams({ player: playerParam(id), game: null, stat: null, compare: null });
+    if (params.player === id) return;
+    void setParams({ player: id, game: null, stat: null, compare: null });
   };
   const selectGame = (id: string) => {
     const game = games.find((item) => item.id === id);
     if (!game) return;
     setSideState({ gameId: id, side: "both" });
     const gameValue = id === playerGame?.id ? null : id;
-    if (game.players.some((player) => player.id === selectedId)) {
+    if (params.player && game.players.some((player) => player.id === selectedId)) {
       void setParams({ game: gameValue });
       return;
     }
     const first = gameOpener(game) ?? game.players[0]?.id ?? null;
-    void setParams({ player: first && first !== fallback ? first : null, game: null, stat: null });
+    void setParams({ player: first, game: null, stat: null });
   };
-  const visible = sidePlayers(rosterGame, side);
+  const visible = sidePlayers((rosterGame ? queueGames([rosterGame], "", category, sort) : [])[0] ?? null, side);
   useStepKeys({
     ids: visible.map((player) => player.id),
     selectedId,
     onSelect: selectPlayer,
+    enabled: params.player != null,
   });
 
   return {
@@ -58,6 +61,7 @@ export function usePropSelection(games: readonly BroadcastPropGame[], today: str
     activeGame,
     rosterGame,
     side,
+    selectPlayer,
     selectGame,
     selectDate: (next: string) => void setParams({ date: next === today ? null : next, player: null, compare: null, stat: null }),
     setSide: (next: RosterSide) => setSideState({ gameId: activeGame?.id ?? "", side: next }),
@@ -71,7 +75,9 @@ export function usePropSelection(games: readonly BroadcastPropGame[], today: str
     /** Puts the player across from him in front. His own matchup then faces this one. */
     swap: () => {
       if (!partner) return;
-      void setParams({ player: playerParam(partner.id), game: null, stat: null, compare: null });
+      void setParams({ player: partner.id, game: null, stat: null, compare: null });
     },
+    /** Clears the player and keeps the date, which is the board. */
+    showBoard: () => void setParams({ player: null, game: null, stat: null, compare: null }),
   };
 }

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { SAMPLE_BRUNSON, SAMPLE_GAME, SAMPLE_LEADERS, SAMPLE_MATCHUP, SAMPLE_NIGHT, SAMPLE_TATUM } from "@/data/sampleBoard";
+import { SAMPLE_BRUNSON, SAMPLE_GAME, SAMPLE_LEADERS, SAMPLE_MATCHUP, SAMPLE_NIGHT, SAMPLE_TATUM } from "@/lib/research/knownGame";
 import { resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { LEADER_WINDOWS } from "@/lib/research/leaders";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
@@ -7,7 +7,9 @@ import { PROP_WINDOWS } from "@/lib/research/propWindows";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
 import { STUDIO_LEADERS_DEFAULTS, filterStudioLeaders, rankStudioLeaders } from "@/lib/research/studio/studioLeaders";
 import { studioLinks } from "@/lib/routes";
+import { clubNights, type ScheduleNight } from "@/lib/research/team/teamLog";
 import { leaderStandOuts } from "./leaders";
+import { teamStandOuts } from "./team";
 import { STUDIO_PLAYER_SHOWS, playerMarketStandOuts } from "./playerMarket";
 import { slateStandOuts } from "./slate";
 import { FIGURE_MAX_LENGTH, MIN_STAND_OUT_SAMPLE, type StandOut } from "./standOut";
@@ -46,7 +48,29 @@ beforeAll(() => {
   for (const window of LEADER_WINDOWS) {
     lists.push({ page: `leaders ${date} ${window}`, items: leaderStandOuts(rankStudioLeaders(board, window), window, links) });
   }
+
+  const teamNights = clubNights("bos", teamFinals([120, 118, 115, 112, 111, 130]), []);
+  lists.push({ page: "team season win", items: teamStandOuts(teamNights, "season", "win", null, null) });
+  lists.push({ page: "team h2h win", items: teamStandOuts(teamNights, "h2h", "win", "nyk", "NYK") });
 });
+
+function teamFinals(scores: readonly number[]): ScheduleNight[] {
+  return scores.map((score, index) => ({
+    id: `g${index}`,
+    date: `2026-12-${String(index + 1).padStart(2, "0")}`,
+    startsAt: `2026-12-${String(index + 1).padStart(2, "0")}T00:00:00Z`,
+    status: "final",
+    awayId: "bos",
+    homeId: "nyk",
+    awayScore: score,
+    homeScore: 100,
+    spreadAway: -4.5,
+    spreadHome: 4.5,
+    total: 210,
+    moneylineAway: -150,
+    moneylineHome: 130,
+  }));
+}
 
 const RECORD = /(\d+) of (\d+)( games?)?/g;
 const SAMPLE = /^( games?)? (last \d+|this season|last season|head to head)/;
@@ -57,6 +81,7 @@ describe("Studio's Stand Outs", () => {
     expect(lists.some(({ page, items }) => page.startsWith("matchup") && items.length > 0)).toBe(true);
     expect(lists.some(({ page, items }) => page.startsWith("players") && items.length > 0)).toBe(true);
     expect(lists.some(({ page, items }) => page.startsWith("leaders") && items.length > 0)).toBe(true);
+    expect(lists.some(({ page, items }) => page.startsWith("team") && items.length > 0)).toBe(true);
   });
 
   it("names the sample after every record, and never calls one out on a small sample", () => {

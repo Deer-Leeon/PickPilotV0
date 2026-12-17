@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { touchClass, usePhoneLook } from "./phoneLook";
 
@@ -24,6 +25,11 @@ interface SegmentedControlProps<T extends string> {
   orientation?: "horizontal" | "vertical" | "vertical@lg";
   /** Drops the shaded track, so a parent can hold this control inside a larger group. */
   bare?: boolean;
+  /**
+   * Ties this switch to the blocks marked `data-sample-for` with the same name.
+   * The browser shows that block as soon as the radio checks, before the page's scripts attach.
+   */
+  scope?: string;
   className?: string;
 }
 
@@ -43,40 +49,53 @@ export function SegmentedControl<T extends string>({
   size = "sm",
   orientation = "horizontal",
   bare = false,
+  scope,
   className,
 }: SegmentedControlProps<T>) {
+  const group = useId();
+  const root = useRef<HTMLDivElement>(null);
   // 36px drawn inside the 5px track; the 44px tap area stays within the track's 46px.
   const touch = touchClass(usePhoneLook(), "max-sm:min-h-9 max-sm:min-w-11 max-sm:tap-target");
+  // Back and a shared link move the check. A click has already moved it.
+  useEffect(() => {
+    const input = root.current?.querySelector<HTMLInputElement>(`input[value="${CSS.escape(value)}"]`);
+    if (input && !input.checked) input.checked = true;
+  }, [value]);
   return (
     <div
+      ref={root}
       role="radiogroup"
       aria-label={label}
       aria-orientation={orientation === "vertical@lg" ? undefined : orientation}
       className={cn("shrink-0 select-none", bare ? LAYOUT[orientation] : cn("rounded-lg bg-inset p-[5px]", LAYOUT[orientation]), className)}
     >
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "whitespace-nowrap rounded-md transition",
-              size === "sm" ? "px-2.5 py-1 text-label" : "px-3 py-1.5 text-xs",
-              touch,
-              font === "mono" ? "font-mono" : "font-medium",
-              orientation === "vertical" && "text-left",
-              orientation === "vertical@lg" && "@lg:text-left",
-              active ? "bg-selected font-semibold text-selected-fg shadow-sm" : "text-fg-muted hover:text-fg-soft active:bg-tint",
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
+      {options.map((option) => (
+        <label
+          key={option.value}
+          className={cn(
+            "relative whitespace-nowrap rounded-md transition",
+            size === "sm" ? "px-2.5 py-1 text-label" : "px-3 py-1.5 text-label",
+            touch,
+            font === "mono" ? "font-mono" : "font-medium",
+            orientation === "vertical" && "text-left",
+            orientation === "vertical@lg" && "@lg:text-left",
+            "text-fg-muted hover:text-fg-soft active:bg-tint",
+            "has-[:checked]:!bg-selected has-[:checked]:!font-semibold has-[:checked]:!text-selected-fg has-[:checked]:shadow-sm",
+          )}
+        >
+          <input
+            type="radio"
+            name={group}
+            value={option.value}
+            defaultChecked={option.value === value}
+            data-sample-pick=""
+            data-sample-root={scope}
+            onChange={() => onChange(option.value)}
+            className="absolute inset-0 cursor-pointer appearance-none"
+          />
+          <span className="pointer-events-none">{option.label}</span>
+        </label>
+      ))}
     </div>
   );
 }

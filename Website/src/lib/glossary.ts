@@ -18,14 +18,15 @@ export const GLOSSARY = {
   L5: { term: "L5", definition: "His last 5 games." },
   L10: { term: "L10", definition: "His last 10 games." },
   SEASON: { term: "Season", definition: "Every game he has played this season. Games he missed are not counted." },
+  PRIOR: { term: "2025", definition: "Every game he played in 2025-26. Games he missed are not counted, and a player who did not play is left blank." },
   SAMPLE: {
     term: "Sample",
-    definition: "Which games the numbers use: L3, L5 and L10 are the last 3, 5 or 10 games; Season is every game this season. Games a player missed are left out.",
+    definition: "Which games the numbers use: L3, L5 and L10 are the last 3, 5 or 10 games this season; Season is every game this season; 2025 is every game last season. Games a player missed are left out.",
   },
   MATCHUP_SAMPLE: {
     term: "Sample",
     definition:
-      "Which games these numbers use. H2H is against tonight's opponent. L5, L10 and L20 are his last 5, 10 and 20 games in the season on screen. Season is that whole season. Games he missed are left out, and a sample with no games is left blank.",
+      "Which games these numbers use. H2H is against tonight's opponent, this season and last. L5, L10 and L20 are his last 5, 10 and 20 games this season. Season is this season. 2025 is last season. Games he missed are left out, and a sample with no games is left blank.",
   },
   ATS: { term: "ATS", definition: "Against the spread: how often a team covered the posted point spread." },
   OU: { term: "O/U", definition: "Over/under: the posted total points both teams score together." },

@@ -16,15 +16,20 @@ async function open(page: Page) {
   await page.waitForLoadState("networkidle");
 }
 
+/** The curved flight, not the state or the arena that share its name. */
+function flight(page: Page, name: string) {
+  return page.locator('svg[aria-label*="on a map"]').locator(`a[role="button"][aria-label="${name}"]`).filter({ has: page.locator('path[stroke="transparent"]') });
+}
+
 /** A spot on a flight's line, nearest its middle, where no other flight or arena lies on top: where a finger would tap it. */
 function flightSpot(page: Page, name: string) {
-  return page.getByRole("button", { name }).evaluate((group) => {
+  return flight(page, name).evaluate((group) => {
     const line = group.querySelector("path")!;
     const length = line.getTotalLength();
     for (const share of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
       const point = line.getPointAtLength(length * share);
       const screen = new DOMPoint(point.x, point.y).matrixTransform(line.getScreenCTM()!);
-      if (document.elementFromPoint(screen.x, screen.y)?.closest('g[role="button"]') === group) return { x: screen.x, y: screen.y };
+      if (document.elementFromPoint(screen.x, screen.y)?.closest('a[role="button"]') === group) return { x: screen.x, y: screen.y };
     }
     throw new Error("Every spot on the flight is under something else");
   });
@@ -42,7 +47,7 @@ test("one tap on a flight chooses its game", async ({ page }) => {
   const { x, y } = await flightSpot(page, "UTA at LAL");
   await page.touchscreen.tap(x, y);
   await expect(card(page)).toContainText("Los Angeles Lakers");
-  await expect(page.getByRole("button", { name: "UTA at LAL" })).toHaveAttribute("aria-pressed", "true");
+  await expect(flight(page, "UTA at LAL")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the zoom buttons zoom in, and the whole map comes back", async ({ page }) => {
@@ -84,7 +89,7 @@ test("dragging the zoomed map moves it and chooses nothing", async ({ page }) =>
   await page.getByRole("button", { name: "Zoom in" }).click();
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(() => scale(page)).toBeCloseTo(2.56);
-  const chosen = await page.locator('g[role="button"][aria-pressed="true"]').getAttribute("aria-label");
+  const chosen = await page.locator('a[role="button"][aria-pressed="true"]').getAttribute("aria-label");
   const before = await zoomGroup(page).getAttribute("transform");
   const box = (await page.locator('svg[aria-label*="on a map"]').boundingBox())!;
   const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -93,5 +98,5 @@ test("dragging the zoomed map moves it and chooses nothing", async ({ page }) =>
   await page.mouse.move(start.x + 60, start.y + 30, { steps: 6 });
   await page.mouse.up();
   await expect.poll(() => zoomGroup(page).getAttribute("transform")).not.toBe(before);
-  await expect(page.locator('g[role="button"][aria-pressed="true"]')).toHaveAttribute("aria-label", chosen!);
+  await expect(page.locator('a[role="button"][aria-pressed="true"]')).toHaveAttribute("aria-label", chosen!);
 });

@@ -38,11 +38,14 @@ describe("styleSwitchHref", () => {
       "/nba/studio/players?player=josh-hart&date=2026-11-14&stat=REB",
     );
     expect(styleSwitchHref("studio", "/nba/studio/leaders", "date=2026-11-14")).toBe("/nba/studio/leaders?date=2026-11-14");
+    expect(styleSwitchHref("studio", "/nba/studio/team", "team=bkn&date=2026-11-14&market=spread&window=l10&ranks=l3&palette=harbor")).toBe(
+      "/nba/studio/team?team=bkn&date=2026-11-14&market=spread&window=l10&ranks=l3&palette=harbor",
+    );
   });
 
   it("drops a palette Studio does not have, and opens Games for an unknown page", () => {
     expect(styleSwitchHref("broadcast", "/nba/studio", "game=nyk-bos&palette=relay")).toBe("/nba/studio/map?game=nyk-bos");
-    expect(styleSwitchHref("broadcast", "/nba/studio", "season=2025&date=2026-06-13")).toBe("/nba/studio/map?date=2026-06-13&season=2025");
+    expect(styleSwitchHref("broadcast", "/nba/studio", "season=2025&date=2026-06-13")).toBe("/nba/studio/map?date=2026-06-13");
     expect(styleSwitchHref("studio", "/nba/not-a-page")).toBe("/nba/studio");
     expect(styleSwitchHref("broadcast", "/nba/not-a-page")).toBe("/nba/studio/map");
   });

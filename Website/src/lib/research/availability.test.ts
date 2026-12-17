@@ -35,9 +35,9 @@ describe("byAvailability", () => {
 describe("absenceMinutes", () => {
   const row = (season: number, min: number | null) => ({ season, min });
 
-  it("uses only the season it is asked for, and leaves a missed game out", () => {
+  it("uses this season when he has played, and last season only when he has not", () => {
     expect(absenceMinutes([row(2026, 8), row(2025, 32)], 2026)).toBe(8);
-    expect(absenceMinutes([row(2025, 30), row(2025, 34)], 2026)).toBeNull();
+    expect(absenceMinutes([row(2025, 30), row(2025, 34)], 2026)).toBe(32);
     expect(absenceMinutes([row(2025, 30), row(2025, 34)], 2025)).toBe(32);
     expect(absenceMinutes([row(2026, 0), row(2026, null)], 2026)).toBeNull();
   });
@@ -73,9 +73,10 @@ describe("rankRuledOut", () => {
     expect(rankRuledOut(report).map((item) => item.playerName)).toEqual(["Star", "Twin", "Callup", "Idle"]);
   });
 
-  it("puts a player with no minutes in this season last", () => {
+  it("ranks last season's minutes when he has not played this season", () => {
     const star = minutes("Star", absenceMinutes([{ season: 2025, min: 32 }], 2026));
     const callup = minutes("Callup", absenceMinutes([{ season: 2026, min: 8 }], 2026));
-    expect(rankRuledOut([callup, star]).map((item) => item.playerName)).toEqual(["Callup", "Star"]);
+    const idle = minutes("Idle", absenceMinutes([{ season: 2026, min: 0 }], 2026));
+    expect(rankRuledOut([callup, star, idle]).map((item) => item.playerName)).toEqual(["Star", "Callup", "Idle"]);
   });
 });

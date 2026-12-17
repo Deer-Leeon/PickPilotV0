@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_GAME } from "@/data/sampleBoard";
+import { SAMPLE_GAME } from "@/lib/research/knownGame";
 import { boardGameId, boardLeg, propLeg } from "./legs";
 import { pickCount, slipTitle } from "./slipCopy";
 

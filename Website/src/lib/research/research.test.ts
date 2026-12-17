@@ -124,7 +124,7 @@ describe("matchup", () => {
 describe("chart scales", () => {
   it("uses a fixed 1-30 scale for ranks with soft defenses favourable", () => {
     const scale = buildTrendScale("oppDef", [24, 5], 0, "PF");
-    expect(scale.label).toBe("Opponent defense vs PF");
+    expect(scale.label).toBe("Opponent defense vs forwards");
     expect([scale.min, scale.max]).toEqual([1, 30]);
     expect(scale.isFavorable(24)).toBe(true);
     expect(scale.isFavorable(5)).toBe(false);
@@ -188,7 +188,7 @@ describe("studio trend", () => {
 
 describe("similar players", () => {
   it("summarises how comps did against their lines", () => {
-    const comp = (line: number, actual: number) => ({ date: "2026-11-08", playerName: "P", teamAbbr: "ORL", headshotKey: null, line, actual });
+    const comp = (line: number, actual: number) => ({ playerId: "p", date: "2026-11-08", playerName: "P", teamAbbr: "ORL", headshotKey: null, line, actual });
     const summary = summarizeComps([comp(24.5, 31), comp(21.5, 26), comp(19.5, 23), comp(20.5, 18), comp(20.5, 25)]);
     expect(summary.hitRate).toMatchObject({ hits: 4, total: 5 });
     expect(summary.averageDiff).toBeCloseTo(3.3, 5);
@@ -202,7 +202,15 @@ describe("similar players", () => {
   });
 
   it("reads the forwards who faced the Knicks, and leaves a sixth game off", () => {
-    const comp = (playerName: string, line: number, actual: number, date: string) => ({ date, playerName, teamAbbr: "ORL", headshotKey: null, line, actual });
+    const comp = (playerName: string, line: number, actual: number, date: string) => ({
+      playerId: playerName.toLowerCase().replaceAll(" ", "-"),
+      date,
+      playerName,
+      teamAbbr: "ORL",
+      headshotKey: null,
+      line,
+      actual,
+    });
     const reading = defenseReading(
       [
         comp("Paolo Banchero", 24.5, 31, "2026-11-08"),
@@ -217,18 +225,19 @@ describe("similar players", () => {
     );
     expect(reading).toMatchObject({ group: "forwards", hits: 4, total: 5, opponent: "NYK" });
     expect(reading?.rows.map((row) => row.name)).toEqual(["Paolo Banchero", "Franz Wagner", "Jalen Johnson", "Brandon Miller", "Pascal Siakam"]);
+    expect(reading?.rows[0]?.playerId).toBe("paolo-banchero");
     expect(reading?.rows[3]).toMatchObject({ name: "Brandon Miller", result: "under" });
   });
 
   it("calls a tie a push and leaves it out of the count", () => {
-    const comp = (playerName: string, actual: number) => ({ date: "2026-11-08", playerName, teamAbbr: "ORL", headshotKey: null, line: 20, actual });
+    const comp = (playerName: string, actual: number) => ({ playerId: playerName, date: "2026-11-08", playerName, teamAbbr: "ORL", headshotKey: null, line: 20, actual });
     const reading = defenseReading([comp("A", 25), comp("B", 21), comp("C", 22), comp("D", 20)], "guards", "PHI");
     expect(reading).toMatchObject({ hits: 3, total: 3 });
     expect(reading?.rows[3]?.result).toBe("push");
   });
 
   it("says nothing when fewer than three games were decided", () => {
-    const comp = (playerName: string, actual: number) => ({ date: "2026-11-08", playerName, teamAbbr: "ORL", headshotKey: null, line: 20, actual });
+    const comp = (playerName: string, actual: number) => ({ playerId: playerName, date: "2026-11-08", playerName, teamAbbr: "ORL", headshotKey: null, line: 20, actual });
     expect(defenseReading([comp("A", 25), comp("B", 15), comp("C", 20)], "forwards", "BOS")).toBeNull();
     expect(defenseReading([], "forwards", "BOS")).toBeNull();
   });

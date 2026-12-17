@@ -1,7 +1,6 @@
 "use client";
 
 import type { Game } from "@/data/types";
-import { SourceMark } from "@/components/ui/SourceMark";
 import { cn } from "@/lib/cn";
 import { nested } from "../shared/styles";
 import { MatchupSection } from "./MatchupSection";
@@ -13,7 +12,7 @@ export function StudioMatchupInjuries({ league, game, bundle, date }: { league: 
   const saved = game.status === "scheduled" && bundle.injuriesSaved;
   const players = rotationNames(bundle);
   return (
-    <MatchupSection section="injuries" mark={saved ? <SourceMark source="pulled" /> : false}>
+    <MatchupSection section="injuries">
       {saved ? (
         <div className={cn(nested, "@container p-5")}>
           <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">

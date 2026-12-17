@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { flightArcs, MAP_VIEW, stateOutlines } from "@/lib/map/projection";
 import type { SlateFilter } from "@/lib/research/broadcast/slateFilter";
 import { MapArenas } from "./MapArenas";
+import { MapDeparture } from "./MapDeparture";
 import { MapFlights } from "./MapFlights";
 import { MapTips, type MapPointer } from "./MapTips";
 import { MapZoomControls } from "./MapZoomControls";
@@ -16,8 +17,8 @@ interface BroadcastMapProps {
   /** Null when no game is chosen: no flight is lit. */
   selectedId: string | null;
   onSelectGame: (gameId: string) => void;
-  /** The game lit from the board or the map, drawn bright and moving. */
-  litId?: string | null;
+  /** Address that chooses this game. The night's first game leaves `game` out. */
+  gameHref: (gameId: string) => string;
   onLight?: (gameId: string | null) => void;
   /** Games outside this filter stay on the map, drawn quieter. */
   filter?: SlateFilter;
@@ -30,11 +31,12 @@ const noLight = () => {};
 
 /**
  * State outlines, every arena, and one curved flight from each visitor to the
- * home floor. At rest the flights are dim and still; the chosen one is lit,
- * and the one lit from the board or the map moves. When zoomable, the
+ * home floor. A resting flight is a white line. The chosen flight is the one
+ * green track, with a bead running to the home floor. Every club playing tonight paints its state. Two clubs
+ * in one state split it between their arenas. When zoomable, the
  * states, flights and arenas scale together inside one group.
  */
-export function BroadcastMap({ games, selectedId, onSelectGame, litId = null, onLight = noLight, filter = "all", zoomable = false, className }: BroadcastMapProps) {
+export function BroadcastMap({ games, selectedId, onSelectGame, gameHref, onLight = noLight, filter = "all", zoomable = false, className }: BroadcastMapProps) {
   const ids = useMapIds();
   const svg = useRef<SVGSVGElement>(null);
   const zoom = useMapZoom(svg, MAP_VIEW, zoomable);
@@ -42,10 +44,10 @@ export function BroadcastMap({ games, selectedId, onSelectGame, litId = null, on
   const [pointer, setPointer] = useState<MapPointer | null>(null);
 
   function rank(gameId: string) {
-    return gameId === litId ? 2 : gameId === selectedId ? 1 : 0;
+    return gameId === selectedId ? 1 : 0;
   }
 
-  const point = (event: MouseEvent<SVGGElement>, target: { gameId: string } | { abbr: string }) => {
+  const point = (event: MouseEvent<SVGElement>, target: { gameId: string } | { abbr: string }) => {
     const bounds = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
     if (!bounds) return;
     setPointer({ x: event.clientX - bounds.left + 14, y: event.clientY - bounds.top + 14, ...target });
@@ -68,10 +70,6 @@ export function BroadcastMap({ games, selectedId, onSelectGame, litId = null, on
             <stop offset="0%" stopColor="rgba(255,255,255,0.05)" />
             <stop offset="70%" stopColor="rgba(255,255,255,0)" />
           </radialGradient>
-          <linearGradient id={ids.gold} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="var(--color-flight-deep)" />
-            <stop offset="100%" stopColor="var(--color-flight)" />
-          </linearGradient>
           <filter id={ids.glow} x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="2.4" result="blur" />
             <feMerge>
@@ -87,14 +85,15 @@ export function BroadcastMap({ games, selectedId, onSelectGame, litId = null, on
           {stateOutlines.map((outline) => (
             <path key={outline.slice(0, 24)} d={outline} fill="var(--color-map-land)" stroke="var(--color-map-line)" strokeWidth="1" />
           ))}
+          <MapDeparture games={games} clipId={ids.depart} onSelectGame={onSelectGame} gameHref={gameHref} onLight={onLight} onPoint={point} onLeave={() => setPointer(null)} />
           <MapFlights
             games={games}
             flights={flights}
             selectedId={selectedId}
-            litId={litId}
             filter={filter}
             ids={ids}
             onSelectGame={onSelectGame}
+            gameHref={gameHref}
             onLight={onLight}
             onPoint={point}
             onLeave={() => setPointer(null)}
@@ -104,6 +103,7 @@ export function BroadcastMap({ games, selectedId, onSelectGame, litId = null, on
             selectedId={selectedId}
             filter={filter}
             onSelectGame={onSelectGame}
+            gameHref={gameHref}
             onLight={onLight}
             onPoint={point}
             onLeave={() => setPointer(null)}
@@ -122,5 +122,5 @@ export type MapIds = ReturnType<typeof useMapIds>;
 /** Definition ids of this map alone, so two maps on a page never share a gradient. */
 function useMapIds() {
   const base = `map${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  return { grid: `${base}-grid`, spot: `${base}-spot`, gold: `${base}-gold`, glow: `${base}-glow` };
+  return { grid: `${base}-grid`, spot: `${base}-spot`, glow: `${base}-glow`, depart: `${base}-depart` };
 }

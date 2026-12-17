@@ -22,7 +22,7 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-There is no env file and no database. The games and research are mock data in the repo. Team logos and player photos load from `cdn.nba.com`, so the machine needs the internet for those pictures. The pages themselves do not.
+There is no env file and no database. The games and research are the saved vendor files in the repo. Team logos and player photos load from `cdn.nba.com`, so the machine needs the internet for those pictures. The pages themselves do not.
 
 `npm run dev` on `home` serves localhost on `home`. From the MacBook, use Cursor's port forwarding, or open the site on the home Mac.
 

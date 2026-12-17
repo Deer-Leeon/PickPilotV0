@@ -33,6 +33,8 @@ export function useSectionSpy<T extends string>({ container, header, ids, elemen
   const [active, setActive] = useState<T | null>(ids[0] ?? null);
   const shown = useRef<T | null>(ids[0] ?? null);
   const jump = useRef(0);
+  // A jump to the last section can end at the bottom before that section reaches the reading line. Keep it until the reader scrolls up.
+  const pinned = useRef<T | null>(null);
   const show = (id: T) => {
     setActive(id);
     if (shown.current === id) return;
@@ -56,6 +58,12 @@ export function useSectionSpy<T extends string>({ container, header, ids, elemen
 
   const measure = useEffectEvent(() => {
     if (jump.current !== 0) return;
+    const box = container.current;
+    const atBottom = !!box && box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
+    if (pinned.current) {
+      if (atBottom && pinned.current === ids[ids.length - 1]) return;
+      pinned.current = null;
+    }
     const now = read();
     if (now) show(now);
   });
@@ -89,6 +97,7 @@ export function useSectionSpy<T extends string>({ container, header, ids, elemen
 
   /** Scrolls the section to just under the header. The first section goes back to the very top. */
   const scrollTo = (id: T, behavior: "smooth" | "auto" = "smooth") => {
+    if (id !== pinned.current) pinned.current = null;
     const box = container.current;
     const element = document.getElementById(elementId(id));
     if (!box || !element) return;
@@ -103,6 +112,9 @@ export function useSectionSpy<T extends string>({ container, header, ids, elemen
     // The scroll event's reading is already queued, so the guard stays up through that frame.
     const done = () => {
       if (jump.current !== token) return;
+      const area = container.current;
+      const atBottom = !!area && area.scrollTop > 0 && area.scrollTop + area.clientHeight >= area.scrollHeight - 2;
+      if (atBottom && id === ids[ids.length - 1]) pinned.current = id;
       requestAnimationFrame(() => {
         if (jump.current === token) jump.current = 0;
       });

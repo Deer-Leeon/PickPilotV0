@@ -11,12 +11,13 @@ import { useLocateStandOut } from "@/hooks/useLocateStandOut";
 import { lastName } from "@/lib/format";
 import { broadcastMarket, type BroadcastPropPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { propLogBars, type PropLogGame } from "@/lib/research/broadcast/propLog";
+import { applyLogFilters, effectiveChoice, exactWindow, serializeLogFilters } from "@/lib/research/logFilters";
 import { propWindowGames } from "@/lib/research/propWindows";
 import type { PropCategory } from "@/lib/research/broadcast/propQueue";
 import { POSITION_GROUP_NAMES } from "@/lib/research/studio/breakdownLabels";
 import { orderProps } from "@/lib/research/studio/studioPlayer";
 import { hasAverage } from "@/lib/research/stats";
-import type { BroadcastPlayerTab } from "@/lib/routes";
+import { routes, type BroadcastPlayerTab } from "@/lib/routes";
 import { teammateAbsences } from "@/lib/research/standOuts/signals";
 import { standOutTargets } from "@/lib/research/standOuts/targets";
 import { PropLogSummary } from "./PropLogSummary";
@@ -89,17 +90,23 @@ interface PropDetailProps {
 }
 
 export function PropDetail({ league, player, partner, tip, research, researchFor, state, look, displayName = false, changePlayer, hideMatchup = false, game, expected = false, onSwap }: PropDetailProps) {
-  const { params, setParams, sample, tab } = state;
+  const { params, setParams, sample, filters, tab } = state;
   const loaded = research && research.player.id === player.id ? research : null;
   const ordered = loaded ? orderProps(loaded.props, loaded.gameLog) : [];
   const featured = player.prop?.stat ?? null;
   const prop = broadcastMarket(ordered, featured, params.stat);
   const defaultStat = broadcastMarket(ordered, featured, null)?.stat ?? null;
+  const tonight = loaded?.opponent.abbr ?? player.opponentAbbr;
+  const choice = effectiveChoice(sample, filters, tonight);
   const currentLog = loaded ? loaded.gameLog.map(windowGame) : player.log.map((game) => ({ ...game, opponentAbbr: game.opp ?? "" }));
-  const windowGames = propWindowGames(currentLog, loaded?.opponent.abbr ?? player.opponentAbbr, sample);
+  const priorLog = loaded ? loaded.priorLog.map(windowGame) : [];
+  const windowGames = loaded
+    ? applyLogFilters(loaded.gameLog, loaded.priorLog, loaded.missedLog, choice).games.map(windowGame)
+    : propWindowGames(currentLog, priorLog, tonight, sample);
   const bars = prop ? propLogBars(windowGames, prop.stat, prop.line, "season") : [];
   const absences = loaded && prop && hasAverage(prop.stat) ? teammateAbsences(loaded.gameLog, prop.stat, outTonight(loaded)) : [];
-  const tableLog = currentLog;
+  const hrefFor = (patch: Record<string, string | null>) =>
+    routes.studioPlayersBoard(league, params as Record<string, string | null | undefined>, patch);
   useLocateStandOut((targets, event) => {
     if (tab === "zones" || !targets[0]?.startsWith(standOutTargets.split("zone", ""))) return;
     event.preventDefault();
@@ -116,10 +123,13 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
           research={loaded}
           ordered={ordered}
           prop={prop}
-          window={sample}
+          choice={choice}
           trend={params.trend}
           onStat={(stat) => void setParams({ stat: stat === defaultStat ? null : stat })}
-          onWindow={(window) => void setParams({ window })}
+          onChoice={(next) => {
+            const preset = exactWindow(next, tonight);
+            void setParams({ window: preset, filters: preset ? null : serializeLogFilters(next) });
+          }}
           onTrend={(trend) => void setParams({ trend })}
         />
       ) : researchFor === player.id ? (
@@ -127,7 +137,14 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
       ) : (
         <Skeleton className="h-96 rounded-xl" />
       )}
-      <ButtonTabs label="Below the chart" tabs={TABS} value={tab} onChange={(next) => void setParams({ tab: next === "zones" ? null : next })} size="md" />
+      <ButtonTabs
+        label="Below the chart"
+        tabs={TABS}
+        value={tab}
+        onChange={(next) => void setParams({ tab: next === "zones" ? null : next })}
+        hrefFor={(next) => hrefFor({ tab: next === "zones" ? null : next })}
+        size="md"
+      />
       <div role="tabpanel" aria-label={tab === "log" ? "Game log" : "Shot zones"}>
         {tab === "zones" ? (
           <ShotZonesTab
@@ -139,8 +156,27 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
               if (!ordered.some((item) => item.stat === stat)) return;
               void setParams({ stat: stat === defaultStat ? null : stat });
             }}
+            statHref={(stat) => hrefFor({ stat: !ordered.some((item) => item.stat === stat) || stat === defaultStat ? null : stat })}
             onSwap={onSwap}
+            swapHref={partner ? hrefFor({ player: partner.id, game: null, stat: null }) : ""}
             onShowLog={() => void setParams({ tab: "log" })}
+            showLogHref={hrefFor({ tab: "log" })}
+            onOpenPlayer={(id, playedOn) =>
+              void setParams({
+                player: id,
+                date: playedOn,
+                game: null,
+                stat: null,
+                window: null,
+                trend: null,
+                filters: null,
+                tab: null,
+                q: null,
+                sort: null,
+                cat: null,
+                compare: null,
+              })
+            }
             expected={expected}
             defense={
               loaded
@@ -154,7 +190,7 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
             }
           />
         ) : prop ? (
-          <PropLogSummary log={tableLog} bars={bars} stat={prop.stat} line={prop.line} />
+          <PropLogSummary log={currentLog} prior={priorLog} bars={bars} stat={prop.stat} line={prop.line} />
         ) : loaded ? (
           <EmptyState className="rounded-xl bg-card" title="No game log" description="The log appears once a line is posted." />
         ) : null}

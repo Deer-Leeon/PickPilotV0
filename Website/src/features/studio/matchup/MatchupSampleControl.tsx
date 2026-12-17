@@ -11,6 +11,7 @@ export function MatchupSampleControl({
   value,
   onChange,
   seasonLabel,
+  scope,
 }: {
   /** Accessible name, so each section's switch is its own. */
   label: string;
@@ -18,10 +19,12 @@ export function MatchupSampleControl({
   onChange: (value: MatchupSample) => void;
   /** This season, as the league writes it, such as '26-'27. */
   seasonLabel: string;
+  /** The sample blocks this switch reveals. */
+  scope?: string;
 }) {
   return (
     <SideScroller className="min-w-0">
-      <SegmentedControl label={label} options={matchupSampleOptions(seasonLabel)} value={value} onChange={onChange} font="sans" />
+      <SegmentedControl label={label} options={matchupSampleOptions(seasonLabel)} value={value} onChange={onChange} font="sans" scope={scope} />
     </SideScroller>
   );
 }

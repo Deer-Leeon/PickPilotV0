@@ -21,9 +21,10 @@ interface SectionNavProps<T extends string> {
 
 /**
  * Shortcuts to the sections of one page, drawn as underlined tabs. Each is a
- * link to its section, so it works without script; with it, the page does
- * the scrolling and the underline follows what is being read. Each tab is
- * 44px tall, and the one being read is kept scrolled into view.
+ * link to its section, so it works without script. The underline is painted
+ * from `data-reading-section` on the document (see `sectionFollow`), and this
+ * component's own state keeps the same tab current once React is listening.
+ * Each tab is 44px tall, and the one being read is kept scrolled into view.
  */
 export function SectionNav<T extends string>({ label, items, active, elementId, onSelect, size = "md", className, stretch = false }: SectionNavProps<T>) {
   const list = useRef<HTMLElement>(null);
@@ -35,7 +36,7 @@ export function SectionNav<T extends string>({ label, items, active, elementId, 
     onSelect(id);
   };
   return (
-    <nav ref={list} onScroll={update} aria-label={label} className={cn("no-scrollbar flex items-center overflow-x-auto", !stretch && "gap-6", fades, className)}>
+    <nav ref={list} data-section-nav="" onScroll={update} aria-label={label} className={cn("no-scrollbar flex items-center overflow-x-auto", !stretch && "gap-6", fades, className)}>
       {items.map((item) => (
         <a
           key={item.id}

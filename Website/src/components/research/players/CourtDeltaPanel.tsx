@@ -4,6 +4,7 @@ import type { PointerEvent } from "react";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { touchClass, usePhoneLook } from "@/components/ui/phoneLook";
 import { cn } from "@/lib/cn";
+import { openPlayerClick } from "@/lib/openPlayerClick";
 import { formatSigned } from "@/lib/format";
 import type { BroadcastPropPlayer, CourtZoneId } from "@/lib/research/broadcast/broadcastProps";
 import { expectedLineup } from "@/lib/research/expectedLineup";
@@ -16,21 +17,26 @@ export function CourtDeltaPanel({
   league,
   playerA,
   playerB,
-  zone,
-  onZone,
+  zoneDomId,
   onHover,
   onSwap,
+  swapHref,
   onShowLog,
+  showLogHref,
   expected = false,
 }: {
   league: string;
   playerA: BroadcastPropPlayer | null;
   playerB: BroadcastPropPlayer;
-  zone: CourtZoneId | null;
-  onZone: (zone: CourtZoneId) => void;
+  /** The radio for that zone. */
+  zoneDomId: (zone: CourtZoneId) => string;
   onHover: (zone: CourtZoneId | null) => void;
   onSwap: () => void;
+  /** The partner's page. */
+  swapHref: string;
   onShowLog: () => void;
+  /** The game log on this page. */
+  showLogHref: string;
   /** The lineup across from him is still expected, not locked. */
   expected?: boolean;
 }) {
@@ -40,7 +46,6 @@ export function CourtDeltaPanel({
     if (left?.share === undefined || right?.share === undefined) return [];
     return [{ ...item, delta: left.share - right.share, rankA: left.oppRank, rankB: right.oppRank }];
   });
-  const focus = zones.find((item) => item.id === zone) ?? zones[0] ?? null;
   const words = expectedLineup(expected ? "projected" : "confirmed");
   const touch = touchClass(usePhoneLook(), "max-sm:min-h-11");
   // A tap also fires the pointer's enter and leave, so only a mouse previews a zone by hovering.
@@ -56,7 +61,7 @@ export function CourtDeltaPanel({
             <p className="text-caption text-fg-muted">{words ? words.matchup : "Head to head"}</p>
             {words ? <p className="text-caption text-fg-muted">{words.note}</p> : null}
           </div>
-          <SwapAcross onSwap={onSwap} />
+          <SwapAcross href={swapHref} onSwap={onSwap} />
         </div>
         <div className="mt-3 grid max-w-lg grid-cols-2 gap-3">
           <Face player={playerA} slot="A" />
@@ -65,25 +70,26 @@ export function CourtDeltaPanel({
         <div className="mt-3 grid flex-1 content-start gap-y-3">
           <div className="space-y-1">
             {zones.map((item) => (
-              <button
+              <label
                 key={item.id}
-                type="button"
-                aria-pressed={zone === item.id}
+                htmlFor={zoneDomId(item.id)}
+                data-zone-pick={item.id}
+                data-zone-hit={item.id}
+                data-hit-tone="tint"
                 onPointerEnter={preview(item.id)}
                 onPointerLeave={preview(null)}
-                onClick={() => onZone(item.id)}
-                className={cn(
-                  "grid w-full grid-cols-[6.5rem_minmax(0,1fr)_2.75rem] items-center gap-2 rounded px-1 py-1 text-caption",
-                  touch,
-                  zone === item.id && "bg-tint",
-                )}
+                className={cn("grid w-full cursor-pointer grid-cols-[6.5rem_minmax(0,1fr)_2.75rem] items-center gap-2 rounded px-1 py-1 text-caption", touch)}
               >
                 <span className="truncate text-left text-fg-muted">{item.label}</span>
                 <DeltaBar delta={item.delta} />
                 <span className={cn("text-right tabular-nums", item.delta > 0 ? "text-away" : item.delta < 0 ? "text-good-fg" : "text-fg-muted")}>{formatSigned(item.delta, 0)}%</span>
-              </button>
+              </label>
             ))}
-            {focus && playerA ? <ZoneReadout zone={focus} playerA={playerA} playerB={playerB} /> : null}
+            {playerA
+              ? zones.map((item, index) => (
+                  <ZoneReadout key={item.id} zone={item} playerA={playerA} playerB={playerB} domId={item.id} first={index === 0} />
+                ))
+              : null}
           </div>
           {playerA ? <CourtDeltaStats playerA={playerA} playerB={playerB} /> : null}
         </div>
@@ -91,9 +97,13 @@ export function CourtDeltaPanel({
       <div className="mt-auto grid shrink-0 grid-cols-2 gap-2 p-3 pt-0 @min-[24rem]/delta:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         {playerA ? <OverButton league={league} player={playerA} slot="A" /> : <span />}
         <OverButton league={league} player={playerB} slot="B" />
-        <button type="button" onClick={onShowLog} className={cn("col-span-2 rounded-lg bg-tint px-3 py-2 text-label text-fg-muted hover:text-fg @min-[24rem]/delta:col-span-1", touch)}>
+        <a
+          href={showLogHref}
+          onClick={(event) => openPlayerClick(event, onShowLog)}
+          className={cn("col-span-2 rounded-lg bg-tint px-3 py-2 text-center text-label text-fg-muted hover:text-fg @min-[24rem]/delta:col-span-1", touch)}
+        >
           Show game log
-        </button>
+        </a>
       </div>
     </aside>
   );
@@ -128,14 +138,22 @@ function ZoneReadout({
   zone,
   playerA,
   playerB,
+  domId,
+  first,
 }: {
   zone: { label: string; rankA: number | null; rankB: number | null };
   playerA: BroadcastPropPlayer;
   playerB: BroadcastPropPlayer;
+  domId: string;
+  first: boolean;
 }) {
   const sides = [
     zone.rankA !== null ? `A vs ${playerA.opponentAbbr} #${zone.rankA}` : null,
     zone.rankB !== null ? `B vs ${playerB.opponentAbbr} #${zone.rankB}` : null,
   ].filter(Boolean);
-  return <p className="px-1 pt-1 text-caption text-fg-muted">{[zone.label, ...sides].join(" · ")}</p>;
+  return (
+    <p data-zone-read={domId} data-zone-default={first ? "" : undefined} className="px-1 pt-1 text-caption text-fg-muted">
+      {[zone.label, ...sides].join(" · ")}
+    </p>
+  );
 }

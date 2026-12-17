@@ -1,7 +1,6 @@
 "use client";
 
 import { ChoiceMenu } from "@/components/ui/ChoiceMenu";
-import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, GameStatus, SlateDate } from "@/data/types";
 import { formatMatchup, formatTipTime } from "@/lib/format";
 import { tipWindow } from "@/lib/research/studio/tipWindow";
@@ -21,6 +20,7 @@ export function StudioMatchupTop({
   night,
   game,
   onSelectGame,
+  hrefFor,
   date,
 }: {
   league: string;
@@ -30,6 +30,8 @@ export function StudioMatchupTop({
   night: readonly Game[];
   game: Game | undefined;
   onSelectGame: (gameId: string) => void;
+  /** The address `onSelectGame` writes, so the game still opens when the handler is not attached. */
+  hrefFor?: (gameId: string) => string;
   /** Left out of player links when the slate is tonight. */
   date?: string;
 }) {
@@ -39,7 +41,6 @@ export function StudioMatchupTop({
     <div className="grid grid-cols-1 items-center gap-y-2 px-3 pt-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-x-4 sm:px-5">
       <div className="@container min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <SourceMark source="pulled" />
           <StudioDateMenu dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} className="text-body font-semibold text-fg" />
           {game ? (
             <p className="text-body font-semibold whitespace-nowrap text-fg tabular-nums">
@@ -58,7 +59,7 @@ export function StudioMatchupTop({
             value={game.id}
             onSelect={onSelectGame}
             lead={{ label: "Players in this game", href: stamp(routes.studioPlayers(league, undefined, date, game.id)) }}
-            options={night.map((entry) => ({ value: entry.id, label: formatMatchup(entry), detail: formatTipTime(entry.startsAt) }))}
+            options={night.map((entry) => ({ value: entry.id, label: formatMatchup(entry), detail: formatTipTime(entry.startsAt), href: hrefFor?.(entry.id) }))}
           >
             <StudioMatchupPair game={game} />
           </ChoiceMenu>

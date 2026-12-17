@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { SlateDate, Team } from "@/data/types";
 import { ChoiceMenu } from "@/components/ui/ChoiceMenu";
 import { formatGameCount, formatSlateDate, formatWeekdayDate } from "@/lib/format";
+import { routes } from "@/lib/routes";
 import { slatePhases, type SlatePhase } from "@/lib/slateGroups";
 import { gamesOnNight, seasonTeams, slateGroupsForTeams, teamNights, teamsByRecord, teamsMatching } from "@/lib/slateTeams";
+import { useStampStudio } from "../studioParams";
 import { DateMenuBar, NightLogos, TeamResults } from "./DateTeamFilter";
 import { DateSlatePreview } from "./DateSlatePreview";
 import { useStudioGames, useStudioRecords } from "./StudioGames";
@@ -14,6 +17,11 @@ import { useStudioGames, useStudioRecords } from "./StudioGames";
 export function StudioDateMenu({ dates, selectedDate, onSelectDate, className }: { dates: readonly SlateDate[]; selectedDate: string | null; onSelectDate: (date: string) => void; className?: string }) {
   const games = useStudioGames();
   const records = useStudioRecords();
+  const pathname = usePathname();
+  const teamId = useSearchParams().get("team");
+  const stamp = useStampStudio();
+  const league = pathname.split("/")[1] ?? "";
+  const tonight = dates.find((entry) => entry.isToday)?.date ?? null;
   const clubs = seasonTeams(games);
   const ranked = teamsByRecord(clubs, records);
   const [teamIds, setTeamIds] = useState<string[]>([]);
@@ -42,10 +50,14 @@ export function StudioDateMenu({ dates, selectedDate, onSelectDate, className }:
   const searching = query.trim().length > 0;
   const listed = teamsMatching(browsing ? ranked : clubs, query);
   const teamList = browsing && !searching ? ranked : listed;
+  // Games and a team already hold the whole season, so a night only changes the address.
+  // Players, Leaders and Matchup load that night with the page, so the night stays a link.
+  const loaded = seasonAlreadyOnPage(pathname);
   const options = (shown?.dates ?? []).map((entry) => {
     const playing = nights?.get(entry.date) ?? [];
     return {
       value: entry.date,
+      href: loaded ? undefined : stamp(nightHref(pathname, league, tonight !== null && entry.date === tonight ? undefined : entry.date, teamId)),
       label: formatSlateDate(entry),
       detail: playing.length > 0 ? <NightLogos teams={playing} /> : formatGameCount(entry),
       name: playing.length > 0 ? `${formatSlateDate(entry)}, ${playing.map((team) => team.abbr).join(", ")}` : undefined,
@@ -117,4 +129,20 @@ export function StudioDateMenu({ dates, selectedDate, onSelectDate, className }:
       <span className="text-body font-semibold">{selected ? formatSlateDate(selected) : selectedDate ? formatWeekdayDate(selectedDate) : "Date"}</span>
     </ChoiceMenu>
   );
+}
+
+/** Games is the studio root. A team page holds that club's season. Both can change night without a new page. */
+function seasonAlreadyOnPage(pathname: string): boolean {
+  const path = pathname.replace(/\/$/, "");
+  return path.endsWith("/studio") || path.includes("/studio/team");
+}
+
+/** The night's address on the page that is open. The page's default night is left out. */
+export function nightHref(pathname: string, league: string, date: string | undefined, teamId: string | null): string {
+  if (pathname.includes("/studio/players")) return routes.studioPlayers(league, undefined, date);
+  if (pathname.includes("/studio/leaders")) return routes.studioLeaders(league, date);
+  if (pathname.includes("/studio/matchup")) return routes.studioMatchup(league, undefined, date);
+  if (pathname.includes("/studio/map")) return routes.studioMap(league, date);
+  if (pathname.includes("/studio/team") && teamId) return routes.studioTeam(league, teamId, date ? { date } : undefined);
+  return routes.studioGames(league, date);
 }

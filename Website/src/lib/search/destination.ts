@@ -1,0 +1,43 @@
+import { routes } from "@/lib/routes";
+
+/** A game the search needs in order to open the right night. */
+export interface DatedGame {
+  id: string;
+  date: string;
+  startsAt: string;
+  awayId: string;
+  homeId: string;
+}
+
+/**
+ * The game to open for a club.
+ * The night in view when he plays it, otherwise the next one, otherwise the last.
+ */
+export function gameForTeam(teamId: string, games: readonly DatedGame[], day: string): { gameId: string; date: string } | null {
+  const mine = games.filter((game) => game.awayId === teamId || game.homeId === teamId);
+  const byTip = (a: DatedGame, b: DatedGame) => a.startsAt.localeCompare(b.startsAt);
+  const onDay = mine.filter((game) => game.date === day).sort(byTip)[0];
+  const upcoming = mine.filter((game) => game.date > day).sort((a, b) => a.date.localeCompare(b.date) || byTip(a, b))[0];
+  const previous = mine.filter((game) => game.date < day).sort((a, b) => b.date.localeCompare(a.date) || b.startsAt.localeCompare(a.startsAt))[0];
+  const pick = onDay ?? upcoming ?? previous;
+  return pick ? { gameId: pick.id, date: pick.date } : null;
+}
+
+/**
+ * Where a row goes. A player opens his chart on the game. A club opens the
+ * team page, on the slate night when that night is not tonight. A club with
+ * no game still opens.
+ */
+export function searchHref(
+  league: string,
+  kind: "player" | "team",
+  id: string,
+  target: { gameId: string; date: string } | null,
+  _games: readonly DatedGame[],
+  today: string,
+  slate = today,
+): string {
+  if (kind === "team") return routes.studioTeam(league, id, slate !== today ? { date: slate } : undefined);
+  const date = target && target.date !== today ? target.date : undefined;
+  return routes.studioPlayers(league, id, date, target?.gameId);
+}

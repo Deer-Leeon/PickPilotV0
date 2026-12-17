@@ -4,9 +4,6 @@ import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { ZONE_SHADE_ALPHA, zoneShade } from "@/lib/research/zoneShade";
 import { ZONE_LABEL } from "@/lib/research/zones";
 
-/** How strong the other zones stay while one is selected. */
-const UNSELECTED_ALPHA = 0.35;
-
 export interface SpatialZone {
   zone: CourtZoneId;
   share: number;
@@ -52,15 +49,14 @@ export function SpatialCourt({
   partnerZones = null,
   teamAbbr,
   opponentAbbr,
-  selected = null,
-  onSelect,
+  zoneDomId,
 }: {
   zones: readonly SpatialZone[];
   partnerZones?: readonly SpatialZone[] | null;
   teamAbbr: string;
   opponentAbbr: string;
-  selected?: CourtZoneId | null;
-  onSelect: (zone: CourtZoneId) => void;
+  /** The radio for that zone. */
+  zoneDomId: (zone: CourtZoneId) => string;
 }) {
   const comparing = partnerZones !== null;
   return (
@@ -90,12 +86,13 @@ export function SpatialCourt({
               <path
                 key={id}
                 {...flashKey(standOutTargets.split("zone", id))}
+                data-zone-fill={id}
+                data-zone-pick={id}
                 d={ZONE_PATH[id]}
                 fill={shade ? shade.fill : "transparent"}
-                fillOpacity={shade ? (selected !== null && selected !== id ? UNSELECTED_ALPHA : ZONE_SHADE_ALPHA) : 1}
+                fillOpacity={shade ? ZONE_SHADE_ALPHA : 1}
                 fillRule={id === "mid" ? "evenodd" : undefined}
                 className="cursor-pointer"
-                onClick={() => onSelect(id)}
               />
             );
           })}
@@ -109,12 +106,11 @@ export function SpatialCourt({
           const rank = zone?.oppRank;
           const shade = rank !== null && rank !== undefined ? zoneShade(rank) : null;
           return (
-            <button
+            <label
               key={id}
               {...flashKey(standOutTargets.split("zone", id))}
-              type="button"
-              aria-pressed={selected === id}
-              onClick={() => onSelect(id)}
+              htmlFor={zoneDomId(id)}
+              data-zone-pick={id}
               className={cn(
                 "absolute z-10 hidden max-w-[42%] -translate-y-1/2 rounded bg-inset px-2 py-1 text-center text-caption leading-tight text-fg @md/stage:block",
                 id === "lc3" ? "top-[10%] left-[8%] translate-x-0" : id === "rc3" ? "top-[10%] right-[8%] translate-x-0" : cn("-translate-x-1/2", PILL_AT[id]),
@@ -126,7 +122,7 @@ export function SpatialCourt({
                 {comparing && other ? <span className="text-fg-muted"> · B {other.share}%</span> : null}
                 {!comparing && shade ? <span style={{ color: shade.text }}> · {opponentAbbr} #{rank}</span> : null}
               </span>
-            </button>
+            </label>
           );
         })}
       </div>

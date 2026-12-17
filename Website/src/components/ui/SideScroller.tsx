@@ -37,7 +37,7 @@ export function SideScroller({
 
   useLayoutEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!element || getComputedStyle(element).visibility === "hidden") return;
     element.scrollLeft = start === "end" ? element.scrollWidth : 0;
     update();
   }, [resetKey, start, update]);
@@ -46,14 +46,31 @@ export function SideScroller({
     const element = ref.current;
     if (!holdEnd || !element) return;
     let atEnd = false;
+    let wasHidden = getComputedStyle(element).visibility === "hidden";
+    const hidden = () => getComputedStyle(element).visibility === "hidden";
     const track = () => {
+      if (hidden()) return;
       atEnd = element.scrollLeft + element.clientWidth >= element.scrollWidth - END_SLACK;
     };
-    track();
-    const observer = new ResizeObserver(() => {
+    const place = () => {
+      if (hidden()) {
+        wasHidden = true;
+        return;
+      }
+      // A row that was kept out of view opens at its end the moment it is shown.
+      if (wasHidden && start === "end") {
+        element.scrollLeft = element.scrollWidth;
+        wasHidden = false;
+        atEnd = true;
+        update();
+        return;
+      }
+      wasHidden = false;
       if (atEnd) element.scrollLeft = element.scrollWidth;
       update();
-    });
+    };
+    place();
+    const observer = new ResizeObserver(place);
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
     element.addEventListener("scroll", track, { passive: true });
@@ -61,7 +78,7 @@ export function SideScroller({
       observer.disconnect();
       element.removeEventListener("scroll", track);
     };
-  }, [holdEnd, update]);
+  }, [holdEnd, start, update]);
 
   return (
     <div ref={ref} onScroll={update} style={style} className={cn("no-scrollbar overflow-x-auto", fades, className)}>

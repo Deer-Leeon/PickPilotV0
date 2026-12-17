@@ -4,7 +4,6 @@ import { Fragment } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import { TeamWash } from "@/components/media/TeamWash";
 import { RuledOutChips } from "@/components/research/RuledOutChips";
-import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, GameTeam, InjuryReportEntry } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { formatRecord } from "@/lib/format";
@@ -82,7 +81,6 @@ export function StudioSlateGrid({
   labels,
   layout = "board",
   title,
-  markOdds = false,
 }: {
   league: string;
   game: Game;
@@ -93,8 +91,6 @@ export function StudioSlateGrid({
   layout?: "board" | "card";
   /** Sits on the label row, in the team column, so the markets do not take a row of their own. */
   title?: string;
-  /** One light for the spread, moneyline and total when a line was saved. */
-  markOdds?: boolean;
 }) {
   const teams = [
     { team: game.away, injuries: awayInjuries, side: "away", total: "over" },
@@ -129,11 +125,6 @@ export function StudioSlateGrid({
           <div key={side}>
             <TeamLine team={team} injuries={injuries} />
             <div className={cn(PHONE_PRICES, "relative z-10 mt-3 [&_button]:pointer-events-auto")}>
-              {markOdds && side === "away" ? (
-                <span className="absolute right-0 bottom-full mb-1">
-                  <SourceMark source="pulled" label={game.lineFeed === "bdl" ? undefined : "From The Odds API"} />
-                </span>
-              ) : null}
               <SlateOddsCell league={league} game={game} market="spread" side={side} layout="stack" look={look} />
               <SlateOddsCell league={league} game={game} market="moneyline" side={side} layout="stack" look={look} />
               <SlateOddsCell league={league} game={game} market="total" side={total} layout="stack" look={look} />
@@ -147,11 +138,6 @@ export function StudioSlateGrid({
         )}
       >
         {labels ? <TableLabels title={title} /> : null}
-        {markOdds ? (
-          <div className="col-span-full flex justify-end">
-            <SourceMark source="pulled" label={game.lineFeed === "bdl" ? undefined : "From The Odds API"} />
-          </div>
-        ) : null}
         {teams.map(({ team, injuries, side, total }) => (
           <Fragment key={side}>
             <TeamLine team={team} injuries={injuries} />

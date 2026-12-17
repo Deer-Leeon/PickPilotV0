@@ -1,5 +1,6 @@
 import type { RadarAxis, RankedValue, TeamProfile, TeamStatKey, TeamWindowProfile } from "@/data/types";
 import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
+import type { TeamBoxLine } from "./team/teamLog";
 
 /** The columns this chart reads. The fixture files carry more; these are the ones that count. */
 export interface ProfileAverage {
@@ -254,3 +255,33 @@ function rank(rows: readonly { team: string; value: number | null }[], team: str
 }
 
 export type { RadarAxis };
+
+/**
+ * Points, rebounds and assists for each club in each game. A night with no
+ * played rows is left out. Shooting fields are not required, so a box that
+ * the rank builder skips still counts here.
+ */
+export function teamBoxLines(logs: readonly ProfileLog[], seasonYear: SeasonYear): TeamBoxLine[] {
+  const games = new Map<string, { date: string; away: string; home: string; sides: Map<string, { pts: number; reb: number; ast: number }> }>();
+  for (const row of logs) {
+    if (row.season !== seasonYear || row.min === null || row.min <= 0) continue;
+    const key = `${row.date}|${row.away}|${row.home}`;
+    const game = games.get(key) ?? { date: row.date, away: row.away, home: row.home, sides: new Map() };
+    const side = game.sides.get(row.team) ?? { pts: 0, reb: 0, ast: 0 };
+    side.pts += row.pts;
+    side.reb += row.reb;
+    side.ast += row.ast;
+    game.sides.set(row.team, side);
+    games.set(key, game);
+  }
+  const lines: TeamBoxLine[] = [];
+  for (const game of games.values()) {
+    for (const team of [game.away, game.home]) {
+      const side = game.sides.get(team);
+      if (!side) continue;
+      const opponent = team === game.away ? game.home : game.away;
+      lines.push({ date: game.date, teamId: team.toLowerCase(), opponentId: opponent.toLowerCase(), pts: side.pts, reb: side.reb, ast: side.ast });
+    }
+  }
+  return lines;
+}

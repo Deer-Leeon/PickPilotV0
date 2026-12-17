@@ -3,9 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
-  // The site is opened at 127.0.0.1. Without this, Next refuses that host's
-  // dev resources, the page paints from the server, and nothing on it answers a click.
-  allowedDevOrigins: ["127.0.0.1"],
+  // The site is opened at localhost or 127.0.0.1. Without the host, Next
+  // refuses that host's dev resources, the page paints from the server, and a
+  // click is a full browser load.
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
 
   // Entry points that have no page of their own.
   async redirects() {

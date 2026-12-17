@@ -16,6 +16,8 @@ interface TacticalCourtProps {
   hovered: CourtHover | null;
   onSelect: (selection: SelectedDuel) => void;
   onHover: (hover: CourtHover | null) => void;
+  /** The duel a starter opens, shared by the two players at that spot. */
+  duelId?: (index: number) => string;
   /**
    * The caller lists the duels beside the court below 448px of the `court`
    * container, so there the starters are drawn as headshots only.
@@ -35,6 +37,7 @@ export function TacticalCourt({
   hovered,
   onSelect,
   onHover,
+  duelId,
   listBelow = false,
 }: TacticalCourtProps) {
   const awayGlow = `away-glow-${awayAbbr}`;
@@ -43,7 +46,7 @@ export function TacticalCourt({
   return (
     <div className="relative grid h-full w-full place-items-center @container/court">
       <div className="@container relative mx-auto aspect-[940/500] h-[min(100cqh,calc(100cqw*500/940))] w-[min(100cqw,calc(100cqh*940/500))]">
-        <svg viewBox="0 0 940 500" className="h-full w-full" role="img" aria-label={`${awayAbbr} at ${homeAbbr} court`}>
+        <svg viewBox="0 0 940 500" className="pointer-events-none h-full w-full" role="img" aria-label={`${awayAbbr} at ${homeAbbr} court`}>
           <defs>
             <radialGradient id="court-spot" cx="50%" cy="48%" r="55%">
               <stop offset="0%" stopColor="rgba(255,255,255,0.06)" />
@@ -86,12 +89,12 @@ export function TacticalCourt({
             <div className="@md/court:hidden">
               <CourtLineupTokens still away={awayRoster} home={homeRoster} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
             </div>
-            <div className="hidden @md/court:contents">
-              <CourtLineupTokens away={awayRoster} home={homeRoster} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+            <div className="pointer-events-none absolute inset-0 z-40 hidden @md/court:block">
+              <CourtLineupTokens away={awayRoster} home={homeRoster} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} duelId={duelId} />
             </div>
           </>
         ) : (
-          <CourtLineupTokens away={awayRoster} home={homeRoster} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+          <CourtLineupTokens away={awayRoster} home={homeRoster} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} duelId={duelId} />
         )}
       </div>
     </div>

@@ -81,7 +81,7 @@ export interface BroadcastPlayerQuery {
 export interface BroadcastPlayerPick {
   /** The player the page opens on when the URL names none: the named game's opener, else the night's. */
   fallback: string | null;
-  /** The player in front: the one the URL names when he is on the board, else the fallback. */
+  /** The player the URL names when he is on the board, else the opener. A missing name is the board, so the screen does not treat this as chosen. */
   playerId: string | null;
   /** The player lined up across from him, or no one. */
   partnerId: string | null;

@@ -6,10 +6,10 @@ import { MapGameCard } from "@/components/research/map/MapGameCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { Game, League, SlateDate } from "@/data/types";
-import { cn } from "@/lib/cn";
+import { routes } from "@/lib/routes";
 import { studioMapOddsLook } from "../shared/OddsButton";
 import { useMatchupHref } from "../shared/useMatchupHref";
-import { useStudioMapView, useStudioMatchup, type StudioMapView } from "../studioParams";
+import { useStampStudio, useStudioMapView, useStudioMatchup, type StudioMapView } from "../studioParams";
 import { StudioMapList } from "./StudioMapList";
 import { StudioMapSheet } from "./StudioMapSheet";
 
@@ -30,19 +30,22 @@ export function StudioMapScreen({ league, dates, games }: { league: League; date
   const chosenId = game?.id ?? null;
   const [litId, setLitId] = useState<string | null>(null);
   const matchupHref = useMatchupHref(league.id);
+  const stamp = useStampStudio();
   const dated = selectedDate !== today ? selectedDate : undefined;
+  const firstId = night[0]?.id;
 
-  const href = (entry: (typeof night)[number]) => matchupHref(entry, dated, night[0]?.id);
+  const href = (entry: (typeof night)[number]) => matchupHref(entry, dated, firstId);
+  const gameHref = (id: string) => stamp(routes.studioMap(league.id, dated, id === firstId ? undefined : id));
   const choose = (next: string) => {
     setDismissedId(null);
     selectGame(next);
   };
 
   return (
-    <section aria-label="The night on a map" className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+    <section data-map-night="" aria-label="The night on a map" className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
       {night.length > 0 ? (
         <>
-          <div className="flex shrink-0 px-4 py-0.5 md:hidden">
+          <div data-map-switch="" className="flex shrink-0 px-4 py-0.5 md:hidden">
             <SegmentedControl label="Show" options={VIEW_OPTIONS} value={view} onChange={setView} font="sans" />
           </div>
           <StudioMapList
@@ -54,9 +57,10 @@ export function StudioMapScreen({ league, dates, games }: { league: League; date
             onSelect={choose}
             onLight={setLitId}
             matchupHref={href}
+            gameHref={(entry) => gameHref(entry.id)}
           />
-          <div className={cn(view === "map" ? "flex" : "hidden md:flex", "relative min-h-0 min-w-0 flex-1 flex-col")}>
-            <BroadcastMap games={night} selectedId={chosenId} onSelectGame={choose} litId={litId} onLight={setLitId} zoomable className="min-h-0 flex-1" />
+          <div data-map-pane="map" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <BroadcastMap games={night} selectedId={chosenId} onSelectGame={choose} gameHref={gameHref} onLight={setLitId} zoomable className="min-h-0 flex-1" />
             {game ? (
               <>
                 <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 hidden px-4 sm:px-6 md:block">

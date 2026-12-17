@@ -18,10 +18,10 @@ describe("studio navigation", () => {
     ]);
   });
 
-  it("carries the date on every link, and the game and player on Players", () => {
-    const [games, players, leaders] = studioNavItems("nba", { date: "2026-11-14", gameId: "nyk-bos", playerId: "jalen-brunson" });
+  it("carries the date on every link, and Players opens the board", () => {
+    const [games, players, leaders] = studioNavItems("nba", { date: "2026-11-14" });
     expect(games!.href).toBe("/nba/studio?date=2026-11-14");
-    expect(players!.href).toBe("/nba/studio/players?player=jalen-brunson&game=nyk-bos&date=2026-11-14");
+    expect(players!.href).toBe("/nba/studio/players?date=2026-11-14");
     expect(leaders!.href).toBe("/nba/studio/leaders?date=2026-11-14");
   });
 });

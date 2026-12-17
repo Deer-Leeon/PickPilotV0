@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_PLAYERS } from "@/data/sampleBoard";
+import { SAMPLE_PLAYERS } from "@/lib/research/knownGame";
 import { studioLinks } from "@/lib/routes";
 import type { RotationPlayer } from "@/data/types";
 import { formStandOuts } from "./lineups";

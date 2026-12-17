@@ -17,6 +17,12 @@ export interface RecentMatchup extends StudioMatchupView {
   date: string;
 }
 
+/** A player or club opened from the search, newest first. */
+export interface RecentSearch {
+  kind: "player" | "team";
+  id: string;
+}
+
 interface RecentState {
   /** The player last researched, so the "Players" nav item returns to them on the same slate. */
   lastPlayer: RecentPlayer | null;
@@ -24,6 +30,9 @@ interface RecentState {
   /** So a "Research matchup" link back to that game opens it as the reader left it. */
   lastMatchup: RecentMatchup | null;
   setLastMatchup: (matchup: RecentMatchup) => void;
+  /** The last few search picks, so the box can show them before a query. */
+  searches: RecentSearch[];
+  rememberSearch: (pick: RecentSearch) => void;
 }
 
 export const useRecentStore = create<RecentState>()(
@@ -33,6 +42,11 @@ export const useRecentStore = create<RecentState>()(
       setLastPlayer: (lastPlayer) => set({ lastPlayer }),
       lastMatchup: null,
       setLastMatchup: (lastMatchup) => set({ lastMatchup }),
+      searches: [],
+      rememberSearch: (pick) =>
+        set((state) => ({
+          searches: [pick, ...(state.searches ?? []).filter((item) => item.kind !== pick.kind || item.id !== pick.id)].slice(0, 5),
+        })),
     }),
     { name: "pickpilot.recent", version: 1 },
   ),

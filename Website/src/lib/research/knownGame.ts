@@ -1,6 +1,8 @@
 /**
- * A hand-built game for unit tests. The site does not load this file.
+ * One known game for the maths tests. No page loads this file.
+ * Screens read the saved vendor files through src/data/repository.ts.
  */
+import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import type {
   Game,
   GameLineOffer,
@@ -23,8 +25,8 @@ import type {
   SlateGamePlayers,
   StatAverages,
   Team,
-} from "./types";
-import { NBA_TEAMS } from "./fixtures/nba/teams";
+} from "@/data/types";
+import { NBA_TEAMS } from "@/data/fixtures/nba/teams";
 
 const team = (abbr: string): Team => {
   const found = NBA_TEAMS.find((entry) => entry.abbr === abbr);
@@ -83,7 +85,7 @@ function person(id: string, name: string, club: Team, position: Position, matchu
 }
 
 const BLANK: SampleLine = { averages: null, games: 0 };
-const SAMPLES = Object.fromEntries(["h2h", "l5", "l10", "l20", "season"].map((key) => [key, BLANK])) as Record<MatchupSample, SampleLine>;
+const SAMPLES = Object.fromEntries(MATCHUP_SAMPLES.map((key) => [key, BLANK])) as Record<MatchupSample, SampleLine>;
 const LINE: StatAverages = { pts: 20, reb: 5, ast: 5 };
 
 function prop(playerId: string, stat: PlayerProp["stat"], line: number, grade: PlayerProp["grade"], featured: boolean): PlayerProp {
@@ -194,10 +196,11 @@ function research(player: Player, club: Team, opponent: Team, isHome: boolean, z
     isHome,
     props: [prop(player.id, "PTS", player.id === tatum.id ? 28.5 : 26.5, "B", true), prop(player.id, "AST", 5.5, "B", false)],
     gameLog: gameLog(player.id),
+    priorLog: [],
     missedLog: [],
     upcoming: { gameId: SAMPLE_GAME.id, date: SAMPLE_GAME.date, opponentAbbr: opponent.abbr, isHome, restDays: 2, projectedMin: null, projectedFga: null, oppRanks: RANKS, teammatesOut: [] },
     shotProfile: profile(zones),
-    similar: [{ date: "2026-11-01", playerName: "Paolo Banchero", teamAbbr: "ORL", headshotKey: null, line: 24.5, actual: 28 }],
+    similar: [{ playerId: "paolo-banchero", date: "2026-11-01", playerName: "Paolo Banchero", teamAbbr: "ORL", headshotKey: null, line: 24.5, actual: 28 }],
     teammateOut: player.id === tatum.id ? { ...SAMPLE_INJURY, teamId: club.id } : null,
     rosters: SAMPLE_ROSTERS,
   };

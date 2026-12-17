@@ -19,12 +19,12 @@ export interface GameCrumb {
   /** Offer "All games" as the first choice. */
   allGames?: boolean;
   onSelect: (gameId: string) => void;
+  /** The address `onSelect` writes for this game. */
+  hrefFor?: (gameId: string) => string;
   /** A link above the games, e.g. to the matchup of the game in the crumb. */
   lead?: { label: string; href: string };
   /** What the trigger shows instead of the matchup and tip, e.g. a two-line version on a phone. */
   label?: ReactNode;
-  /** Sits beside the game button, outside it, so it does not change the button's name. */
-  mark?: ReactNode;
   /** Hide this crumb below 640px, when the page names the game in its own row. */
   wideOnly?: boolean;
 }
@@ -81,16 +81,15 @@ export function ContextBar({ date, resetKey, game, player, playerFrom, trailing,
 
 function GameMenu({ crumb }: { crumb: GameCrumb }) {
   const shown = crumb.night.find((entry) => entry.id === (crumb.selectedId ?? crumb.shownId));
-  const options = crumb.night.map((entry) => ({ value: entry.id, label: formatMatchup(entry), detail: formatTipTime(entry.startsAt) }));
+  const options = crumb.night.map((entry) => ({ value: entry.id, label: formatMatchup(entry), detail: formatTipTime(entry.startsAt), href: crumb.hrefFor?.(entry.id) }));
   return (
     <span className="flex shrink-0 items-center gap-1.5">
-      {crumb.mark}
       <ChoiceMenu
       label="Choose a game"
       value={crumb.selectedId ?? ALL_GAMES}
       onSelect={crumb.onSelect}
       lead={crumb.lead}
-      options={crumb.allGames ? [{ value: ALL_GAMES, label: "All games", detail: `${crumb.night.length} on the slate` }, ...options] : options}
+      options={crumb.allGames ? [{ value: ALL_GAMES, label: "All games", detail: `${crumb.night.length} on the slate`, href: crumb.hrefFor?.("") }, ...options] : options}
       className="tap-target text-body font-medium text-fg-soft"
     >
       {crumb.label ? (

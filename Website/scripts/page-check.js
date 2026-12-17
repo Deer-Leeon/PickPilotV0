@@ -61,6 +61,7 @@
 
   const MATCHUP = "/nba/studio/matchup?game=chi-orl";
   const PLAYER = "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl";
+  const TEAM = "/nba/studio/team?team=bos&date=2026-12-10";
   const PAGES = [
     "/nba/studio",
     MATCHUP,
@@ -70,13 +71,14 @@
     `${PLAYER}&trend=min`,
     "/nba/studio/leaders",
     "/nba/studio/leaders?window=season",
+    TEAM,
     "/nba/studio/map",
     "/nba/studio/map?view=map",
     "/xyz/studio",
     "/nba/not-a-page",
   ];
   /** The pages with a side panel: docked from 1280px, a sheet below that. The map has none. */
-  const PANEL_PAGES = ["/nba/studio", MATCHUP, PLAYER, "/nba/studio/leaders"];
+  const PANEL_PAGES = ["/nba/studio", MATCHUP, PLAYER, "/nba/studio/leaders", TEAM];
   const PANEL_TRIGGER = { standOuts: '[data-panel-trigger="standOuts"]', slip: '[data-panel-trigger="slip"]' };
   const TERM = 'main button.cursor-help';
 
@@ -155,7 +157,7 @@
     const visible = (el) => el.getClientRects().length > 0;
     if (entry.click) return [...win.document.querySelectorAll(entry.click)].filter(visible)[entry.nth ?? 0];
     const label = (el) => (el.getAttribute("aria-label") || el.textContent || "").replace(/[^\w ]/g, "").trim();
-    return [...win.document.querySelectorAll("button")].find((el) => visible(el) && label(el).startsWith(entry.open));
+    return [...win.document.querySelectorAll("button, input[type='checkbox']")].find((el) => visible(el) && label(el).startsWith(entry.open));
   }
 
   /**
@@ -445,7 +447,7 @@
     const opens = entry.open || entry.click;
     if (opens) {
       const button = findButton(win, entry);
-      if (!button) return { setup: `setup: no visible "${opens}" button` };
+      if (!button) return { setup: `setup: no visible "${opens}" control` };
       button.click();
     }
     if (opens || entry.sheet) {

@@ -1,9 +1,7 @@
 "use client";
 
-import { lazy, Suspense, useId, useRef, useState } from "react";
-import type { AnchoredPopoverBodyProps } from "./AnchoredPopoverBody";
-
-const AnchoredPopoverBody = lazy(() => import("./AnchoredPopoverBody"));
+import { useId, useRef, useState } from "react";
+import AnchoredPopoverBody, { type AnchoredPopoverBodyProps } from "./AnchoredPopoverBody";
 
 /**
  * State for a popover anchored to a button. Call `arm()` on the first hover,
@@ -22,12 +20,8 @@ type AnchoredPopoverProps = AnchoredPopoverBodyProps & {
   armed: boolean;
 };
 
-/** A popover beside its anchor button. Nothing loads until the anchor is armed. */
+/** A popover beside its anchor button. It stays unmounted until the anchor is armed. */
 export function AnchoredPopover({ armed, ...rest }: AnchoredPopoverProps) {
   if (!armed) return null;
-  return (
-    <Suspense fallback={null}>
-      <AnchoredPopoverBody {...rest} />
-    </Suspense>
-  );
+  return <AnchoredPopoverBody {...rest} />;
 }

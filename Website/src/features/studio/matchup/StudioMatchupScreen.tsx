@@ -2,11 +2,10 @@
 
 import { useRef } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, League, SlateDate } from "@/data/types";
 import { routes } from "@/lib/routes";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
-import { useStampStudio, useStudioMatchup, useStudioMatchupView, useStudioSeason } from "../studioParams";
+import { useStampStudio, useStudioMatchup, useStudioMatchupSection, useStudioMatchupView } from "../studioParams";
 import { surface } from "../shared/styles";
 import { StudioMatchupBar } from "./StudioMatchupBar";
 import { StudioMatchupCourt } from "./StudioMatchupCourt";
@@ -50,8 +49,22 @@ export function StudioMatchupScreen({
   const game = night.find((entry) => entry.id === gameId);
   const bundle = bundles.find((entry) => entry.gameId === gameId && entry.date === game?.date);
   const dated = dates.find((entry) => entry.date === selectedDate)?.isToday ? undefined : selectedDate;
-  const seasonLabel = useStudioSeason() === 2025 ? "'25-'26" : league.seasonShortLabel;
+  const seasonLabel = league.seasonShortLabel;
   const stamp = useStampStudio();
+  const [section] = useStudioMatchupSection();
+  const firstId = night[0]?.id ?? null;
+  const gameHref = (id: string) =>
+    stamp(
+      routes.studioMatchup(league.id, id === firstId ? undefined : id, dated, {
+        window: sample,
+        players,
+        share,
+        team: teamWindow,
+        stat,
+        rotation,
+        section,
+      }),
+    );
 
   return (
     <>
@@ -65,9 +78,9 @@ export function StudioMatchupScreen({
                 night,
                 selectedId: game.id,
                 onSelect: selectGame,
+                hrefFor: gameHref,
                 lead: { label: "Players in this game", href: stamp(routes.studioPlayers(league.id, undefined, dated, game.id)) },
                 label: <MatchupCrumbLabel game={game} />,
-                mark: <SourceMark source="pulled" />,
               }
             : undefined
         }
@@ -81,6 +94,7 @@ export function StudioMatchupScreen({
             night={night}
             game={game}
             onSelectGame={selectGame}
+            hrefFor={gameHref}
             date={dated}
           />
         }

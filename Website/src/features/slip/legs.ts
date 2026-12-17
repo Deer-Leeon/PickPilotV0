@@ -3,8 +3,7 @@ import { formatTipTime } from "@/lib/format";
 import { formatSpread } from "@/lib/research/odds";
 import { STAT_FAMILIES } from "@/lib/research/stats";
 import type { SlateMarket, SlateSide } from "@/lib/research/studio/slateCell";
-import { routes, withStudioSeason } from "@/lib/routes";
-import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
+import { routes } from "@/lib/routes";
 import type { SlipLeg } from "./slipStore";
 
 /**
@@ -27,7 +26,6 @@ interface PropLegInput {
   matchup: string;
   hits?: number | null;
   sample?: number | null;
-  season?: SeasonYear;
 }
 
 export function propLeg(input: PropLegInput): SlipLeg {
@@ -40,7 +38,7 @@ export function propLeg(input: PropLegInput): SlipLeg {
     book: input.book,
     hits: input.hits ?? null,
     sample: input.sample ?? null,
-    href: withStudioSeason(routes.studioPlayers(input.league, input.playerId, undefined, undefined, { stat: input.stat }), input.season ?? DEFAULT_SEASON),
+    href: routes.studioPlayers(input.league, input.playerId, undefined, undefined, { stat: input.stat }),
   };
 }
 
@@ -48,10 +46,10 @@ export type BoardMarket = SlateMarket;
 export type BoardSide = SlateSide;
 
 /** A leg for one cell on a game card. */
-export function boardLeg(league: string, game: Game, market: BoardMarket, side: BoardSide, season: SeasonYear = DEFAULT_SEASON): SlipLeg | null {
+export function boardLeg(league: string, game: Game, market: BoardMarket, side: BoardSide): SlipLeg | null {
   if (!game.markets) return null;
   const subtitle = `${matchupLabel(game)} · ${formatTipTime(game.startsAt)}`;
-  const href = withStudioSeason(routes.studioMatchup(league, game.id), season);
+  const href = routes.studioMatchup(league, game.id);
   const base = { id: `${game.id}:${market}:${side}`, subtitle, hits: null, sample: null, href };
 
   if (market === "total" && (side === "over" || side === "under")) {

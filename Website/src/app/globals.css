@@ -93,8 +93,8 @@
   --animate-sheet-left: sheet-left 220ms cubic-bezier(0.32, 0.72, 0, 1);
   /* List items arriving one after another. "both" keeps an item hidden until its turn. */
   --animate-rise-in: rise-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  /* A dash travelling the chosen flight from the visitor to the home floor. */
-  --animate-flight: flight-dash 1.6s linear infinite;
+  /* One bead travelling the chosen flight from the visitor to the home floor. */
+  --animate-flight: flight-dash 1.4s linear infinite;
   /* The player intro in the side panel: the team glow opens, then the player rises into the glow. */
   --animate-glow-in: glow-in 900ms ease-out both;
   --animate-cutout-in: cutout-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -194,7 +194,7 @@
   }
   @keyframes flight-dash {
     to {
-      stroke-dashoffset: -28;
+      stroke-dashoffset: -100;
     }
   }
   @keyframes fade-in {
@@ -327,6 +327,10 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+    /* The bead's gaps would leave a broken line once the run stops. */
+    .animate-flight {
+      stroke-dasharray: none;
+    }
   }
 }
 
@@ -455,7 +459,7 @@
     --color-highlight: #ffffff;
     --color-highlight-fg: #000000;
 
-    /* The map sits on the same field. Land is one step lighter; flights are the white accent. */
+    /* The map sits on the same field. Land is one step lighter. A resting flight uses the muted ink; the chosen one is green. */
     --color-map-land: #141820;
     --color-map-line: #2c3340;
     --color-flight: #f8fafc;
@@ -561,3 +565,547 @@
   font-size: 11px;
   line-height: 16px;
 }
+
+/*
+ * A choice list in the browser's top layer, anchored under its button.
+ * The header clips anything that stays in the page, and this opens from the
+ * button itself, before the page's scripts have attached.
+ * Author `display` (the flex layout) beats the browser's popover hide, so the
+ * closed list has to be hidden here or it covers the button and takes the click.
+ */
+.menu-popover {
+  position: fixed;
+  inset: auto;
+  top: anchor(bottom);
+  left: anchor(left);
+  margin: 0.375rem 0 0;
+  border: 0;
+  padding: 0;
+}
+.menu-popover[data-align="end"] {
+  left: auto;
+  right: anchor(right);
+}
+.menu-popover[data-align="center"] {
+  left: anchor(center);
+  translate: -50% 0;
+}
+/* `display: flex` on the list would beat the browser's own hide and leave an invisible layer over the page. */
+.menu-popover:not(:popover-open) {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/*
+ * The court duel and the player-board chips are real controls, so a click
+ * changes the page before its scripts attach and never loads a new document.
+ * The card sits over the court once that duel is checked. The other starters
+ * step back. One stat view and one performer strip show, and a sort reorders
+ * the rows that are already on the page.
+ */
+[data-court] .court-duel-card {
+  display: none;
+}
+[data-court]:has(input[data-court-duel]:checked) .court-token {
+  opacity: 0.2;
+  scale: 0.95;
+}
+[data-court]:has(input[data-court-duel]:checked) .court-duel-row {
+  background-color: var(--color-inset);
+  color: var(--color-fg-soft);
+}
+[data-court]:has(input[data-court-duel="0"]:checked) .court-duel-card[data-duel="0"],
+[data-court]:has(input[data-court-duel="1"]:checked) .court-duel-card[data-duel="1"],
+[data-court]:has(input[data-court-duel="2"]:checked) .court-duel-card[data-duel="2"],
+[data-court]:has(input[data-court-duel="3"]:checked) .court-duel-card[data-duel="3"],
+[data-court]:has(input[data-court-duel="4"]:checked) .court-duel-card[data-duel="4"] {
+  display: block;
+}
+[data-court]:has(input[data-court-duel="0"]:checked) .court-token[data-duel="0"],
+[data-court]:has(input[data-court-duel="1"]:checked) .court-token[data-duel="1"],
+[data-court]:has(input[data-court-duel="2"]:checked) .court-token[data-duel="2"],
+[data-court]:has(input[data-court-duel="3"]:checked) .court-token[data-duel="3"],
+[data-court]:has(input[data-court-duel="4"]:checked) .court-token[data-duel="4"] {
+  opacity: 1;
+  z-index: 10;
+  scale: 1.05;
+}
+[data-court]:has(input[data-court-duel="0"]:checked) .court-duel-row[data-duel="0"],
+[data-court]:has(input[data-court-duel="1"]:checked) .court-duel-row[data-duel="1"],
+[data-court]:has(input[data-court-duel="2"]:checked) .court-duel-row[data-duel="2"],
+[data-court]:has(input[data-court-duel="3"]:checked) .court-duel-row[data-duel="3"],
+[data-court]:has(input[data-court-duel="4"]:checked) .court-duel-row[data-duel="4"] {
+  background-color: var(--color-active);
+  color: var(--color-fg);
+}
+[data-court] .court-token {
+  cursor: pointer;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-court] .court-token .court-head {
+    transition: scale 200ms ease;
+  }
+  [data-court] .court-token:hover {
+    z-index: 20;
+  }
+  [data-court] .court-token:hover .court-head {
+    scale: 1.15;
+  }
+}
+
+.player-board .board-view,
+.player-board .board-performers {
+  display: none;
+}
+.player-board .board-list {
+  display: flex;
+  flex-direction: column;
+}
+.player-board:has([data-filter="cat"][value="ALL"]:checked) .board-view[data-stat="ALL"],
+.player-board:not(:has([data-filter="cat"]:checked)) .board-view[data-stat="ALL"],
+.player-board:has([data-filter="cat"][value="PTS"]:checked) .board-view[data-stat="PTS"],
+.player-board:has([data-filter="cat"][value="REB"]:checked) .board-view[data-stat="REB"],
+.player-board:has([data-filter="cat"][value="AST"]:checked) .board-view[data-stat="AST"],
+.player-board:has([data-filter="cat"][value="3PM"]:checked) .board-view[data-stat="3PM"],
+.player-board:has([data-filter="cat"][value="RA"]:checked) .board-view[data-stat="RA"] {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+@media (width < 80rem) {
+  .player-board:has([data-filter="cat"][value="ALL"]:checked) .board-performers[data-stat="ALL"],
+  .player-board:not(:has([data-filter="cat"]:checked)) .board-performers[data-stat="ALL"],
+  .player-board:has([data-filter="cat"][value="PTS"]:checked) .board-performers[data-stat="PTS"],
+  .player-board:has([data-filter="cat"][value="REB"]:checked) .board-performers[data-stat="REB"],
+  .player-board:has([data-filter="cat"][value="AST"]:checked) .board-performers[data-stat="AST"],
+  .player-board:has([data-filter="cat"][value="3PM"]:checked) .board-performers[data-stat="3PM"],
+  .player-board:has([data-filter="cat"][value="RA"]:checked) .board-performers[data-stat="RA"] {
+    display: block;
+  }
+}
+.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="ALL"]:checked) .board-row { order: var(--g-ALL); }
+.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="PTS"]:checked) .board-row { order: var(--g-PTS); }
+.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="REB"]:checked) .board-row { order: var(--g-REB); }
+.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="AST"]:checked) .board-row { order: var(--g-AST); }
+.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="3PM"]:checked) .board-row { order: var(--g-3PM); }
+.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="RA"]:checked) .board-row { order: var(--g-RA); }
+.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="ALL"]:checked) .board-row { order: var(--r-ALL); }
+.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="PTS"]:checked) .board-row { order: var(--r-PTS); }
+.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="REB"]:checked) .board-row { order: var(--r-REB); }
+.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="AST"]:checked) .board-row { order: var(--r-AST); }
+.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="3PM"]:checked) .board-row { order: var(--r-3PM); }
+.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="RA"]:checked) .board-row { order: var(--r-RA); }
+
+/* The player roster. The team, the stat and the sort are radios, so the list follows them before its scripts attach. */
+.roster-board:has([data-roster="side"][value="away"]:checked) .roster-row:not([data-side="away"]),
+.roster-board:has([data-roster="side"][value="home"]:checked) .roster-row:not([data-side="home"]) {
+  display: none;
+}
+.roster-board:has([data-filter="cat"][value="PTS"]:checked) .roster-row:not([data-stat="PTS"]),
+.roster-board:has([data-filter="cat"][value="REB"]:checked) .roster-row:not([data-stat="REB"]),
+.roster-board:has([data-filter="cat"][value="AST"]:checked) .roster-row:not([data-stat="AST"]),
+.roster-board:has([data-filter="cat"][value="3PM"]:checked) .roster-row:not([data-stat="3PM"]),
+.roster-board:has([data-filter="cat"][value="RA"]:checked) .roster-row:not([data-stat="RA"]) {
+  display: none;
+}
+.roster-board:has([data-filter="sort"][value="grade"]:checked) .roster-row { order: var(--g); }
+.roster-board:has([data-filter="sort"][value="hitRate"]:checked) .roster-row { order: var(--r); }
+
+/* A court zone. The checked radio shows that zone's read. A hover previews another. Nothing checked shows the first read. */
+[data-zone-read] { display: none; }
+[data-shot-zones]:not(:has(input[data-zone]:checked)):not([data-hover]) [data-zone-read][data-zone-default] { display: block; }
+[data-shot-zones]:has(input[data-zone="atb3"]:checked):not([data-hover]) [data-zone-read="atb3"],
+[data-shot-zones]:has(input[data-zone="paint"]:checked):not([data-hover]) [data-zone-read="paint"],
+[data-shot-zones]:has(input[data-zone="rc3"]:checked):not([data-hover]) [data-zone-read="rc3"],
+[data-shot-zones]:has(input[data-zone="lc3"]:checked):not([data-hover]) [data-zone-read="lc3"],
+[data-shot-zones]:has(input[data-zone="mid"]:checked):not([data-hover]) [data-zone-read="mid"] { display: block; }
+[data-shot-zones][data-hover="atb3"] [data-zone-read="atb3"],
+[data-shot-zones][data-hover="paint"] [data-zone-read="paint"],
+[data-shot-zones][data-hover="rc3"] [data-zone-read="rc3"],
+[data-shot-zones][data-hover="lc3"] [data-zone-read="lc3"],
+[data-shot-zones][data-hover="mid"] [data-zone-read="mid"] { display: block; }
+[data-shot-zones]:has(input[data-zone]:checked) [data-zone-fill],
+[data-shot-zones][data-hover] [data-zone-fill] { fill-opacity: 0.35; }
+[data-shot-zones]:has(input[data-zone="atb3"]:checked) [data-zone-fill="atb3"],
+[data-shot-zones]:has(input[data-zone="paint"]:checked) [data-zone-fill="paint"],
+[data-shot-zones]:has(input[data-zone="rc3"]:checked) [data-zone-fill="rc3"],
+[data-shot-zones]:has(input[data-zone="lc3"]:checked) [data-zone-fill="lc3"],
+[data-shot-zones]:has(input[data-zone="mid"]:checked) [data-zone-fill="mid"],
+[data-shot-zones][data-hover="atb3"] [data-zone-fill="atb3"],
+[data-shot-zones][data-hover="paint"] [data-zone-fill="paint"],
+[data-shot-zones][data-hover="rc3"] [data-zone-fill="rc3"],
+[data-shot-zones][data-hover="lc3"] [data-zone-fill="lc3"],
+[data-shot-zones][data-hover="mid"] [data-zone-fill="mid"] { fill-opacity: 1; }
+[data-shot-zones]:has(input[data-zone="atb3"]:checked) [data-zone-hit="atb3"][data-hit-tone="active"],
+[data-shot-zones]:has(input[data-zone="paint"]:checked) [data-zone-hit="paint"][data-hit-tone="active"],
+[data-shot-zones]:has(input[data-zone="rc3"]:checked) [data-zone-hit="rc3"][data-hit-tone="active"],
+[data-shot-zones]:has(input[data-zone="lc3"]:checked) [data-zone-hit="lc3"][data-hit-tone="active"],
+[data-shot-zones]:has(input[data-zone="mid"]:checked) [data-zone-hit="mid"][data-hit-tone="active"],
+[data-shot-zones][data-hover="atb3"] [data-zone-hit="atb3"][data-hit-tone="active"],
+[data-shot-zones][data-hover="paint"] [data-zone-hit="paint"][data-hit-tone="active"],
+[data-shot-zones][data-hover="rc3"] [data-zone-hit="rc3"][data-hit-tone="active"],
+[data-shot-zones][data-hover="lc3"] [data-zone-hit="lc3"][data-hit-tone="active"],
+[data-shot-zones][data-hover="mid"] [data-zone-hit="mid"][data-hit-tone="active"] {
+  background-color: var(--color-active);
+  color: var(--color-fg);
+}
+[data-shot-zones]:has(input[data-zone="atb3"]:checked) [data-zone-hit="atb3"][data-hit-tone="tint"],
+[data-shot-zones]:has(input[data-zone="paint"]:checked) [data-zone-hit="paint"][data-hit-tone="tint"],
+[data-shot-zones]:has(input[data-zone="rc3"]:checked) [data-zone-hit="rc3"][data-hit-tone="tint"],
+[data-shot-zones]:has(input[data-zone="lc3"]:checked) [data-zone-hit="lc3"][data-hit-tone="tint"],
+[data-shot-zones]:has(input[data-zone="mid"]:checked) [data-zone-hit="mid"][data-hit-tone="tint"],
+[data-shot-zones][data-hover="atb3"] [data-zone-hit="atb3"][data-hit-tone="tint"],
+[data-shot-zones][data-hover="paint"] [data-zone-hit="paint"][data-hit-tone="tint"],
+[data-shot-zones][data-hover="rc3"] [data-zone-hit="rc3"][data-hit-tone="tint"],
+[data-shot-zones][data-hover="lc3"] [data-zone-hit="lc3"][data-hit-tone="tint"],
+[data-shot-zones][data-hover="mid"] [data-zone-hit="mid"][data-hit-tone="tint"] {
+  background-color: var(--color-tint);
+}
+/* A hover previews that zone and lets the checked one rest. */
+[data-shot-zones][data-hover] [data-zone-fill] { fill-opacity: 0.35; }
+[data-shot-zones][data-hover="atb3"] [data-zone-fill="atb3"],
+[data-shot-zones][data-hover="paint"] [data-zone-fill="paint"],
+[data-shot-zones][data-hover="rc3"] [data-zone-fill="rc3"],
+[data-shot-zones][data-hover="lc3"] [data-zone-fill="lc3"],
+[data-shot-zones][data-hover="mid"] [data-zone-fill="mid"] { fill-opacity: 1; }
+[data-shot-zones][data-hover] [data-zone-hit][data-hit-tone="active"] {
+  background-color: transparent;
+  color: var(--color-fg-soft);
+}
+[data-shot-zones][data-hover="atb3"] [data-zone-hit="atb3"][data-hit-tone="active"],
+[data-shot-zones][data-hover="paint"] [data-zone-hit="paint"][data-hit-tone="active"],
+[data-shot-zones][data-hover="rc3"] [data-zone-hit="rc3"][data-hit-tone="active"],
+[data-shot-zones][data-hover="lc3"] [data-zone-hit="lc3"][data-hit-tone="active"],
+[data-shot-zones][data-hover="mid"] [data-zone-hit="mid"][data-hit-tone="active"] {
+  background-color: var(--color-active);
+  color: var(--color-fg);
+}
+[data-shot-zones][data-hover] [data-zone-hit][data-hit-tone="tint"] { background-color: transparent; }
+[data-shot-zones][data-hover="atb3"] [data-zone-hit="atb3"][data-hit-tone="tint"],
+[data-shot-zones][data-hover="paint"] [data-zone-hit="paint"][data-hit-tone="tint"],
+[data-shot-zones][data-hover="rc3"] [data-zone-hit="rc3"][data-hit-tone="tint"],
+[data-shot-zones][data-hover="lc3"] [data-zone-hit="lc3"][data-hit-tone="tint"],
+[data-shot-zones][data-hover="mid"] [data-zone-hit="mid"][data-hit-tone="tint"] {
+  background-color: var(--color-tint);
+}
+
+/* A sample switch shows the block that carries its scope and value. The figures are already drawn. */
+[data-sample-for] {
+  display: none;
+}
+[data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="h2h"]:checked) [data-sample-for="lineups"][data-sample-view="h2h"],
+[data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="h2h"]:checked) [data-sample-for="players"][data-sample-view="h2h"],
+[data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="h2h"]:checked) [data-sample-for="share"][data-sample-view="h2h"],
+[data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="l5"]:checked) [data-sample-for="lineups"][data-sample-view="l5"],
+[data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="l5"]:checked) [data-sample-for="players"][data-sample-view="l5"],
+[data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="l5"]:checked) [data-sample-for="share"][data-sample-view="l5"],
+[data-sample-root="team"]:has([data-sample-controls] input[data-sample-root="team"][value="l5"]:checked) [data-sample-for="team"][data-sample-view="l5"],
+[data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="l10"]:checked) [data-sample-for="lineups"][data-sample-view="l10"],
+[data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="l10"]:checked) [data-sample-for="players"][data-sample-view="l10"],
+[data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="l10"]:checked) [data-sample-for="share"][data-sample-view="l10"],
+[data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="l20"]:checked) [data-sample-for="lineups"][data-sample-view="l20"],
+[data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="l20"]:checked) [data-sample-for="players"][data-sample-view="l20"],
+[data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="l20"]:checked) [data-sample-for="share"][data-sample-view="l20"],
+[data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="season"]:checked) [data-sample-for="lineups"][data-sample-view="season"],
+[data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="season"]:checked) [data-sample-for="players"][data-sample-view="season"],
+[data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="season"]:checked) [data-sample-for="share"][data-sample-view="season"],
+[data-sample-root="team"]:has([data-sample-controls] input[data-sample-root="team"][value="season"]:checked) [data-sample-for="team"][data-sample-view="season"],
+[data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="prior"]:checked) [data-sample-for="lineups"][data-sample-view="prior"],
+[data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="prior"]:checked) [data-sample-for="players"][data-sample-view="prior"],
+[data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="prior"]:checked) [data-sample-for="share"][data-sample-view="prior"],
+[data-sample-root="team"]:has([data-sample-controls] input[data-sample-root="team"][value="l3"]:checked) [data-sample-for="team"][data-sample-view="l3"] {
+  display: block;
+}
+[data-sample-root="lineups"]:not(:has([data-sample-controls] input[data-sample-root="lineups"]:checked)) [data-sample-for="lineups"][data-sample-view="season"],
+[data-sample-root="players"]:not(:has([data-sample-controls] input[data-sample-root="players"]:checked)) [data-sample-for="players"][data-sample-view="season"],
+[data-sample-root="share"]:not(:has([data-sample-controls] input[data-sample-root="share"]:checked)) [data-sample-for="share"][data-sample-view="season"],
+[data-sample-root="team"]:not(:has([data-sample-controls] input[data-sample-root="team"]:checked)) [data-sample-for="team"][data-sample-view="season"] {
+  display: block;
+}
+
+/*
+ * Matchup section tabs. `sectionFollow` sets data-reading-section on <html>
+ * from the scroll position and from a click, and the line sits under that
+ * tab. The ids are sectionElementId: matchup- plus odds, court, lineups,
+ * players, share, injuries.
+ */
+html[data-reading-section] [data-section-nav] a {
+  border-bottom-color: transparent;
+  color: var(--color-fg-muted);
+  font-weight: 500;
+}
+html[data-reading-section] [data-section-nav] a:hover {
+  color: var(--color-fg-soft);
+}
+html[data-reading-section="matchup-odds"] [data-section-nav] a[href="#matchup-odds"],
+html[data-reading-section="matchup-court"] [data-section-nav] a[href="#matchup-court"],
+html[data-reading-section="matchup-lineups"] [data-section-nav] a[href="#matchup-lineups"],
+html[data-reading-section="matchup-players"] [data-section-nav] a[href="#matchup-players"],
+html[data-reading-section="matchup-share"] [data-section-nav] a[href="#matchup-share"],
+html[data-reading-section="matchup-injuries"] [data-section-nav] a[href="#matchup-injuries"] {
+  border-bottom-color: var(--color-indicator);
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+/*
+ * Players side card. The three radios fade between top performers, Stand Outs
+ * and the slip. The card stays put.
+ */
+[data-player-card] [data-panel-stack] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+[data-player-card] [data-panel-layer] {
+  grid-area: 1 / 1;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-player-card] [data-panel-layer] {
+    transition: opacity 200ms ease;
+  }
+}
+[data-player-card]:not(:has(input[data-panel-pick]:checked)) [data-panel-layer="performers"],
+[data-player-card]:has(input[data-panel-pick][value="performers"]:checked) [data-panel-layer="performers"],
+[data-player-card]:has(input[data-panel-pick][value="standOuts"]:checked) [data-panel-layer="standOuts"],
+[data-player-card]:has(input[data-panel-pick][value="slip"]:checked) [data-panel-layer="slip"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/*
+ * Chart filters and every market. Checking the box opens the panel straight away,
+ * before the page's scripts attach. Below 640px the panel stays hidden and a sheet opens.
+ */
+[data-prop-markets] [data-markets-panel] {
+  display: none;
+}
+[data-prop-markets]:has(input[data-markets-open]:checked) [data-markets-chevron] {
+  rotate: 180deg;
+}
+@media (width >= 40rem) {
+  [data-prop-markets]:has(input[data-markets-open]:checked) [data-markets-panel] {
+    display: block;
+  }
+}
+[data-prop-filters] [data-filter-drawer] {
+  display: none;
+  pointer-events: none;
+}
+[data-prop-filters]:not(:has(input[data-filter-open]:checked)) [data-chart-header] {
+  padding-right: 4.5rem;
+}
+@media (width >= 40rem) {
+  [data-prop-filters]:not(:has(input[data-filter-open]:checked)) [data-chart-header] {
+    padding-right: 9rem;
+  }
+  [data-prop-filters] [data-prop-filter-grid] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 0px;
+  }
+  [data-prop-filters]:has(input[data-filter-open]:checked) [data-prop-filter-grid] {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+  [data-prop-filters]:has(input[data-filter-open]:checked) [data-filter-drawer] {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    pointer-events: auto;
+  }
+}
+/* The checked filter tab shows its chips. A search takes the place of that group. */
+[data-filter-body] [data-filter-panel] {
+  display: none;
+}
+[data-filter-body]:not([data-filtering]):has(input[data-filter-tab="suggested"]:checked) [data-filter-panel="suggested"],
+[data-filter-body]:not([data-filtering]):not(:has(input[data-filter-tab]:checked)) [data-filter-panel="suggested"],
+[data-filter-body]:not([data-filtering]):has(input[data-filter-tab="splits"]:checked) [data-filter-panel="splits"],
+[data-filter-body]:not([data-filtering]):has(input[data-filter-tab="stats"]:checked) [data-filter-panel="stats"],
+[data-filter-body]:not([data-filtering]):has(input[data-filter-tab="ranks"]:checked) [data-filter-panel="ranks"],
+[data-filter-body][data-filtering] [data-filter-panel="search"] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-markets-chevron] {
+    transition: rotate 150ms ease;
+  }
+}
+
+/*
+ * Add to chart. Each overlay is drawn with the bars. The checked radio shows
+ * that line, its dots, and tonight's caption, and the plot gains their label row.
+ * A second press checks the clear radio and the line goes away.
+ */
+[data-prop-chart] [data-trend-layer] {
+  display: none;
+}
+[data-prop-chart] .trend-plot {
+  grid-row: span 3;
+  /* Wide enough for a three-letter opponent, and still eleven of last 10 across a 360px phone. */
+  --log-col: 1.75rem;
+}
+@container (min-width: 22rem) {
+  [data-prop-chart] .trend-plot {
+    --log-col: 1.875rem;
+  }
+}
+@container (min-width: 24rem) {
+  [data-prop-chart] .trend-plot {
+    --log-col: 2rem;
+  }
+}
+@container (min-width: 28rem) {
+  [data-prop-chart] .trend-plot {
+    --log-col: 2.5rem;
+  }
+}
+[data-prop-chart] [data-line-gutter] {
+  grid-row-start: 2;
+}
+[data-prop-chart] [data-bar-values] {
+  margin-top: 1rem;
+}
+[data-prop-chart]:has(input[data-trend="oppDef"]:checked) [data-trend-layer="oppDef"],
+[data-prop-chart]:has(input[data-trend="min"]:checked) [data-trend-layer="min"],
+[data-prop-chart]:has(input[data-trend="fga"]:checked) [data-trend-layer="fga"],
+[data-prop-chart]:has(input[data-trend="usg"]:checked) [data-trend-layer="usg"] {
+  display: flex;
+}
+[data-prop-chart]:has(input[data-trend="oppDef"]:checked) [data-trend-layer="oppDef"][data-trend-show="block"],
+[data-prop-chart]:has(input[data-trend="min"]:checked) [data-trend-layer="min"][data-trend-show="block"],
+[data-prop-chart]:has(input[data-trend="fga"]:checked) [data-trend-layer="fga"][data-trend-show="block"],
+[data-prop-chart]:has(input[data-trend="usg"]:checked) [data-trend-layer="usg"][data-trend-show="block"] {
+  display: block;
+}
+[data-prop-chart]:has(input[data-trend="oppDef"]:checked) [data-trend-layer="oppDef"][data-trend-show="inline"],
+[data-prop-chart]:has(input[data-trend="min"]:checked) [data-trend-layer="min"][data-trend-show="inline"],
+[data-prop-chart]:has(input[data-trend="fga"]:checked) [data-trend-layer="fga"][data-trend-show="inline"],
+[data-prop-chart]:has(input[data-trend="usg"]:checked) [data-trend-layer="usg"][data-trend-show="inline"] {
+  display: inline;
+}
+[data-prop-chart]:has(input[data-trend="oppDef"]:checked):has([data-trend-layer="oppDef"]) .trend-plot,
+[data-prop-chart]:has(input[data-trend="min"]:checked):has([data-trend-layer="min"]) .trend-plot,
+[data-prop-chart]:has(input[data-trend="fga"]:checked):has([data-trend-layer="fga"]) .trend-plot,
+[data-prop-chart]:has(input[data-trend="usg"]:checked):has([data-trend-layer="usg"]) .trend-plot {
+  grid-row: span 4;
+}
+[data-prop-chart]:has(input[data-trend="oppDef"]:checked):has([data-trend-layer="oppDef"]) [data-line-gutter],
+[data-prop-chart]:has(input[data-trend="min"]:checked):has([data-trend-layer="min"]) [data-line-gutter],
+[data-prop-chart]:has(input[data-trend="fga"]:checked):has([data-trend-layer="fga"]) [data-line-gutter],
+[data-prop-chart]:has(input[data-trend="usg"]:checked):has([data-trend-layer="usg"]) [data-line-gutter] {
+  grid-row-start: 3;
+}
+[data-prop-chart]:has(input[data-trend="oppDef"]:checked):has([data-trend-layer="oppDef"]) [data-bar-values],
+[data-prop-chart]:has(input[data-trend="min"]:checked):has([data-trend-layer="min"]) [data-bar-values],
+[data-prop-chart]:has(input[data-trend="fga"]:checked):has([data-trend-layer="fga"]) [data-bar-values],
+[data-prop-chart]:has(input[data-trend="usg"]:checked):has([data-trend-layer="usg"]) [data-bar-values] {
+  margin-top: 0.125rem;
+}
+
+/*
+ * Sample windows. L5, L10, Season, 2025 and H2H are already drawn. The checked
+ * radio shows that sample and the others stay out of the way, so a press
+ * replaces the bars without loading the page. A custom count shows when no
+ * window is checked. Hidden samples skip layout, so clearing filters does not
+ * measure every copy. Showing a row opens it on its newest game.
+ */
+[data-prop-chart] [data-window-sample] {
+  position: absolute;
+  right: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  content-visibility: hidden;
+}
+[data-prop-chart]:has(input[data-window="l5"]:checked) [data-window-sample="l5"],
+[data-prop-chart]:has(input[data-window="l10"]:checked) [data-window-sample="l10"],
+[data-prop-chart]:has(input[data-window="season"]:checked) [data-window-sample="season"],
+[data-prop-chart]:has(input[data-window="prior"]:checked) [data-window-sample="prior"],
+[data-prop-chart]:has(input[data-window="h2h"]:checked) [data-window-sample="h2h"],
+[data-prop-chart]:not(:has(input[data-window]:checked)) [data-window-sample="custom"] {
+  position: relative;
+  visibility: visible;
+  pointer-events: auto;
+  content-visibility: visible;
+}
+/* A checked chip hides the games it excludes. An opponent chip keeps every checked team. */
+[data-prop-filters]:has(input[data-chip^="opp:"]:checked) [data-log-cell] {
+  display: none;
+}
+[data-prop-filters]:has(input[data-chip="opp:ATL"]:checked) [data-log-cell][data-opp="ATL"],
+[data-prop-filters]:has(input[data-chip="opp:BOS"]:checked) [data-log-cell][data-opp="BOS"],
+[data-prop-filters]:has(input[data-chip="opp:BKN"]:checked) [data-log-cell][data-opp="BKN"],
+[data-prop-filters]:has(input[data-chip="opp:CHA"]:checked) [data-log-cell][data-opp="CHA"],
+[data-prop-filters]:has(input[data-chip="opp:CHI"]:checked) [data-log-cell][data-opp="CHI"],
+[data-prop-filters]:has(input[data-chip="opp:CLE"]:checked) [data-log-cell][data-opp="CLE"],
+[data-prop-filters]:has(input[data-chip="opp:DAL"]:checked) [data-log-cell][data-opp="DAL"],
+[data-prop-filters]:has(input[data-chip="opp:DEN"]:checked) [data-log-cell][data-opp="DEN"],
+[data-prop-filters]:has(input[data-chip="opp:DET"]:checked) [data-log-cell][data-opp="DET"],
+[data-prop-filters]:has(input[data-chip="opp:GSW"]:checked) [data-log-cell][data-opp="GSW"],
+[data-prop-filters]:has(input[data-chip="opp:HOU"]:checked) [data-log-cell][data-opp="HOU"],
+[data-prop-filters]:has(input[data-chip="opp:IND"]:checked) [data-log-cell][data-opp="IND"],
+[data-prop-filters]:has(input[data-chip="opp:LAC"]:checked) [data-log-cell][data-opp="LAC"],
+[data-prop-filters]:has(input[data-chip="opp:LAL"]:checked) [data-log-cell][data-opp="LAL"],
+[data-prop-filters]:has(input[data-chip="opp:MEM"]:checked) [data-log-cell][data-opp="MEM"],
+[data-prop-filters]:has(input[data-chip="opp:MIA"]:checked) [data-log-cell][data-opp="MIA"],
+[data-prop-filters]:has(input[data-chip="opp:MIL"]:checked) [data-log-cell][data-opp="MIL"],
+[data-prop-filters]:has(input[data-chip="opp:MIN"]:checked) [data-log-cell][data-opp="MIN"],
+[data-prop-filters]:has(input[data-chip="opp:NOP"]:checked) [data-log-cell][data-opp="NOP"],
+[data-prop-filters]:has(input[data-chip="opp:NYK"]:checked) [data-log-cell][data-opp="NYK"],
+[data-prop-filters]:has(input[data-chip="opp:OKC"]:checked) [data-log-cell][data-opp="OKC"],
+[data-prop-filters]:has(input[data-chip="opp:ORL"]:checked) [data-log-cell][data-opp="ORL"],
+[data-prop-filters]:has(input[data-chip="opp:PHI"]:checked) [data-log-cell][data-opp="PHI"],
+[data-prop-filters]:has(input[data-chip="opp:PHX"]:checked) [data-log-cell][data-opp="PHX"],
+[data-prop-filters]:has(input[data-chip="opp:POR"]:checked) [data-log-cell][data-opp="POR"],
+[data-prop-filters]:has(input[data-chip="opp:SAC"]:checked) [data-log-cell][data-opp="SAC"],
+[data-prop-filters]:has(input[data-chip="opp:SAS"]:checked) [data-log-cell][data-opp="SAS"],
+[data-prop-filters]:has(input[data-chip="opp:TOR"]:checked) [data-log-cell][data-opp="TOR"],
+[data-prop-filters]:has(input[data-chip="opp:UTA"]:checked) [data-log-cell][data-opp="UTA"],
+[data-prop-filters]:has(input[data-chip="opp:WAS"]:checked) [data-log-cell][data-opp="WAS"] {
+  display: var(--log-cell, block);
+}
+[data-prop-filters]:has(input[data-chip="home"]:checked) [data-log-cell][data-home="0"],
+[data-prop-filters]:has(input[data-chip="away"]:checked) [data-log-cell][data-home="1"],
+[data-prop-filters]:has(input[data-chip="b2b"]:checked) [data-log-cell]:not([data-rest="0"]),
+[data-prop-filters]:has(input[data-chip="b2b"]:checked) [data-log-cell][data-miss="1"],
+[data-prop-filters]:has(input[data-chip="rest1"]:checked) [data-log-cell]:not([data-rest="1"]),
+[data-prop-filters]:has(input[data-chip="rest2"]:checked) [data-log-cell]:not([data-rest="2"]),
+[data-prop-filters]:has(input[data-chip="min20"]:checked) [data-log-cell]:not([data-min20="1"]),
+[data-prop-filters]:has(input[data-chip="min25"]:checked) [data-log-cell]:not([data-min25="1"]),
+[data-prop-filters]:has(input[data-chip="min30"]:checked) [data-log-cell]:not([data-min30="1"]),
+[data-prop-filters]:has(input[data-chip="fga10"]:checked) [data-log-cell]:not([data-fga10="1"]),
+[data-prop-filters]:has(input[data-chip="fga15"]:checked) [data-log-cell]:not([data-fga15="1"]),
+[data-prop-filters]:has(input[data-chip="usg20"]:checked) [data-log-cell]:not([data-usg20="1"]),
+[data-prop-filters]:has(input[data-chip="usg25"]:checked) [data-log-cell]:not([data-usg25="1"]),
+[data-prop-filters]:has(input[data-chip="dvp10"]:checked) [data-log-cell]:not([data-dvp10="1"]),
+[data-prop-filters]:has(input[data-chip="dvp20"]:checked) [data-log-cell]:not([data-dvp20="1"]),
+[data-prop-filters]:has(input[data-chip="dvp30"]:checked) [data-log-cell]:not([data-dvp30="1"]) {
+  display: none !important;
+}
+
+/*
+ * The phone map shows the list or the map from the checked radio, before the
+ * page's scripts attach. From 48rem both stay on screen, and the switch is hidden.
+ */
+@media (width < 48rem) {
+  [data-map-night]:has([data-map-switch] input[value="map"]:checked) [data-map-pane="list"],
+  [data-map-night]:has([data-map-switch] input[value="list"]:checked) [data-map-pane="map"],
+  [data-map-night]:not(:has([data-map-switch] input:checked)) [data-map-pane="map"] {
+    display: none;
+  }
+}
+
+

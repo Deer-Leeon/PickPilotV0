@@ -32,7 +32,7 @@ export default async function StudioGamesStandOutsSlot({ params, searchParams }:
               home: { team: card.game.home.team, starters: [], bench: [], injuries: card.homeInjuries },
             },
           })),
-        studioLinks(league, date === today ? undefined : date, season),
+        studioLinks(league, date === today ? undefined : date),
       ),
     ]),
   );

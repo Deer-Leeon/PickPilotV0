@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { getCachedPlayerNight, getLeague, getRealSlateDates } from "@/data/repository";
+import { notFound, redirect } from "next/navigation";
+import { getCachedLeaguePerformers, getCachedPlayerNight, getLeague, getRealSlateDates, getSavedPlayerNights } from "@/data/repository";
 import { StudioPlayersScreen } from "@/features/studio/players/StudioPlayersScreen";
 import { broadcastPropBoard } from "@/lib/research/broadcast/broadcastProps";
+import { routes } from "@/lib/routes";
 import { seasonFromQuery } from "@/lib/season";
-import { defaultSlateDate } from "@/lib/slateDate";
+import { playerSlate } from "@/lib/slateDate";
 
 export const metadata: Metadata = { title: "Players" };
 
@@ -19,11 +20,11 @@ export default async function StudioPlayersPage({ params, searchParams }: Props)
   const league = await getLeague(leagueId);
   if (!league) notFound();
   const season = seasonFromQuery(query.season);
-  const dates = await getRealSlateDates(league.id, season);
-  const today = defaultSlateDate(dates);
+  const [schedule, populated] = await Promise.all([getRealSlateDates(league.id, season), getSavedPlayerNights(league.id)]);
   const requested = typeof query.date === "string" ? query.date : undefined;
-  const date = requested && dates.some((entry) => entry.date === requested) ? requested : today;
-  const night = await getCachedPlayerNight(season, date);
+  const { dates, date, today } = playerSlate(schedule, populated, requested);
+  if (requested && requested !== date) redirect(routes.studioPlayersOn(league.id, query, date === today ? undefined : date));
+  const [night, performers] = await Promise.all([getCachedPlayerNight(season, date), getCachedLeaguePerformers(season)]);
   const researchById = Object.fromEntries(night.research.map((item) => [item.player.id, item]));
 
   return (
@@ -35,6 +36,8 @@ export default async function StudioPlayersPage({ params, searchParams }: Props)
       night={night.games}
       games={broadcastPropBoard(night.games, night.matchups, new Map(Object.entries(researchById)))}
       researchById={researchById}
+      performers={performers.rows}
+      performerDates={performers.dates}
     />
   );
 }

@@ -12,12 +12,13 @@ export function CourtDuelList({
   away,
   home,
   selected,
-  onSelect,
+  duelId,
 }: {
   away: GameRoster;
   home: GameRoster;
   selected: SelectedDuel | null;
-  onSelect: (selection: SelectedDuel) => void;
+  /** The duel this row opens, the same one as the two starters at that spot. */
+  duelId: (index: number) => string;
 }) {
   return (
     <ul aria-label="Starting duels" className="flex flex-col gap-1">
@@ -31,19 +32,22 @@ export function CourtDuelList({
         const active = selected !== null && sameDuel(selected, selection);
         return (
           <li key={position}>
-            <button
-              type="button"
+            <label
+              htmlFor={duelId(index)}
+              data-duel={String(index)}
               aria-pressed={active}
-              onClick={() => onSelect(selection)}
-              className={cn(
-                "grid min-h-11 w-full grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 rounded-lg px-3 text-left text-label transition-colors",
-                active ? "bg-active text-fg" : "bg-inset text-fg-soft hover:bg-tint active:bg-tint",
-              )}
+              onClick={(event) => {
+                const input = document.getElementById(duelId(index));
+                if (!(input instanceof HTMLInputElement) || !input.checked) return;
+                event.preventDefault();
+                input.closest("[data-court]")?.querySelector<HTMLInputElement>("input[data-court-clear]")?.click();
+              }}
+              className="court-duel-row grid min-h-11 w-full cursor-pointer grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 rounded-lg bg-inset px-3 text-left text-label text-fg-soft transition-colors hover:bg-tint active:bg-tint"
             >
               <span className="text-caption font-semibold text-fg-muted">{position}</span>
               <Starter entry={away.starters[index]} />
               <Starter entry={home.starters[index]} end />
-            </button>
+            </label>
           </li>
         );
       })}

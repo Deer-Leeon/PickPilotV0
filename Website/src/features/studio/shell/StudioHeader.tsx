@@ -1,14 +1,14 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
-import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { PreviewStyleSwitch, PreviewWordmark } from "@/components/preview/PreviewChrome";
 import { HeaderPillGroup, headerPillClass } from "@/components/shell/HeaderChoiceGroup";
 import type { League } from "@/data/types";
 import { routes } from "@/lib/routes";
-import { STUDIO_PALETTE_LABELS, STUDIO_PALETTES, useStampStudio, useStudioPalette, useStudioSeason, type StudioPalette } from "../studioParams";
+import { STUDIO_PALETTE_LABELS, STUDIO_PALETTES, useStampStudio, useStudioPalette, type StudioPalette } from "../studioParams";
 import { StudioLeagueMenu, StudioLeagueMenuFallback } from "./StudioLeagueMenu";
 import { StudioNavProgress } from "./StudioPending";
+import { StudioSports } from "./StudioSports";
 
 /** One pair of choices. The selected one is filled, and the group has no name beside it. */
 function HeaderToggle<T extends string>({
@@ -47,29 +47,6 @@ function HeaderToggle<T extends string>({
   );
 }
 
-/** 2026 and 2025. Choosing one clears the date and the game, so the season opens on its own night. */
-function SeasonToggle() {
-  const season = useStudioSeason();
-  const [, setView] = useQueryStates(
-    { season: parseAsStringLiteral(["2025"] as const), date: parseAsString, game: parseAsString },
-    { shallow: false },
-  );
-  return (
-    <HeaderToggle
-      label="Season"
-      value={String(season)}
-      options={[
-        { id: "2026", label: "2026" },
-        { id: "2025", label: "2025" },
-      ]}
-      onChange={(next) => {
-        if (next === String(season)) return;
-        void setView({ season: next === "2025" ? "2025" : null, date: null, game: null });
-      }}
-    />
-  );
-}
-
 /** Original and Harbor, with no name beside the pair. */
 function ColorsToggle({ palette, onChange }: { palette: StudioPalette; onChange: (palette: StudioPalette) => void }) {
   const options = STUDIO_PALETTES.map((id) => ({ id, label: STUDIO_PALETTE_LABELS[id] }));
@@ -77,12 +54,14 @@ function ColorsToggle({ palette, onChange }: { palette: StudioPalette; onChange:
 }
 
 /**
- * The top bar, the same on every Studio page and on the map. 2026 and 2025
- * sit left of Original and Harbor, then Studio and Broadcast, at the right edge.
- * On a phone the wordmark and league chip give way to the mark's menu (Games
- * and the leagues), and the groups sit closer so they fit whole at 360px.
+ * The top bar, the same on every Studio page and on the map. From 640px the
+ * wordmark and the sports sit at the left. The NBA is the filled chip; the
+ * other sports are shown and do not open a page. On a phone that row is the
+ * banner of the mark's menu, because the bar is already full at 360px.
+ * Original and Harbor, then Studio and Broadcast, sit at the right edge,
+ * and the groups sit closer so they fit whole at 360px.
  */
-export function StudioHeader({ league, leagues }: { league: League; leagues: readonly League[] }) {
+export function StudioHeader({ league, leagues, search }: { league: League; leagues: readonly League[]; search?: ReactNode }) {
   const { palette, selectPalette } = useStudioPalette();
   const stamp = useStampStudio();
   return (
@@ -92,12 +71,12 @@ export function StudioHeader({ league, leagues }: { league: League; leagues: rea
           <StudioLeagueMenu league={league} leagues={leagues} />
         </Suspense>
       </div>
-      <div className="hidden items-center gap-3 sm:flex">
+      <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
         <PreviewWordmark href={stamp(routes.studioGames(league.id))} className="text-fg" />
-        <span className="shrink-0 rounded-full bg-fg px-2.5 py-1 text-caption font-semibold text-canvas">{league.name}</span>
+        <StudioSports activeId={league.id} className="flex-1" />
       </div>
-      <div className="ml-auto flex min-w-0 items-center gap-0.5 sm:gap-2">
-        <SeasonToggle />
+      <div className="ml-auto flex min-w-0 items-center gap-0.5 sm:shrink-0 sm:gap-2">
+        {search}
         <ColorsToggle palette={palette} onChange={selectPalette} />
         <Suspense fallback={null}>
           <PreviewStyleSwitch />

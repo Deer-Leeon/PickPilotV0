@@ -10,16 +10,15 @@ export function ZoneList({
   rows,
   comparing,
   opponentAbbr,
-  selected,
-  onSelect,
+  zoneDomId,
   onHover,
   className,
 }: {
   rows: readonly ZoneRow[];
   comparing: boolean;
   opponentAbbr: string;
-  selected: CourtZoneId | null;
-  onSelect: (zone: CourtZoneId) => void;
+  /** The radio for that zone. */
+  zoneDomId: (zone: CourtZoneId) => string;
   /** A mouse preview. A tap does not count, because it also fires enter and leave. */
   onHover?: (zone: CourtZoneId | null) => void;
   className?: string;
@@ -32,20 +31,17 @@ export function ZoneList({
     <ul className={cn("flex flex-col gap-1 px-2 pb-2", className)}>
       {rows.map((row) => {
         const shade = row.oppRank !== null ? zoneShade(row.oppRank) : null;
-        const active = selected === row.id;
         return (
           <li key={row.id}>
-            <button
+            <label
               {...flashKey(standOutTargets.split("zone", row.id))}
-              type="button"
-              aria-pressed={active}
+              htmlFor={zoneDomId(row.id)}
+              data-zone-pick={row.id}
+              data-zone-hit={row.id}
+              data-hit-tone="active"
               onPointerEnter={preview(row.id)}
               onPointerLeave={preview(null)}
-              onClick={() => onSelect(row.id)}
-              className={cn(
-                "flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left text-label transition-colors",
-                active ? "bg-active text-fg" : "text-fg-soft hover:bg-tint active:bg-tint",
-              )}
+              className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left text-label text-fg-soft transition-colors hover:bg-tint active:bg-tint"
             >
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 {shade ? <span aria-hidden="true" className="size-2.5 shrink-0 rounded-sm" style={{ background: shade.fill }} /> : null}
@@ -68,7 +64,7 @@ export function ZoneList({
                   </span>
                 ) : null}
               </span>
-            </button>
+            </label>
           </li>
         );
       })}

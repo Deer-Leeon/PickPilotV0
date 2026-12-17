@@ -3,22 +3,27 @@ import { cn } from "@/lib/cn";
 import { explain, type Definition } from "@/lib/glossary";
 import type { StatId } from "@/data/types";
 import type { PropLogBar, PropLogGame } from "@/lib/research/broadcast/propLog";
-import { summarizePropLog } from "@/lib/research/broadcast/propLog";
+import { sliceAverage, summarizePropLog } from "@/lib/research/broadcast/propLog";
+import { getStatValue } from "@/lib/research/stats";
 
-/** Season averages and the games in the active window. */
+/** This season's averages, last season's average, and the games in the active window. */
 export function PropLogSummary({
   log,
+  prior,
   bars,
   stat,
   line,
 }: {
   log: readonly PropLogGame[];
+  /** 2025-26 games. The average is blank when he did not play. */
+  prior: readonly PropLogGame[];
   bars: readonly PropLogBar[];
   stat: StatId;
   line: number;
 }) {
   const summary = summarizePropLog(log, stat, line);
-  const games = new Map(log.map((game) => [game.id, game]));
+  const priorAvg = sliceAverage(prior.map((game) => getStatValue(game, stat)));
+  const games = new Map([...log, ...prior].map((game) => [game.id, game]));
   const rows = bars.flatMap((bar) => {
     const game = games.get(bar.id);
     return game ? [{ bar, game }] : [];
@@ -31,6 +36,7 @@ export function PropLogSummary({
           <p className="text-caption text-fg-subtle">Average</p>
           <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
             <AverageCell term={explain("SEASON")} label="Season" average={summary.seasonAvg} line={line} />
+            <AverageCell term={explain("PRIOR")} label="2025" average={priorAvg} line={line} />
             <AverageCell term={explain("L10")} label="L10" average={summary.l10Avg} line={line} />
             <AverageCell term={explain("L5")} label="L5" average={summary.l5Avg} line={line} />
           </div>

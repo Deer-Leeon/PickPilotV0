@@ -17,6 +17,28 @@ export function defaultSlateDate(dates: readonly SlateDate[]): string {
 }
 
 /**
+ * The Players page. The menu and the night it opens on are the saved nights
+ * that have a roster. A request for any other night opens the newest of those.
+ * That newest night is the one a bare address means.
+ */
+export function playerSlate(
+  dates: readonly SlateDate[],
+  populated: ReadonlySet<string>,
+  requested?: string,
+): { dates: SlateDate[]; date: string; today: string } {
+  const available = dates.filter((entry) => populated.has(entry.date));
+  if (available.length === 0) {
+    const today = defaultSlateDate(dates);
+    const date = requested && dates.some((entry) => entry.date === requested) ? requested : today;
+    return { dates: [...dates], date, today };
+  }
+  const newest = available[available.length - 1]!.date;
+  const shown = available.map((entry) => ({ ...entry, isToday: entry.date === newest }));
+  const date = requested && populated.has(requested) ? requested : newest;
+  return { dates: shown, date, today: newest };
+}
+
+/**
  * The night to return to, when the page is on another night.
  * That night is today, or the next night with games when today has none.
  * Null when the page is already there.

@@ -25,6 +25,8 @@ const keys = {
   stat: parseAsStringLiteral(STAT_IDS),
   window: parseAsStringLiteral(PROP_WINDOWS).withDefault("l10"),
   trend: parseAsStringLiteral(STUDIO_TRENDS),
+  /** Chart filters. Absent means the plain last 10, so a shared link leaves it out. */
+  filters: parseAsString,
   tab: parseAsStringLiteral(BROADCAST_PLAYER_TABS).withDefault("zones"),
 };
 
@@ -33,7 +35,16 @@ export function usePropsParams() {
   const [params, setParams] = useQueryStates(keys);
   const category: PropCategory = isPropCategory(params.cat) ? params.cat : "ALL";
   const sort: PropSort = params.sort === "grade" || params.sort === "hitRate" ? params.sort : "slate";
-  return { params, setParams, query: params.q ?? "", category, sample: params.window, sort, tab: params.tab };
+  return {
+    params,
+    setParams,
+    query: params.q ?? "",
+    category,
+    sample: params.window,
+    filters: params.filters,
+    sort,
+    tab: params.tab,
+  };
 }
 
 export type PropsParams = ReturnType<typeof usePropsParams>;

@@ -1,5 +1,6 @@
 import type { MatchupPosition, OppRanks } from "@/data/types";
 import { isSoftMatchup } from "./matchup";
+import { defenseGroup, defenseGroupLabel } from "./oppRanks";
 import { average } from "./sample";
 
 /**
@@ -66,7 +67,7 @@ export function buildTrendScale(
   if (metric === "oppDef") {
     return {
       metric,
-      label: `${TREND_LABELS.oppDef} vs ${position}`,
+      label: `${TREND_LABELS.oppDef} vs ${defenseGroupLabel(defenseGroup(position))}`,
       isRank: true,
       min: 1,
       max: 30,

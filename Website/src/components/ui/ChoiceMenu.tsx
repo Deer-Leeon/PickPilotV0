@@ -1,16 +1,16 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useRef, type PointerEvent, type ReactNode, type ToggleEvent } from "react";
 import { ChevronDownIcon } from "@/components/shell/icons";
+import { useHydrated } from "@/hooks/useHydrated";
 import { MEDIA, useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/cn";
-import { AnchoredPopover, useAnchoredPopover } from "./AnchoredPopover";
+import { useAnchoredPopover } from "./AnchoredPopover";
 import type { BottomSheetSize } from "./BottomSheet";
 import { ChoiceJumps, ChoiceList, type ChoiceGroup, type ChoiceOption } from "./ChoiceList";
 import { LazySheet } from "./LazySheet";
+import { MenuAside } from "./MenuAside";
 import { usePhoneLook } from "./phoneLook";
-import { usePortalContainer } from "./ThemeScope";
 
 interface ChoiceMenuProps {
   /** Names the list for screen readers, e.g. "Choose a date". It titles the phone sheet. */
@@ -57,20 +57,35 @@ interface ChoiceMenuProps {
 /**
  * A button showing the current choice that opens a short list to pick from.
  * Arrow keys move through the list, Escape closes it and returns focus to the
- * button. The popover code loads on the first hover, focus or press. On a
- * phone inside a design with the grab-handle look (Studio), the list opens
- * as a bottom sheet instead.
+ * button. From 640px the list is the browser's own popover, so the button
+ * opens it before the page's scripts attach. On a phone, once the page has
+ * hydrated, the list opens as a bottom sheet instead.
  */
 export function ChoiceMenu({ label, options, groups, value, onSelect, lead, children, triggerLabel, wrap = false, align = "start", jumpBar, body, onVisibleGroup, onHighlight, aside, onOpenChange, menuClassName, sheetSize, sheetClassName, className, caret = true }: ChoiceMenuProps) {
-  const { anchor, id, armed, arm, open, setOpen } = useAnchoredPopover();
+  const { anchor, id: rawId, arm, open, setOpen } = useAnchoredPopover();
+  const menuId = `menu${rawId.replace(/[^a-zA-Z0-9]/g, "")}`;
+  const anchorName = `--${menuId}`;
+  const pressed = useRef(false);
+  const hydrated = useHydrated();
   const wide = useMediaQuery(MEDIA.sm);
   const asSheet = usePhoneLook() === "studio" && !wide;
+  // The server cannot see the width, so the first HTML always carries the popover. A phone swaps in the sheet after hydration.
+  const native = !hydrated || !asSheet;
   const changeOpen = (next: boolean) => {
     if (next !== open) onOpenChange?.(next);
     setOpen(next);
   };
-  const choose = (next: string) => {
+  const close = () => {
+    const node = document.getElementById(menuId);
+    // The browser's popover stays open until it is hidden. The phone sheet follows React state.
+    if (node instanceof HTMLElement && node.matches(":popover-open")) {
+      node.hidePopover();
+      return;
+    }
     changeOpen(false);
+  };
+  const choose = (next: string) => {
+    close();
     if (next !== value) onSelect(next);
   };
   const jumps = groups && groups.length > 1 ? groups : undefined;
@@ -87,7 +102,7 @@ export function ChoiceMenu({ label, options, groups, value, onSelect, lead, chil
         value={value}
         onChoose={choose}
         lead={lead}
-        onLead={() => changeOpen(false)}
+        onLead={close}
         roomy={roomy}
         showJumps={false}
         onVisibleGroup={onVisibleGroup}
@@ -100,17 +115,37 @@ export function ChoiceMenu({ label, options, groups, value, onSelect, lead, chil
       <button
         ref={anchor}
         type="button"
+        popoverTarget={native ? menuId : undefined}
         aria-haspopup="dialog"
         aria-label={triggerLabel}
         aria-expanded={open}
-        aria-controls={open && !asSheet ? id : undefined}
-        onFocus={arm}
-        onPointerEnter={arm}
-        onPointerDown={arm}
-        onClick={() => {
-          arm();
-          changeOpen(!open);
-        }}
+        aria-controls={native || open ? menuId : undefined}
+        style={native ? { anchorName } : undefined}
+        onFocus={native ? undefined : arm}
+        onPointerEnter={native ? undefined : arm}
+        onPointerDown={
+          native
+            ? undefined
+            : (event: PointerEvent<HTMLButtonElement>) => {
+                arm();
+                // Open on the press. A re-render while the sheet mounts can swallow the click that follows.
+                if (event.button !== 0) return;
+                pressed.current = true;
+                changeOpen(!open);
+              }
+        }
+        onClick={
+          native
+            ? undefined
+            : () => {
+                arm();
+                if (pressed.current) {
+                  pressed.current = false;
+                  return;
+                }
+                changeOpen(!open);
+              }
+        }
         className={cn(
           "flex items-center transition-colors",
           wrap
@@ -123,7 +158,41 @@ export function ChoiceMenu({ label, options, groups, value, onSelect, lead, chil
         {children}
         {caret ? <ChevronDownIcon className={cn("size-3.5 shrink-0 text-fg-subtle", wrap && "mt-1.5 self-start")} /> : null}
       </button>
-      {asSheet ? (
+      {native ? (
+        <div
+          id={menuId}
+          popover="auto"
+          data-align={align}
+          aria-label={label}
+          style={{ positionAnchor: anchorName }}
+          onToggle={(event: ToggleEvent<HTMLDivElement>) => {
+            const next = event.newState === "open";
+            setOpen(next);
+            onOpenChange?.(next);
+            if (!next) return;
+            const root = event.currentTarget;
+            (root.querySelector<HTMLElement>("[data-autofocus]") ?? root.querySelector<HTMLElement>("a, button"))?.focus({ preventScroll: true });
+          }}
+          className={cn(
+            "menu-popover z-50 rounded-lg bg-raised text-left text-fg shadow-xl outline-none [&:popover-open]:animate-fade-in",
+            "min-w-56",
+            // A menu that sets its own cap must not also receive max-h-80. cn keeps both, and the first cap can win.
+            menuClassName?.includes("max-h-") ? menuClassName : cn("max-h-80", menuClassName),
+          )}
+        >
+          {/* Flex lives inside. A display on the popover itself beats the browser's hide and covers the page. */}
+          <div className={cn("flex h-full min-h-0 flex-col", hasBar ? "overflow-hidden" : "overflow-y-auto p-1.5")}>
+            {hasBar ? (
+              <>
+                {bar(false)}
+                <div className="min-h-0 flex-1 overflow-y-auto p-1.5">{list(false)}</div>
+              </>
+            ) : (
+              list(false)
+            )}
+          </div>
+        </div>
+      ) : (
         <LazySheet
           open={open}
           onOpenChange={changeOpen}
@@ -140,103 +209,8 @@ export function ChoiceMenu({ label, options, groups, value, onSelect, lead, chil
         >
           {list(true)}
         </LazySheet>
-      ) : (
-        <AnchoredPopover
-          anchor={anchor}
-          id={id}
-          armed={armed}
-          open={open}
-          onOpenChange={changeOpen}
-          side="bottom"
-          align={align}
-          takeFocus
-          label={label}
-          className={cn(
-            "min-w-56",
-            hasBar ? "flex flex-col overflow-hidden" : "overflow-y-auto p-1.5",
-            // A menu that sets its own cap must not also receive max-h-80. cn keeps both, and the first cap can win.
-            menuClassName?.includes("max-h-") ? menuClassName : cn("max-h-80", menuClassName),
-          )}
-        >
-          {hasBar ? (
-            <>
-              {bar(false)}
-              <div className="min-h-0 flex-1 overflow-y-auto p-1.5">{list(false)}</div>
-            </>
-          ) : (
-            list(false)
-          )}
-        </AnchoredPopover>
       )}
-      {!asSheet && open && aside ? <MenuAside anchorId={id}>{aside}</MenuAside> : null}
+      {native && open && aside ? <MenuAside anchorId={menuId}>{aside}</MenuAside> : null}
     </>
-  );
-}
-
-const ASIDE_WIDTH = 288;
-const ASIDE_GAP = 8;
-const ASIDE_MARGIN = 12;
-
-/** How tall the card's games want to be, apart from the height it was given. */
-function slateHeight(menuHeight: number, preview: Element | null): number {
-  const list = preview?.querySelector("ul");
-  if (!(preview instanceof HTMLElement) || !list) return menuHeight;
-  const rows = [...list.children].reduce((sum, row) => sum + (row instanceof HTMLElement ? row.offsetHeight : 0), 0);
-  const style = getComputedStyle(list);
-  const pad = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-  return Math.ceil(preview.clientHeight - list.clientHeight + pad + rows) + 1;
-}
-
-/** Hangs a card off the desktop menu, on the side that stays on screen. A long night grows down to the window. */
-function MenuAside({ anchorId, children }: { anchorId: string; children: ReactNode }) {
-  const container = usePortalContainer();
-  const portalRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState<{ top: number; left: number; height: number } | null>(null);
-  useLayoutEffect(() => {
-    let frame = 0;
-    let frames = 0;
-    let observer: MutationObserver | null = null;
-    const place = () => {
-      const node = document.getElementById(anchorId);
-      const rect = node?.getBoundingClientRect();
-      if (rect && rect.width > 0) {
-        const top = rect.top;
-        const menuHeight = rect.height;
-        const maxHeight = Math.max(menuHeight, window.innerHeight - top - ASIDE_MARGIN);
-        const preview = portalRef.current?.querySelector("[data-slate-preview]") ?? null;
-        const height = Math.min(maxHeight, Math.max(menuHeight, slateHeight(menuHeight, preview)));
-        const left = rect.right + ASIDE_GAP + ASIDE_WIDTH <= window.innerWidth - ASIDE_MARGIN ? rect.right + ASIDE_GAP : Math.max(ASIDE_MARGIN, rect.left - ASIDE_GAP - ASIDE_WIDTH);
-        setBox((current) => (current && current.top === top && current.left === left && current.height === height ? current : { top, left, height }));
-        const host = portalRef.current;
-        if (host && !observer) {
-          observer = new MutationObserver(place);
-          observer.observe(host, { childList: true, subtree: true, characterData: true });
-        }
-      }
-      // The menu's position settles a moment after it opens.
-      if (frames < 20) {
-        frames += 1;
-        frame = requestAnimationFrame(place);
-      }
-    };
-    place();
-    const settle = () => {
-      frames = 0;
-      cancelAnimationFrame(frame);
-      place();
-    };
-    window.addEventListener("resize", settle);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-      window.removeEventListener("resize", settle);
-    };
-  }, [anchorId]);
-  if (!box) return null;
-  return createPortal(
-    <div ref={portalRef} className="fixed z-50 w-[18rem]" style={{ top: box.top, left: box.left, height: box.height }}>
-      {children}
-    </div>,
-    container ?? document.body,
   );
 }

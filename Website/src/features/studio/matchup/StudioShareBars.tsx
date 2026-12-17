@@ -1,9 +1,10 @@
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
-import { SourceMark } from "@/components/ui/SourceMark";
 import type { GameTeam, MatchupSample } from "@/data/types";
+import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { scoringShare } from "@/lib/research/studio/scoringShare";
 import { nested } from "../shared/styles";
 import { MatchupSampleControl } from "./MatchupSampleControl";
+import { SampleViews } from "./SampleViews";
 import { MatchupSection } from "./MatchupSection";
 import { teamAccent } from "../shared/teamAccent";
 import type { StudioDuelist } from "./studioDuel";
@@ -27,16 +28,25 @@ export function StudioShareBars({
   onSample: (sample: MatchupSample) => void;
 }) {
   return (
-    <MatchupSection
-      section="share"
-      mark={away.length > 0 || home.length > 0 ? <SourceMark source="pulled" /> : false}
-      filters={<MatchupSampleControl label="Scoring share sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} />}
-    >
-      <div className="grid items-start gap-4 @3xl:grid-cols-2">
-        <TeamShare team={gameAway} players={away} sample={sample} />
-        <TeamShare team={gameHome} players={home} sample={sample} />
-      </div>
-    </MatchupSection>
+    <div data-sample-root="share">
+      <MatchupSection
+        section="share"
+        filters={
+          <div data-sample-controls="">
+            <MatchupSampleControl label="Scoring share sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} scope="share" />
+          </div>
+        }
+      >
+        <SampleViews scope="share" samples={MATCHUP_SAMPLES}>
+          {(window) => (
+            <div className="grid items-start gap-4 @3xl:grid-cols-2">
+              <TeamShare team={gameAway} players={away} sample={window} />
+              <TeamShare team={gameHome} players={home} sample={window} />
+            </div>
+          )}
+        </SampleViews>
+      </MatchupSection>
+    </div>
   );
 }
 

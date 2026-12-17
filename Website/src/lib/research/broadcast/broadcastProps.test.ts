@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_GAME, SAMPLE_MATCHUP } from "@/data/sampleBoard";
+import { SAMPLE_GAME, SAMPLE_MATCHUP } from "@/lib/research/knownGame";
 import type { Grade, PlayerProp, StatId } from "@/data/types";
 import { broadcastMarket, broadcastPropBoard, courtZones, featuredStat, resolveBroadcastPlayer } from "./broadcastProps";
 import { defaultBroadcastPlayer } from "./propLog";

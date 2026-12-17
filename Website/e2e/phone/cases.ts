@@ -19,9 +19,11 @@ export interface PhoneCase {
 
 /** Dec 10 is Chicago at Orlando, now final, so the clock does not move this case. */
 const MATCHUP = "/nba/studio/matchup?date=2026-12-10&game=chi-orl";
-/** Dec 13 has games and no posted props, so an unpinned Leaders is an empty list. */
+/** Dec 10 keeps the rows. An unpinned Leaders follows the clock and can open a night with no props. */
 const LEADERS = "/nba/studio/leaders?date=2026-12-10";
 const PLAYER = "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl";
+/** Dec 10 keeps the next-game row on one night, the way Players pins its slate. */
+const TEAM = "/nba/studio/team?team=bos&date=2026-12-10";
 const STAND_OUTS = '[data-panel-trigger="standOuts"]';
 const SLIP = '[data-panel-trigger="slip"]';
 
@@ -31,12 +33,13 @@ const PANEL_PAGES = [
   { name: "Matchup", path: MATCHUP },
   { name: "Players", path: PLAYER },
   { name: "Leaders", path: LEADERS },
+  { name: "Team", path: TEAM },
 ];
 
 export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Games", path: "/nba/studio" },
+  { name: "Search", path: "/nba/studio", click: 'header button[aria-label="Search"]' },
   { name: "Games date menu", path: "/nba/studio", open: "Tonight" },
-  { name: "Games 2025", path: "/nba/studio?season=2025" },
 
   { name: "Matchup", path: MATCHUP },
   { name: "Matchup court", path: `${MATCHUP}&section=court` },
@@ -48,13 +51,17 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Matchup game menu", path: MATCHUP, open: "CHI" },
 
   { name: "Players", path: PLAYER },
+  { name: "Players board", path: "/nba/studio/players?date=2026-12-10" },
   { name: "Players game log", path: `${PLAYER}&tab=log` },
   { name: "Players minutes overlay", path: `${PLAYER}&trend=min` },
   { name: "Players change player", path: PLAYER, open: "Change player" },
   { name: "Players all markets", path: PLAYER, open: "All markets" },
+  { name: "Players filters", path: PLAYER, open: "Filters" },
 
   { name: "Leaders", path: LEADERS },
   { name: "Leaders season", path: `${LEADERS}&window=season` },
+
+  { name: "Team", path: TEAM },
 
   ...PANEL_PAGES.flatMap(({ name, path }) => [
     { name: `${name} stand outs`, path, click: STAND_OUTS },

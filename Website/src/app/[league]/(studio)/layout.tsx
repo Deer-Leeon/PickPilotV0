@@ -1,10 +1,13 @@
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed } from "next/font/google";
 import { notFound } from "next/navigation";
 import { PreviewCover } from "@/components/preview/PreviewChrome";
+import { ClearFiltersScript } from "@/components/research/prop/ClearFiltersScript";
 import { PanelBootScript } from "@/components/shell/PanelBootScript";
-import { getClubRecords, getLeague, getLeagues, getRealSlateDates, getShellGames, getSportsbooks } from "@/data/repository";
+import { SectionFollowScript } from "@/components/ui/SectionFollowScript";
+import { getClubRecords, getLeague, getLeagues, getRealSlateDates, getSearchPlayers, getSearchTrends, getShellGames, getSportsbooks } from "@/data/repository";
+import { StudioFrameGate } from "@/features/studio/shell/StudioFrameGate";
 import { StudioShell } from "@/features/studio/shell/StudioShell";
 import { StudioTheme, StudioThemeFrame } from "@/features/studio/shell/StudioTheme";
 import { StudioFrameSkeleton } from "@/features/studio/shell/StudioSkeletons";
@@ -38,14 +41,19 @@ type Params = Promise<Record<string, string>>;
  * The studio fills the viewport with its own frame, theme and headline face.
  * The frame is rendered here so it stays put between Studio pages.
  * `standouts` is the `@standouts` parallel route: one route per Studio page.
+ * `rail` is the Players card's top performers, and empty on every other page.
  */
-export default function StudioLayout({ children, standouts, params }: { children: ReactNode; standouts: ReactNode; params: Params }) {
+export default function StudioLayout({ children, standouts, rail, params }: { children: ReactNode; standouts: ReactNode; rail: ReactNode; params: Params }) {
   return (
     // The theme reads the color from the URL, so it sits under Suspense.
+    // The skeleton is the first paint. After that the shell stays up, and the
+    // page on screen is replaced only once the next one has loaded.
     // `overflow-clip` (unlike hidden) cannot be scrolled by focus or scrollIntoView.
     <>
       <PanelBootScript />
-      <Suspense
+      <SectionFollowScript />
+      <ClearFiltersScript />
+      <StudioFrameGate
         fallback={
           <StudioThemeFrame fontVariable={studioDisplay.variable} className="studio-original">
             <StudioFrameSkeleton />
@@ -53,36 +61,31 @@ export default function StudioLayout({ children, standouts, params }: { children
         }
       >
         <StudioTheme fontVariable={studioDisplay.variable}>
-          <StudioFrame params={params} standOuts={standouts}>
+          <StudioFrame params={params} standOuts={standouts} rail={rail}>
             {children}
           </StudioFrame>
           <PreviewCover />
         </StudioTheme>
-      </Suspense>
+      </StudioFrameGate>
     </>
   );
 }
 
-async function StudioFrame({ params, standOuts, children }: { params: Params; standOuts: ReactNode; children: ReactNode }) {
+async function StudioFrame({ params, standOuts, rail, children }: { params: Params; standOuts: ReactNode; rail: ReactNode; children: ReactNode }) {
   const { league: leagueId } = await params;
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [leagues, books, currentDates, currentGames, currentRecords, priorDates, priorGames, priorRecords] = await Promise.all([
+  const [leagues, books, dates, games, records, players, trends] = await Promise.all([
     getLeagues(),
     getSportsbooks(league.id),
     getRealSlateDates(league.id, 2026),
     getShellGames(league.id, 2026),
     getClubRecords(league.id, 2026),
-    getRealSlateDates(league.id, 2025),
-    getShellGames(league.id, 2025),
-    getClubRecords(league.id, 2025),
+    getSearchPlayers(league.id),
+    getSearchTrends(league.id),
   ]);
-  const seasons = [
-    { season: 2026 as const, dates: currentDates, games: currentGames, records: currentRecords },
-    { season: 2025 as const, dates: priorDates, games: priorGames, records: priorRecords },
-  ];
   return (
-    <StudioShell league={league} leagues={leagues} seasons={seasons} books={books} standOuts={standOuts}>
+    <StudioShell league={league} leagues={leagues} dates={dates} games={games} records={records} players={players} trends={trends} books={books} standOuts={standOuts} rail={rail}>
       {children}
     </StudioShell>
   );

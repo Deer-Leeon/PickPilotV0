@@ -1,7 +1,7 @@
 import type { Game, GameRoster, InjuryReportEntry, Position, PositionGroup, RealMatchupSource, RotationPlayer, StatAverages, Team } from "../../types";
 import { absenceMinutes } from "@/lib/research/availability";
 import { averageLine, matchupSamples, type SampleGame } from "@/lib/research/matchupSamples";
-import { seasonOfDate } from "@/lib/season";
+import { DEFAULT_SEASON, PRIOR_SEASON, seasonOfDate } from "@/lib/season";
 import { headshotFor } from "./headshots";
 import type { SavedInjuryReport, SavedLineup, SavedLineupPlayer, SavedPlayerGame } from "./realGoat";
 import { played } from "./realGoat";
@@ -78,7 +78,8 @@ function rotation(
 ): RotationPlayer {
   const logs = index.logs.get(row.playerId) ?? [];
   const current = sampleGames(logs, season);
-  const samples = matchupSamples(current, opponent);
+  const prior = season === DEFAULT_SEASON ? sampleGames(logs, PRIOR_SEASON) : [];
+  const samples = matchupSamples(current, prior, opponent);
   return {
     player: {
       id: index.slugs.get(row.playerId) ?? `player-${row.playerId}`,

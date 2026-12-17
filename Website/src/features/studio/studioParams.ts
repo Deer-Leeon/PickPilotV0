@@ -8,7 +8,6 @@ import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
 import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
 import { STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
-import { type SeasonYear } from "@/lib/season";
 import { useHydrated } from "@/hooks/useHydrated";
 import { defaultSlateDate } from "@/lib/slateDate";
 
@@ -63,14 +62,6 @@ export function rememberedStudioPalette(): StudioPalette {
   return "original";
 }
 
-const seasonParser = parseAsStringLiteral(["2025"] as const);
-
-/** The season on screen. 2026 is the default and is left out of the URL. */
-export function useStudioSeason(): SeasonYear {
-  const [season] = useQueryState("season", seasonParser);
-  return season === "2025" ? 2025 : 2026;
-}
-
 /** Keeps the chosen color on a link. Original adds nothing. */
 export function withStudioPalette(href: string, palette: StudioPalette): string {
   if (palette === "original") return href;
@@ -80,11 +71,10 @@ export function withStudioPalette(href: string, palette: StudioPalette): string 
   return `${path}?${params.toString()}`;
 }
 
-/** Keeps the color and the season on a link. The defaults add nothing. */
+/** Keeps the color on a link. The slate never adds a season. */
 export function useStampStudio(): (href: string) => string {
   const { palette } = useStudioPalette();
-  const season = useStudioSeason();
-  return (href: string) => withStudioSeason(withStudioPalette(href, palette), season);
+  return (href: string) => withStudioSeason(withStudioPalette(href, palette));
 }
 
 /** The studio slate date. Tonight is the default and is left out of the URL. */

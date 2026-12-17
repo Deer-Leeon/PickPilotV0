@@ -29,6 +29,8 @@ const OWN_POINTS_ROWS = 5;
 export type DefenseResult = "over" | "under" | "push";
 
 export interface DefenseRow {
+  /** His page id. */
+  playerId: string;
   name: string;
   team: string;
   date: string;
@@ -72,6 +74,7 @@ export function defenseReading(comps: readonly SimilarPlayerComp[], group: strin
     total: rate.total,
     opponent,
     rows: taken.map((comp) => ({
+      playerId: comp.playerId,
       name: comp.playerName,
       team: comp.teamAbbr,
       date: comp.date,

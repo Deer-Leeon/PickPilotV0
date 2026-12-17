@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_BRUNSON, SAMPLE_TATUM } from "@/data/sampleBoard";
+import { SAMPLE_BRUNSON, SAMPLE_TATUM } from "@/lib/research/knownGame";
 import type { PlayerGameLogEntry, PlayerResearch } from "@/data/types";
 import { isSoftMatchup, isToughMatchup } from "../matchup";
 import { FIGURE_MAX_LENGTH, STAND_OUT_LIMIT } from "./standOut";

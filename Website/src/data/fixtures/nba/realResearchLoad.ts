@@ -1,5 +1,6 @@
 import type { Game, GameMatchup, LeaderRow, PlayerResearch, TeamProfile } from "../../types";
-import { teamProfiles } from "@/lib/research/teamProfiles";
+import { teamBoxLines, teamProfiles } from "@/lib/research/teamProfiles";
+import type { TeamBoxLine } from "@/lib/research/team/teamLog";
 import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
 import advanced from "./real-advanced.json";
 import averages from "./real-team-averages.json";
@@ -26,8 +27,18 @@ export function loadRealResearchInput(): RealResearchInput {
 }
 
 const profilesBySeason = new Map<SeasonYear, Map<string, TeamProfile>>();
+const boxesBySeason = new Map<SeasonYear, TeamBoxLine[]>();
 const researchByPlayer = new Map<string, PlayerResearch | null>();
 const matchupsByGames = new Map<string, GameMatchup[]>();
+
+/** Box-score points, rebounds and assists for each club-game. Built once. */
+export function loadTeamBoxLines(season: SeasonYear = DEFAULT_SEASON): TeamBoxLine[] {
+  const saved = boxesBySeason.get(season);
+  if (saved) return saved;
+  const lines = teamBoxLines(loadRealResearchInput().logs, season);
+  boxesBySeason.set(season, lines);
+  return lines;
+}
 
 export function loadRealProfiles(season: SeasonYear = DEFAULT_SEASON): Map<string, TeamProfile> {
   const saved = profilesBySeason.get(season);
@@ -57,4 +68,19 @@ export function loadRealMatchups(games: readonly Game[]): GameMatchup[] {
 
 export function loadRealLeaders(games: readonly Game[]): LeaderRow[] {
   return buildRealLeaders(games, loadRealResearchInput());
+}
+
+let playerNights: ReadonlySet<string> | null = null;
+
+/** Dates that have a saved lineup or a saved prop. A schedule night is not enough. */
+export function savedPlayerNightDates(): ReadonlySet<string> {
+  if (playerNights) return playerNights;
+  const dates = new Set<string>();
+  const input = loadRealResearchInput();
+  for (const lineup of input.index.lineups.values()) {
+    if (lineup.awayPlayers.length > 0 || lineup.homePlayers.length > 0) dates.add(lineup.date);
+  }
+  for (const prop of input.props) dates.add(prop.date);
+  playerNights = dates;
+  return playerNights;
 }

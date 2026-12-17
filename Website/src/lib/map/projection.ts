@@ -53,9 +53,98 @@ if (southernmost > MAP_VIEW.height - SOUTH_CLEARANCE) {
 
 const draw = geoPath(projection);
 
-export const stateOutlines: readonly string[] = ("features" in states ? states.features : [states])
-  .map((shape) => draw(shape as GeoPermissibleObjects))
-  .filter((outline): outline is string => outline !== null);
+/** Census FIPS codes on the state atlas, as postal abbreviations. */
+const STATE_CODE: Record<string, string> = {
+  "01": "AL",
+  "02": "AK",
+  "04": "AZ",
+  "05": "AR",
+  "06": "CA",
+  "08": "CO",
+  "09": "CT",
+  "10": "DE",
+  "11": "DC",
+  "12": "FL",
+  "13": "GA",
+  "15": "HI",
+  "16": "ID",
+  "17": "IL",
+  "18": "IN",
+  "19": "IA",
+  "20": "KS",
+  "21": "KY",
+  "22": "LA",
+  "23": "ME",
+  "24": "MD",
+  "25": "MA",
+  "26": "MI",
+  "27": "MN",
+  "28": "MS",
+  "29": "MO",
+  "30": "MT",
+  "31": "NE",
+  "32": "NV",
+  "33": "NH",
+  "34": "NJ",
+  "35": "NM",
+  "36": "NY",
+  "37": "NC",
+  "38": "ND",
+  "39": "OH",
+  "40": "OK",
+  "41": "OR",
+  "42": "PA",
+  "44": "RI",
+  "45": "SC",
+  "46": "SD",
+  "47": "TN",
+  "48": "TX",
+  "49": "UT",
+  "50": "VT",
+  "51": "VA",
+  "53": "WA",
+  "54": "WV",
+  "55": "WI",
+  "56": "WY",
+};
+
+export interface StateShape {
+  /** Postal abbreviation, such as MA. */
+  code: string;
+  d: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function postalCode(id: string | number | undefined): string | null {
+  if (id === undefined) return null;
+  return STATE_CODE[String(id).padStart(2, "0")] ?? null;
+}
+
+function drawnStates(): { shapes: StateShape[]; outlines: string[] } {
+  const features = "features" in states ? states.features : [states];
+  const shapes: StateShape[] = [];
+  const outlines: string[] = [];
+  for (const shape of features) {
+    const d = draw(shape as GeoPermissibleObjects);
+    if (!d) continue;
+    outlines.push(d);
+    const code = postalCode("id" in shape ? (shape.id as string | number | undefined) : undefined);
+    if (!code) continue;
+    const [[x0, y0], [x1, y1]] = draw.bounds(shape as GeoPermissibleObjects);
+    shapes.push({ code, d, x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
+  }
+  return { shapes, outlines };
+}
+
+const drawn = drawnStates();
+
+/** One path per state, with the postal code and the box the logo fits in. */
+export const stateShapes: readonly StateShape[] = drawn.shapes;
+
+export const stateOutlines: readonly string[] = drawn.outlines;
 
 export function arenaCode(abbr: string): NbaTeamAbbr | null {
   return abbr in NBA_ARENAS ? (abbr as NbaTeamAbbr) : null;

@@ -2,7 +2,7 @@ import type { MatchupSample, StatId, StatWindow } from "@/data/types";
 import type { StudioTrend } from "@/lib/research/chart";
 import type { PropWindow } from "@/lib/research/propWindows";
 import type { EdgeStat } from "@/lib/research/studio/scoringEdge";
-import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
+import { TEAM_RESULT_DEFAULT_MARKET, type TeamResultMarket } from "@/lib/research/team/teamLog";
 
 /**
  * Every in-app URL is built here, so a route can be renamed in one place.
@@ -70,11 +70,11 @@ export const BROADCAST_PLAYER_TABS = ["log", "zones"] as const;
 export type BroadcastPlayerTab = (typeof BROADCAST_PLAYER_TABS)[number];
 
 /** Studio's pages under `/<league>/studio`; Games is the bare path. */
-const STUDIO_PAGES = ["matchup", "players", "leaders", "map"] as const;
+const STUDIO_PAGES = ["matchup", "players", "leaders", "map", "team"] as const;
 
 /**
  * The same Studio page in another league. The game, player and date belong to
- * the league being left, so the page, the color and the season carry over.
+ * the league being left, so the page and the color carry over.
  */
 export function switchLeagueHref(pathname: string, search: string, leagueId: string): string {
   const [, , design, page] = pathname.split("/");
@@ -82,16 +82,16 @@ export function switchLeagueHref(pathname: string, search: string, leagueId: str
   const params = new URLSearchParams(search);
   return withQuery(`/${leagueId}/studio${kept}`, {
     palette: params.get("palette") ?? undefined,
-    season: params.get("season") === "2025" ? "2025" : undefined,
   });
 }
 
-/** 2026 is left out of the URL. 2025 is `season=2025`. */
-export function withStudioSeason(href: string, season: SeasonYear = DEFAULT_SEASON): string {
-  if (season === DEFAULT_SEASON) return href;
+/** Drops `season` from a link. The slate is 2026-27, so a link never carries one. */
+export function withStudioSeason(href: string): string {
   const [path, query] = href.split("?");
-  const params = new URLSearchParams(query ?? "");
-  params.set("season", String(season));
+  if (!query) return href;
+  const params = new URLSearchParams(query);
+  if (!params.has("season")) return href;
+  params.delete("season");
   const next = params.toString();
   return next ? `${path}?${next}` : path;
 }
@@ -106,9 +106,29 @@ export interface StudioPlayerView {
   window: PropWindow;
   breakdown: StudioBreakdown;
   trend: StudioTrend | null;
+  /** Serialized chart filters. Null is the plain last 10, and stays out of the URL. */
+  filters: string | null;
 }
 
-export const STUDIO_PLAYER_DEFAULTS: StudioPlayerView = { stat: null, window: "l10", breakdown: "court", trend: null };
+export const STUDIO_PLAYER_DEFAULTS: StudioPlayerView = { stat: null, window: "l10", breakdown: "court", trend: null, filters: null };
+
+/** Choices the Players address leaves out. Lineup order and every stat are the board's defaults. */
+const PLAYERS_OMIT: Record<string, string> = {
+  sort: "slate",
+  cat: "ALL",
+  window: "l10",
+  breakdown: "court",
+  tab: "zones",
+};
+
+/** The reader's choices on the team page. Win, this season, and the season ranks stay out of the URL. */
+export interface StudioTeamView {
+  market: TeamResultMarket;
+  window: MatchupSample;
+  ranks: StatWindow;
+}
+
+export const STUDIO_TEAM_DEFAULTS: StudioTeamView = { market: TEAM_RESULT_DEFAULT_MARKET, window: "season", ranks: "season" };
 
 export const routes = {
   studioGames: (league: string, date?: string) => (date ? `/${league}/studio?date=${date}` : `/${league}/studio`),
@@ -129,20 +149,67 @@ export const routes = {
     const query = params.toString();
     return query ? `/${league}/studio/matchup?${query}` : `/${league}/studio/matchup`;
   },
+  /** The same Players address, with the night swapped. The page's default night is left out. */
+  studioPlayersOn: (league: string, query: Record<string, string | string[] | undefined>, date?: string) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (key === "date" || typeof value !== "string" || value.length === 0) continue;
+      params.set(key, value);
+    }
+    if (date) params.set("date", date);
+    const text = params.toString();
+    return text ? `/${league}/studio/players?${text}` : `/${league}/studio/players`;
+  },
+  /**
+   * Players, keeping the address and applying `patch`. A default (lineup order,
+   * every stat, the plain last 10) is left out, and so is an empty value.
+   */
+  studioPlayersBoard: (league: string, current: Record<string, string | null | undefined>, patch: Record<string, string | null>) => {
+    const merged: Record<string, string | null | undefined> = { ...current, ...patch };
+    const params = new URLSearchParams();
+    for (const key of ["player", "game", "date", "q", "sort", "cat", "stat", "window", "breakdown", "trend", "filters", "tab"] as const) {
+      const value = merged[key];
+      if (!value || value === PLAYERS_OMIT[key]) continue;
+      params.set(key, value);
+    }
+    const query = params.toString();
+    return query ? `/${league}/studio/players?${query}` : `/${league}/studio/players`;
+  },
   studioPlayers: (league: string, playerId?: string, date?: string, gameId?: string, view?: Partial<StudioPlayerView>) => {
     const params = new URLSearchParams();
     if (playerId) params.set("player", playerId);
     if (gameId) params.set("game", gameId);
     if (date) params.set("date", date);
-    for (const key of ["stat", "window", "breakdown", "trend"] as const) {
+    for (const key of ["stat", "window", "breakdown", "trend", "filters"] as const) {
       const value = view?.[key];
       if (value && value !== STUDIO_PLAYER_DEFAULTS[key]) params.set(key, value);
     }
     const query = params.toString();
     return query ? `/${league}/studio/players?${query}` : `/${league}/studio/players`;
   },
-  studioLeaders: (league: string, date?: string) =>
-    date ? `/${league}/studio/leaders?date=${date}` : `/${league}/studio/leaders`,
+  /**
+   * Leaders for one night. All games, the last ten, every market and every grade
+   * stay out of the address.
+   */
+  studioLeaders: (league: string, date?: string, view?: { game?: string; window?: string; market?: string; grade?: string }) =>
+    withQuery(`/${league}/studio/leaders`, {
+      date,
+      game: view?.game || undefined,
+      window: view?.window && view.window !== "l10" ? view.window : undefined,
+      market: view?.market && view.market !== "ALL" ? view.market : undefined,
+      grade: view?.grade === "A" ? "A" : undefined,
+    }),
+  /** One club. The team id is required. Win, this season and the season ranks are left out. */
+  studioTeam: (league: string, teamId: string, view?: Partial<StudioTeamView> & { date?: string }) => {
+    const params = new URLSearchParams();
+    params.set("team", teamId);
+    if (view?.date) params.set("date", view.date);
+    if (view?.market && view.market !== STUDIO_TEAM_DEFAULTS.market) params.set("market", view.market);
+    if (view?.window && view.window !== STUDIO_TEAM_DEFAULTS.window) params.set("window", view.window);
+    if (view?.ranks && view.ranks !== STUDIO_TEAM_DEFAULTS.ranks) params.set("ranks", view.ranks);
+    const query = params.toString();
+    return `/${league}/studio/team?${query}`;
+  },
 };
 
 /**
@@ -155,8 +222,8 @@ export interface ResearchLinks {
 }
 
 /** Studio's pages for the slate date in view. A game link opens the Matchup section it names. */
-export function studioLinks(league: string, date?: string, season: SeasonYear = DEFAULT_SEASON): ResearchLinks {
-  const stamp = (href: string) => withStudioSeason(href, season);
+export function studioLinks(league: string, date?: string): ResearchLinks {
+  const stamp = (href: string) => withStudioSeason(href);
   return {
     player: (playerId, stat) => stamp(routes.studioPlayers(league, playerId, date, undefined, { stat })),
     game: (gameId, section) => stamp(routes.studioMatchup(league, gameId, date, { section })),

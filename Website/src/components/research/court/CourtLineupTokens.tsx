@@ -25,6 +25,8 @@ interface CourtLineupTokensProps {
   hovered: CourtHover | null;
   onSelect: (selection: SelectedDuel) => void;
   onHover: (hover: CourtHover | null) => void;
+  /** The duel each starter opens. The same id closes that duel from the card. */
+  duelId?: (index: number) => string;
   /** Headshots only, for a court too small to tap: a list beside it opens the duels. */
   still?: boolean;
 }
@@ -34,7 +36,7 @@ interface CourtLineupTokensProps {
  * the side list. The tokens grow with the court in the steps `courtSpots`
  * checks for overlaps; the court is the container they ask.
  */
-export function CourtLineupTokens({ away, home, selected, hovered, onSelect, onHover, still = false }: CourtLineupTokensProps) {
+export function CourtLineupTokens({ away, home, selected, hovered, onSelect, onHover, duelId, still = false }: CourtLineupTokensProps) {
   if (still) {
     return (
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -44,11 +46,19 @@ export function CourtLineupTokens({ away, home, selected, hovered, onSelect, onH
     );
   }
   return (
-    <div className="pointer-events-none absolute inset-0">
-      <SideTokens roster={away} side="away" selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
-      <SideTokens roster={home} side="home" selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+    <div className="pointer-events-none absolute inset-0 z-40">
+      <SideTokens roster={away} side="away" selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} duelId={duelId} />
+      <SideTokens roster={home} side="home" selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} duelId={duelId} />
     </div>
   );
+}
+
+/** A second click on the open duel closes it. The first click is the label's own check. */
+function closeOpenDuel(event: { preventDefault: () => void }, id: string) {
+  const input = document.getElementById(id);
+  if (!(input instanceof HTMLInputElement) || !input.checked) return;
+  event.preventDefault();
+  input.closest("[data-court]")?.querySelector<HTMLInputElement>("input[data-court-clear]")?.click();
 }
 
 /** The team-coloured ring and glow round a headshot on the court. */
@@ -82,6 +92,7 @@ function SideTokens({
   hovered,
   onSelect,
   onHover,
+  duelId,
 }: {
   roster: GameRoster;
   side: "away" | "home";
@@ -89,6 +100,7 @@ function SideTokens({
   hovered: CourtHover | null;
   onSelect: (selection: SelectedDuel) => void;
   onHover: (hover: CourtHover | null) => void;
+  duelId?: (index: number) => string;
 }) {
   const ring = teamRing(roster);
   return POSITIONS.map((position, index) => {
@@ -97,30 +109,15 @@ function SideTokens({
     if (!entry || !spot) return null;
     const selection: SelectedDuel = { type: "starter", index };
     const active = selected?.type === "starter" && sameDuel(selected, selection);
-    const dimmed = selected !== null && !active;
     const lit = hovered?.side === side && hovered.index === index;
-    return (
-      <button
-        key={`${side}-${position}`}
-        {...flashKey(standOutTargets.player(entry.player.id))}
-        type="button"
-        aria-label={`${entry.player.name}, ${position}`}
-        aria-pressed={active}
-        onClick={() => onSelect(selection)}
-        onMouseEnter={() => onHover({ side, index })}
-        onMouseLeave={() => onHover(null)}
-        style={{ left: `${spot.x * 100}%`, top: `${spot.y * 100}%` }}
-        className={cn(
-          "pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-200",
-          dimmed ? "scale-95 opacity-20" : active ? "z-10 scale-105 opacity-100" : "opacity-100",
-          lit && !active && "z-10 scale-105",
-        )}
-      >
+    const id = duelId?.(index);
+    const token = (
+      <>
         <span className="relative block">
           <PlayerAvatar
             name={entry.player.name}
             headshotKey={entry.player.headshotKey}
-            className="size-7 border-2 @md:size-9 @2xl:size-11"
+            className="court-head size-7 border-2 transition-transform duration-200 @md:size-9 @2xl:size-11 motion-reduce:transition-none"
             style={ring}
           />
           <span className="absolute -bottom-1 -left-1 hidden rounded bg-inset/90 px-1 text-caption text-fg @md:block">{position}</span>
@@ -129,7 +126,44 @@ function SideTokens({
             {lastName(entry.player.name)}
           </span>
         </span>
-      </button>
+      </>
+    );
+    const place = {
+      onMouseEnter: () => onHover({ side, index }),
+      onMouseLeave: () => onHover(null),
+      style: { left: `${spot.x * 100}%`, top: `${spot.y * 100}%` },
+      className: cn(
+        "court-token pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer p-2 transition-all duration-200",
+        lit && !active && "z-10",
+      ),
+    };
+    if (!id) {
+      return (
+        <button
+          key={`${side}-${position}`}
+          {...flashKey(standOutTargets.player(entry.player.id))}
+          type="button"
+          aria-label={`${entry.player.name}, ${position}`}
+          aria-pressed={active}
+          onClick={() => onSelect(selection)}
+          {...place}
+        >
+          {token}
+        </button>
+      );
+    }
+    return (
+      <label
+        key={`${side}-${position}`}
+        {...flashKey(standOutTargets.player(entry.player.id))}
+        htmlFor={id}
+        aria-label={`${entry.player.name}, ${position}`}
+        data-duel={String(index)}
+        onClick={(event) => closeOpenDuel(event, id)}
+        {...place}
+      >
+        {token}
+      </label>
     );
   });
 }

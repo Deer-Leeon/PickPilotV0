@@ -42,11 +42,11 @@ export interface PlayerMarketStandOutInput {
  * finding points at the spot that shows it.
  */
 export function playerMarketStandOuts({ research, stat, window }: PlayerMarketStandOutInput, shows: PlayerPageShows): StandOut[] {
-  const { player, opponent, gameLog, upcoming, teammateOut } = research;
+  const { player, opponent, gameLog, priorLog, upcoming, teammateOut } = research;
   const prop = research.props.find((entry) => entry.stat === stat);
   if (!prop) return [];
   const statLabel = STAT_FAMILIES[stat].shortLabel;
-  const games = propWindowGames(gameLog, opponent.abbr, window);
+  const games = propWindowGames(gameLog, priorLog, opponent.abbr, window);
   const values = games.map((game) => getStatValue(game, stat));
   const hit = computeHitRate(values, prop.line);
   const phrase = samplePhrase(window, games.length);
@@ -90,7 +90,7 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
     ...splitStandOuts(research, stat, splitName, shows.splits),
   ]);
 
-  const form = hasAverage(stat) && window !== "h2h" ? recentForm(values) : null;
+  const form = hasAverage(stat) && window !== "h2h" && window !== "prior" ? recentForm(values) : null;
   if (form) {
     kinds.push([
       {

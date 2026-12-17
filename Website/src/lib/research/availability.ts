@@ -1,4 +1,5 @@
 import type { InjuryReportEntry, InjuryStatus } from "@/data/types";
+import { DEFAULT_SEASON, PRIOR_SEASON } from "@/lib/season";
 
 /** The players ruled out of tonight's game. Doubtful and questionable players may still play. */
 export function ruledOut(entries: readonly InjuryReportEntry[]): InjuryReportEntry[] {
@@ -17,9 +18,16 @@ export function minutesPerGame(rows: readonly { season: number; min: number | nu
   return games === 0 ? null : total / games;
 }
 
-/** Minutes per game in the season on screen. A season he has not played is null. */
+/**
+ * Minutes per game in the season on screen.
+ * This season when he has played it. Last season only when he has not, and only for 2026-27.
+ * A season he has not played, and no earlier season to use, is null.
+ */
 export function absenceMinutes(rows: readonly { season: number; min: number | null }[], season: number): number | null {
-  return minutesPerGame(rows, season);
+  const played = minutesPerGame(rows, season);
+  if (played !== null) return played;
+  if (season === DEFAULT_SEASON) return minutesPerGame(rows, PRIOR_SEASON);
+  return null;
 }
 
 /**

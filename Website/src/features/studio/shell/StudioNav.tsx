@@ -58,12 +58,12 @@ export function StudioTabBar(props: StudioNavProps) {
   );
 }
 
-function RailFromUrl({ league, dates, games }: StudioNavProps) {
-  return <RailLinks items={useStudioNavItems(league, dates, games)} />;
+function RailFromUrl({ league, dates }: StudioNavProps) {
+  return <RailLinks items={useStudioNavItems(league, dates)} />;
 }
 
-function TabsFromUrl({ league, dates, games }: StudioNavProps) {
-  return <TabLinks items={useStudioNavItems(league, dates, games)} />;
+function TabsFromUrl({ league, dates }: StudioNavProps) {
+  return <TabLinks items={useStudioNavItems(league, dates)} />;
 }
 
 /**

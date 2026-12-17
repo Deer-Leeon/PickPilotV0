@@ -1,7 +1,7 @@
 import type { MatchupSample, SampleLine, StatAverages } from "@/data/types";
 
-/** The matchup sample switch, short windows first, then the season on screen. */
-export const MATCHUP_SAMPLES: readonly MatchupSample[] = ["h2h", "l5", "l10", "l20", "season"];
+/** The matchup sample switch: short windows, this season, then 2025-26. */
+export const MATCHUP_SAMPLES: readonly MatchupSample[] = ["h2h", "l5", "l10", "l20", "season", "prior"];
 
 /** A game the sample maths needs. A full log entry satisfies it. */
 export interface SampleGame {
@@ -28,27 +28,35 @@ export function averageLine(games: readonly SampleGame[]): SampleLine {
 /**
  * The samples the matchup sections offer.
  *
- * `current` is oldest first and is one season. Last 5, last 10, last 20,
- * the season, and head to head all stay inside it.
+ * `current` and `prior` are each one season, oldest first. Last 5, last 10,
+ * last 20 and the season stay inside `current`. Head to head is every game
+ * against tonight's opponent in either season. `prior` is last season whole.
  */
-export function matchupSamples(current: readonly SampleGame[], opponentAbbr: string): Record<MatchupSample, SampleLine> {
+export function matchupSamples(
+  current: readonly SampleGame[],
+  prior: readonly SampleGame[],
+  opponentAbbr: string,
+): Record<MatchupSample, SampleLine> {
+  const both = [...prior, ...current];
   return {
-    h2h: averageLine(current.filter((game) => game.opponentAbbr === opponentAbbr)),
+    h2h: averageLine(both.filter((game) => game.opponentAbbr === opponentAbbr)),
     l5: averageLine(current.slice(-5)),
     l10: averageLine(current.slice(-10)),
     l20: averageLine(current.slice(-20)),
     season: averageLine(current),
+    prior: averageLine(prior),
   };
 }
 
 /** Labels for the matchup sample switch. The current season's label comes from the league. */
-export function matchupSampleOptions(currentSeason: string): { value: MatchupSample; label: string }[] {
+export function matchupSampleOptions(currentSeason: string, priorSeason = "'25-'26"): { value: MatchupSample; label: string }[] {
   const labels: Record<MatchupSample, string> = {
     h2h: "H2H",
     l5: "L5",
     l10: "L10",
     l20: "L20",
     season: currentSeason,
+    prior: priorSeason,
   };
   return MATCHUP_SAMPLES.map((value) => ({ value, label: labels[value] }));
 }

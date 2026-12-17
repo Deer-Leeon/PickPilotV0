@@ -21,7 +21,8 @@ import type {
   TeamProfile,
 } from "../../types";
 import { absenceMinutes } from "@/lib/research/availability";
-import { DEFAULT_SEASON, seasonOfDate, type SeasonYear } from "@/lib/season";
+import { defenseGroup, enteringRanks, type DefenseGroup, type GroupPointsNight } from "@/lib/research/oppRanks";
+import { DEFAULT_SEASON, PRIOR_SEASON, seasonOfDate, type SeasonYear } from "@/lib/season";
 import { computeHitRate } from "@/lib/research/hitRate";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { STAT_FAMILIES, getStatValue } from "@/lib/research/stats";
@@ -80,13 +81,16 @@ export function buildRealResearch(game: Game, playerId: string, input: RealResea
   const opponent = home ? game.away.team : game.home.team;
   const season = seasonOfDate(game.date);
   const props = propsFor(game, vendorId, playerId, postedProps(input, game, vendorId));
-  const gameLog = playerLog(vendorId, input, season);
+  const group = defenseGroup(player.position);
+  const gameLog = playerLog(vendorId, input, season, group);
+  const priorLog = season === DEFAULT_SEASON ? playerLog(vendorId, input, PRIOR_SEASON, group).filter((item) => item.date < game.date) : [];
   const missedLog = missedGames(vendorId, input, season);
   const profiles = profilesFor(input, season);
   const defense = profiles.get(opponent.abbr) ?? null;
   const zoneRanks = zoneDefenseRanks(input, opponent.abbr, season);
   const ranks: OppRanks = {
     ...EMPTY_RANKS,
+    dvp: dvpFor(input, season, group).get(`${game.date}|${opponent.abbr}`) ?? null,
     defRtg: defense?.season.radar.def ?? null,
     pace: defense?.season.radar.pace ?? null,
     rebAllowed: defense?.season.defense.reb.rank ?? null,
@@ -104,6 +108,7 @@ export function buildRealResearch(game: Game, playerId: string, input: RealResea
     isHome: home,
     props,
     gameLog,
+    priorLog,
     missedLog,
     upcoming: {
       gameId: game.id,
@@ -167,7 +172,7 @@ export function buildRealLeaders(games: readonly Game[], input: RealResearchInpu
       const prior = lastAppearance(input.index.logs.get(vendorId) ?? [], game);
       if (!slug || !prior) continue;
       const team = prior.team === game.home.team.abbr ? game.home.team : game.away.team;
-      const log = playerLog(vendorId, input, seasonOfDate(game.date)).filter((item) => item.date <= game.date);
+      const log = playerLog(vendorId, input, seasonOfDate(game.date), defenseGroup(prior.position)).filter((item) => item.date <= game.date);
       const minutes = log.length === 0 ? 0 : log.reduce((sum, item) => sum + item.min, 0) / log.length;
       if (log.length < MIN_SAMPLE || minutes < MIN_MINUTES) continue;
       const home = team.id === game.home.team.id;
@@ -232,7 +237,7 @@ function decorate(game: Game, input: RealResearchInput) {
       const vendorId = vendorOf(input.index, entry.player.id);
       const props = vendorId === null ? [] : propsFor(game, vendorId, entry.player.id, postedProps(input, game, vendorId));
       const featured = props.find((prop) => prop.isFeatured) ?? null;
-      const log = vendorId === null ? [] : playerLog(vendorId, input, seasonOfDate(game.date)).filter((item) => item.date <= game.date);
+      const log = vendorId === null ? [] : playerLog(vendorId, input, seasonOfDate(game.date), defenseGroup(entry.player.position)).filter((item) => item.date <= game.date);
       const hits = featured ? computeHitRate(log.map((item) => getStatValue(item, featured.stat)), featured.line) : null;
       return { ...entry, featuredProp: featured, featuredHits: hits && hits.total > 0 ? { hits: hits.hits, total: hits.total } : null };
     });
@@ -342,14 +347,75 @@ function usageFor(input: RealResearchInput, vendorId: number, season: number): M
   return index.get(`${season}|${vendorId}`) ?? NO_USAGE;
 }
 
-function playerLog(vendorId: number, input: RealResearchInput, season: number): PlayerGameLogEntry[] {
+const absentByInput = new WeakMap<RealResearchInput, Map<string, readonly string[]>>();
+
+/** Teammates on the sheet with zero minutes, by season, date and team. A missing minute is not an absence. */
+function absencesFor(input: RealResearchInput): Map<string, readonly string[]> {
+  const cached = absentByInput.get(input);
+  if (cached) return cached;
+  const byNight = new Map<string, string[]>();
+  for (const row of input.logs) {
+    if (row.min !== 0) continue;
+    const slug = input.index.slugs.get(row.playerId);
+    if (!slug) continue;
+    const key = `${row.season}|${row.date}|${row.team}`;
+    const list = byNight.get(key);
+    if (list) {
+      if (!list.includes(slug)) list.push(slug);
+    } else byNight.set(key, [slug]);
+  }
+  for (const list of byNight.values()) list.sort();
+  absentByInput.set(input, byNight);
+  return byNight;
+}
+
+const dvpByInput = new WeakMap<RealResearchInput, Map<string, Map<string, number>>>();
+
+/** Points the group scored on each team, ranked from games already played. */
+function dvpFor(input: RealResearchInput, season: number, group: DefenseGroup): Map<string, number> {
+  const key = `${season}|${group}`;
+  let cache = dvpByInput.get(input);
+  if (!cache) {
+    cache = new Map();
+    dvpByInput.set(input, cache);
+  }
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const games = new Map<string, { date: string; away: string; home: string; sides: Set<string>; allowed: Map<string, number> }>();
+  for (const row of input.logs) {
+    if (row.season !== season || !played(row.min)) continue;
+    const id = `${row.date}|${row.away}|${row.home}`;
+    const game = games.get(id) ?? { date: row.date, away: row.away, home: row.home, sides: new Set<string>(), allowed: new Map<string, number>() };
+    game.sides.add(row.team);
+    if (defenseGroup(row.position) === group) {
+      const defense = row.team === row.away ? row.home : row.away;
+      game.allowed.set(defense, (game.allowed.get(defense) ?? 0) + row.pts);
+    }
+    games.set(id, game);
+  }
+  const nights: GroupPointsNight[] = [];
+  for (const game of games.values()) {
+    if (!game.sides.has(game.away) || !game.sides.has(game.home)) continue;
+    nights.push({ date: game.date, team: game.away, points: game.allowed.get(game.away) ?? 0 });
+    nights.push({ date: game.date, team: game.home, points: game.allowed.get(game.home) ?? 0 });
+  }
+  const ranks = enteringRanks(nights);
+  cache.set(key, ranks);
+  return ranks;
+}
+
+function playerLog(vendorId: number, input: RealResearchInput, season: number, group: DefenseGroup): PlayerGameLogEntry[] {
   const usage = usageFor(input, vendorId, season);
+  const absences = absencesFor(input);
+  const dvp = dvpFor(input, season, group);
+  const self = input.index.slugs.get(vendorId) ?? "";
   const rows = (input.index.logs.get(vendorId) ?? []).filter((row) => row.season === season && played(row.min));
   let previous: string | null = null;
   return rows.map((row) => {
     const opponent = row.team === row.away ? row.home : row.away;
     const restDays = previous ? Math.max(0, daysBetween(previous, row.date) - 1) : 1;
     previous = row.date;
+    const sat = absences.get(`${season}|${row.date}|${row.team}`) ?? [];
     return {
       id: `${row.date}-${opponent.toLowerCase()}`,
       date: row.date,
@@ -370,8 +436,8 @@ function playerLog(vendorId: number, input: RealResearchInput, season: number): 
       fta: row.fta ?? 0,
       pf: row.pf ?? 0,
       usg: usage.get(row.date) ?? null,
-      oppRanks: EMPTY_RANKS,
-      teammatesOut: [],
+      oppRanks: { ...EMPTY_RANKS, dvp: dvp.get(`${row.date}|${opponent}`) ?? null },
+      teammatesOut: sat.filter((id) => id !== self),
     };
   });
 }
@@ -495,17 +561,22 @@ function similarPoints(opponent: string, group: PositionGroup, vendorId: number,
   const found: PlayerResearch["similar"] = [];
   for (const row of similarSeeds(input).get(`${season}|${opponent}|${group}`) ?? []) {
     if (row.playerId === vendorId || row.date >= before) continue;
-    found.push({ date: row.date, playerName: row.playerName, teamAbbr: row.teamAbbr, headshotKey: row.headshotKey, line: row.line, actual: row.actual });
+    found.push({
+      playerId: input.index.slugs.get(row.playerId) ?? `player-${row.playerId}`,
+      date: row.date,
+      playerName: row.playerName,
+      teamAbbr: row.teamAbbr,
+      headshotKey: row.headshotKey,
+      line: row.line,
+      actual: row.actual,
+    });
     if (found.length === 5) break;
   }
   return found;
 }
 
 function groupOf(position: string): PositionGroup {
-  const key = position.trim().toUpperCase();
-  if (key === "PG" || key === "SG" || key === "G" || key.startsWith("G-") || key.startsWith("G/")) return "guards";
-  if (key === "C" || key.startsWith("C")) return "bigs";
-  return "wings";
+  return defenseGroup(position);
 }
 
 const slugByIndex = new WeakMap<GoatIndex, Map<string, number>>();
@@ -591,7 +662,7 @@ function postedBench(
     const team = onHome ? game.home.team : game.away.team;
     const side = onHome ? home : away;
     const player = postedPlayer(slug, prior.name, prior.position, team, side.length + 5, vendorId);
-    const log = playerLog(vendorId, input, seasonOfDate(game.date)).filter((item) => item.date <= game.date);
+    const log = playerLog(vendorId, input, seasonOfDate(game.date), defenseGroup(prior.position)).filter((item) => item.date <= game.date);
     const props = propsFor(game, vendorId, slug, mine);
     const featured = props.find((prop) => prop.isFeatured) ?? null;
     const hits = featured ? computeHitRate(log.map((item) => getStatValue(item, featured.stat)), featured.line) : null;

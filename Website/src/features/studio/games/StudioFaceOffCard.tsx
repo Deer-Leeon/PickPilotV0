@@ -25,6 +25,7 @@ export function StudioFaceOffCard({
   card,
   date,
   anchorId,
+  nextSlate = false,
 }: {
   league: string;
   card: StudioCardData;
@@ -32,6 +33,8 @@ export function StudioFaceOffCard({
   date?: string;
   /** First game of the night. Its matchup link leaves `?game=` out. */
   anchorId?: string;
+  /** This night is the next one being played: today when it has games, otherwise the next night that does. */
+  nextSlate?: boolean;
 }) {
   const { game } = card;
   const matchupHref = useMatchupHref(league);
@@ -43,7 +46,7 @@ export function StudioFaceOffCard({
       <Link href={href} aria-hidden="true" tabIndex={-1} className="absolute inset-0 z-0 rounded-xl" />
       <div className="pointer-events-none relative z-10 flex items-center justify-between gap-3 pt-3 pr-3 pl-4 @3xl:pl-5">
         <span className="flex min-w-0 items-center gap-2">
-          <SourceMark source="pulled" />
+          {nextSlate ? <SourceMark /> : null}
           <StudioTipMark startsAt={game.startsAt} network={game.network} status={game.status} />
         </span>
         <span className="pointer-events-auto">
@@ -51,7 +54,7 @@ export function StudioFaceOffCard({
         </span>
       </div>
       <div className="pointer-events-none relative z-10">
-        <StudioSlateGrid league={league} game={game} awayInjuries={card.awayInjuries} homeInjuries={card.homeInjuries} labels={false} markOdds />
+        <StudioSlateGrid league={league} game={game} awayInjuries={card.awayInjuries} homeInjuries={card.homeInjuries} labels={false} />
       </div>
     </article>
   );

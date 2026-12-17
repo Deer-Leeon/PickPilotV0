@@ -15,13 +15,15 @@ interface OptionalChoiceProps<T extends string> {
   /** Null when none is chosen. */
   value: T | null;
   onChange: (value: T | null) => void;
+  /** The address for that chip, or none when the lit one turns off. */
+  hrefFor?: (value: T | null) => string;
 }
 
 /**
  * At most one of a few chips, or none: pressing the lit one turns it off.
  * One sideways row on a narrow container, wrapping on a wider one (`@md`).
  */
-export function OptionalChoice<T extends string>({ label, lead, options, value, onChange }: OptionalChoiceProps<T>) {
+export function OptionalChoice<T extends string>({ label, lead, options, value, onChange, hrefFor }: OptionalChoiceProps<T>) {
   // A clipping row: the 44px tap areas need the extra height, or the row scrolls up and down. Its fade
   // mask makes it a stacking context, so the row itself sits above whatever follows into that height.
   const look = usePhoneLook();
@@ -32,7 +34,13 @@ export function OptionalChoice<T extends string>({ label, lead, options, value, 
       <div role="group" aria-label={label} className="flex w-max items-center gap-2 @md:w-auto @md:flex-wrap">
         {lead}
         {options.map((option) => (
-          <ToggleChip key={option.value} pressed={value === option.value} onChange={(on) => onChange(on ? option.value : null)} className={chip}>
+          <ToggleChip
+            key={option.value}
+            pressed={value === option.value}
+            href={hrefFor?.(value === option.value ? null : option.value)}
+            onChange={(on) => onChange(on ? option.value : null)}
+            className={chip}
+          >
             {option.label}
           </ToggleChip>
         ))}

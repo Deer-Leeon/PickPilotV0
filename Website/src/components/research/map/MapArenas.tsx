@@ -1,10 +1,14 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import type { MouseEvent, PointerEvent } from "react";
 import type { Game } from "@/data/types";
+import { openPlayerClick } from "@/lib/openPlayerClick";
 import { arenaNodes, labelNudge } from "@/lib/map/projection";
+import { statePaints } from "@/lib/map/stateMark";
 import { matchesSlateFilter, type SlateFilter } from "@/lib/research/broadcast/slateFilter";
 import { byMouse } from "./byMouse";
+import { chooseFromKey } from "./chooseGame";
+import { MapLink } from "./MapLink";
 
 interface MapArenasProps {
   games: readonly Game[];
@@ -12,34 +16,27 @@ interface MapArenasProps {
   selectedId: string | null;
   filter: SlateFilter;
   onSelectGame: (gameId: string) => void;
+  /** Address that chooses this game. The night's first game leaves `game` out. */
+  gameHref: (gameId: string) => string;
   /** Pointer over an arena playing tonight, or null when it leaves. */
   onLight: (gameId: string | null) => void;
   /** Pointer over an arena: its game, or the team when it is off tonight. */
-  onPoint: (event: MouseEvent<SVGGElement>, target: { gameId: string } | { abbr: string }) => void;
+  onPoint: (event: MouseEvent<SVGElement>, target: { gameId: string } | { abbr: string }) => void;
   onLeave: () => void;
 }
 
-/** Every arena: a dot, the teams playing tonight labelled, and a ring on each home floor. */
-export function MapArenas({ games, selectedId, filter, onSelectGame, onLight, onPoint, onLeave }: MapArenasProps) {
+/** Every arena: a dot, a ring on each home floor, and a label only when the state has no logo. */
+export function MapArenas({ games, selectedId, filter, onSelectGame, gameHref, onLight, onPoint, onLeave }: MapArenasProps) {
+  const marked = new Set(statePaints(games).flatMap((paint) => paint.bands.map((band) => band.abbr)));
   return arenaNodes(games).map((node) => {
     const gameId = node.gameId;
     const game = gameId ? games.find((entry) => entry.id === gameId) : undefined;
     const dim = game !== undefined && gameId !== selectedId && !matchesSlateFilter(game, filter);
     const nudge = labelNudge(node.abbr);
-    return (
-      <g
-        key={node.abbr}
-        opacity={node.active ? (dim ? 0.3 : 1) : 0.25}
-        className={node.active ? "cursor-pointer" : undefined}
-        onPointerMove={(event) => byMouse(event) && onPoint(event, node.active && gameId ? { gameId } : { abbr: node.abbr })}
-        onPointerEnter={(event) => byMouse(event) && onLight(node.active ? gameId : null)}
-        onPointerLeave={(event) => {
-          if (!byMouse(event)) return;
-          onLight(null);
-          onLeave();
-        }}
-        onClick={node.active && gameId ? () => onSelectGame(gameId) : undefined}
-      >
+    const showLabel = node.active && !marked.has(node.abbr);
+    const playing = node.active && gameId ? gameId : null;
+    const mark = (
+      <>
         {/* A tap on a city lands on the city, not only on its small dot. */}
         {node.active ? <circle cx={node.x} cy={node.y} r="11" fill="transparent" /> : null}
         {node.active && node.home ? (
@@ -49,7 +46,7 @@ export function MapArenas({ games, selectedId, filter, onSelectGame, onLight, on
           </>
         ) : null}
         <circle cx={node.x} cy={node.y} r={node.active ? 3.2 : 1.8} className={node.active ? "fill-fg" : "fill-fg-muted"} />
-        {node.active ? (
+        {showLabel ? (
           <text
             x={node.x + nudge.dx}
             y={node.y + nudge.dy}
@@ -63,7 +60,38 @@ export function MapArenas({ games, selectedId, filter, onSelectGame, onLight, on
             {node.abbr}
           </text>
         ) : null}
-      </g>
+      </>
+    );
+    const pointAt = {
+      onPointerMove: (event: PointerEvent<SVGElement>) => byMouse(event) && onPoint(event, playing ? { gameId: playing } : { abbr: node.abbr }),
+      onPointerEnter: (event: PointerEvent<SVGElement>) => byMouse(event) && onLight(playing),
+      onPointerLeave: (event: PointerEvent<SVGElement>) => {
+        if (!byMouse(event)) return;
+        onLight(null);
+        onLeave();
+      },
+    };
+    if (!playing) {
+      return (
+        <g key={node.abbr} opacity={node.active ? 1 : 0.25} className={node.active ? "cursor-pointer" : undefined} {...pointAt}>
+          {mark}
+        </g>
+      );
+    }
+    const choose = () => onSelectGame(playing);
+    return (
+      <MapLink
+        key={node.abbr}
+        href={gameHref(playing)}
+        aria-label={game ? `${game.away.team.abbr} at ${game.home.team.abbr}` : node.abbr}
+        opacity={dim ? 0.3 : 1}
+        className="cursor-pointer outline-none"
+        onClick={(event) => openPlayerClick(event, choose)}
+        onKeyDown={(event) => chooseFromKey(event, choose)}
+        {...pointAt}
+      >
+        {mark}
+      </MapLink>
     );
   });
 }

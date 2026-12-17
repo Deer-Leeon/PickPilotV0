@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_LEADERS, SAMPLE_TATUM } from "@/data/sampleBoard";
+import { SAMPLE_LEADERS, SAMPLE_TATUM } from "@/lib/research/knownGame";
 import type { LeaderRow } from "@/data/types";
 import { leaderWindowRecord } from "./leaders";
 import { getStatValue } from "./stats";

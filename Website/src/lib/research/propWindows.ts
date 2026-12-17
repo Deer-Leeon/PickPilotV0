@@ -6,7 +6,7 @@ import { computeHitRate } from "./hitRate";
 import { getStatValue, type BoxScoreStats } from "./stats";
 
 /** The Players chart's windows, in the order the row shows them. */
-export const PROP_WINDOWS = ["l5", "l10", "season", "h2h"] as const;
+export const PROP_WINDOWS = ["l5", "l10", "season", "prior", "h2h"] as const;
 export type PropWindow = (typeof PROP_WINDOWS)[number];
 
 /** Short labels for the chart's windows. */
@@ -14,6 +14,7 @@ export const PROP_WINDOW_LABELS: Record<PropWindow, string> = {
   l5: "L5",
   l10: "L10",
   season: "Season",
+  prior: "2025",
   h2h: "H2H",
 };
 
@@ -40,11 +41,13 @@ export interface PropWindowFigure<T> {
 /**
  * The games one window draws.
  *
- * Every window stays inside `current`, which is one season, oldest first.
- * Head to head is the games in it against tonight's opponent.
+ * `current` and `prior` are each one season, oldest first. Last 5, last 10
+ * and this season stay inside `current`. 2025 is `prior` on its own. Head to
+ * head is every game against tonight's opponent in either season.
  */
 export function propWindowGames<T extends { opponentAbbr: string }>(
   current: readonly T[],
+  prior: readonly T[],
   opponentAbbr: string,
   window: PropWindow,
 ): T[] {
@@ -55,20 +58,23 @@ export function propWindowGames<T extends { opponentAbbr: string }>(
       return current.slice(-10);
     case "season":
       return [...current];
+    case "prior":
+      return [...prior];
     case "h2h":
-      return current.filter((game) => game.opponentAbbr === opponentAbbr);
+      return [...prior, ...current].filter((game) => game.opponentAbbr === opponentAbbr);
   }
 }
 
 /** The windows, each with the games it draws and the hit rate against the line. */
 export function propWindows<T extends PropWindowGame>(
   current: readonly T[],
+  prior: readonly T[],
   opponentAbbr: string,
   stat: StatId,
   line: number,
 ): PropWindowFigure<T>[] {
   return PROP_WINDOWS.map((window) => {
-    const games = propWindowGames(current, opponentAbbr, window);
+    const games = propWindowGames(current, prior, opponentAbbr, window);
     const hit = computeHitRate(games.map((game) => getStatValue(game, stat)), line);
     return {
       window,

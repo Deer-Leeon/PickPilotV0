@@ -1,6 +1,6 @@
 # PickPilot database structure
 
-This document describes how the PickPilot database should be structured. **Nothing here is built yet.** The website reads the saved NBA files in `src/data/fixtures/nba/`; this is the design the real backend should follow so the screens can switch to it without being rewritten. `real-schedule.json` holds 2026-27 and 2025-26. A 2025-26 row carries `season: 2025`, with its tip time and final score. A 2026-27 row leaves `season` off. The site reads one season at a time (`?season=2025`; 2026 is left out). A final with no saved score is not in the file.
+This document describes how the PickPilot database should be structured. **Nothing here is built yet.** The website reads the saved NBA files in `src/data/fixtures/nba/`; this is the design the real backend should follow so the screens can switch to it without being rewritten. `real-schedule.json` holds 2026-27 and 2025-26. A 2025-26 row carries `season: 2025`, with its tip time and final score. A 2026-27 row leaves `season` off. The site's slate is 2026-27. 2025-26 stays in the file for a player's earlier games, and `?season=2025` does not switch the slate. A final with no saved score is not in the file.
 
 It extends the outline in section 6 of `../../docs/Tech_Stack_and_Plan.md` with the tables the first NBA screens need: shot zone, shot type and play type splits, defense-versus-position rank snapshots, prop grades, the filter catalog, similar-player comparisons, and research slips with legs.
 
@@ -381,7 +381,7 @@ One row per rostered player per game, whether he played or not. This is what mak
 
 PK (`fixture_id`, `player_id`). Index (`team_id`, `fixture_id`), index (`player_id`, `status`).
 
-The front-end field `PlayerGameLogEntry.teammatesOut` is the list of teammates whose row for that fixture is not `played`. `opponentLogoKey` is that opponent's logo key, copied onto the log row from `team`. `PlayerResearch.gameLog` is the completed games in the season on screen. A game from the other season is not in it. None of these is its own column.
+The front-end field `PlayerGameLogEntry.teammatesOut` is the site ids of teammates on that team whose box-score minute is 0. A missing minute is not an absence. `opponentLogoKey` is that opponent's logo key, copied onto the log row from `team`. `PlayerResearch.gameLog` is the completed games in the season on screen. A game from the other season is not in it. None of these is its own column.
 
 #### `lineup_version` and `lineup_slot` · Phase 2
 
@@ -871,7 +871,7 @@ A number is stored only when it is a fact from a provider or is expensive to reb
 | "% of shots in soft zones" | Computed in the browser | Zone splits and opponent ranks |
 | Play type splits | Stored | Provider feed |
 | Similar-player list | Stored | `player_similarity` |
-| Similar-player results and their summary | Computed by the worker into the bundle | `player_game`, `closing_line` |
+| Similar-player results and their summary | Computed by the worker into the bundle | `player_game`, `closing_line`. Each row keeps that player's id, so the list opens his page on that night |
 | Leaders | Computed by the worker, cached in Redis | `player_game`, `team_game`, `offer_current` |
 | Injury status now | Stored, derived | `player_availability_current` |
 | Rest days | Stored | `team_game.rest_days` |
@@ -914,7 +914,7 @@ The saved files in `src/data/fixtures/nba/` are shaped like the API responses, n
 | --- | --- |
 | A game's id is `nyk-bos` | Fixture slugs include the date (`2026-11-13-nyk-bos`), because the same teams meet several times a season. `routes.studioMatchup()` in `src/lib/routes.ts` takes the slug as given, so nothing else changes. |
 | Games, Matchup, Players, Leaders and the map read the saved schedule, box scores, lineups, team averages, pace, FanDuel props and shot zones in `src/data/fixtures/nba/`. A score is null unless the game is final. An Odds API line wins; otherwise the saved BallDontLie opening line (FanDuel, then DraftKings, then BetMGM, then the first other book with a spread, moneyline and total); otherwise markets are null. The injury file is the current list, shown on a game that has not started. The odds row names the ruled-out player with the most minutes per game and counts the rest. The injuries list and a stand-out show the report's short reason, not the write-up. Headshot keys are the NBA.com person ids in `real-headshots.json`. A player with no match stays null. Grades, projected minutes, play types and shot types stay null | `fixture`, `player_game`, `lineup_version`, `lineup_slot`, `team_season_average`, `shot_zone` and `player_availability_current` from the provider. Prices come from `offer` |
-| One rank per team per metric for the whole season | A snapshot per date (`team_rank_snapshot`). The game-log field `oppRanks` already has the right shape: ranks "as they stood on the day of the game". |
+| One rank per team per metric for the whole season | A snapshot per date (`team_rank_snapshot`). The game-log field `oppRanks` already has the right shape: ranks "as they stood on the day of the game". On the saved log, `dvp` is points allowed to guards, forwards, or centers from box scores before that game. The other keys stay empty. |
 | Each price is a single best quote with a book code | Every book's quote is stored; the best among the user's books is chosen in the browser |
 | Trend records are generated per team | Counted from `team_game` result columns |
 | Team schedules are generated per player and are not consistent between two teams | One `fixture` row is shared by both teams |

@@ -28,7 +28,7 @@ export default async function StudioMatchupStandOutsSlot({ params, searchParams 
     games.flatMap((game, index) => {
       const rosters = sources[index]?.rosters;
       if (!rosters) return [];
-      const view = studioMatchupViews({ game, rosters, lines: null, links: studioLinks(league, game.date === today ? undefined : game.date, season) });
+      const view = studioMatchupViews({ game, rosters, lines: null, links: studioLinks(league, game.date === today ? undefined : game.date) });
       return MATCHUP_SAMPLES.flatMap((window) => EDGE_STATS.map((stat) => [matchupViewKey(game.id, window, stat), view(window, stat)]));
     }),
   );

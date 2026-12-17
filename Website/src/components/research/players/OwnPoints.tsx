@@ -1,3 +1,5 @@
+"use client";
+
 import { TeamLogo } from "@/components/media/TeamLogo";
 import { ownPointsReading, type OwnPointsGame } from "@/lib/research/similar";
 import { pointsNight, PointsResultList } from "./PointsResultList";

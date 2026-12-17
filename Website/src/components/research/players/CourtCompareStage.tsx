@@ -2,6 +2,7 @@
 
 import { touchClass, usePhoneLook } from "@/components/ui/phoneLook";
 import { cn } from "@/lib/cn";
+import { openPlayerClick } from "@/lib/openPlayerClick";
 import type { BroadcastPropPlayer, CourtZoneId } from "@/lib/research/broadcast/broadcastProps";
 import { zoneRows } from "@/lib/research/zones";
 import { SpatialCourt } from "./SpatialCourt";
@@ -15,16 +16,18 @@ export function CourtCompareStage({
   playerA,
   playerB,
   stat,
-  zone,
-  onZone,
+  zoneDomId,
   onStat,
+  statHref,
 }: {
   playerA: BroadcastPropPlayer | null;
   playerB: BroadcastPropPlayer | null;
   stat: CourtStat | null;
-  zone: CourtZoneId | null;
-  onZone: (zone: CourtZoneId) => void;
+  /** The radio for that zone, so a click selects it before the handler attaches. */
+  zoneDomId: (zone: CourtZoneId) => string;
   onStat: (stat: CourtStat) => void;
+  /** The address for that court stat. */
+  statHref: (stat: CourtStat) => string;
 }) {
   const touch = touchClass(usePhoneLook(), "max-sm:min-h-11 max-sm:px-3");
   return (
@@ -36,11 +39,11 @@ export function CourtCompareStage({
         </div>
         <div className="ml-auto flex flex-wrap gap-1">
           {STATS.map((item) => (
-            <button
+            <a
               key={item}
-              type="button"
-              aria-pressed={stat === item}
-              onClick={() => onStat(item)}
+              href={statHref(item)}
+              aria-current={stat === item ? "true" : undefined}
+              onClick={(event) => openPlayerClick(event, () => onStat(item))}
               className={cn(
                 "min-h-8 shrink-0 rounded-full px-2 py-1.5 text-caption sm:min-h-0 sm:py-0.5",
                 touch,
@@ -48,7 +51,7 @@ export function CourtCompareStage({
               )}
             >
               {item === "RA" ? "R+A" : item}
-            </button>
+            </a>
           ))}
         </div>
       </header>
@@ -59,8 +62,7 @@ export function CourtCompareStage({
             partnerZones={playerB ? playerB.zones : null}
             teamAbbr={playerA.teamAbbr}
             opponentAbbr={playerA.opponentAbbr}
-            selected={zone}
-            onSelect={onZone}
+            zoneDomId={zoneDomId}
           />
         ) : (
           <p className="grid h-full place-items-center text-body text-fg-muted">No player posted.</p>
@@ -72,8 +74,7 @@ export function CourtCompareStage({
           rows={zoneRows(playerA.zones, playerB.zones)}
           comparing
           opponentAbbr={playerA.opponentAbbr}
-          selected={zone}
-          onSelect={onZone}
+          zoneDomId={zoneDomId}
         />
       ) : null}
     </section>

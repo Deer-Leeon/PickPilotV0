@@ -95,21 +95,14 @@ test("Players: the date crumb is in full view", async ({ page }) => {
   expect(date!.x).toBeGreaterThanOrEqual(row!.x);
 });
 
-test("Players: Tonight returns to the current slate in one click", async ({ page }) => {
+test("Players: the jump returns to the current slate in one click", async ({ page }) => {
   expect(await openCase(page, PAGES[2])).toEqual([]);
-  const tonight = page.getByRole("button", { name: "Back to tonight" });
-  await expect(tonight).toBeVisible();
-  await tonight.click();
+  // Tonight only while that night is today. Otherwise the jump names the night, such as "Go to Sun Dec 13".
+  const jump = page.getByRole("link", { name: /^(Back to tonight|Go to )/ });
+  await expect(jump).toBeVisible();
+  await jump.click();
   await expect(page).not.toHaveURL(/date=/);
-  await expect(tonight).toHaveCount(0);
-});
-
-test("2025 opens last season and does not show a 2026-27 game", async ({ page }) => {
-  await page.goto("/nba/studio?season=2025");
-  await expect(page.getByRole("radio", { name: "2025" })).toBeChecked();
-  await expect(page.getByRole("button", { name: "Sat Jun 13" })).toBeVisible();
-  await expect(page.getByText("Spurs").first()).toBeVisible();
-  await expect(page.getByText("Magic")).toHaveCount(0);
+  await expect(jump).toHaveCount(0);
 });
 
 test("Players: the game on screen is named in full", async ({ page }) => {

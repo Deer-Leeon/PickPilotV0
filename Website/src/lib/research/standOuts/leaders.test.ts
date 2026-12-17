@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_LEADERS } from "@/data/sampleBoard";
+import { SAMPLE_LEADERS } from "@/lib/research/knownGame";
 import type { LeaderRow } from "@/data/types";
 import { studioLinks } from "@/lib/routes";
 import { LEADER_WINDOWS } from "../leaders";

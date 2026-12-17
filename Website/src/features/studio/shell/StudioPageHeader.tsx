@@ -6,6 +6,7 @@ import type { SlateDate } from "@/data/types";
 import { useCollapsingHeader } from "@/hooks/useCollapsingHeader";
 import { MEDIA, useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/cn";
+import { openPlayerClick } from "@/lib/openPlayerClick";
 import { returnToSlate } from "@/lib/slateDate";
 import { ReturnToTonight } from "./ReturnToTonight";
 import { StudioDateMenu } from "./StudioDateMenu";
@@ -29,8 +30,10 @@ interface StudioPageHeaderProps {
   scroller?: RefObject<HTMLElement | null>;
   /** Replaces the crumb row from 640px, for a page that keeps its own desktop row. */
   wideRow?: ReactNode;
-  /** A source light beside the date, outside the date button. */
-  mark?: ReactNode;
+  /** Clears the player and returns to tonight's board. */
+  onAllPlayers?: () => void;
+  /** The board's address, so All players works before the handler attaches. */
+  allPlayersHref?: string;
 }
 
 /**
@@ -38,7 +41,7 @@ interface StudioPageHeaderProps {
  * with the Stand Outs button on phones, then the page's section tabs if it
  * has any. Every control in it answers a 44px tap.
  */
-export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, player, playerFrom, tabs, scroller, wideRow, mark }: StudioPageHeaderProps) {
+export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, player, playerFrom, tabs, scroller, wideRow, onAllPlayers, allPlayersHref }: StudioPageHeaderProps) {
   const desktop = useMediaQuery(MEDIA.md);
   const collapsed = useCollapsingHeader(scroller, { enabled: !!tabs && !desktop, rowHeight: ROW_HEIGHT });
   const away = returnToSlate(dates, selectedDate);
@@ -49,7 +52,6 @@ export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, play
       resetKey={player ?? game?.selectedId ?? game?.shownId ?? selectedDate}
       date={
         <span className="flex shrink-0 items-center gap-1.5">
-          {mark}
           <StudioDateMenu dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} className="tap-target text-body font-semibold text-fg" />
           <ReturnToTonight dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} quiet className="sm:hidden" />
         </span>
@@ -59,6 +61,15 @@ export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, play
       playerFrom={playerFrom}
       trailing={
         <span className="flex shrink-0 items-center gap-1.5">
+          {onAllPlayers && allPlayersHref ? (
+            <a
+              href={allPlayersHref}
+              onClick={(event) => openPlayerClick(event, onAllPlayers)}
+              className="tap-target h-11 shrink-0 rounded-lg px-2 text-body font-semibold whitespace-nowrap text-fg-soft hover:bg-raised hover:text-fg active:bg-raised"
+            >
+              All players
+            </a>
+          ) : null}
           <ReturnToTonight dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} className="hidden sm:inline-flex" />
           <StudioPanelButton view="standOuts" className="md:hidden">
             Stand Outs

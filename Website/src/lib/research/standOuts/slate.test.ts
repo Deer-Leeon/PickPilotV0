@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_NIGHT, SAMPLE_SLATE } from "@/data/sampleBoard";
+import { SAMPLE_NIGHT, SAMPLE_SLATE } from "@/lib/research/knownGame";
 import type { GameLineOffer, GameLines, InjuryReportEntry } from "@/data/types";
 import { studioLinks } from "@/lib/routes";
 import { FIGURE_MAX_LENGTH, STAND_OUT_LIMIT } from "./standOut";

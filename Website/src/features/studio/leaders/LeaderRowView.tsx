@@ -14,7 +14,7 @@ import { leaderWindowRecord, type LeaderWindow } from "@/lib/research/leaders";
 import { formatOdds } from "@/lib/research/odds";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { routes } from "@/lib/routes";
-import { useStampStudio, useStudioSeason } from "../studioParams";
+import { useStampStudio } from "../studioParams";
 import { OddsButton } from "../shared/OddsButton";
 import { LEADER_COLUMNS } from "./leadersLayout";
 
@@ -83,7 +83,6 @@ function SlipButton({
   sample: number;
 }) {
   const { legs, toggle } = useSlip();
-  const season = useStudioSeason();
   if (row.line === null) return null;
   const leg = propLeg({
     league,
@@ -95,7 +94,6 @@ function SlipButton({
     price: row.price,
     book: row.book,
     matchup: row.matchupLabel,
-    season,
     hits,
     sample,
   });

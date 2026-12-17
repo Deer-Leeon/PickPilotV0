@@ -61,7 +61,7 @@ export function StudioGamesScreen({
         ) : (
           <div className="mt-1 space-y-4">
             {slate.map((card) => (
-              <StudioFaceOffCard key={card.game.id} league={league.id} card={card} date={dated} anchorId={night[0]?.game.id} />
+              <StudioFaceOffCard key={card.game.id} league={league.id} card={card} date={dated} anchorId={night[0]?.game.id} nextSlate={date?.isToday === true} />
             ))}
           </div>
         )}

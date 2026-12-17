@@ -16,28 +16,31 @@ interface PropsStandOutsProps {
   lists: Readonly<Record<string, readonly StandOut[]>>;
   /** The market the page charts when the URL names none or one he has not posted. */
   defaultStat: StatId;
+  /** The night's board, shown when the address names no player. */
+  board: readonly StandOut[];
 }
 
 /**
  * Studio Players' Stand Outs for the market and sample in the URL, read
- * with the page's own hook, so the panel and the chart agree. Until the URL is
- * read it shows the default market over the last 10. Once the page has published
- * the night, a new player is taken from that night.
+ * with the page's own hook, so the panel and the chart agree. With no player
+ * in the address it shows the night's board. Once the page has published the
+ * night, a new player is taken from that night.
  */
 export function PropsStandOuts(props: PropsStandOutsProps) {
   const fallback = playerViewKey(props.defaultStat, "l10");
+  const first = props.lists[fallback]?.length ? props.lists[fallback] : props.board;
   return (
-    <Suspense fallback={<StandOutList items={props.lists[fallback] ?? []} />}>
+    <Suspense fallback={<StandOutList items={first ?? []} />}>
       <FromUrl {...props} />
     </Suspense>
   );
 }
 
-function FromUrl({ lists, defaultStat }: PropsStandOutsProps) {
+function FromUrl({ lists, defaultStat, board }: PropsStandOutsProps) {
   const { params, sample } = usePropsParams();
   const night = usePlayerNight((store) => store.night);
   const loaded = night !== null && nightIsCurrent(night, params.date) ? night : null;
-  const playerId = params.player ?? loaded?.fallbackId ?? null;
+  const playerId = params.player;
   const computed = useMemo(() => {
     if (!loaded || !playerId) return null;
     const research = loaded.research[playerId] ?? null;
@@ -47,6 +50,7 @@ function FromUrl({ lists, defaultStat }: PropsStandOutsProps) {
     if (!market) return [];
     return playerMarketStandOuts({ research, stat: market.stat, window: sample }, STUDIO_PLAYER_SHOWS);
   }, [loaded, playerId, params.stat, sample]);
+  if (!playerId) return <StandOutList items={board} />;
   if (computed !== null) return <StandOutList items={computed} />;
   const shown = params.stat && lists[playerViewKey(params.stat, sample)] ? params.stat : defaultStat;
   return <StandOutList items={lists[playerViewKey(shown, sample)] ?? []} />;

@@ -361,6 +361,8 @@ export interface PlayerShotProfile {
 
 /** A comparable player's points line and result against tonight's opponent. */
 export interface SimilarPlayerComp {
+  /** His page id, so the row can open him. */
+  playerId: string;
   date: string;
   playerName: string;
   teamAbbr: string;
@@ -400,10 +402,10 @@ export interface StatAverages {
 
 /**
  * Samples the matchup's player sections can show.
- * Each one stays inside the season on screen. "l20" is the last 20 games
- * he played in that season.
+ * L5, L10, L20 and season stay inside 2026-27. "l20" is the last 20 games
+ * he played in it. Head to head counts both saved seasons. "prior" is 2025-26.
  */
-export type MatchupSample = "h2h" | "l5" | "l10" | "l20" | "season";
+export type MatchupSample = "h2h" | "l5" | "l10" | "l20" | "season" | "prior";
 
 /** Averages for one sample. Null averages mean he has no games in it, never a zero line. */
 export interface SampleLine {
@@ -465,8 +467,10 @@ export interface PlayerResearch {
   game: Game;
   isHome: boolean;
   props: PlayerProp[];
-  /** Completed games in the season on screen, oldest first. A game he missed is not here. */
+  /** Completed games in 2026-27, oldest first. A game he missed is not here. */
   gameLog: PlayerGameLogEntry[];
+  /** Completed games in 2025-26, oldest first. Empty when the game is not in 2026-27. A game he missed is not here. */
+  priorLog: PlayerGameLogEntry[];
   /** Team games in the season on screen he did not play, oldest first. */
   missedLog: MissedGame[];
   upcoming: UpcomingGameContext;

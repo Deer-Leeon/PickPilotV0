@@ -1,5 +1,4 @@
 import type { Game } from "@/data/types";
-import { SourceMark } from "@/components/ui/SourceMark";
 import { nested } from "../shared/styles";
 import { ExpectedLineupCaption } from "./ExpectedLineupCaption";
 import { MatchupSection } from "./MatchupSection";
@@ -10,7 +9,7 @@ import type { StudioMatchupBundle } from "./studioDuel";
 export function StudioMatchupCourt({ league, game, bundle, date }: { league: string; game: Game; bundle: StudioMatchupBundle; date?: string }) {
   const posted = bundle.awayStarters.length === 5 && bundle.homeStarters.length === 5;
   return (
-    <MatchupSection section="court" mark={posted ? <SourceMark source="pulled" /> : false}>
+    <MatchupSection section="court">
       {posted ? (
         <div className="@container">
           <ExpectedLineupCaption status={bundle.rosters.lineupStatus} />

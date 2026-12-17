@@ -51,7 +51,8 @@ export function useScrollFades(ref: RefObject<HTMLElement | null>, { fadeStart =
 
   const update = useCallback(() => {
     const element = ref.current;
-    if (element) setMore((was) => edges(was, element));
+    if (!element || getComputedStyle(element).visibility === "hidden") return;
+    setMore((was) => edges(was, element));
   }, [ref]);
 
   useEffect(() => {

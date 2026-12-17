@@ -7,8 +7,9 @@ import type { League } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { routes, switchLeagueHref } from "@/lib/routes";
 import { useStampStudio } from "../studioParams";
+import { StudioSports } from "./StudioSports";
 
-/** 44px square, so the mark stays a thumb target beside the season pills. */
+/** 44px square, so the mark stays a thumb target beside the header's pills. */
 const TRIGGER = "size-11 justify-center gap-0 p-0";
 
 interface StudioLeagueMenuProps {
@@ -18,9 +19,10 @@ interface StudioLeagueMenuProps {
 }
 
 /**
- * The phone's brand button, where the wordmark and league chip do not fit:
- * the mark opens Games and the list of leagues. Choosing another league keeps
- * the Studio page.
+ * The phone's brand button, where the wordmark does not fit: the mark opens
+ * Games and the list of leagues, with the sports row across the top of that
+ * sheet. Choosing another league keeps the Studio page. The sports other than
+ * the NBA are not choices.
  */
 export function StudioLeagueMenu({ league, leagues }: StudioLeagueMenuProps) {
   const router = useRouter();
@@ -34,6 +36,7 @@ export function StudioLeagueMenu({ league, leagues }: StudioLeagueMenuProps) {
       value={league.id}
       onSelect={(leagueId) => router.push(switchLeagueHref(pathname, search, leagueId))}
       lead={{ label: "Games", href: stamp(routes.studioGames(league.id)) }}
+      jumpBar={() => <StudioSports activeId={league.id} className="px-3 py-2" />}
       options={leagues.map((entry) => ({ value: entry.id, label: `${entry.emoji} ${entry.name}`, detail: `${entry.seasonLabel} season` }))}
       caret={false}
       className={TRIGGER}

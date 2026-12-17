@@ -1,8 +1,12 @@
 "use client";
 
+import { usePathname, useSearchParams } from "next/navigation";
 import type { SlateDate } from "@/data/types";
 import { cn } from "@/lib/cn";
+import { openPlayerClick } from "@/lib/openPlayerClick";
 import { slateJump } from "@/lib/slateDate";
+import { useStampStudio } from "../studioParams";
+import { nightHref } from "./StudioDateMenu";
 
 /**
  * One click to today, or to the next night with games when today has none.
@@ -22,14 +26,20 @@ export function ReturnToTonight({
   quiet?: boolean;
   className?: string;
 }) {
+  const pathname = usePathname();
+  const teamId = useSearchParams().get("team");
+  const stamp = useStampStudio();
   const jump = slateJump(dates, selectedDate);
   if (!jump) return null;
   const tonight = jump.label === "Tonight";
+  const league = pathname.split("/")[1] ?? "";
+  const today = dates.find((entry) => entry.isToday)?.date ?? null;
+  const href = stamp(nightHref(pathname, league, today !== null && jump.date === today ? undefined : jump.date, teamId));
   return (
-    <button
-      type="button"
+    <a
+      href={href}
       aria-label={tonight ? "Back to tonight" : `Go to ${jump.label}`}
-      onClick={() => onSelectDate(jump.date)}
+      onClick={(event) => openPlayerClick(event, () => onSelectDate(jump.date))}
       className={cn(
         "tap-target shrink-0 py-1.5 text-body font-semibold whitespace-nowrap transition-colors",
         quiet
@@ -39,6 +49,6 @@ export function ReturnToTonight({
       )}
     >
       {jump.label}
-    </button>
+    </a>
   );
 }

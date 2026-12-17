@@ -5,10 +5,13 @@ import { CourtDuelOverlay } from "@/components/research/court/CourtDuelOverlay";
 import type { CourtHover } from "@/components/research/court/CourtLineupTokens";
 import { TacticalCourt } from "@/components/research/court/TacticalCourt";
 import type { Game, GameRosters } from "@/data/types";
-import { sameDuel, type SelectedDuel } from "@/lib/research/broadcast/duel";
+import type { SelectedDuel } from "@/lib/research/broadcast/duel";
 import { routes } from "@/lib/routes";
+import { teamAccent } from "../shared/teamAccent";
 import { useStampStudio } from "../studioParams";
 import { CourtDuelList } from "./CourtDuelList";
+
+const POSITIONS = ["PG", "SG", "SF", "PF", "C"] as const;
 
 /** The court on its own, as wide as the section. */
 export function StudioCourtField({ league, game, rosters, date }: { league: string; game: Game; rosters: GameRosters; date?: string }) {
@@ -16,10 +19,44 @@ export function StudioCourtField({ league, game, rosters, date }: { league: stri
   const [hovered, setHovered] = useState<CourtHover | null>(null);
   const stamp = useStampStudio();
   const playerHref = (playerId: string) => stamp(routes.studioPlayers(league, playerId, date, game.id));
-  const onSelect = (selection: SelectedDuel) => setSelected((current) => (current && sameDuel(current, selection) ? null : selection));
+  const group = `duel-${game.id.replace(/[^A-Za-z0-9_-]/g, "")}`;
+  const noneId = `${group}-none`;
+  const duelId = (index: number) => `${group}-${index}`;
+  const awayAccent = teamAccent(rosters.away.team);
+  const homeAccent = teamAccent(rosters.home.team);
+  const cards = (placement: "overlay" | "flow") =>
+    POSITIONS.map((position, index) => (
+      <div key={position} className={placement === "overlay" ? "court-duel-card absolute inset-0" : "court-duel-card"} data-duel={String(index)}>
+        <CourtDuelOverlay
+          placement={placement}
+          league={league}
+          selection={{ type: "starter", index }}
+          away={rosters.away}
+          home={rosters.home}
+          playerHref={playerHref}
+          closeFor={noneId}
+          awayAccent={awayAccent}
+          homeAccent={homeAccent}
+        />
+      </div>
+    ));
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-court="" className="@container/court flex flex-col gap-3">
+      {/* Kept out of the drawing so a hidden token layer cannot swallow the check. */}
+      <div className="sr-only">
+        <input id={noneId} type="radio" name={group} data-court-clear="" defaultChecked onChange={() => setSelected(null)} />
+        {POSITIONS.map((position, index) => (
+          <input
+            key={position}
+            id={duelId(index)}
+            type="radio"
+            name={group}
+            data-court-duel={String(index)}
+            onChange={() => setSelected({ type: "starter", index })}
+          />
+        ))}
+      </div>
       <div className="relative aspect-[940/500] w-full" data-matchup-court>
         <TacticalCourt
           awayAbbr={game.away.team.abbr}
@@ -30,46 +67,20 @@ export function StudioCourtField({ league, game, rosters, date }: { league: stri
           bare
           selected={selected}
           hovered={hovered}
-          onSelect={onSelect}
+          onSelect={setSelected}
           onHover={setHovered}
+          duelId={duelId}
           listBelow
         />
-        <div className="hidden @3xl:contents">
-          {selected ? (
-            <CourtDuelOverlay
-              key={duelKey(selected)}
-              league={league}
-              selection={selected}
-              away={rosters.away}
-              home={rosters.home}
-              playerHref={playerHref}
-              onClose={() => setSelected(null)}
-            />
-          ) : null}
-        </div>
+        {/* On the court once the starters can be tapped. Below that the card follows the list. */}
+        <div className="pointer-events-none absolute inset-0 z-30 hidden @md/court:block">{cards("overlay")}</div>
       </div>
-      <div className="flex flex-col gap-3 @3xl:hidden">
-        {/* The court's own container is as wide as this one, so the list shows exactly where the tokens stop answering taps. */}
+      <div className="flex flex-col gap-3 @md/court:hidden">
         <div className="@md:hidden">
-          <CourtDuelList away={rosters.away} home={rosters.home} selected={selected} onSelect={onSelect} />
+          <CourtDuelList away={rosters.away} home={rosters.home} selected={selected} duelId={duelId} />
         </div>
-        {selected ? (
-          <CourtDuelOverlay
-            key={duelKey(selected)}
-            placement="flow"
-            league={league}
-            selection={selected}
-            away={rosters.away}
-            home={rosters.home}
-            playerHref={playerHref}
-            onClose={() => setSelected(null)}
-          />
-        ) : null}
+        {cards("flow")}
       </div>
     </div>
   );
-}
-
-function duelKey(selection: SelectedDuel): string {
-  return selection.type === "starter" ? `starter-${selection.index}` : `bench-${selection.side}-${selection.playerId}`;
 }

@@ -2,17 +2,17 @@
 
 import { useRef, useState } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { SourceMark } from "@/components/ui/SourceMark";
 import { Term } from "@/components/ui/Term";
 import type { Game, LeaderRow, League, SlateDate } from "@/data/types";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cn } from "@/lib/cn";
 import { explain } from "@/lib/glossary";
+import { routes } from "@/lib/routes";
 import { filterStudioLeaders, rankStudioLeaders } from "@/lib/research/studio/studioLeaders";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { card, fieldLabel, pageTitle } from "../shared/styles";
 import { useMatchupHref } from "../shared/useMatchupHref";
-import { useStudioLeaders, useStudioLeadersView } from "../studioParams";
+import { useStampStudio, useStudioLeaders, useStudioLeadersView } from "../studioParams";
 import { LeaderRowView } from "./LeaderRowView";
 import { LeadersControls } from "./LeadersControls";
 import { LEADER_COLUMNS } from "./leadersLayout";
@@ -34,6 +34,9 @@ export function StudioLeadersScreen({
   const leadGame = night.find((game) => game.id === gameId);
   const matchupHref = useMatchupHref(league.id);
   const { window, market, gradeA, setWindow, setMarket, setGradeA } = useStudioLeadersView();
+  const stamp = useStampStudio();
+  const gameHref = (id: string) =>
+    stamp(routes.studioLeaders(league.id, dated, { game: id || undefined, window, market, grade: gradeA ? "A" : undefined }));
   const [query, setQuery] = useState("");
   const ranked = rankStudioLeaders(filterStudioLeaders(rows, { date: selectedDate, gameId, market, gradeA, query }), window);
   const page = useRef<HTMLDivElement>(null);
@@ -47,12 +50,12 @@ export function StudioLeadersScreen({
         dates={dates}
         selectedDate={selectedDate}
         onSelectDate={selectDate}
-        mark={<SourceMark source="pulled" />}
         game={{
           night,
           selectedId: gameId,
           allGames: true,
           onSelect: selectGame,
+          hrefFor: gameHref,
           lead: leadGame ? { label: "Research matchup", href: matchupHref(leadGame, dated, night[0]?.id) } : undefined,
         }}
       />

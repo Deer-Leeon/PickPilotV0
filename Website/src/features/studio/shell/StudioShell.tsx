@@ -7,37 +7,40 @@ import { PreviewLock } from "@/components/preview/PreviewChrome";
 import { usePanelAttribute } from "@/components/shell/panelStore";
 import { PhoneLookProvider } from "@/components/ui/phoneLook";
 import type { League, ShellGame, SlateDate, Sportsbook } from "@/data/types";
-import type { SeasonYear } from "@/lib/season";
+import type { SearchPlayer } from "@/lib/search/catalog";
+import type { SearchTrendNight } from "@/lib/search/trending";
 import type { ClubRecord } from "@/lib/slateTeams";
-import { useStudioSeason } from "../studioParams";
 import { usePageArrival } from "@/hooks/usePageArrival";
 import { usePressFeedback } from "@/hooks/usePressFeedback";
 import { useHistoryTraversal } from "@/hooks/useScrollMemory";
+import { HoldSlot } from "./HoldSlot";
+import { StudioFinder, StudioFinderButton } from "./StudioFinder";
 import { StudioHeader } from "./StudioHeader";
 import { StudioRail, StudioTabBar } from "./StudioNav";
 import { StudioPanel } from "./StudioPanel";
+import { StudioPageSkeleton } from "./StudioSkeletons";
 import { StudioGamesProvider } from "./StudioGames";
-import { StudioPendingProvider } from "./StudioPending";
-
-export interface StudioSeasonBundle {
-  season: SeasonYear;
-  dates: readonly SlateDate[];
-  /** Every saved game in that season, slimmed to the tip and the two clubs. */
-  games: readonly ShellGame[];
-  /** Wins and losses from that season's finals. The date menu sorts by these. */
-  records: readonly ClubRecord[];
-}
 
 interface StudioShellProps {
   league: League;
   /** Every league, for the phone's league menu. */
   leagues: readonly League[];
-  /** Both saved seasons. The shell shows the one in the URL. */
-  seasons: readonly StudioSeasonBundle[];
+  /** 2026-27 nights. The date menu reads these. */
+  dates: readonly SlateDate[];
+  /** Every saved 2026-27 game, slimmed to the tip and the two clubs. */
+  games: readonly ShellGame[];
+  /** Wins and losses from 2026-27 finals. The date menu sorts by these. */
+  records: readonly ClubRecord[];
+  /** Players the search can open. */
+  players: readonly SearchPlayer[];
+  /** Trending players for each night, for the empty search. */
+  trends: readonly SearchTrendNight[];
   /** The books behind every price badge. */
   books: readonly Sportsbook[];
   /** The `@standouts` route that mirrors the page. */
   standOuts: ReactNode;
+  /** The Players card's top performers. Empty on every other page. */
+  rail: ReactNode;
   children: ReactNode;
 }
 
@@ -52,40 +55,47 @@ interface StudioShellProps {
  * bottom sheet with a grab handle, and shared controls get thumb-sized tap
  * areas (`PhoneLookProvider`). A tap answers at once: a pressed fill, the
  * tapped tab lit and, if the next page takes a moment, a line under the top
- * bar (`StudioPendingProvider`). Back returns each page to where it was scrolled.
+ * bar. The line's state sits above this shell, so the shell can stay mounted
+ * while the page and the panel wait. Back returns each page to where it was scrolled.
  */
-export function StudioShell({ league, leagues, seasons, books, standOuts, children }: StudioShellProps) {
+export function StudioShell({ league, leagues, dates, games, records, players, trends, books, standOuts, rail, children }: StudioShellProps) {
   usePanelAttribute();
   usePressFeedback();
   useHistoryTraversal();
   const pathname = usePathname();
   const map = pathname.includes("/studio/map");
-  const selected = useStudioSeason();
-  const current = seasons.find((item) => item.season === selected) ?? seasons[0]!;
-  const { dates, games, records } = current;
   const main = useRef<HTMLElement>(null);
   usePageArrival(main, pathname);
   return (
     <SportsbooksProvider books={books}>
-      <StudioPendingProvider>
-        <PhoneLookProvider look="studio">
-          <StudioGamesProvider games={games} records={records}>
+      <PhoneLookProvider look="studio">
+        <StudioGamesProvider games={games} records={records}>
           <div className="flex h-full flex-col bg-canvas text-fg">
-            <StudioHeader league={league} leagues={leagues} />
-            <div className="flex min-h-0 flex-1">
+            <StudioHeader
+              league={league}
+              leagues={leagues}
+              search={<StudioFinderButton leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} />}
+            />
+            <div className="relative flex min-h-0 flex-1">
               {map ? null : <StudioRail league={league.id} dates={dates} games={games} />}
               <PreviewLock>
                 <main ref={main} className={map ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
-                  {children}
+                  <HoldSlot fallback={<StudioPageSkeleton />}>{children}</HoldSlot>
                 </main>
               </PreviewLock>
-              <StudioPanel games={games} standOuts={standOuts} sheetOnly={map} />
+              {map ? (
+                <div className="pointer-events-none absolute top-3 right-3 z-30 hidden w-80 xl:block">
+                  <div className="pointer-events-auto">
+                    <StudioFinder leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} />
+                  </div>
+                </div>
+              ) : null}
+              <StudioPanel leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} standOuts={<HoldSlot>{standOuts}</HoldSlot>} rail={rail ? <HoldSlot>{rail}</HoldSlot> : null} sheetOnly={map} />
             </div>
             <StudioTabBar league={league.id} dates={dates} games={games} />
           </div>
-          </StudioGamesProvider>
-        </PhoneLookProvider>
-      </StudioPendingProvider>
+        </StudioGamesProvider>
+      </PhoneLookProvider>
     </SportsbooksProvider>
   );
 }

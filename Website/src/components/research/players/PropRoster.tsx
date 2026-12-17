@@ -32,6 +32,7 @@ export function PlayerChange({ current, onSelect, brief, touch, ...body }: Roste
   return (
     <SheetPicker
       className="shrink-0 @3xl/page:hidden"
+      sheetClassName="roster-board"
       title="Players"
       size="full"
       actionLabel={current ? "Change player" : "Choose a player"}
@@ -59,12 +60,11 @@ export function PlayerChange({ current, onSelect, brief, touch, ...body }: Roste
           <PropRosterList
             league={body.league}
             game={body.game}
-            side={body.side}
             selectedId={body.selectedId}
             query={body.query}
-            category={body.category}
             brief={brief}
             onSelect={choose(close)}
+            hrefFor={body.hrefFor}
           />
         ) : (
           <PropRosterBody {...body} brief={brief} onSelect={choose(close)} />

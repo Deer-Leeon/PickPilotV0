@@ -22,20 +22,20 @@ const away = roster("NYK", [
 const home = roster("BOS", [starter("white", "Derrick White", "B"), starter("brown", "Jaylen Brown", "B")]);
 
 function render(selected: Parameters<typeof CourtDuelList>[0]["selected"] = null) {
-  return renderToStaticMarkup(createElement(CourtDuelList, { away, home, selected, onSelect: () => {} }));
+  return renderToStaticMarkup(createElement(CourtDuelList, { away, home, selected, duelId: (index) => `duel-${index}` }));
 }
 
 describe("CourtDuelList", () => {
-  it("has one button per position, PG to C", () => {
+  it("has one row per position, PG to C", () => {
     const html = render();
-    const positions = [...html.matchAll(/<button[^>]*>.*?<span[^>]*>(PG|SG|SF|PF|C)<\/span>/g)].map((match) => match[1]);
+    const positions = [...html.matchAll(/<label[^>]*>.*?<span[^>]*>(PG|SG|SF|PF|C)<\/span>/g)].map((match) => match[1]);
     expect(positions).toEqual(["PG", "SG", "SF", "PF", "C"]);
   });
 
   it("shows a grade only for a starter who has one", () => {
     const html = render();
     expect(html).toContain("Hart");
-    const hartRow = html.split("<button").find((row) => row.includes("Hart")) ?? "";
+    const hartRow = html.split("<label").find((row) => row.includes("Hart")) ?? "";
     expect(hartRow).not.toMatch(/>[A-F][+-]?<\/span>/);
     expect(html).toContain(">A-</span>");
   });
@@ -47,7 +47,7 @@ describe("CourtDuelList", () => {
   it("marks the open duel as pressed", () => {
     const html = render({ type: "starter", index: 1 });
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-    const pressed = html.split("<button").find((row) => row.includes('aria-pressed="true"')) ?? "";
+    const pressed = html.split("<label").find((row) => row.includes('aria-pressed="true"')) ?? "";
     expect(pressed).toContain("Bridges");
   });
 });

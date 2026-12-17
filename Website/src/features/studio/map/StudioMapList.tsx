@@ -5,11 +5,11 @@ import { TeamLogo } from "@/components/media/TeamLogo";
 import { TeamWash } from "@/components/media/TeamWash";
 import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
 import { SlateOddsCell, type SlateCellLook } from "@/components/research/SlateOddsCell";
-import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game } from "@/data/types";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cn } from "@/lib/cn";
 import { formatRecord, formatTipTime } from "@/lib/format";
+import { openPlayerClick } from "@/lib/openPlayerClick";
 
 const LIST_ODDS: SlateCellLook = {
   tile: "inline-flex items-center justify-center rounded-md px-1 py-0.5 text-caption max-md:min-h-11",
@@ -31,6 +31,7 @@ export function StudioMapList({
   onSelect,
   onLight,
   matchupHref,
+  gameHref,
 }: {
   league: string;
   games: readonly Game[];
@@ -41,15 +42,14 @@ export function StudioMapList({
   onSelect: (gameId: string) => void;
   onLight: (gameId: string | null) => void;
   matchupHref: (game: Game) => string;
+  /** Address that chooses this game. The night's first game leaves `game` out. */
+  gameHref: (game: Game) => string;
 }) {
   const list = useRef<HTMLUListElement>(null);
   useScrollMemory(list);
   return (
-    <aside aria-label="Games" className={cn(shown ? "flex" : "hidden md:flex", "min-h-0 flex-1 flex-col bg-card md:w-96 md:flex-none")}>
+    <aside aria-label="Games" data-map-pane="list" className="flex min-h-0 flex-1 flex-col bg-card md:w-96 md:flex-none">
       <ul ref={list} data-page-scroller className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-        <li className="flex items-center px-1">
-          <SourceMark source="pulled" />
-        </li>
         {games.map((game) => (
           <MapGameRow
             key={game.id}
@@ -61,6 +61,7 @@ export function StudioMapList({
             onSelect={() => onSelect(game.id)}
             onLight={onLight}
             matchupHref={matchupHref(game)}
+            gameHref={gameHref(game)}
           />
         ))}
       </ul>
@@ -78,7 +79,7 @@ function TeamPrices({ league, game, side, selected }: { league: string; game: Ga
         <p className={cn("min-w-0 flex-1 text-label leading-none text-fg", selected ? "font-bold" : "font-semibold")}>{team.team.fullName}</p>
         <p className="shrink-0 text-caption text-fg-muted tabular-nums">{formatRecord(team.record)}</p>
       </div>
-      <div className="mt-1 grid grid-cols-3 items-stretch gap-1 pl-8 [&_button]:h-full [&_button]:w-full [&_button]:max-w-none">
+      <div className="pointer-events-auto relative z-10 mt-1 grid grid-cols-3 items-stretch gap-1 pl-8 [&_button]:h-full [&_button]:w-full [&_button]:max-w-none">
         <SlateOddsCell league={league} game={game} market="spread" side={side} layout="stack" look={LIST_ODDS} />
         <SlateOddsCell league={league} game={game} market="moneyline" side={side} layout="stack" look={LIST_ODDS} />
         <SlateOddsCell league={league} game={game} market="total" side={side === "away" ? "over" : "under"} layout="stack" look={LIST_ODDS} />
@@ -96,6 +97,7 @@ function MapGameRow({
   onSelect,
   onLight,
   matchupHref,
+  gameHref,
 }: {
   league: string;
   game: Game;
@@ -105,6 +107,7 @@ function MapGameRow({
   onSelect: () => void;
   onLight: (gameId: string | null) => void;
   matchupHref: string;
+  gameHref: string;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   const wasSelected = useRef(selected);
@@ -127,14 +130,27 @@ function MapGameRow({
           selected ? "bg-active" : lit ? "bg-raised/70" : "hover:bg-raised/60 active:bg-raised/60",
         )}
       >
-        {selected ? <span aria-hidden="true" className="absolute inset-y-2 left-1 w-1 rounded-full bg-indicator" /> : null}
-        <div className="flex items-baseline justify-between gap-2 pl-2">
-          <p className="text-caption text-fg-muted tabular-nums">{formatTipTime(game.startsAt)}</p>
-          {game.network ? <p className="text-caption font-medium text-fg-subtle">{game.network}</p> : null}
+        {/* For the pointer only. A price still saves the pick, and that click chooses this game too. */}
+        <a
+          href={gameHref}
+          aria-hidden="true"
+          tabIndex={-1}
+          onClick={(event) => {
+            openPlayerClick(event, onSelect);
+            event.stopPropagation();
+          }}
+          className="absolute inset-0 z-0 rounded-xl"
+        />
+        {selected ? <span aria-hidden="true" className="pointer-events-none absolute inset-y-2 left-1 w-1 rounded-full bg-indicator" /> : null}
+        <div className="pointer-events-none relative z-10">
+          <div className="flex items-baseline justify-between gap-2 pl-2">
+            <p className="text-caption text-fg-muted tabular-nums">{formatTipTime(game.startsAt)}</p>
+            {game.network ? <p className="text-caption font-medium text-fg-subtle">{game.network}</p> : null}
+          </div>
+          <TeamPrices league={league} game={game} side="away" selected={selected} />
+          <TeamPrices league={league} game={game} side="home" selected={selected} />
         </div>
-        <TeamPrices league={league} game={game} side="away" selected={selected} />
-        <TeamPrices league={league} game={game} side="home" selected={selected} />
-        <div className="mt-1 flex justify-end" onClick={(event) => event.stopPropagation()}>
+        <div className="pointer-events-auto relative z-10 mt-1 flex justify-end" onClick={(event) => event.stopPropagation()}>
           <ResearchMatchupLink href={matchupHref} />
         </div>
       </article>

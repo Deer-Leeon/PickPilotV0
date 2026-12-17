@@ -20,6 +20,8 @@ interface SheetPickerProps {
   size?: BottomSheetSize;
   /** Stays under the title while the phone sheet's body scrolls. A side sheet ignores it. */
   banner?: ReactNode;
+  /** Extra classes for the sheet itself, so a banner and the body can share one scope. */
+  sheetClassName?: string;
   /** The choices, given a way to close the sheet once one is made. */
   children: (close: () => void) => ReactNode;
 }
@@ -29,7 +31,7 @@ interface SheetPickerProps {
  * as a sheet. For a list that would otherwise squeeze or bury the page on a
  * narrow screen. Focus returns to the button when the sheet closes.
  */
-export function SheetPicker({ summary, actionLabel, title, disabled = false, wide = "left", className, size, banner, children }: SheetPickerProps) {
+export function SheetPicker({ summary, actionLabel, title, disabled = false, wide = "left", className, size, banner, sheetClassName, children }: SheetPickerProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const side = useSheetSide(wide);
@@ -54,6 +56,7 @@ export function SheetPicker({ summary, actionLabel, title, disabled = false, wid
         side={side}
         size={size}
         banner={banner}
+        className={sheetClassName}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           trigger.current?.focus();

@@ -11,11 +11,14 @@ export function PlayerGameBar({
   game,
   night,
   onSelect,
+  hrefFor,
   lead,
 }: {
   game: Game;
   night: readonly Game[];
   onSelect: (gameId: string) => void;
+  /** The address `onSelect` writes, so the game still opens when the handler is not attached. */
+  hrefFor?: (gameId: string) => string;
   lead?: { label: string; href: string };
 }) {
   const window = game.status === "scheduled" ? tipWindow(game.startsAt) : null;
@@ -36,7 +39,7 @@ export function PlayerGameBar({
         align="center"
         menuClassName="w-72"
         className="px-2 py-1.5 max-sm:px-1"
-        options={night.map((entry) => ({ value: entry.id, label: formatMatchup(entry), detail: formatTipTime(entry.startsAt) }))}
+        options={night.map((entry) => ({ value: entry.id, label: formatMatchup(entry), detail: formatTipTime(entry.startsAt), href: hrefFor?.(entry.id) }))}
       >
         <span className="sr-only">
           {game.away.team.fullName} at {game.home.team.fullName}

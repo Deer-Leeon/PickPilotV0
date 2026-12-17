@@ -1,14 +1,15 @@
 "use client";
 
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, MatchupSample, StatWindow } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { STAT_WINDOWS } from "@/lib/research/matchup";
+import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { sampleOptions } from "@/lib/research/sample";
 import { groupTitle, nested } from "../shared/styles";
 import { teamAccent } from "../shared/teamAccent";
 import { MatchupSampleControl } from "./MatchupSampleControl";
+import { SampleViews } from "./SampleViews";
 import { MatchupSection } from "./MatchupSection";
 import { PositionalDuelMatrix } from "./PositionalDuelMatrix";
 import { StudioTeamEfficiency } from "./StudioTeamEfficiency";
@@ -37,44 +38,63 @@ export function StudioMatchupLineups({
   onTeamWindow: (window: StatWindow) => void;
 }) {
   const { awayTeam, homeTeam } = bundle;
-  const posted = bundle.awayStarters.length > 0 || bundle.homeStarters.length > 0;
   return (
-    <MatchupSection
-      section="lineups"
-      mark={posted ? <SourceMark source="pulled" /> : false}
-      filters={<MatchupSampleControl label="Lineups sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} />}
-    >
-      <div className="@container">
-        <div className="grid items-start gap-4 @3xl:grid-cols-2">
-        <div className="min-w-0">
-          <PositionalDuelMatrix
-            league={league}
-            game={game}
-            date={date}
-            sample={sample}
-            status={bundle.rosters.lineupStatus}
-            awayStarters={bundle.awayStarters}
-            homeStarters={bundle.homeStarters}
-          />
+    <div data-sample-root="lineups">
+      <MatchupSection
+        section="lineups"
+        filters={
+          <div data-sample-controls="">
+            <MatchupSampleControl label="Lineups sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} scope="lineups" />
+          </div>
+        }
+      >
+        <div className="@container">
+          <div className="grid items-start gap-4 @3xl:grid-cols-2">
+            <SampleViews scope="lineups" samples={MATCHUP_SAMPLES} className="min-w-0">
+              {(window) => (
+                <PositionalDuelMatrix
+                  league={league}
+                  game={game}
+                  date={date}
+                  sample={window}
+                  status={bundle.rosters.lineupStatus}
+                  awayStarters={bundle.awayStarters}
+                  homeStarters={bundle.homeStarters}
+                />
+              )}
+            </SampleViews>
+            {awayTeam && homeTeam ? (
+              <section data-sample-root="team" className={cn(nested, "min-w-0 p-5")}>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className={groupTitle}>Team efficiency</h3>
+                  <div data-sample-controls="">
+                    <SegmentedControl
+                      label="Team efficiency sample"
+                      options={sampleOptions(STAT_WINDOWS)}
+                      value={teamWindow}
+                      onChange={onTeamWindow}
+                      font="sans"
+                      scope="team"
+                    />
+                  </div>
+                </div>
+                <SampleViews scope="team" samples={STAT_WINDOWS}>
+                  {(window) => (
+                    <StudioTeamEfficiency
+                      game={game}
+                      awayTeam={awayTeam}
+                      homeTeam={homeTeam}
+                      sample={window}
+                      awayColor={teamAccent(game.away.team)}
+                      homeColor={teamAccent(game.home.team)}
+                    />
+                  )}
+                </SampleViews>
+              </section>
+            ) : null}
+          </div>
         </div>
-        {awayTeam && homeTeam ? (
-          <section className={cn(nested, "min-w-0 p-5")}>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h3 className={groupTitle}>Team efficiency</h3>
-              <SegmentedControl label="Team efficiency sample" options={sampleOptions(STAT_WINDOWS)} value={teamWindow} onChange={onTeamWindow} font="sans" />
-            </div>
-            <StudioTeamEfficiency
-              game={game}
-              awayTeam={awayTeam}
-              homeTeam={homeTeam}
-              sample={teamWindow}
-              awayColor={teamAccent(game.away.team)}
-              homeColor={teamAccent(game.home.team)}
-            />
-          </section>
-        ) : null}
-        </div>
-      </div>
-    </MatchupSection>
+      </MatchupSection>
+    </div>
   );
 }

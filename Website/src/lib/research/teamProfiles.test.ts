@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { teamProfiles, type ProfileAverage } from "./teamProfiles";
+import { teamBoxLines, teamProfiles, type ProfileAverage } from "./teamProfiles";
 
 function average(team: string, category: string, type: string, stats: Record<string, number>): ProfileAverage {
   return { season: 2026, team, category, type, stats };
@@ -34,6 +34,21 @@ describe("team profiles", () => {
       { date: "2026-12-01", team: "ATL", pace: 99 },
     ]);
     expect(profiles.get("BOS")?.l3.offense.pace.value).toBe(99);
+  });
+
+  it("sums points, rebounds and assists even when the shooting line is missing", () => {
+    const lines = teamBoxLines(
+      [
+        { season: 2026, date: "2026-12-01", team: "BOS", away: "BOS", home: "ATL", min: 30, pts: 20, reb: 8, ast: 4, fgm: null, fga: null, fg3m: null, fg3a: null, tov: null },
+        { season: 2026, date: "2026-12-01", team: "BOS", away: "BOS", home: "ATL", min: 0, pts: 15, reb: 5, ast: 3, fgm: 5, fga: 10, fg3m: 1, fg3a: 4, tov: 1 },
+        { season: 2026, date: "2026-12-01", team: "ATL", away: "BOS", home: "ATL", min: 28, pts: 18, reb: 7, ast: 3, fgm: null, fga: null, fg3m: null, fg3a: null, tov: null },
+      ],
+      2026,
+    );
+    expect(lines).toEqual([
+      { date: "2026-12-01", teamId: "bos", opponentId: "atl", pts: 20, reb: 8, ast: 4 },
+      { date: "2026-12-01", teamId: "atl", opponentId: "bos", pts: 18, reb: 7, ast: 3 },
+    ]);
   });
 
   it("leaves a team out when the season line has no pace", () => {

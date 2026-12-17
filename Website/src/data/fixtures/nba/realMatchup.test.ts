@@ -133,6 +133,8 @@ describe("buildRealMatchupSource", () => {
     expect(player?.samples.l20.averages).toEqual(player?.samples.season.averages);
     expect(player?.samples.h2h.games).toBe(1);
     expect(player?.samples.h2h.averages?.pts).toBe(0);
+    expect(player?.samples.prior.games).toBe(20);
+    expect(player?.samples.prior.averages?.pts).toBe(30);
   });
 
   it("keeps the current injury list off a final and on a game that has not started", () => {

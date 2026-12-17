@@ -18,7 +18,7 @@ export interface PlayerNight {
 }
 
 /** The address still names this night. Tonight may be omitted or written out. */
-export function nightIsCurrent(night: PlayerNight, queryDate: string | null): boolean {
+export function nightIsCurrent(night: Pick<PlayerNight, "date" | "today">, queryDate: string | null): boolean {
   if (queryDate === null || queryDate === night.today) return night.date === night.today;
   return queryDate === night.date;
 }

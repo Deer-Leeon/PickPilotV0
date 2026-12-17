@@ -4,13 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { TeamWash } from "@/components/media/TeamWash";
-import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, MatchupSample } from "@/data/types";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
+import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { routes } from "@/lib/routes";
 import { useStampStudio } from "../studioParams";
 import { nested } from "../shared/styles";
 import { MatchupSampleControl } from "./MatchupSampleControl";
+import { SampleViews } from "./SampleViews";
 import { MatchupSection } from "./MatchupSection";
 import { SampleFigures } from "./SampleFigures";
 import type { StudioDuelist } from "./studioDuel";
@@ -35,24 +36,52 @@ export function StudioMatchupPlayers({
   onSample: (sample: MatchupSample) => void;
   players: readonly StudioDuelist[];
 }) {
+  return (
+    <div data-sample-root="players">
+      <MatchupSection
+        section="players"
+        filters={
+          <div data-sample-controls="">
+            <MatchupSampleControl label="Players sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} scope="players" />
+          </div>
+        }
+      >
+        <SampleViews scope="players" samples={MATCHUP_SAMPLES}>
+          {(window) => <PlayerSample league={league} game={game} date={date} sample={window} players={players} />}
+        </SampleViews>
+      </MatchupSection>
+    </div>
+  );
+}
+
+function PlayerSample({
+  league,
+  game,
+  date,
+  sample,
+  players,
+}: {
+  league: string;
+  game: Game;
+  date?: string;
+  sample: MatchupSample;
+  players: readonly StudioDuelist[];
+}) {
   const [shown, setShown] = useState(STEP);
   const points = (entry: StudioDuelist) => entry.player.samples[sample].averages?.pts ?? Number.NEGATIVE_INFINITY;
   const ranked = [...players].sort((a, b) => points(b) - points(a) || a.player.player.name.localeCompare(b.player.player.name));
   const visible = ranked.slice(0, shown);
   const remaining = ranked.length - visible.length;
   return (
-    <MatchupSection
-      section="players"
-      mark={players.length > 0 ? <SourceMark source="pulled" /> : false}
-      filters={<MatchupSampleControl label="Players sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} />}
-    >
-      <div className={`${nested} p-5`}>
-      {ranked.length === 0 ? <p className="text-body text-fg-muted">No players in this sample.</p> : (
-      <ul className="space-y-2">
-        {visible.map((entry) => (
-          <PlayerRow key={entry.player.player.id} league={league} game={game} date={date} sample={sample} entry={entry} />
-        ))}
-      </ul>
+    <div className={`${nested} p-5`}>
+      {ranked.length === 0 ? (
+        <p className="text-body text-fg-muted">No players in this sample.</p>
+      ) : (
+        <ul className="space-y-2">
+          {visible.map((entry) => (
+            <PlayerRow key={entry.player.player.id} league={league} game={game} date={date} sample={sample} entry={entry} />
+          ))}
+        </ul>
       )}
       {ranked.length > STEP ? (
         <div className="mt-3 flex justify-center gap-4">
@@ -68,8 +97,7 @@ export function StudioMatchupPlayers({
           ) : null}
         </div>
       ) : null}
-      </div>
-    </MatchupSection>
+    </div>
   );
 }
 

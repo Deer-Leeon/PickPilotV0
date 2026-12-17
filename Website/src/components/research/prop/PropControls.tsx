@@ -1,12 +1,12 @@
 "use client";
 
 import type { Ref } from "react";
+import { cn } from "@/lib/cn";
 import { ChevronDownIcon } from "@/components/shell/icons";
 import { GradeBadge } from "@/components/ui/Badge";
 import { ButtonTabs } from "@/components/ui/Tabs";
 import { Term } from "@/components/ui/Term";
 import type { PlayerGameLogEntry, PlayerProp, StatId } from "@/data/types";
-import { cn } from "@/lib/cn";
 import { explainGrade, explainStat } from "@/lib/glossary";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { STAT_FAMILIES, availableStats } from "@/lib/research/stats";
@@ -22,14 +22,13 @@ interface PropControlsProps {
   prop: PlayerProp;
   log: readonly PlayerGameLogEntry[];
   onStat: (stat: StatId) => void;
-  marketsOpen: boolean;
   marketsId: string;
-  marketsToggle: Ref<HTMLButtonElement>;
-  onToggleMarkets: () => void;
+  marketsToggle: Ref<HTMLInputElement>;
+  onToggleMarkets: (open: boolean) => void;
 }
 
 /**
- * The market tabs, then the line and its grade, its prices, and the button
+ * The market tabs, then the line and its grade, its prices, and the control
  * that opens every market. On a wide card they share one row; on a narrow one
  * each group takes its own line and never splits.
  */
@@ -43,7 +42,6 @@ export function PropControls({
   prop,
   log,
   onStat,
-  marketsOpen,
   marketsId,
   marketsToggle,
   onToggleMarkets,
@@ -70,20 +68,26 @@ export function PropControls({
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2">
-          <button
-            ref={marketsToggle}
-            type="button"
-            aria-expanded={marketsOpen}
-            aria-controls={marketsOpen ? marketsId : undefined}
-            onClick={onToggleMarkets}
+          <label
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-label font-semibold whitespace-nowrap transition-colors",
-              marketsOpen ? "bg-selected text-selected-fg" : "bg-raised text-fg-soft hover:bg-active hover:text-fg",
+              "relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-label font-semibold whitespace-nowrap text-fg-soft transition-colors",
+              "hover:bg-active hover:text-fg active:bg-active",
+              "has-[:checked]:!bg-selected has-[:checked]:!text-selected-fg",
+              "max-sm:h-11",
             )}
           >
-            All markets ({props.length})
-            <ChevronDownIcon className={cn("size-3.5 transition-transform", marketsOpen && "rotate-180")} />
-          </button>
+            <input
+              ref={marketsToggle}
+              type="checkbox"
+              data-markets-open=""
+              aria-label="All markets"
+              aria-controls={marketsId}
+              onChange={(event) => onToggleMarkets(event.target.checked)}
+              className="absolute inset-0 cursor-pointer appearance-none"
+            />
+            <span className="pointer-events-none">All markets ({props.length})</span>
+            <ChevronDownIcon data-markets-chevron className="pointer-events-none size-3.5" />
+          </label>
         </div>
       </div>
     </div>

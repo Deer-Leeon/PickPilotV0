@@ -16,14 +16,14 @@ function isStat(value: string | null): value is StatId {
   return STATS.includes(value as StatId);
 }
 
-type Place = "games" | "map" | "matchup" | "players" | "leaders" | "other";
+type Place = "games" | "map" | "matchup" | "players" | "leaders" | "team" | "other";
 
 /** Which Studio page a path is, so the switch can stay on it. */
 function placeOf(parts: readonly string[]): Place {
   if (parts[1] !== "studio") return "other";
   if (parts.length === 2) return "games";
   const page = parts[2];
-  return page === "map" || page === "matchup" || page === "players" || page === "leaders" ? page : "other";
+  return page === "map" || page === "matchup" || page === "players" || page === "leaders" || page === "team" ? page : "other";
 }
 
 function gamesHref(league: string, date: string | undefined, game: string | undefined): string {
@@ -47,7 +47,7 @@ export function styleSwitchHref(target: PreviewStyle, pathname: string, search =
   const rotation: Rotation | undefined = params.get("rotation") === "full" ? "full" : undefined;
   const place = placeOf(parts);
 
-  return keepSeason(keepPalette(destination(), params), params);
+  return keepPalette(destination(), params);
 
   function destination(): string {
     if (target === "broadcast") return routes.studioMap(league, date, game);
@@ -59,6 +59,19 @@ export function styleSwitchHref(target: PreviewStyle, pathname: string, search =
     }
     if (place === "players") return routes.studioPlayers(league, params.get("player") ?? undefined, date, game, stat ? { stat } : undefined);
     if (place === "leaders") return routes.studioLeaders(league, date);
+    if (place === "team") {
+      const team = params.get("team");
+      if (!team) return gamesHref(league, date, undefined);
+      const market = params.get("market");
+      const window = params.get("window");
+      const ranks = params.get("ranks");
+      return routes.studioTeam(league, team, {
+        date,
+        market: market === "spread" || market === "total" ? market : undefined,
+        window: window === "l5" || window === "l10" || window === "l20" || window === "prior" || window === "h2h" ? window : undefined,
+        ranks: ranks === "l3" || ranks === "l5" ? ranks : undefined,
+      });
+    }
     return gamesHref(league, date, undefined);
   }
 }
@@ -66,11 +79,6 @@ export function styleSwitchHref(target: PreviewStyle, pathname: string, search =
 /** Harbor stays on Studio and the map. */
 function keepPalette(href: string, params: URLSearchParams): string {
   return keep(href, params, "palette", "harbor");
-}
-
-/** Last season stays on the page the switch opens. */
-function keepSeason(href: string, params: URLSearchParams): string {
-  return keep(href, params, "season", "2025");
 }
 
 function keep(href: string, params: URLSearchParams, key: string, value: string): string {
