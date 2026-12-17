@@ -20,7 +20,7 @@ function podium(rows: readonly BoardRow[]): { row: BoardRow; lead: boolean }[] {
   ];
 }
 
-/** The featured names as cutouts. With three, the best stands in the middle and taller. */
+/** The featured names as cutouts. With three, the best stands in the middle, larger, and in front so the shoulders overlap. */
 export function PerformerFaces({
   rows,
   onOpen,
@@ -31,10 +31,19 @@ export function PerformerFaces({
   hrefFor: (id: string) => string;
 }) {
   const seats = podium(rows);
+  const crowd = seats.length === 3;
   return (
-    <ul className="flex items-end justify-center gap-1 px-3 pb-2">
+    <ul className="isolate flex items-end justify-center px-1 pt-4 pb-1">
       {seats.map(({ row, lead }) => (
-        <li key={row.id} className={cn("min-w-0", rows.length === 1 ? "w-36" : lead ? "w-[38%]" : "w-[28%]")}>
+        <li
+          key={row.id}
+          className={cn(
+            "relative min-w-0",
+            seats.length === 1 && "w-56",
+            seats.length === 2 && (lead ? "z-10 -mr-7 w-[58%]" : "w-[50%]"),
+            crowd && (lead ? "z-10 -mx-[9%] w-[48%]" : "w-[34%]"),
+          )}
+        >
           <PerformerLink row={row} href={hrefFor(row.id)} onOpen={onOpen} className="flex min-h-11 w-full items-end justify-center">
             <Face row={row} lead={lead} />
           </PerformerLink>
@@ -49,10 +58,17 @@ function Face({ row, lead }: { row: BoardRow; lead: boolean }) {
   const { ref, failed, onError } = useImageStatus(src);
   const shown = src !== null && !failed;
   return (
-    <span className={cn("flex w-full justify-center", lead ? "h-36" : "h-28", shown ? "items-end" : "items-center")}>
+    <span className={cn("flex w-full justify-center", shown ? "items-end" : "h-24 items-center")}>
       {shown ? (
         // eslint-disable-next-line @next/next/no-img-element -- remote headshots from a host we do not control or optimise
-        <img ref={ref} src={src} alt="" draggable={false} onError={onError} className="h-full w-full object-contain object-bottom" />
+        <img
+          ref={ref}
+          src={src}
+          alt=""
+          draggable={false}
+          onError={onError}
+          className={cn("h-auto max-w-none", lead ? "w-[128%]" : "w-[122%]")}
+        />
       ) : (
         <span aria-hidden="true" className="font-mono text-caption font-semibold text-fg-muted">
           {initials(row.name)}

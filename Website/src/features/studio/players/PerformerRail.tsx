@@ -17,7 +17,7 @@ export function PerformerRail({ rows, onOpen, hrefFor }: { rows: readonly BoardR
   return (
     <div className="flex min-h-0 flex-1 flex-col pb-4">
       <h2 className={cn(sectionTitle, "px-4 pt-4 pb-1")}>Top performers</h2>
-      <p className="px-4 pb-3 text-label text-fg-muted">Best hit rate over the last 10</p>
+      <p className="px-4 pb-1 text-label text-fg-muted">Best hit rate over the last 10</p>
       {featured.length === 0 ? (
         <p className="px-4 text-body text-fg-muted">No one has five games on a line.</p>
       ) : (
