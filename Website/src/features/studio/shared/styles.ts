@@ -19,10 +19,7 @@ export const teamName = "font-display text-title font-bold tracking-tight";
 /** A card. Set apart from the page by its shade, never an outline. */
 export const card = "rounded-xl bg-card";
 
-/** The matchup's one surface, lighter than the page, so the sections stay one piece as it scrolls. */
-export const surface = "rounded-2xl bg-card";
-
-/** A module on that surface. One step lighter, so it still reads as its own block. */
+/** A module on a section card. One step lighter, so it still reads as its own block. */
 export const nested = "rounded-xl bg-raised";
 
 /** The small label over a column or a group of controls. Sentence case. */

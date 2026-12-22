@@ -63,6 +63,18 @@ Nothing the app needs to boot is left out of git. `node_modules`, `.next`, and t
 
 `.env` at the repo root holds `BALLDONTLIE_API_KEY` and `ODDS_API_KEY`. The website does not read it; the vendor pull scripts do. Git ignores `.env`, and the shared drive copy is what both machines use. A GitHub clone will not include it. Never commit that file.
 
+## Keeping the scores current
+
+`scripts/keep-current.mts` is the always-on pull. It reads the rate limit from each Ball Don't Lie response and uses the full allowance. Load it once on the machine that stays on with this disk mounted:
+
+```bash
+node --experimental-strip-types scripts/install-keep-current.mts
+```
+
+The launch agent restarts it after a reboot, and again if it crashes. A clean stop stays stopped. Logs go to `~/Library/Logs/pickpilot-keep-current.log`. The first line is `start`, then `Keeping the files current`. Stop it with `launchctl bootout gui/$UID/com.pickpilot.keep-current`.
+
+macOS will not let that login job read this external disk until the node binary is allowed to. If the log says so, open System Settings → Privacy & Security → Full Disk Access, add the node binary printed in the log, and run the installer again. Until that is allowed, start the same script from Terminal so the scores still move.
+
 ## Keep this file current
 
 When a change needs a tool, a login, a secret, an ignored file, or a step before `npm install` and `npm run dev` work on a new clone, add that step here in the same change. A new npm dependency does not belong here: the lockfile already carries it.

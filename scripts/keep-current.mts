@@ -1,0 +1,654 @@
+/**
+ * Keeps the saved NBA files current, using every request this key is allowed.
+ * The response headers set the pace. A GOAT trial allows 5 a minute; the paid
+ * plan allows 600, and this loop speeds up on its own when the header does.
+ *
+ * A game in progress is written as live, with the score. Pages that change
+ * through the day are kept in vendor-samples/balldontlie/live.jsonl so a later
+ * full pull does not put the old page back.
+ *
+ *   node --experimental-strip-types scripts/keep-current.mts
+ */
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync, writeSync, mkdirSync, unlinkSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { fanduelLines, fanduelProps, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
+import { nextCursor, reduceGoat, scheduleGames, type GoatPage, type SavedGameId, type SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
+import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
+import { mockupCast, type CastLine } from "../Website/src/lib/research/studio/mockupCast.ts";
+
+console.log = (...parts: unknown[]) => {
+  writeSync(1, `${parts.map(String).join(" ")}\n`);
+};
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const fixtureDir = resolve(root, "Website/src/data/fixtures/nba");
+const liveFile = resolve(root, "vendor-samples/balldontlie/live.jsonl");
+const lockFile = resolve(root, "vendor-samples/balldontlie/keep-current.pid");
+const SEASON = 2026;
+const HORIZON_DAYS = 7;
+
+const averageFeeds: readonly (readonly [string, string])[] = [
+  ["general", "base"],
+  ["general", "opponent"],
+  ["general", "advanced"],
+  ["shooting", "by_zone_base"],
+  ["shooting", "by_zone_opponent"],
+];
+
+function readKey(): string {
+  const text = readFileSync(resolve(root, ".env"), "utf8");
+  const line = text.split("\n").find((entry) => entry.startsWith("BALLDONTLIE_API_KEY="));
+  const key = line?.slice("BALLDONTLIE_API_KEY=".length).trim();
+  if (!key) throw new Error("BALLDONTLIE_API_KEY is missing from .env");
+  return key;
+}
+
+const key = readKey();
+const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
+
+let remaining = 1;
+let resetAt = 0;
+let limit = 5;
+
+function noteLimit(response: Response): void {
+  const cap = Number(response.headers.get("x-ratelimit-limit"));
+  const left = Number(response.headers.get("x-ratelimit-remaining"));
+  const reset = Number(response.headers.get("x-ratelimit-reset"));
+  if (Number.isFinite(cap) && cap > 0) limit = cap;
+  if (Number.isFinite(left)) remaining = left;
+  if (Number.isFinite(reset) && reset > 0) resetAt = reset < 1e12 ? reset * 1000 : reset;
+}
+
+async function call(url: string): Promise<unknown | null> {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    if (remaining <= 0 && resetAt > Date.now()) await sleep(resetAt - Date.now() + 250);
+    const response = await fetch(url, { headers: { Authorization: key }, signal: AbortSignal.timeout(60_000) });
+    noteLimit(response);
+    if (response.status === 429) {
+      remaining = 0;
+      if (resetAt <= Date.now()) resetAt = Date.now() + 60_000;
+      continue;
+    }
+    if (response.status >= 500 && attempt < 5) continue;
+    if (!response.ok) {
+      console.log(`${response.status} ${new URL(url).pathname}`);
+      return null;
+    }
+    return response.json();
+  }
+  return null;
+}
+
+function easternDay(offsetDays: number): string {
+  const now = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
+}
+
+function easternHour(): number {
+  const hour = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date());
+  return Number(hour);
+}
+
+function readJson<T>(name: string): T {
+  return JSON.parse(readFileSync(resolve(fixtureDir, name), "utf8")) as T;
+}
+
+function writeIfChanged(name: string, value: unknown): boolean {
+  const path = resolve(fixtureDir, name);
+  const next = `${JSON.stringify(value)}\n`;
+  try {
+    if (readFileSync(path, "utf8") === next) return false;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  writeFileSync(path, next);
+  return true;
+}
+
+const live = new Map<string, GoatPage>();
+
+function loadLive(): void {
+  mkdirSync(dirname(liveFile), { recursive: true });
+  try {
+    for (const line of readFileSync(liveFile, "utf8").split("\n")) {
+      if (!line) continue;
+      const page = JSON.parse(line) as GoatPage;
+      live.set(page.key, page);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
+
+function saveLive(): void {
+  const lines = [...live.values()].map((page) => JSON.stringify(page));
+  writeFileSync(liveFile, lines.length > 0 ? `${lines.join("\n")}\n` : "");
+}
+
+function remember(page: GoatPage): void {
+  live.set(page.key, page);
+  saveLive();
+}
+
+async function walk(kind: GoatPage["kind"], urlFor: (cursor?: number) => string, keyFor: (cursor?: number) => string): Promise<GoatPage[]> {
+  const pages: GoatPage[] = [];
+  let cursor: number | undefined;
+  for (let guard = 0; guard < 20; guard += 1) {
+    const body = await call(urlFor(cursor));
+    if (body === null) return pages;
+    const page = { key: keyFor(cursor), kind, body };
+    remember(page);
+    pages.push(page);
+    const next = nextCursor(body);
+    if (!next) return pages;
+    cursor = next;
+  }
+  return pages;
+}
+
+function gamesUrl(date: string, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/games");
+  url.searchParams.append("dates[]", date);
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function boxUrl(date: string): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/box_scores");
+  url.searchParams.set("date", date);
+  return url.toString();
+}
+
+function lineupsUrl(id: number, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/lineups");
+  url.searchParams.append("game_ids[]", String(id));
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function oddsUrl(date: string, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/v2/odds");
+  url.searchParams.append("dates[]", date);
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function propsUrl(vendorId: number, opening: boolean): string {
+  const url = new URL(opening ? "https://api.balldontlie.io/nba/v2/odds/player_props/opening" : "https://api.balldontlie.io/v2/odds/player_props");
+  url.searchParams.set("game_id", String(vendorId));
+  url.searchParams.append("vendors[]", "fanduel");
+  return url.toString();
+}
+
+function projectedUrl(date: string, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/projected_lineups");
+  url.searchParams.append("dates[]", date);
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function projectedSeasonUrl(cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/projected_lineups");
+  url.searchParams.append("seasons[]", String(SEASON));
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function injuriesUrl(cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/player_injuries");
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function averagesUrl(category: string, type: string): string {
+  const url = new URL(`https://api.balldontlie.io/nba/v1/team_season_averages/${category}`);
+  url.searchParams.set("season", String(SEASON));
+  url.searchParams.set("season_type", "regular");
+  url.searchParams.set("type", type);
+  url.searchParams.set("per_page", "100");
+  return url.toString();
+}
+
+interface ScheduleRow {
+  date: string;
+  startsAt: string;
+  status?: "final" | "live" | "scheduled" | "postponed";
+  away: string;
+  home: string;
+  awayScore?: number | null;
+  homeScore?: number | null;
+  season?: number;
+}
+
+function applySchedule(dates: readonly string[]): void {
+  const pages = [...live.values()].filter((page) => page.kind === "games" && dates.some((date) => page.key.includes(date)));
+  const incoming = scheduleGames(pages, SEASON);
+  if (incoming.length === 0) return;
+  const existing = readJson<ScheduleRow[]>("real-schedule.json");
+  const byKey = new Map(incoming.map((row) => [`${row.date}|${row.away}|${row.home}`, row]));
+  let changed = 0;
+  const next = existing.map((row) => {
+    const fresh = byKey.get(`${row.date}|${row.away}|${row.home}`);
+    if (!fresh || (row.season ?? SEASON) !== SEASON) return row;
+    if (row.startsAt === fresh.startsAt && row.status === fresh.status && (row.awayScore ?? null) === fresh.awayScore && (row.homeScore ?? null) === fresh.homeScore) return row;
+    changed += 1;
+    return { ...row, startsAt: fresh.startsAt, status: fresh.status, awayScore: fresh.awayScore, homeScore: fresh.homeScore };
+  });
+  if (changed === 0) return;
+  writeIfChanged("real-schedule.json", next);
+  console.log(`Schedule updated ${changed}.`);
+}
+
+function applyIds(pages: readonly GoatPage[]): SavedGameId[] {
+  const fresh = reduceGoat(pages, null).ids;
+  if (fresh.length === 0) return readJson<SavedGameId[]>("real-game-ids.json");
+  const existing = readJson<SavedGameId[]>("real-game-ids.json");
+  const byId = new Map(fresh.map((game) => [game.vendorId, game]));
+  const next = existing.map((game) => {
+    const update = byId.get(game.vendorId);
+    return update ? { ...game, state: update.state, date: update.date } : game;
+  });
+  writeIfChanged("real-game-ids.json", next);
+  return next;
+}
+
+function applyBox(date: string, pages: readonly GoatPage[]): void {
+  const fresh = reduceGoat(pages, null).playerGames.filter((row) => row.date === date);
+  if (fresh.length === 0) return;
+  const existing = readJson<{ date: string }[]>("real-player-games.json");
+  writeIfChanged("real-player-games.json", [...existing.filter((row) => row.date !== date), ...fresh]);
+  console.log(`Box ${date} ${fresh.length} rows.`);
+}
+
+function applyLineups(date: string, pages: readonly GoatPage[]): void {
+  const fresh = reduceGoat(pages, null).lineups.filter((row) => row.date === date);
+  if (fresh.length === 0) return;
+  const existing = readJson<{ date: string; away: string; home: string; source: string }[]>("real-lineups.json");
+  const byGame = new Map(fresh.map((row) => [`${row.date}|${row.away}|${row.home}`, row]));
+  const seen = new Set<string>();
+  const next = existing.flatMap((row) => {
+    const key = `${row.date}|${row.away}|${row.home}`;
+    const update = byGame.get(key);
+    if (!update) return [row];
+    seen.add(key);
+    if (row.source === "actual" && update.source !== "actual") return [row];
+    return [update];
+  });
+  writeIfChanged("real-lineups.json", [...next, ...fresh.filter((row) => !seen.has(`${row.date}|${row.away}|${row.home}`))]);
+}
+
+function applyLines(pages: readonly GoatPage[], ids: readonly SavedGameId[]): void {
+  const fresh = fanduelLines(pages, ids);
+  if (fresh.length === 0) return;
+  const existing = readJson<{ date: string; id: string }[]>("real-bdl-lines.json");
+  const keys = new Set(fresh.map((row) => `${row.date}|${row.id}`));
+  writeIfChanged("real-bdl-lines.json", [...existing.filter((row) => !keys.has(`${row.date}|${row.id}`)), ...fresh]);
+}
+
+function applyProps(pages: readonly GoatPage[], ids: readonly SavedGameId[]): void {
+  const fresh = fanduelProps(pages, ids);
+  if (fresh.length === 0) return;
+  const games = new Set(fresh.map((row) => row.vendorGameId));
+  const existing = readJson<SavedProp[]>("real-props.json");
+  writeIfChanged("real-props.json", [...existing.filter((row) => !games.has(row.vendorGameId)), ...fresh]);
+  console.log(`Props ${fresh.length}.`);
+}
+
+let oddsCursor = 0;
+let propCursor = 0;
+let tailCursor = 0;
+let injuriesAt = 0;
+let standingsFinals = -1;
+let standingsAt = 0;
+let averagesFor = "";
+let projectedCursor = 0;
+let projectedSeasonAt = 0;
+let collegeAt = Date.now();
+
+function finalsToday(): number {
+  return readJson<ScheduleRow[]>("real-schedule.json").filter((row) => (row.season ?? SEASON) === SEASON && row.date === easternDay(0) && row.status === "final").length;
+}
+
+function started(date: string): boolean {
+  return [...live.values()].some((page) => page.kind === "games" && page.key.includes(date) && scheduleGames([page], SEASON).some((row) => row.status === "live" || row.status === "final"));
+}
+
+function inProgress(date: string): SavedGameId[] {
+  const pages = [...live.values()].filter((page) => page.kind === "games" && page.key.includes(date));
+  return reduceGoat(pages, null).ids.filter((game) => game.state === "in_progress");
+}
+
+function quiet(): boolean {
+  const today = easternDay(0);
+  if (inProgress(today).length > 0) return false;
+  const rows = readJson<ScheduleRow[]>("real-schedule.json").filter((row) => row.date === today && (row.season ?? SEASON) === SEASON);
+  const nextTip = rows
+    .filter((row) => row.status === "scheduled")
+    .map((row) => Date.parse(row.startsAt))
+    .filter((time) => Number.isFinite(time) && time > Date.now())
+    .sort((a, b) => a - b)[0];
+  if (nextTip !== undefined && nextTip - Date.now() < 2 * 60 * 60_000) return false;
+  const lastTip = rows.map((row) => Date.parse(row.startsAt)).filter(Number.isFinite).sort((a, b) => b - a)[0];
+  return lastTip === undefined || Date.now() - lastTip > 3 * 60 * 60_000;
+}
+
+async function refreshGames(date: string): Promise<void> {
+  const pages = await walk("games", (cursor) => gamesUrl(date, cursor), (cursor) => `games:live:${date}:${cursor ?? 0}`);
+  if (pages.length === 0) return;
+  applySchedule([date]);
+  applyIds(pages);
+  console.log(`Games ${date}.`);
+}
+
+async function refreshBox(date: string): Promise<void> {
+  const body = await call(boxUrl(date));
+  if (body === null) return;
+  const page: GoatPage = { key: `box:${date}`, kind: "box", body };
+  remember(page);
+  const games = [...live.values()].filter((entry) => entry.kind === "games" && entry.key.includes(date));
+  applyBox(date, [...games, page]);
+}
+
+async function refreshLineups(game: SavedGameId): Promise<void> {
+  const pages = await walk("lineups", (cursor) => lineupsUrl(game.vendorId, cursor), (cursor) => `lineups:refresh:${game.vendorId}:${cursor ?? 0}`);
+  const games = [...live.values()].filter((entry) => entry.kind === "games" && entry.key.includes(game.date));
+  applyLineups(game.date, [...games, ...pages]);
+}
+
+async function refreshOdds(date: string): Promise<void> {
+  const pages = await walk("odds", (cursor) => oddsUrl(date, cursor), (cursor) => `odds:live:${date}:${cursor ?? 0}`);
+  if (pages.length === 0) return;
+  applyLines(pages, readJson<SavedGameId[]>("real-game-ids.json"));
+}
+
+async function refreshProp(game: SavedGameId): Promise<void> {
+  const opening = game.state === "final" || game.state === "in_progress";
+  const body = await call(propsUrl(game.vendorId, opening));
+  if (body === null) return;
+  const page: GoatPage = { key: `props:${opening ? "opening" : "live"}:${game.vendorId}`, kind: "props", body };
+  remember(page);
+  applyProps([page], readJson<SavedGameId[]>("real-game-ids.json"));
+}
+
+async function refreshInjuries(): Promise<void> {
+  const pages = await walk("injuries", (cursor) => injuriesUrl(cursor), (cursor) => `injuries:${cursor ?? 0}`);
+  if (pages.length === 0) return;
+  const games = [...live.values()].filter((entry) => entry.kind === "games");
+  const report = reduceGoat([...games, ...pages], new Date().toISOString()).injuries;
+  if (report.entries.length === 0) return;
+  writeIfChanged("real-injuries.json", report);
+  injuriesAt = Date.now();
+  console.log(`Injuries ${report.entries.length}.`);
+}
+
+async function refreshProjected(date: string): Promise<void> {
+  let games = [...live.values()].filter((entry) => entry.kind === "games" && entry.key.includes(date));
+  if (games.length === 0) {
+    await refreshGames(date);
+    games = [...live.values()].filter((entry) => entry.kind === "games" && entry.key.includes(date));
+  }
+  const pages = await walk("projected", (cursor) => projectedUrl(date, cursor), (cursor) => `projected:date:${date}:${cursor ?? 0}`);
+  applyLineups(date, [...games, ...pages]);
+}
+
+/** The dated feed can be empty while the season list still has upcoming fives, the same pair pull-goat walks. */
+async function refreshProjectedSeason(): Promise<void> {
+  const dates = scheduledHorizonDates();
+  if (dates.length === 0) return;
+  for (const date of dates) {
+    const games = [...live.values()].filter((entry) => entry.kind === "games" && entry.key.includes(date));
+    if (games.length === 0) await refreshGames(date);
+  }
+  const pages = await walk("projected", (cursor) => projectedSeasonUrl(cursor), (cursor) => `projected:${cursor ?? 0}`);
+  const games = [...live.values()].filter((entry) => entry.kind === "games" && dates.some((date) => entry.key.includes(date)));
+  for (const date of dates) applyLineups(date, [...games, ...pages]);
+}
+
+/** Scheduled dates still inside the 7-day horizon, the same nights pull-goat asks for projections. */
+function scheduledHorizonDates(): string[] {
+  const today = easternDay(0);
+  const end = easternDay(HORIZON_DAYS);
+  return [
+    ...new Set(
+      readJson<SavedGameId[]>("real-game-ids.json")
+        .filter((game) => game.season === SEASON && game.state === "scheduled" && game.date >= today && game.date <= end)
+        .map((game) => game.date),
+    ),
+  ].sort();
+}
+
+async function refreshStandings(): Promise<void> {
+  const url = new URL("https://api.balldontlie.io/nba/v1/standings");
+  url.searchParams.set("season", String(SEASON));
+  const body = await call(url.toString());
+  if (body === null) return;
+  const rows = savedStandingsFromResponse(body, SEASON);
+  if (rows.length === 0) return;
+  writeIfChanged("real-standings.json", rows);
+  standingsFinals = finalsToday();
+  standingsAt = Date.now();
+  console.log(`Standings ${rows.length}.`);
+}
+
+async function refreshAverages(): Promise<void> {
+  const pages: GoatPage[] = [];
+  for (const [category, type] of averageFeeds) {
+    const body = await call(averagesUrl(category, type));
+    if (body === null) continue;
+    const page: GoatPage = { key: `averages:${category}:${type}:0`, kind: "averages", body };
+    remember(page);
+    pages.push(page);
+  }
+  const fresh = teamAverages(pages).filter((row) => row.season === SEASON);
+  if (fresh.length === 0) return;
+  const existing = readJson<{ season: number }[]>("real-team-averages.json");
+  writeIfChanged("real-team-averages.json", [...existing.filter((row) => row.season !== SEASON), ...fresh]);
+  averagesFor = easternDay(0);
+  console.log(`Team averages ${fresh.length}.`);
+}
+
+function upcomingProps(): SavedGameId[] {
+  const today = easternDay(0);
+  const end = easternDay(HORIZON_DAYS);
+  return readJson<SavedGameId[]>("real-game-ids.json")
+    .filter((game) => game.season === SEASON && game.date >= today && game.date <= end && (game.state === "scheduled" || game.state === "in_progress" || game.state === "final"))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.vendorId - b.vendorId);
+}
+
+function runScript(name: string): void {
+  remaining = 0;
+  resetAt = Date.now() + 90_000;
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", resolve(root, "scripts", name)], { cwd: root, stdio: "inherit" });
+  if (result.status !== 0) console.log(`${name} exited ${result.status ?? "missing"}`);
+}
+
+function played(min: number | null): boolean {
+  return min !== null && min > 0;
+}
+
+/** The five gallery clubs, from the same season totals the mockups page uses. */
+function galleryClubs(): string[] {
+  const logs = readJson<SavedPlayerGame[]>("real-player-games.json");
+  const lines: CastLine[] = [];
+  for (const row of logs) {
+    if (row.season !== SEASON || !played(row.min)) continue;
+    lines.push({
+      id: String(row.playerId),
+      name: row.name,
+      team: row.team,
+      position: row.position,
+      date: row.date,
+      pts: row.pts,
+      reb: row.reb,
+      ast: row.ast,
+      fg3m: row.fg3m,
+      fga: row.fga,
+    });
+  }
+  return mockupCast(lines).map((club) => club.teamAbbr);
+}
+
+/** Each gallery club's latest final key, once. */
+function latestFinalKeys(): string[] {
+  const schedule = readJson<ScheduleRow[]>("real-schedule.json");
+  const keys: string[] = [];
+  const seen = new Set<string>();
+  for (const club of galleryClubs()) {
+    const finals = schedule
+      .filter((row) => (row.season ?? SEASON) === SEASON && row.status === "final" && (row.away === club || row.home === club))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.startsAt.localeCompare(a.startsAt));
+    const game = finals[0];
+    if (!game) continue;
+    const key = `${game.date}|${game.away}|${game.home}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    keys.push(key);
+  }
+  return keys;
+}
+
+function refreshPlays(): void {
+  const tapes = new Map(
+    readJson<{ date: string; away: string; home: string; plays: unknown[] }[]>("real-plays.json").map((row) => [`${row.date}|${row.away}|${row.home}`, row]),
+  );
+  const missing = latestFinalKeys().some((key) => {
+    const tape = tapes.get(key);
+    return !tape || tape.plays.length === 0;
+  });
+  if (!missing) return;
+  console.log("Updating play-by-play.");
+  runScript("pull-plays.mts");
+}
+
+function refreshCollege(): void {
+  const games = JSON.parse(readFileSync(resolve(root, "Website/src/data/fixtures/cbb/games.json"), "utf8")) as { id: string; date: string; status: string; startsAt: string }[];
+  const from = easternDay(-1);
+  const due = games.some((game) => game.date >= from && game.date <= easternDay(0) && game.status !== "final" && Date.parse(game.startsAt) < Date.now());
+  if (!due) return;
+  const checkpoint = resolve(root, "vendor-samples/cbb/pages.jsonl");
+  const stale = new Set(games.filter((game) => game.date >= from).map((game) => game.id));
+  const kept: unknown[] = [];
+  try {
+    for (const line of readFileSync(checkpoint, "utf8").split("\n")) {
+      if (!line) continue;
+      const page = JSON.parse(line) as { key: string };
+      const summary = page.key.startsWith("espn|summary|") ? page.key.slice("espn|summary|".length) : null;
+      if (page.key.startsWith("espn|schedule|") || page.key === "espn|standings" || page.key === "espn|rankings" || (summary !== null && stale.has(summary))) continue;
+      kept.push(page);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return;
+  }
+  writeFileSync(checkpoint, kept.map((page) => JSON.stringify(page)).join("\n") + "\n");
+  console.log("Updating college games.");
+  runScript("pull-cbb.mts");
+  collegeAt = Date.now();
+}
+
+function takeLock(): void {
+  mkdirSync(dirname(lockFile), { recursive: true });
+  try {
+    const pid = Number(readFileSync(lockFile, "utf8"));
+    if (Number.isInteger(pid) && pid > 0) {
+      try {
+        process.kill(pid, 0);
+        console.log(`Already running (${pid}).`);
+        process.exit(75);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "EPERM") {
+          console.log(`Already running (${pid}).`);
+          process.exit(75);
+        }
+      }
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  writeFileSync(lockFile, `${process.pid}\n`);
+  const release = () => {
+    try {
+      if (readFileSync(lockFile, "utf8").startsWith(String(process.pid))) unlinkSync(lockFile);
+    } catch {
+      /* the next start takes the lock */
+    }
+  };
+  process.on("exit", release);
+  process.on("SIGINT", () => process.exit(0));
+  process.on("SIGTERM", () => process.exit(0));
+}
+
+takeLock();
+loadLive();
+console.log(`Keeping the files current. Allowance starts at ${limit} requests a minute.`);
+const readyFile = resolve(process.env.HOME ?? "", "Library/Application Support/PickPilot/keep-current.ready");
+mkdirSync(dirname(readyFile), { recursive: true });
+writeFileSync(readyFile, `${process.pid}\n`);
+
+while (true) {
+  const today = easternDay(0);
+  const head: Array<() => Promise<void>> = [() => refreshGames(today)];
+  if (started(today)) head.push(() => refreshBox(today));
+  else if (easternHour() < 10) head.push(() => refreshGames(easternDay(-1)));
+  const liveGames = inProgress(today);
+  const lineup = liveGames[Math.floor(Date.now() / 60_000) % Math.max(1, liveGames.length)];
+  if (lineup) head.push(() => refreshLineups(lineup));
+
+  const tail: Array<() => Promise<void>> = [];
+  if (Date.now() - injuriesAt > 15 * 60_000) tail.push(() => refreshInjuries());
+  if (finalsToday() !== standingsFinals || Date.now() - standingsAt > 30 * 60_000) tail.push(() => refreshStandings());
+  const oddsDate = easternDay(oddsCursor % HORIZON_DAYS);
+  tail.push(async () => {
+    await refreshOdds(oddsDate);
+    oddsCursor += 1;
+  });
+  const props = upcomingProps();
+  const prop = props[propCursor % Math.max(1, props.length)];
+  if (prop) {
+    tail.push(async () => {
+      await refreshProp(prop);
+      propCursor += 1;
+    });
+  }
+  const projectedDates = scheduledHorizonDates();
+  const projectedDate = projectedDates[projectedCursor % Math.max(1, projectedDates.length)];
+  if (projectedDate) {
+    tail.push(async () => {
+      await refreshProjected(projectedDate);
+      projectedCursor += 1;
+    });
+  }
+  if (Date.now() - projectedSeasonAt > 20 * 60_000) {
+    tail.push(async () => {
+      await refreshProjectedSeason();
+      projectedSeasonAt = Date.now();
+    });
+  }
+
+  const room = Math.max(1, limit - head.length);
+  const extra: Array<() => Promise<void>> = [];
+  for (let index = 0; index < Math.min(room, tail.length); index += 1) extra.push(tail[(tailCursor + index) % tail.length]!);
+  tailCursor += extra.length;
+
+  for (const job of [...head, ...extra]) {
+    if (remaining <= 0 && resetAt > Date.now()) break;
+    await job();
+  }
+
+  if (quiet()) {
+    if (averagesFor !== today && finalsToday() > 0) await refreshAverages();
+    if (Date.now() - collegeAt > 30 * 60_000) refreshCollege();
+    refreshPlays();
+  }
+
+  const wait = remaining <= 0 ? Math.max(250, resetAt - Date.now() + 250) : limit >= 60 ? 1_000 : 5_000;
+  await sleep(wait);
+}

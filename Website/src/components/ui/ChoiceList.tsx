@@ -34,6 +34,10 @@ interface ChoiceListProps {
   groups?: readonly ChoiceGroup[];
   /** The option in use: marked, and `data-autofocus` so it takes focus when the list opens. */
   value: string | null;
+  /** When set, that option is the third row and takes focus. The date menu uses this for Tonight. */
+  pin?: string | null;
+  /** Re-align once the menu is actually open. A closed popover has no size to scroll. */
+  open?: boolean;
   onChoose: (value: string) => void;
   /** A link above the options, e.g. to the game's matchup. */
   lead?: { label: string; href: string };
@@ -89,30 +93,47 @@ export function ChoiceJumps({
 }
 
 /** `ChoiceMenu`'s options, in its popover or its phone sheet. Up and down arrows move through them. */
-export function ChoiceList({ options, groups, value, onChoose, lead, onLead, roomy = false, showJumps = true, onVisibleGroup, onHighlight }: ChoiceListProps) {
+export function ChoiceList({ options, groups, value, pin = null, open = true, onChoose, lead, onLead, roomy = false, showJumps = true, onVisibleGroup, onHighlight }: ChoiceListProps) {
   const byId = new Map(groups?.map((group) => [group.id, group]));
   const chunks = chunkOptions(options, byId);
   const jumps = showJumps && (groups?.length ?? 0) > 1 ? groups : undefined;
   const listRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
   const optionKey = options.map((option) => option.value).join("|");
   useLayoutEffect(() => {
     // Show the current choice, and keep whichever row lands at the top of the frame whole.
     const align = () => {
       const root = listRef.current;
       if (!root) return;
+      const rows = [...root.querySelectorAll<HTMLElement>("[data-choice]")];
+      const anchored = pin ? rows.find((row) => row.dataset.choice === pin) : undefined;
       const selected = root.querySelector<HTMLElement>("[data-autofocus]");
-      const scroller = scrollFrame(selected ?? root);
+      const scroller = scrollFrame(anchored ?? selected ?? root);
       if (!scroller) return;
+      if (endRef.current) endRef.current.style.height = "0px";
       scroller.scrollTop = 0;
+      if (anchored) {
+        const lead = rows[dateMenuLeadIndex(rows.indexOf(anchored))];
+        if (lead) {
+          const needed = lead.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+          const max = scroller.scrollHeight - scroller.clientHeight;
+          // A tall phone sheet can run out of nights below the pin, so the third slot needs room to scroll.
+          if (endRef.current && needed > max) endRef.current.style.height = `${Math.ceil(needed - max)}px`;
+          scroller.scrollTop = needed;
+        }
+        revealTop(scroller);
+        return;
+      }
       if (!selected) return;
       const top = selected.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
       const hidden = top + selected.offsetHeight - scroller.clientHeight;
       if (hidden > 0) scroller.scrollTop = hidden;
       revealTop(scroller);
     };
+    if (!open) return;
     align();
     requestAnimationFrame(align);
-  }, [optionKey, value]);
+  }, [optionKey, value, pin, open]);
   useEffect(() => {
     const root = listRef.current;
     if (!root || !onVisibleGroup) return;
@@ -191,6 +212,7 @@ export function ChoiceList({ options, groups, value, onChoose, lead, onLead, roo
               ) : null}
               {chunk.options.map((option) => {
                 const selected = option.value === value;
+                const focused = pin ? option.value === pin : selected;
                 const row = (
                   <>
                     <span className="flex min-w-0 flex-1 items-baseline justify-between gap-4">
@@ -212,8 +234,9 @@ export function ChoiceList({ options, groups, value, onChoose, lead, onLead, roo
                       href={option.href}
                       aria-label={option.name}
                       aria-current={selected ? "true" : undefined}
+                      data-choice={option.value}
                       data-night={onHighlight ? "" : undefined}
-                      data-autofocus={selected ? "" : undefined}
+                      data-autofocus={focused ? "" : undefined}
                       onPointerEnter={onHighlight ? () => onHighlight(option.value) : undefined}
                       onFocus={onHighlight ? () => onHighlight(option.value) : undefined}
                       onClick={(event) => {
@@ -233,8 +256,9 @@ export function ChoiceList({ options, groups, value, onChoose, lead, onLead, roo
                     type="button"
                     aria-label={option.name}
                     aria-current={selected ? "true" : undefined}
+                    data-choice={option.value}
                     data-night={onHighlight ? "" : undefined}
-                    data-autofocus={selected ? "" : undefined}
+                    data-autofocus={focused ? "" : undefined}
                     onPointerEnter={onHighlight ? () => onHighlight(option.value) : undefined}
                     onFocus={onHighlight ? () => onHighlight(option.value) : undefined}
                     onClick={() => onChoose(option.value)}
@@ -248,8 +272,18 @@ export function ChoiceList({ options, groups, value, onChoose, lead, onLead, roo
           );
         })}
       </div>
+      {pin ? <div ref={endRef} aria-hidden="true" /> : null}
     </div>
   );
+}
+
+/**
+ * Which row sits at the top so the pinned night is the third row.
+ * Fewer than two rows before it leaves the list at the start.
+ */
+export function dateMenuLeadIndex(anchorIndex: number, slot = 3): number {
+  if (anchorIndex < 0) return 0;
+  return Math.max(0, anchorIndex - (slot - 1));
 }
 
 /** The menu's own scroller, whether or not the list currently overflows it. */

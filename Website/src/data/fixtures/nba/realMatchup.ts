@@ -1,5 +1,6 @@
 import type { Game, GameRoster, InjuryReportEntry, Position, PositionGroup, RealMatchupSource, RotationPlayer, StatAverages, Team } from "../../types";
-import { absenceMinutes } from "@/lib/research/availability";
+import { absenceAverages } from "@/lib/research/availability";
+import { teammateWithout } from "@/lib/research/teammateWithout";
 import { averageLine, matchupSamples, type SampleGame } from "@/lib/research/matchupSamples";
 import { DEFAULT_SEASON, PRIOR_SEASON, seasonOfDate } from "@/lib/season";
 import { headshotFor } from "./headshots";
@@ -62,7 +63,7 @@ function roster(team: Team, players: readonly SavedLineupPlayer[], index: GoatIn
   const bench = players
     .filter((player) => !starterIds.has(index.slugs.get(player.playerId) ?? ""))
     .map((player, depth) => rotation(player, team, "bench", depth + 5, broadPosition(player.position), index, opponent, season));
-  const injuries = report ? (index.injuries.get(team.abbr) ?? []).map((entry) => injuryEntry(entry, team, index.logs.get(entry.playerId) ?? [], season)) : [];
+  const injuries = report ? (index.injuries.get(team.abbr) ?? []).map((entry) => injuryEntry(entry, team, index, season)) : [];
   return { team, starters, bench, injuries };
 }
 
@@ -168,17 +169,70 @@ function groupOf(position: Position): PositionGroup {
   return "wings";
 }
 
-function injuryEntry(entry: SavedInjuryReport["entries"][number], team: Team, logs: readonly SavedPlayerGame[], season: number): InjuryReportEntry {
+/** One club's season from the box scores: the dates it played, and each player's games he logged minutes in. */
+export interface TeamSeasonRows {
+  dates: string[];
+  players: Map<number, { name: string; games: { date: string; pts: number }[] }>;
+}
+
+const teamSeasonsByIndex = new WeakMap<GoatIndex, Map<string, TeamSeasonRows>>();
+
+/** Built once per index for every club and season, so each report row does not scan the box scores again. */
+export function teamSeasonRows(index: GoatIndex, teamAbbr: string, season: number): TeamSeasonRows {
+  let seasons = teamSeasonsByIndex.get(index);
+  if (!seasons) {
+    seasons = new Map();
+    for (const [vendorId, rows] of index.logs) {
+      for (const row of rows) {
+        const key = `${row.season}|${row.team}`;
+        let club = seasons.get(key);
+        if (!club) {
+          club = { dates: [], players: new Map() };
+          seasons.set(key, club);
+        }
+        if (!club.dates.includes(row.date)) club.dates.push(row.date);
+        if (!played(row.min)) continue;
+        const player = club.players.get(vendorId) ?? { name: row.name, games: [] };
+        player.games.push({ date: row.date, pts: row.pts });
+        club.players.set(vendorId, player);
+      }
+    }
+    teamSeasonsByIndex.set(index, seasons);
+  }
+  return seasons.get(`${season}|${teamAbbr}`) ?? { dates: [], players: new Map() };
+}
+
+/**
+ * One row of the saved report: his minutes and points per game, and how the
+ * club's leading scorer has done in the games he missed this season.
+ */
+export function injuryEntry(entry: SavedInjuryReport["entries"][number], team: Team, index: GoatIndex, season: number): InjuryReportEntry {
+  const logs = index.logs.get(entry.playerId) ?? [];
+  const averages = absenceAverages(logs, season);
+  const club = teamSeasonRows(index, team.abbr, season);
+  const teammates = [...club.players].flatMap(([vendorId, player]) =>
+    vendorId === entry.playerId ? [] : [{ id: index.slugs.get(vendorId) ?? `player-${vendorId}`, name: player.name, games: player.games }],
+  );
+  const elsewhere = logs.filter((row) => row.season === season && row.team !== team.abbr).map((row) => row.date);
   return {
     id: `inj-${entry.playerId}`,
     teamId: team.id,
+    playerId: index.slugs.get(entry.playerId) ?? null,
     playerName: entry.name,
     position: broadPosition(entry.position),
     status: entry.status,
     injury: entry.description,
     impactNote: null,
     headshotKey: headshotFor(entry.playerId, entry.name),
-    minutes: absenceMinutes(logs, season),
+    minutes: averages?.minutes ?? null,
+    points: averages?.points ?? null,
+    averagesSeason: averages?.season ?? null,
+    withoutHim: teammateWithout({
+      teamDates: club.dates,
+      hisPlayedDates: club.players.get(entry.playerId)?.games.map((game) => game.date) ?? [],
+      teammates,
+      since: elsewhere.length > 0 ? elsewhere.reduce((last, date) => (date > last ? date : last)) : null,
+    }),
   };
 }
 

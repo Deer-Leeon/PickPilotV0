@@ -3,7 +3,7 @@ import { buildTrendScale, studioTrend, trendFraction } from "./chart";
 import { gradeTone } from "./grades";
 import { computeHitRate, isHit } from "./hitRate";
 import { isSoftMatchup } from "./matchup";
-import { formatOdds, formatSpread, impliedProbability, probabilityToAmerican } from "./odds";
+import { formatOdds, formatSpread, formatWinPercent, impliedProbability, noVig, probabilityToAmerican, winPercents } from "./odds";
 import { SAMPLE_WINDOWS, average, sampleOptions, takeSample } from "./sample";
 import { defenseReading, ownPointsReading, summarizeComps } from "./similar";
 import { availableStats, formatPropLine, formatPropTitle, getStatValue, isDoubleDouble, isStatId, statNoun } from "./stats";
@@ -86,6 +86,35 @@ describe("odds", () => {
     expect(probabilityToAmerican(0.6)).toBe(-150);
     expect(probabilityToAmerican(0.4)).toBe(150);
     expect(probabilityToAmerican(impliedProbability(-192))).toBe(-192);
+  });
+
+  it("reads a pick'em with the vig taken out as an even price", () => {
+    expect(noVig(-110, -110)).toEqual({ awayShare: 0.5, homeShare: 0.5, awayPrice: -100, homePrice: -100 });
+  });
+
+  it("shortens the favorite once the vig is out, and leaves a missing side unread", () => {
+    const reading = noVig(-150, 130);
+    expect(reading).not.toBeNull();
+    expect(reading!.awayShare + reading!.homeShare).toBeCloseTo(1);
+    expect(reading!.awayShare).toBeGreaterThan(0.5);
+    expect(Math.abs(reading!.awayPrice)).toBeLessThan(150);
+    expect(reading!.homePrice).toBeGreaterThan(0);
+    expect(noVig(null, -110)).toBeNull();
+    expect(noVig(-110, 0)).toBeNull();
+  });
+
+  it("gives each side's win chance to a tenth, adding to exactly 100.0", () => {
+    expect(winPercents(noVig(-110, -110)!)).toEqual({ away: 50, home: 50 });
+    expect(winPercents(noVig(-180, 150)!)).toEqual({ away: 61.6, home: 38.4 });
+    for (const [away, home] of [[-180, 150], [-1000, 650], [125, -145], [-105, -115]] as const) {
+      const percents = winPercents(noVig(away, home)!);
+      expect(Math.round((percents.away + percents.home) * 10)).toBe(1000);
+    }
+  });
+
+  it("writes a win chance with one decimal", () => {
+    expect(formatWinPercent(33.1)).toBe("33.1%");
+    expect(formatWinPercent(50)).toBe("50.0%");
   });
 });
 

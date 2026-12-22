@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { SlateDate } from "@/data/types";
-import { easternSlateDay, playerSlate, returnToSlate, slateJump } from "./slateDate";
+import { dayNumber, easternSlateDay, nightForGameId, playerNightRequest, playerSlate, returnToSlate, shiftDay, slateJump } from "./slateDate";
+
+describe("dayNumber and shiftDay", () => {
+  it("counts whole days across a month and a year end", () => {
+    expect(dayNumber("2027-01-01") - dayNumber("2026-12-30")).toBe(2);
+    expect(shiftDay("2026-12-30", 3)).toBe("2027-01-02");
+    expect(shiftDay("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
 
 const dates: SlateDate[] = [
   { date: "2026-12-08", isToday: false, live: false, gameCount: 2 },
@@ -56,6 +64,35 @@ describe("playerSlate", () => {
   it("replaces a night with no roster with the newest one", () => {
     expect(playerSlate(slate, populated, "2026-12-16").date).toBe("2026-12-13");
     expect(playerSlate(slate, populated, "2026-12-12").date).toBe("2026-12-13");
+  });
+
+  it("opens the named game's night when the date is left out", () => {
+    expect(playerNightRequest(undefined, "2026-12-11")).toBe("2026-12-11");
+    expect(playerSlate(slate, populated, playerNightRequest(undefined, "2026-12-11")).date).toBe("2026-12-11");
+  });
+
+  it("keeps the named date when a game is also named", () => {
+    expect(playerNightRequest("2026-12-13", "2026-12-11")).toBe("2026-12-13");
+  });
+});
+
+describe("nightForGameId", () => {
+  const games = [
+    { id: "tor-was", date: "2026-10-23", startsAt: "2026-10-23T23:00:00.000Z" },
+    { id: "tor-was", date: "2026-12-22", startsAt: "2026-12-23T00:00:00.000Z" },
+    { id: "was-tor", date: "2026-12-30", startsAt: "2026-12-31T00:00:00.000Z" },
+  ];
+
+  it("picks tonight when those clubs play tonight", () => {
+    expect(nightForGameId(games, "tor-was", "2026-12-22")).toBe("2026-12-22");
+  });
+
+  it("picks the next meeting when tonight is a different night", () => {
+    expect(nightForGameId(games, "tor-was", "2026-12-10")).toBe("2026-12-22");
+  });
+
+  it("picks the last meeting when every one is already past", () => {
+    expect(nightForGameId(games, "tor-was", "2026-12-25")).toBe("2026-12-22");
   });
 });
 

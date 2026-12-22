@@ -104,6 +104,7 @@ const white = person("derrick-white", "Derrick White", SAMPLE_BOS, "SG", "SG", "
 export const SAMPLE_INJURY = {
   id: "inj-hart",
   teamId: SAMPLE_NYK.id,
+  playerId: hart.id,
   playerName: "Josh Hart",
   position: "SG" as const,
   status: "OUT" as const,
@@ -111,6 +112,9 @@ export const SAMPLE_INJURY = {
   impactNote: null,
   headshotKey: null,
   minutes: null,
+  points: null,
+  averagesSeason: null,
+  withoutHim: null,
 };
 
 export const SAMPLE_ROSTERS: GameRosters = {

@@ -118,7 +118,7 @@ function PanelSwitch({ inSheet = false, cover }: { inSheet?: boolean; cover?: Pa
 
 interface StudioPanelProps extends FinderData {
   standOuts: ReactNode;
-  /** The Players card's top performers. Null on every other page. */
+  /** The card's resting list: top performers on Players, standings on Matchup. Null on every other page. Matchup still opens on Stand Outs. */
   rail?: ReactNode;
   /**
    * Never docked, for the map: the tab bar's Slip opens it as a sheet below
@@ -127,20 +127,27 @@ interface StudioPanelProps extends FinderData {
   sheetOnly?: boolean;
 }
 
-/** Studio's side panel. On Players the card rests on the top performers, and Stand Outs and the slip fade in over that list. */
+/** Studio's side panel. On Players the card rests on the top performers. On Matchup it opens on Stand Outs, and the standings stay one tap away. */
 export function StudioPanel({ games, standOuts, rail = null, sheetOnly = false, ...finder }: StudioPanelProps) {
   const panel = usePanel();
   const stored = useBoardRail();
-  const onPlayers = usePathname().includes("/studio/players");
-  const performers = rail ?? (stored ? <PerformerRail rows={stored.rows} onOpen={stored.open} hrefFor={(id) => routes.studioPlayers(finder.leagueId, id)} /> : null);
-  const railOn = onPlayers && performers != null;
+  const pathname = usePathname();
+  const onPlayers = pathname.includes("/studio/players");
+  const onMatchup = pathname.includes("/studio/matchup");
+  const performers = rail ?? (onPlayers && stored ? <PerformerRail rows={stored.rows} onOpen={stored.open} hrefFor={(id) => routes.studioPlayers(finder.leagueId, id)} /> : null);
+  const railOn = (onPlayers || onMatchup) && performers != null;
+  const restId = onMatchup ? "standings" : "performers";
+  const restLabel = onMatchup ? "Standings" : "Top performers";
   const { legs } = useSlip();
-  // Players rests on the top performers. Stand Outs fills the card only until
-  // that list is in hand. Other pages stay closed until the saved view is known.
+  // Players rests on the top performers. Matchup opens on Stand Outs. Other
+  // pages stay closed until the saved view is known.
+  const cover = railOn ? (onMatchup ? (panel.playersCover ?? "standOuts") : panel.playersCover) : null;
   const columnView = sheetOnly
     ? null
     : railOn
-      ? panel.playersCover
+      ? cover === "standings"
+        ? null
+        : cover
       : onPlayers
         ? panel.chosen
         : panel.docked
@@ -153,9 +160,17 @@ export function StudioPanel({ games, standOuts, rail = null, sheetOnly = false, 
     <PanelHeading slip={slip} count={legs.length} titleClassName={titleClassName} hintClassName="mt-0.5 text-label text-fg-muted" />
   );
   const stack = railOn ? (
-    <PlayerPanel initial={sheetHoldsStack && sheetView ? sheetView : "performers"} performers={performers} standOuts={standOuts} slip={<StudioSlip games={games} />} />
+    <PlayerPanel
+      initial={sheetHoldsStack && sheetView ? sheetView : onMatchup ? "standOuts" : restId}
+      restId={restId}
+      restLabel={restLabel}
+      performers={performers}
+      standOuts={standOuts}
+      slip={<StudioSlip games={games} />}
+      standOutsHint={!onMatchup}
+    />
   ) : null;
-  const title = !stack ? panelTitle(slip, legs.length) : panel.playersCover == null ? "Top performers" : panelTitle(panel.playersCover === "slip", legs.length);
+  const title = !stack ? panelTitle(slip, legs.length) : cover == null || cover === "standings" ? restLabel : panelTitle(cover === "slip", legs.length);
   return (
     <CollapsiblePanel
       view={railOn ? null : columnView}

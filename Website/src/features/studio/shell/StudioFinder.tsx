@@ -186,7 +186,7 @@ export function StudioFinder(data: FinderData) {
 }
 
 /** Below the docked column: a button that opens the same search as a sheet. */
-export function StudioFinderButton(data: FinderData) {
+export function StudioFinderButton({ pinned = false, ...data }: FinderData & { pinned?: boolean }) {
   const [open, setOpen] = useState(false);
   const side = useSheetSide("right");
   return (
@@ -195,7 +195,10 @@ export function StudioFinderButton(data: FinderData) {
         type="button"
         aria-label="Search"
         onClick={() => setOpen(true)}
-        className="flex size-11 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-raised hover:text-fg active:bg-tint xl:hidden"
+        className={cn(
+          "flex size-11 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-raised hover:text-fg active:bg-tint",
+          pinned ? undefined : "xl:hidden",
+        )}
       >
         <SearchIcon className="size-5" />
       </button>

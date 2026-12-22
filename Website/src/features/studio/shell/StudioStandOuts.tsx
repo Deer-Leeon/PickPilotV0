@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import type { Game, SlateDate } from "@/data/types";
 import type { StandOut } from "@/lib/research/standOuts/standOut";
 import { matchupViewKey } from "@/lib/research/standOuts/studio/viewKeys";
+import type { PreviewText } from "@/lib/research/studio/preview";
 import { STUDIO_MATCHUP_DEFAULTS } from "@/lib/routes";
 import { defaultSlateDate } from "@/lib/slateDate";
 import { StandOutList } from "@/components/ui/StandOutList";
+import { StandOutOverview } from "../shared/preview/StandOutOverview";
 import { useStudioDate, useStudioMatchup, useStudioMatchupView } from "../studioParams";
 
 interface StudioStandOutsProps {
@@ -16,6 +18,8 @@ interface StudioStandOutsProps {
   /** Whether the lists are keyed by slate date, or by game, sample and duel stat (`matchupViewKey`). */
   by: "date" | "gameView";
   lists: Readonly<Record<string, readonly StandOut[]>>;
+  /** Matchup's overview for each game, shown above that game's stand-outs. */
+  previews?: Readonly<Record<string, PreviewText>>;
 }
 
 /**
@@ -26,24 +30,44 @@ interface StudioStandOutsProps {
  */
 export function StudioStandOuts(props: StudioStandOutsProps) {
   const fallback = defaultKey(props);
+  const preview = props.previews?.[fallbackGameId(props)];
   return (
-    <Suspense fallback={<StandOutList items={props.lists[fallback] ?? []} />}>
+    <Suspense
+      fallback={
+        <StandOutBody preview={preview} items={props.lists[fallback] ?? []} dense={props.previews != null} />
+      }
+    >
       <FromUrl {...props} />
     </Suspense>
   );
 }
 
-function FromUrl({ dates, games, by, lists }: StudioStandOutsProps) {
+function FromUrl({ dates, games, by, lists, previews }: StudioStandOutsProps) {
   const { selectedDate } = useStudioDate(dates);
   const { gameId } = useStudioMatchup(dates, games);
   const { sample, stat } = useStudioMatchupView();
   const key = by === "date" ? selectedDate : gameId ? matchupViewKey(gameId, sample, stat) : "";
-  return <StandOutList items={lists[key] ?? []} />;
+  const preview = gameId ? previews?.[gameId] : undefined;
+  return <StandOutBody preview={preview} items={lists[key] ?? []} dense={previews != null} />;
+}
+
+function StandOutBody({ preview, items, dense }: { preview: PreviewText | undefined; items: readonly StandOut[]; dense: boolean }) {
+  return (
+    <>
+      {preview ? <StandOutOverview preview={preview} /> : null}
+      <StandOutList items={items} dense={dense} visible={dense ? 2 : undefined} />
+    </>
+  );
 }
 
 function defaultKey({ dates, games, by }: StudioStandOutsProps): string {
   const date = defaultSlateDate(dates);
   if (by === "date") return date;
-  const first = [...games].filter((game) => game.date === date).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]?.id ?? "";
+  const first = fallbackGameId({ dates, games, by });
   return matchupViewKey(first, STUDIO_MATCHUP_DEFAULTS.window, STUDIO_MATCHUP_DEFAULTS.stat);
+}
+
+function fallbackGameId({ dates, games }: Pick<StudioStandOutsProps, "dates" | "games" | "by">): string {
+  const date = defaultSlateDate(dates);
+  return [...games].filter((game) => game.date === date).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]?.id ?? "";
 }

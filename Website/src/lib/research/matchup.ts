@@ -1,4 +1,4 @@
-import type { RadarAxis, StatWindow } from "@/data/types";
+import type { ComparisonWindow, RadarAxis, StatWindow } from "@/data/types";
 
 /**
  * Opponent defensive ranks run 1 (toughest) to 30 (softest).
@@ -18,6 +18,14 @@ export function isToughMatchup(rank: number): boolean {
 }
 
 export const STAT_WINDOWS: readonly StatWindow[] = ["l3", "l5", "season"];
+
+/** Team comparison's sample switch, in order. */
+export const COMPARISON_WINDOWS: readonly ComparisonWindow[] = ["l3", "l5", "l10", "l20", "season", "prior"];
+
+export type RecentComparisonWindow = "l3" | "l5" | "l10" | "l20";
+
+/** How many of the club's latest games each recent window takes. */
+export const COMPARISON_WINDOW_GAMES: Record<RecentComparisonWindow, number> = { l3: 3, l5: 5, l10: 10, l20: 20 };
 
 // --- Radar -----------------------------------------------------------------
 

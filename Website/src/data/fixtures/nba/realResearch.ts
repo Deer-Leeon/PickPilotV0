@@ -20,7 +20,6 @@ import type {
   Team,
   TeamProfile,
 } from "../../types";
-import { absenceMinutes } from "@/lib/research/availability";
 import { defenseGroup, enteringRanks, type DefenseGroup, type GroupPointsNight } from "@/lib/research/oppRanks";
 import { DEFAULT_SEASON, PRIOR_SEASON, seasonOfDate, type SeasonYear } from "@/lib/season";
 import { computeHitRate } from "@/lib/research/hitRate";
@@ -31,7 +30,7 @@ import type { SavedAdvanced, SavedProp, SavedShotZone, SavedTeamAverage, ShotZon
 import type { SavedPlayerGame } from "./realGoat";
 import { played } from "./realGoat";
 import { headshotFor } from "./headshots";
-import { buildRealMatchupSource, type GoatIndex } from "./realMatchup";
+import { buildRealMatchupSource, injuryEntry, type GoatIndex } from "./realMatchup";
 
 const FEATURED: readonly StatId[] = ["PTS", "REB", "AST", "3PM", "PRA", "PA", "PR", "RA", "DD"];
 const ZONES: readonly ShotZone[] = ["paint", "lc3", "rc3", "atb3", "mid"];
@@ -217,17 +216,7 @@ export function buildRealLeaders(games: readonly Game[], input: RealResearchInpu
 
 /** Injury chips for a team from the saved report. A team with nobody listed is an empty list. */
 export function injuriesFor(team: Team, input: RealResearchInput, season = DEFAULT_SEASON): InjuryReportEntry[] {
-  return (input.index.injuries.get(team.abbr) ?? []).map((entry) => ({
-    id: `inj-${entry.playerId}`,
-    teamId: team.id,
-    playerName: entry.name,
-    position: entry.position === "C" ? "C" : entry.position.startsWith("G") ? "G" : "F",
-    status: entry.status,
-    injury: entry.description,
-    impactNote: null,
-    headshotKey: headshotFor(entry.playerId, entry.name),
-    minutes: absenceMinutes(input.index.logs.get(entry.playerId) ?? [], season),
-  }));
+  return (input.index.injuries.get(team.abbr) ?? []).map((entry) => injuryEntry(entry, team, input.index, season));
 }
 
 function decorate(game: Game, input: RealResearchInput) {

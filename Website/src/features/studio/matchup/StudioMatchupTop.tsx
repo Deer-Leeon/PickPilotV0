@@ -32,7 +32,7 @@ export function StudioMatchupTop({
   onSelectGame: (gameId: string) => void;
   /** The address `onSelectGame` writes, so the game still opens when the handler is not attached. */
   hrefFor?: (gameId: string) => string;
-  /** Left out of player links when the slate is tonight. */
+  /** The matchup night, kept on player links so Players opens this game. */
   date?: string;
 }) {
   const window = game ? tipWindow(game.startsAt) : null;

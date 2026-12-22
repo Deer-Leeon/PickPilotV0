@@ -1,5 +1,5 @@
 import type { MatchupSample } from "@/data/types";
-import { formatPercent } from "@/lib/format";
+import { formatPercent, formatStreak } from "@/lib/format";
 import { teamRate, teamSample, teamStreak, type TeamNight, type TeamResultMarket } from "@/lib/research/team/teamLog";
 import { hitRateTone, MIN_STAND_OUT_SAMPLE, pickStandOuts, type StandOut } from "./standOut";
 import { standOutTargets } from "./targets";
@@ -56,7 +56,7 @@ export function teamStandOuts(
             id: "streak",
             tone: streak.side === "W" ? "good" : "bad",
             subject: "Streak",
-            figure: `${streak.side}${streak.length}`,
+            figure: formatStreak(streak),
             text: streak.side === "W" ? `Won ${streak.length} in a row` : `Lost ${streak.length} in a row`,
             href: null,
             targets: [standOutTargets.hero],

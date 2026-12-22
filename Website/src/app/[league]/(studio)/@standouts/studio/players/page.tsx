@@ -1,4 +1,4 @@
-import { getCachedPlayerNight, getRealSlateDates, getSavedPlayerNights } from "@/data/repository";
+import { getCachedPlayerNight, getPlayersSlate } from "@/data/repository";
 import { PropsStandOuts } from "@/features/studio/players/PropsStandOuts";
 import { broadcastMarket, broadcastPropBoard, featuredStat, resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { boardRows } from "@/lib/research/broadcast/playerBoard";
@@ -9,7 +9,6 @@ import { playerViewKey } from "@/lib/research/standOuts/studio/viewKeys";
 import { orderProps } from "@/lib/research/studio/studioPlayer";
 import { studioLinks } from "@/lib/routes";
 import { seasonFromQuery } from "@/lib/season";
-import { playerSlate } from "@/lib/slateDate";
 
 type Props = PageProps<"/[league]/studio/players">;
 
@@ -25,9 +24,7 @@ export default async function StudioPlayersStandOutsSlot({ params, searchParams 
   const { league } = await params;
   const query = await searchParams;
   const season = seasonFromQuery(query.season);
-  const [schedule, populated] = await Promise.all([getRealSlateDates(league, season), getSavedPlayerNights(league)]);
-  const requested = typeof query.date === "string" ? query.date : undefined;
-  const { date, today } = playerSlate(schedule, populated, requested);
+  const { date, today } = await getPlayersSlate(league, query, season);
   const night = await getCachedPlayerNight(season, date);
   const researchById = new Map(night.research.map((item) => [item.player.id, item]));
   const board = playerBoardStandOuts(boardRows(broadcastPropBoard(night.games, night.matchups, researchById)), studioLinks(league, date === today ? undefined : date));

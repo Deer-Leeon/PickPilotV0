@@ -1,5 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { formatGameCount, formatMonthDay, formatSlateDate } from "./format";
+import { formatGameCount, formatGamesBehind, formatMonthDay, formatOrdinal, formatSlateDate, formatStreak, formatWinPct } from "./format";
+
+describe("formatStreak", () => {
+  it("writes the side and the length", () => {
+    expect(formatStreak({ side: "W", length: 3 })).toBe("W3");
+    expect(formatStreak({ side: "L", length: 1 })).toBe("L1");
+  });
+});
+
+describe("formatWinPct", () => {
+  it("drops the leading zero and keeps three places", () => {
+    expect(formatWinPct(0.72)).toBe(".720");
+    expect(formatWinPct(2 / 3)).toBe(".667");
+    expect(formatWinPct(0)).toBe(".000");
+    expect(formatWinPct(1)).toBe("1.000");
+  });
+});
+
+describe("formatGamesBehind", () => {
+  it("shows the leader as a dash and half games with one place", () => {
+    expect(formatGamesBehind(0)).toBe("—");
+    expect(formatGamesBehind(2.5)).toBe("2.5");
+    expect(formatGamesBehind(3)).toBe("3");
+  });
+});
+
+describe("formatOrdinal", () => {
+  it("writes the place in words", () => {
+    expect(formatOrdinal(1)).toBe("1st");
+    expect(formatOrdinal(2)).toBe("2nd");
+    expect(formatOrdinal(3)).toBe("3rd");
+    expect(formatOrdinal(11)).toBe("11th");
+    expect(formatOrdinal(12)).toBe("12th");
+    expect(formatOrdinal(13)).toBe("13th");
+    expect(formatOrdinal(21)).toBe("21st");
+  });
+
+  it("leaves a missing rank out", () => {
+    expect(formatOrdinal(0)).toBeNull();
+    expect(formatOrdinal(1.5)).toBeNull();
+  });
+});
 
 describe("formatMonthDay", () => {
   it("names the month and leaves the day under it", () => {
@@ -17,7 +58,7 @@ describe("formatSlateDate", () => {
   });
 
   it("counts the games in the singular for one", () => {
-    expect(formatGameCount({ date: "2026-11-14", isToday: false, live: false, gameCount: 1 })).toBe("1 game");
-    expect(formatGameCount({ date: "2026-11-14", isToday: false, live: false, gameCount: 6 })).toBe("6 games");
+    expect(formatGameCount({ gameCount: 1 })).toBe("1 game");
+    expect(formatGameCount({ gameCount: 6 })).toBe("6 games");
   });
 });

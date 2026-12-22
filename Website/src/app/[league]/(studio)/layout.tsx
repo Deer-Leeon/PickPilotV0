@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed } from "next/font/google";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { PreviewCover } from "@/components/preview/PreviewChrome";
 import { ClearFiltersScript } from "@/components/research/prop/ClearFiltersScript";
@@ -12,7 +13,8 @@ import { StudioShell } from "@/features/studio/shell/StudioShell";
 import { StudioTheme, StudioThemeFrame } from "@/features/studio/shell/StudioTheme";
 import { StudioFrameSkeleton } from "@/features/studio/shell/StudioSkeletons";
 import { STUDIO_CHROME } from "@/lib/appColors";
-import { DEFAULT_LEAGUE } from "@/lib/routes";
+import { localWorkbench } from "@/lib/localWorkbench";
+import { DEFAULT_LEAGUE, routes } from "@/lib/routes";
 
 /** Headlines and team names only. Text and numbers use the app's Inter. */
 const studioDisplay = Barlow_Condensed({
@@ -35,13 +37,16 @@ export function generateStaticParams() {
   return [{ league: DEFAULT_LEAGUE }];
 }
 
+/** The frame reads today's slate and the host on each request, so this layout is allowed to block. */
+export const instant = false;
+
 type Params = Promise<Record<string, string>>;
 
 /**
  * The studio fills the viewport with its own frame, theme and headline face.
  * The frame is rendered here so it stays put between Studio pages.
  * `standouts` is the `@standouts` parallel route: one route per Studio page.
- * `rail` is the Players card's top performers, and empty on every other page.
+ * `rail` is the side card's resting list: top performers on Players, standings on Matchup, and empty on every other page.
  */
 export default function StudioLayout({ children, standouts, rail, params }: { children: ReactNode; standouts: ReactNode; rail: ReactNode; params: Params }) {
   return (
@@ -75,7 +80,7 @@ async function StudioFrame({ params, standOuts, rail, children }: { params: Para
   const { league: leagueId } = await params;
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [leagues, books, dates, games, records, players, trends] = await Promise.all([
+  const [leagues, books, dates, games, records, players, trends, host] = await Promise.all([
     getLeagues(),
     getSportsbooks(league.id),
     getRealSlateDates(league.id, 2026),
@@ -83,9 +88,23 @@ async function StudioFrame({ params, standOuts, rail, children }: { params: Para
     getClubRecords(league.id, 2026),
     getSearchPlayers(league.id),
     getSearchTrends(league.id),
+    headers().then((value) => value.get("host")),
   ]);
+  const mockupsHref = localWorkbench(host) ? routes.studioMockups(league.id) : null;
   return (
-    <StudioShell league={league} leagues={leagues} dates={dates} games={games} records={records} players={players} trends={trends} books={books} standOuts={standOuts} rail={rail}>
+    <StudioShell
+      league={league}
+      leagues={leagues}
+      dates={dates}
+      games={games}
+      records={records}
+      players={players}
+      trends={trends}
+      books={books}
+      standOuts={standOuts}
+      rail={rail}
+      mockupsHref={mockupsHref}
+    >
       {children}
     </StudioShell>
   );

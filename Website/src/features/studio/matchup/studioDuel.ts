@@ -1,4 +1,4 @@
-import type { Game, GameLineOffer, GameRoster, GameRosters, InjuryReportEntry, RealMatchupSource, RotationPlayer, Team, TeamProfile } from "@/data/types";
+import type { ClubBenchDepth, Game, GameLineOffer, GameRoster, GameRosters, InjuryReportEntry, RealMatchupSource, RotationPlayer, Team, TeamProfile } from "@/data/types";
 
 export interface StudioTeamSlice {
   profile: TeamProfile;
@@ -25,12 +25,19 @@ export interface StudioMatchupBundle {
   homeBench: StudioDuelist[];
   awayTeam: StudioTeamSlice | null;
   homeTeam: StudioTeamSlice | null;
+  /** Each club's starters against bench before tip. Null when none was loaded. */
+  depth: { away: ClubBenchDepth; home: ClubBenchDepth } | null;
   spread: GameLineOffer[];
   total: GameLineOffer[];
   derivatives: GameLineOffer[];
 }
 
 const duelist = (player: RotationPlayer): StudioDuelist => ({ player, boost: null });
+
+/** True when Injuries draws the report: a game that has not started, with the list saved. */
+export function injuryReportShown(game: Pick<Game, "status">, bundle: Pick<StudioMatchupBundle, "injuriesSaved">): boolean {
+  return game.status === "scheduled" && bundle.injuriesSaved;
+}
 
 /** A matchup with no roster, injuries, or book board. The card's prices still come from the game. */
 export function emptyRealBundle(game: Game): StudioMatchupBundle {
@@ -48,6 +55,7 @@ export function emptyRealBundle(game: Game): StudioMatchupBundle {
     homeBench: [],
     awayTeam: null,
     homeTeam: null,
+    depth: null,
     spread: [],
     total: [],
     derivatives: [],

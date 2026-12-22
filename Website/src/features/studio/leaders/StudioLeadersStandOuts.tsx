@@ -28,7 +28,7 @@ export function StudioLeadersStandOuts(props: StudioLeadersStandOutsProps) {
   const today = defaultSlateDate(props.dates);
   const fallback = { date: today, gameId: null, market: STUDIO_LEADERS_DEFAULTS.market, gradeA: false };
   return (
-    <Suspense fallback={<Board {...props} filter={fallback} window={STUDIO_LEADERS_DEFAULTS.window} dated={undefined} />}>
+    <Suspense fallback={<Board {...props} filter={fallback} window={STUDIO_LEADERS_DEFAULTS.window} dated={undefined} playerDate={today} />}>
       <FromUrl {...props} />
     </Suspense>
   );
@@ -37,10 +37,10 @@ export function StudioLeadersStandOuts(props: StudioLeadersStandOutsProps) {
 function FromUrl(props: StudioLeadersStandOutsProps) {
   const { selectedDate, today, gameId } = useStudioLeaders(props.dates, props.games);
   const { window, market, gradeA } = useStudioLeadersView();
-  return <Board {...props} filter={{ date: selectedDate, gameId, market, gradeA }} window={window} dated={selectedDate === today ? undefined : selectedDate} />;
+  return <Board {...props} filter={{ date: selectedDate, gameId, market, gradeA }} window={window} dated={selectedDate === today ? undefined : selectedDate} playerDate={selectedDate} />;
 }
 
-function Board({ league, rows, filter, window, dated }: StudioLeadersStandOutsProps & { filter: StudioLeaderFilter; window: LeaderWindow; dated?: string }) {
+function Board({ league, rows, filter, window, dated, playerDate }: StudioLeadersStandOutsProps & { filter: StudioLeaderFilter; window: LeaderWindow; dated?: string; playerDate?: string }) {
   const ranked = rankStudioLeaders(filterStudioLeaders(rows, filter), window);
-  return <StandOutList items={leaderStandOuts(ranked, window, studioLinks(league, dated))} />;
+  return <StandOutList items={leaderStandOuts(ranked, window, studioLinks(league, dated, playerDate))} />;
 }

@@ -3,7 +3,7 @@ import type { InjuryReportEntry, InjuryStatus } from "@/data/types";
 import { availabilityStandOut, impactStandOut } from "./injuries";
 
 function entry(playerName: string, status: InjuryStatus, impactNote: string | null = null): InjuryReportEntry {
-  return { id: `inj-${playerName}`, teamId: "bos", playerName, position: "G", status, injury: "Left Ankle Sprain", impactNote, headshotKey: null, minutes: null };
+  return { id: `inj-${playerName}`, teamId: "bos", playerId: null, playerName, position: "G", status, injury: "Left Ankle Sprain", impactNote, headshotKey: null, minutes: null, points: null, averagesSeason: null, withoutHim: null };
 }
 
 describe("availabilityStandOut", () => {

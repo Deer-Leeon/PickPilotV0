@@ -1,7 +1,11 @@
-import type { MatchupSample, SampleLine, StatAverages } from "@/data/types";
+import type { ComparisonWindow, MatchupSample, SampleLine, StatAverages } from "@/data/types";
+import { COMPARISON_WINDOWS } from "./matchup";
 
 /** The matchup sample switch: short windows, this season, then 2025-26. */
 export const MATCHUP_SAMPLES: readonly MatchupSample[] = ["h2h", "l5", "l10", "l20", "season", "prior"];
+
+/** College Lineups: the same switch without last season, because the college save is one season. */
+export const COLLEGE_LINEUP_SAMPLES: readonly MatchupSample[] = ["h2h", "l5", "l10", "l20", "season"];
 
 /** A game the sample maths needs. A full log entry satisfies it. */
 export interface SampleGame {
@@ -59,4 +63,11 @@ export function matchupSampleOptions(currentSeason: string, priorSeason = "'25-'
     prior: priorSeason,
   };
   return MATCHUP_SAMPLES.map((value) => ({ value, label: labels[value] }));
+}
+
+/** Team comparison's switch: L3, then the matchup switch's labels for the windows both offer. */
+export function comparisonWindowOptions(currentSeason: string, priorSeason?: string): { value: ComparisonWindow; label: string }[] {
+  const labels = new Map<string, string>(matchupSampleOptions(currentSeason, priorSeason).map((option) => [option.value, option.label]));
+  labels.set("l3", "L3");
+  return COMPARISON_WINDOWS.map((value) => ({ value, label: labels.get(value)! }));
 }

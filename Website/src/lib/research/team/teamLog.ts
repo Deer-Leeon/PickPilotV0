@@ -1,5 +1,6 @@
 import type { Game, GameStatus, MatchupSample } from "@/data/types";
 import { DEFAULT_SEASON, PRIOR_SEASON, seasonOfDate, type SeasonYear } from "@/lib/season";
+import { streakOf, type Streak } from "@/lib/research/streak";
 
 /** Win is the chart's default and stays out of the URL. */
 export const TEAM_RESULT_MARKETS = ["win", "spread", "total"] as const;
@@ -191,17 +192,11 @@ export function teamLog(nights: readonly TeamNight[], market: TeamResultMarket):
 }
 
 /** This season's current run of wins or losses. No finals means no streak. */
-export function teamStreak(nights: readonly TeamNight[]): { side: "W" | "L"; length: number } | null {
-  const finals = [...finalsOf(nights, DEFAULT_SEASON)].reverse();
-  const first = finals[0];
-  if (!first || first.score === null || first.opponentScore === null || first.score === first.opponentScore) return null;
-  const side = first.score > first.opponentScore ? "W" : "L";
-  let length = 0;
-  for (const night of finals) {
-    if (night.score === null || night.opponentScore === null || night.score === night.opponentScore) break;
-    const next = night.score > night.opponentScore ? "W" : "L";
-    if (next !== side) break;
-    length += 1;
-  }
-  return { side, length };
+export function teamStreak(nights: readonly TeamNight[]): Streak | null {
+  return streakOf(
+    [...finalsOf(nights, DEFAULT_SEASON)].reverse().map((night) => {
+      if (night.score === null || night.opponentScore === null || night.score === night.opponentScore) return null;
+      return night.score > night.opponentScore ? "W" : "L";
+    }),
+  );
 }

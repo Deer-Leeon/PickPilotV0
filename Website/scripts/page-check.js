@@ -32,7 +32,8 @@
  * - `panel`: "standOuts" or "slip", docked before the page loads (it docks from 1280px);
  * - `open`: the label a visible button starts with, or `click`: a CSS selector
  *   that opens a sheet. `press` is a selector that opens something in the page
- *   itself, which is then checked as the page;
+ *   itself, which is then checked as the page. `then` is a selector clicked
+ *   after that sheet is open, so the check covers the view it switches to;
  *   (with `nth` for a later match). The audit then covers the sheet, menu or
  *   popover it opens;
  * - `sheet: true` for a sheet the URL opens itself;
@@ -59,7 +60,7 @@
   const FIELD_TYPE = 16;
   const TYPED_FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), select, textarea';
 
-  const MATCHUP = "/nba/studio/matchup?game=chi-orl";
+  const MATCHUP = "/nba/studio/matchup?date=2026-12-10&game=chi-orl";
   const PLAYER = "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl";
   const TEAM = "/nba/studio/team?team=bos&date=2026-12-10";
   const PAGES = [
@@ -455,6 +456,12 @@
       if (!dialog) return { setup: "setup: the sheet did not open" };
       await settle(win);
       scope = dialog;
+    }
+    if (entry.then) {
+      const next = findButton(win, { click: entry.then });
+      if (!next) return { setup: `setup: no visible "${entry.then}" control` };
+      next.click();
+      await settle(win);
     }
     return { scope };
   }

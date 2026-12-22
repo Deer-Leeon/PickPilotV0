@@ -38,7 +38,7 @@ export function formatSlateDate(entry: SlateDate): string {
 }
 
 /** The quieter line under a night in a date menu: "6 games". */
-export function formatGameCount(entry: SlateDate): string {
+export function formatGameCount(entry: Pick<SlateDate, "gameCount">): string {
   return `${entry.gameCount} ${entry.gameCount === 1 ? "game" : "games"}`;
 }
 
@@ -63,6 +63,23 @@ export function formatRecord(record: { wins: number; losses: number }): string {
   return `${record.wins}-${record.losses}`;
 }
 
+/** { side: "W", length: 3 } -> "W3" */
+export function formatStreak(streak: { side: "W" | "L"; length: number }): string {
+  return `${streak.side}${streak.length}`;
+}
+
+/** Standings percentage: 0.72 -> ".720", 1 -> "1.000" */
+export function formatWinPct(pct: number): string {
+  const fixed = pct.toFixed(3);
+  return fixed.startsWith("0") ? fixed.slice(1) : fixed;
+}
+
+/** Games behind the leader: 0 -> "—" (the leader), 2.5 -> "2.5", 3 -> "3" */
+export function formatGamesBehind(games: number): string {
+  if (games === 0) return "—";
+  return Number.isInteger(games) ? String(games) : games.toFixed(1);
+}
+
 /** 8.1 -> "8.1", 12 -> "12.0" */
 export function formatAverage(value: number): string {
   return value.toFixed(1);
@@ -71,6 +88,23 @@ export function formatAverage(value: number): string {
 /** "NYK @ BOS" */
 export function formatMatchup(game: { away: { team: { abbr: string } }; home: { team: { abbr: string } } }): string {
   return `${game.away.team.abbr} @ ${game.home.team.abbr}`;
+}
+
+/** 1 -> "1st", 2 -> "2nd", 3 -> "3rd", 11 -> "11th". Null for anything that is not a rank. */
+export function formatOrdinal(rank: number): string | null {
+  if (!Number.isInteger(rank) || rank < 1) return null;
+  const mod100 = rank % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${rank}th`;
+  switch (rank % 10) {
+    case 1:
+      return `${rank}st`;
+    case 2:
+      return `${rank}nd`;
+    case 3:
+      return `${rank}rd`;
+    default:
+      return `${rank}th`;
+  }
 }
 
 /** Whole-number percentage: 0.667 -> "67%" */

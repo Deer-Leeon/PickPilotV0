@@ -381,7 +381,7 @@ function parseInjuries(body: unknown): ParsedInjury[] {
 export interface SavedScheduleGame {
   date: string;
   startsAt: string;
-  status: "final" | "scheduled" | "postponed";
+  status: "final" | "live" | "scheduled" | "postponed";
   away: string;
   home: string;
   awayScore: number | null;
@@ -391,8 +391,9 @@ export interface SavedScheduleGame {
 
 /**
  * Schedule rows for one season, from the saved games pages.
- * Tip time and score come from the page. A final with no score is left out,
- * and a game that has not started keeps a null score.
+ * Tip time and score come from the page. A final with no score is left out.
+ * A game that has not started keeps a null score. A game in progress is live,
+ * and a later page for the same matchup replaces an earlier one.
  */
 export function scheduleGames(pages: readonly GoatPage[], season: number): SavedScheduleGame[] {
   const games = new Map<string, SavedScheduleGame>();
@@ -404,21 +405,24 @@ export function scheduleGames(pages: readonly GoatPage[], season: number): Saved
       const date = dateOf(game.date);
       const away = abbrFrom(game.visitor_team);
       const home = abbrFrom(game.home_team);
-      const startsAt = typeof game.datetime === "string" && game.datetime.trim() ? game.datetime : null;
+      const tip = typeof game.datetime === "string" && game.datetime.includes("T") ? game.datetime : null;
+      const statusText = typeof game.status === "string" && game.status.includes("T") ? game.status : null;
+      const startsAt = tip ?? statusText;
       const state = gameState(game);
       if (!date || !away || !home || !startsAt) continue;
-      if (state !== "final" && state !== "scheduled" && state !== "postponed") continue;
+      if (state !== "final" && state !== "scheduled" && state !== "postponed" && state !== "in_progress") continue;
       const awayScore = finite(game.visitor_team_score);
       const homeScore = finite(game.home_team_score);
       if (state === "final" && (awayScore === null || homeScore === null)) continue;
+      const live = state === "in_progress";
       games.set(`${date}|${away}|${home}`, {
         date,
         startsAt,
-        status: state,
+        status: live ? "live" : state,
         away,
         home,
-        awayScore: state === "final" ? awayScore : null,
-        homeScore: state === "final" ? homeScore : null,
+        awayScore: state === "final" || live ? awayScore : null,
+        homeScore: state === "final" || live ? homeScore : null,
         season,
       });
     }
@@ -469,12 +473,12 @@ function gameKey(date: string, away: string, home: string): string {
  * does not mark every missing game as a gap.
  */
 export function reduceGoat(pages: readonly GoatPage[], injuriesSavedAt: string | null): GoatSnapshot {
-  const ids: SavedGameId[] = [];
-  const seenIds = new Set<number>();
+  const byId = new Map<number, SavedGameId>();
   const teams = new Map<number, string>();
   const playerGames: SavedPlayerGame[] = [];
   const seenRows = new Set<string>();
   const actual = new Map<number, ActualPlayer[]>();
+  const replacedLineups = new Set<number>();
   const projected = new Map<number, Projection[]>();
   const injuryRows: ParsedInjury[] = [];
   let sawBox = false;
@@ -483,11 +487,7 @@ export function reduceGoat(pages: readonly GoatPage[], injuriesSavedAt: string |
   for (const page of pages) {
     if (page.kind === "games") {
       const parsed = parseGames(page.body);
-      for (const game of parsed.games) {
-        if (seenIds.has(game.vendorId)) continue;
-        seenIds.add(game.vendorId);
-        ids.push(game);
-      }
+      for (const game of parsed.games) byId.set(game.vendorId, game);
       for (const [id, abbr] of parsed.teams) teams.set(id, abbr);
     } else if (page.kind === "box") {
       sawBox = true;
@@ -499,7 +499,12 @@ export function reduceGoat(pages: readonly GoatPage[], injuriesSavedAt: string |
       }
     } else if (page.kind === "lineups") {
       sawLineups = true;
+      const refresh = page.key.includes(":refresh:");
       for (const row of parseActual(page.body)) {
+        if (refresh && !replacedLineups.has(row.gameId)) {
+          replacedLineups.add(row.gameId);
+          actual.set(row.gameId, []);
+        }
         const listForGame = actual.get(row.gameId) ?? [];
         if (listForGame.some((entry) => entry.player.playerId === row.player.playerId)) continue;
         listForGame.push(row);
@@ -517,6 +522,7 @@ export function reduceGoat(pages: readonly GoatPage[], injuriesSavedAt: string |
     }
   }
 
+  const ids = [...byId.values()];
   const byVendor = new Map(ids.map((game) => [game.vendorId, game]));
   const lineups: SavedLineup[] = [];
   const covered = new Set<string>();

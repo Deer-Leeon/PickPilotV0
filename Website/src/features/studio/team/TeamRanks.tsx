@@ -33,16 +33,21 @@ export function TeamRanks({
   teamCount: number;
   onRanks: (ranks: StatWindow) => void;
 }) {
+  const window = profile ? profile[ranks] : null;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className={sectionTitle}>Ranks</h2>
         <SegmentedControl label="Rank window" options={WINDOWS} value={ranks} onChange={onRanks} font="sans" />
       </div>
-      {profile ? (
+      {!profile ? (
+        <p className="text-body text-fg-muted">No ranks for this season.</p>
+      ) : !window ? (
+        <p className="text-body text-fg-muted">Not enough games for {WINDOWS.find((entry) => entry.value === ranks)?.label} this season.</p>
+      ) : (
         <ul className="flex flex-col gap-3">
           {BARS.map((bar) => {
-            const cell = profile[ranks].offense[bar.key];
+            const cell = window.offense[bar.key];
             const width = teamCount <= 1 ? 100 : Math.max(8, ((teamCount - cell.rank) / (teamCount - 1)) * 100);
             return (
               <li key={bar.key} className="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-3 text-body">
@@ -57,8 +62,6 @@ export function TeamRanks({
             );
           })}
         </ul>
-      ) : (
-        <p className="text-body text-fg-muted">No ranks for this season.</p>
       )}
     </section>
   );

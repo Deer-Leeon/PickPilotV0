@@ -1,8 +1,12 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { PreviewStyleSwitch, PreviewWordmark } from "@/components/preview/PreviewChrome";
 import { HeaderPillGroup, headerPillClass } from "@/components/shell/HeaderChoiceGroup";
+import { SideScroller } from "@/components/ui/SideScroller";
+import { cn } from "@/lib/cn";
 import type { League } from "@/data/types";
 import { routes } from "@/lib/routes";
 import { STUDIO_PALETTE_LABELS, STUDIO_PALETTES, useStampStudio, useStudioPalette, type StudioPalette } from "../studioParams";
@@ -53,17 +57,52 @@ function ColorsToggle({ palette, onChange }: { palette: StudioPalette; onChange:
   return <HeaderToggle label="Colors" value={palette} options={options} onChange={onChange} />;
 }
 
+/** Mockups, to the right of Broadcast. Shown only when the server passed a local address. */
+function MockupsLink({ href }: { href: string }) {
+  const pathname = usePathname();
+  const stamp = useStampStudio();
+  const current = pathname.includes("/studio/mockups");
+  return (
+    <div className="flex h-7 shrink-0 items-center rounded-full bg-raised p-px sm:p-0.5">
+      <Link href={stamp(href)} aria-current={current ? "page" : undefined} className={cn("font-semibold whitespace-nowrap", headerPillClass(current))}>
+        Mockups
+      </Link>
+    </div>
+  );
+}
+
 /**
  * The top bar, the same on every Studio page and on the map. From 640px the
  * wordmark and the sports sit at the left. The NBA is the filled chip; the
  * other sports are shown and do not open a page. On a phone that row is the
  * banner of the mark's menu, because the bar is already full at 360px.
  * Original and Harbor, then Studio and Broadcast, sit at the right edge,
- * and the groups sit closer so they fit whole at 360px.
+ * and the groups sit closer so they fit whole at 360px. On the local
+ * workbench, Mockups follows Broadcast, and that cluster can scroll on a phone.
  */
-export function StudioHeader({ league, leagues, search }: { league: League; leagues: readonly League[]; search?: ReactNode }) {
+export function StudioHeader({
+  league,
+  leagues,
+  search,
+  mockupsHref = null,
+}: {
+  league: League;
+  leagues: readonly League[];
+  search?: ReactNode;
+  /** Set on the local workbench. Null hides the control. */
+  mockupsHref?: string | null;
+}) {
   const { palette, selectPalette } = useStudioPalette();
   const stamp = useStampStudio();
+  const tools = (
+    <>
+      <ColorsToggle palette={palette} onChange={selectPalette} />
+      <Suspense fallback={null}>
+        <PreviewStyleSwitch />
+      </Suspense>
+      {mockupsHref ? <MockupsLink href={mockupsHref} /> : null}
+    </>
+  );
   return (
     <header className="relative z-40 box-content flex h-14 shrink-0 flex-nowrap items-center gap-1 border-b border-border bg-panel px-1 pt-safe sm:gap-3 sm:px-4">
       <div className="sm:hidden">
@@ -77,10 +116,13 @@ export function StudioHeader({ league, leagues, search }: { league: League; leag
       </div>
       <div className="ml-auto flex min-w-0 items-center gap-0.5 sm:shrink-0 sm:gap-2">
         {search}
-        <ColorsToggle palette={palette} onChange={selectPalette} />
-        <Suspense fallback={null}>
-          <PreviewStyleSwitch />
-        </Suspense>
+        {mockupsHref ? (
+          <SideScroller className="min-w-0 sm:contents">
+            <div className="flex w-max items-center gap-0.5 sm:contents sm:gap-2">{tools}</div>
+          </SideScroller>
+        ) : (
+          tools
+        )}
       </div>
       <StudioNavProgress />
     </header>

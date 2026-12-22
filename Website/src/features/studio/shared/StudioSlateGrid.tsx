@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import { TeamWash } from "@/components/media/TeamWash";
 import { RuledOutChips } from "@/components/research/RuledOutChips";
@@ -8,7 +8,9 @@ import type { Game, GameTeam, InjuryReportEntry } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { formatRecord } from "@/lib/format";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
+import type { LinePath } from "@/lib/research/linePath";
 import { SlateOddsCell } from "@/components/research/SlateOddsCell";
+import { LinePathCaptionRow, LinePathNote } from "./LinePathMark";
 import { studioCardOddsLook, studioOddsLook } from "./OddsButton";
 import { fieldLabel, sectionTitle, teamName } from "./styles";
 
@@ -81,6 +83,9 @@ export function StudioSlateGrid({
   labels,
   layout = "board",
   title,
+  footer,
+  notes,
+  path,
 }: {
   league: string;
   game: Game;
@@ -91,22 +96,40 @@ export function StudioSlateGrid({
   layout?: "board" | "card";
   /** Sits on the label row, in the team column, so the markets do not take a row of their own. */
   title?: string;
+  /**
+   * On the matchup card only. It spans the card, under both clubs.
+   */
+  footer?: ReactNode;
+  /** Matchup card only: conference rank, home, and road under each club. Games leaves this out. */
+  notes?: { away: string | null; home: string | null };
+  /** Matchup card only: the open under each price, or the one line when the saves cannot be compared. */
+  path?: LinePath;
 }) {
   const teams = [
-    { team: game.away, injuries: awayInjuries, side: "away", total: "over" },
-    { team: game.home, injuries: homeInjuries, side: "home", total: "under" },
+    { team: game.away, injuries: awayInjuries, side: "away", total: "over", note: notes?.away ?? null },
+    { team: game.home, injuries: homeInjuries, side: "home", total: "under", note: notes?.home ?? null },
   ] as const;
 
   const card = layout === "card";
   const look = card ? studioCardOddsLook : studioOddsLook;
   const priceCell = "relative z-10 flex [&_button]:pointer-events-auto";
+  const captions = card ? (path?.captions ?? null) : null;
+  const pathNote = card ? (path?.note ?? null) : null;
+  const openOf = (market: "spread" | "moneyline" | "total", side: "away" | "home" | "over" | "under") => {
+    if (!captions) return null;
+    if (market === "spread" && (side === "away" || side === "home")) return captions.spread[side];
+    if (market === "moneyline" && (side === "away" || side === "home")) return captions.moneyline[side];
+    if (market === "total" && (side === "over" || side === "under")) return captions.total[side];
+    return null;
+  };
   if (!game.markets) {
     return (
       <div className={card ? "flex flex-col gap-4 px-5 py-5" : "flex flex-col gap-4 px-4 py-4"}>
-        {teams.map(({ team, injuries, side }) => (
-          <TeamLine key={side} team={team} injuries={injuries} />
+        {teams.map(({ team, injuries, side, note }) => (
+          <TeamLine key={side} team={team} injuries={injuries} note={card ? note : null} />
         ))}
         <p className="text-body text-fg-muted">No line was saved before tip.</p>
+        {footer}
       </div>
     );
   }
@@ -121,16 +144,21 @@ export function StudioSlateGrid({
             <StackLabels />
           </div>
         )}
-        {teams.map(({ team, injuries, side, total }) => (
+        {teams.map(({ team, injuries, side, total, note }) => (
           <div key={side}>
-            <TeamLine team={team} injuries={injuries} />
+            <TeamLine team={team} injuries={injuries} note={card ? note : null} />
             <div className={cn(PHONE_PRICES, "relative z-10 mt-3 [&_button]:pointer-events-auto")}>
               <SlateOddsCell league={league} game={game} market="spread" side={side} layout="stack" look={look} />
               <SlateOddsCell league={league} game={game} market="moneyline" side={side} layout="stack" look={look} />
               <SlateOddsCell league={league} game={game} market="total" side={total} layout="stack" look={look} />
             </div>
+            {captions ? (
+              <LinePathCaptionRow spread={openOf("spread", side)} moneyline={openOf("moneyline", side)} total={openOf("total", total)} layout="stack" />
+            ) : null}
           </div>
         ))}
+        <LinePathNote text={pathNote} />
+        {footer}
       </div>
       <div
         className={cn(
@@ -138,26 +166,51 @@ export function StudioSlateGrid({
         )}
       >
         {labels ? <TableLabels title={title} /> : null}
-        {teams.map(({ team, injuries, side, total }) => (
+        {teams.map(({ team, injuries, side, total, note }) => (
           <Fragment key={side}>
-            <TeamLine team={team} injuries={injuries} />
-            <span className={priceCell}>
-              <SlateOddsCell league={league} game={game} market="spread" side={side} layout="row" look={look} />
-            </span>
-            <span className={priceCell}>
-              <SlateOddsCell league={league} game={game} market="moneyline" side={side} layout="row" look={look} />
-            </span>
-            <span className={priceCell}>
-              <SlateOddsCell league={league} game={game} market="total" side={total} layout="row" look={look} />
-            </span>
+            <TeamLine team={team} injuries={injuries} note={card ? note : null} />
+            {card ? (
+              <div className="col-span-3 grid grid-cols-3 items-stretch gap-x-3 self-center [&_button]:h-full [&_button]:w-full">
+                <span className={priceCell}>
+                  <SlateOddsCell league={league} game={game} market="spread" side={side} layout="row" look={look} />
+                </span>
+                <span className={priceCell}>
+                  <SlateOddsCell league={league} game={game} market="moneyline" side={side} layout="row" look={look} />
+                </span>
+                <span className={priceCell}>
+                  <SlateOddsCell league={league} game={game} market="total" side={total} layout="row" look={look} />
+                </span>
+              </div>
+            ) : (
+              <>
+                <span className={priceCell}>
+                  <SlateOddsCell league={league} game={game} market="spread" side={side} layout="row" look={look} />
+                </span>
+                <span className={priceCell}>
+                  <SlateOddsCell league={league} game={game} market="moneyline" side={side} layout="row" look={look} />
+                </span>
+                <span className={priceCell}>
+                  <SlateOddsCell league={league} game={game} market="total" side={total} layout="row" look={look} />
+                </span>
+              </>
+            )}
+            {captions ? (
+              <LinePathCaptionRow spread={openOf("spread", side)} moneyline={openOf("moneyline", side)} total={openOf("total", total)} layout="table" />
+            ) : null}
           </Fragment>
         ))}
+        {pathNote ? (
+          <div className="col-span-4 min-w-0">
+            <LinePathNote text={pathNote} />
+          </div>
+        ) : null}
+        {footer ? <div className="col-span-4 min-w-0">{footer}</div> : null}
       </div>
     </div>
   );
 }
 
-function TeamLine({ team, injuries }: { team: GameTeam; injuries: readonly InjuryReportEntry[] }) {
+function TeamLine({ team, injuries, note }: { team: GameTeam; injuries: readonly InjuryReportEntry[]; note: string | null }) {
   return (
     <div {...flashKey(standOutTargets.team(team.team.id))} className="relative z-0 flex min-w-0 items-center gap-3 self-stretch">
       <TeamWash color={team.team.color} bleed row />
@@ -170,6 +223,7 @@ function TeamLine({ team, injuries }: { team: GameTeam; injuries: readonly Injur
           {typeof team.score === "number" ? <span className="text-label font-semibold text-fg tabular-nums">{team.score}</span> : null}
           <RuledOutChips injuries={injuries} />
         </div>
+        {note ? <p className="mt-0.5 text-caption text-fg-muted">{note}</p> : null}
       </div>
     </div>
   );

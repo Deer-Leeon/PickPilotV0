@@ -75,6 +75,48 @@ describe("scheduleGames", () => {
       },
     ]);
   });
+
+  it("keeps the score of a game in progress, and lets a later page replace it", () => {
+    const early = page("games:2026:0", "games", [
+      {
+        id: 4,
+        date: "2026-12-21",
+        season: 2026,
+        datetime: "2026-12-22T00:00:00.000Z",
+        status_state: "scheduled",
+        visitor_team_score: 0,
+        home_team_score: 0,
+        visitor_team: { abbreviation: "NYK" },
+        home_team: { abbreviation: "CLE" },
+      },
+    ]);
+    const live = page("games:live:2026-12-21", "games", [
+      {
+        id: 4,
+        date: "2026-12-21",
+        season: 2026,
+        status: "2026-12-22T00:00:00.000Z",
+        status_state: "in_progress",
+        visitor_team_score: 28,
+        home_team_score: 31,
+        visitor_team: { abbreviation: "NYK" },
+        home_team: { abbreviation: "CLE" },
+      },
+    ]);
+    expect(scheduleGames([early, live], 2026)).toEqual([
+      {
+        date: "2026-12-21",
+        startsAt: "2026-12-22T00:00:00.000Z",
+        status: "live",
+        away: "NYK",
+        home: "CLE",
+        awayScore: 28,
+        homeScore: 31,
+        season: 2026,
+      },
+    ]);
+    expect(reduceGoat([early, live], null).ids.find((game) => game.vendorId === 4)?.state).toBe("in_progress");
+  });
 });
 
 describe("reduceGoat", () => {

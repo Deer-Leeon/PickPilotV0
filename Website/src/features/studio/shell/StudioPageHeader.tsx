@@ -30,6 +30,10 @@ interface StudioPageHeaderProps {
   scroller?: RefObject<HTMLElement | null>;
   /** Replaces the crumb row from 640px, for a page that keeps its own desktop row. */
   wideRow?: ReactNode;
+  /** A row above the crumbs, still above the tabs. Folds with the crumbs below 768px. */
+  overRow?: ReactNode;
+  /** A row under the crumbs, above the tabs. Folds with the crumbs below 768px. */
+  underRow?: ReactNode;
   /** Clears the player and returns to tonight's board. */
   onAllPlayers?: () => void;
   /** The board's address, so All players works before the handler attaches. */
@@ -37,11 +41,13 @@ interface StudioPageHeaderProps {
 }
 
 /**
- * The top of every Studio page, above its scroll area: date › game › player
- * with the Stand Outs button on phones, then the page's section tabs if it
- * has any. Every control in it answers a 44px tap.
+ * The top of every Studio page, above its scroll area: any row the page
+ * puts above the crumbs, then date › game › player with the Stand Outs
+ * button on phones, then any row the page puts under those crumbs, then
+ * the page's section tabs if it has any. Every control in it answers a
+ * 44px tap.
  */
-export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, player, playerFrom, tabs, scroller, wideRow, onAllPlayers, allPlayersHref }: StudioPageHeaderProps) {
+export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, player, playerFrom, tabs, scroller, wideRow, overRow, underRow, onAllPlayers, allPlayersHref }: StudioPageHeaderProps) {
   const desktop = useMediaQuery(MEDIA.md);
   const collapsed = useCollapsingHeader(scroller, { enabled: !!tabs && !desktop, rowHeight: ROW_HEIGHT });
   const away = returnToSlate(dates, selectedDate);
@@ -86,8 +92,10 @@ export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, play
         className="grid grid-rows-[1fr] transition-[grid-template-rows,visibility] duration-200 ease-out data-[collapsed=true]:invisible data-[collapsed=true]:grid-rows-[0fr] motion-reduce:transition-none"
       >
         <div className="min-h-0 overflow-hidden">
+          {overRow}
           {crumbs}
           {wideRow ? <div className="hidden sm:block">{wideRow}</div> : null}
+          {underRow}
         </div>
       </div>
       {tabs}

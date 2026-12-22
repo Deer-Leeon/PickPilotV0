@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { InjuryReportEntry, InjuryStatus } from "@/data/types";
-import { absenceMinutes, byAvailability, injuryReason, INJURY_STATUS_LABELS, rankRuledOut, ruledOut } from "./availability";
+import {
+  absenceAverages,
+  absenceMinutes,
+  byAvailability,
+  byMinutes,
+  formatInjuryAverages,
+  injuryReason,
+  INJURY_ROWS_SHOWN,
+  INJURY_STATUS_LABELS,
+  rankRuledOut,
+  ruledOut,
+  STARTER_STATUS_LABELS,
+  starterStatus,
+} from "./availability";
 
 const entry = (playerName: string, status: InjuryStatus): InjuryReportEntry => ({
   id: `inj-${playerName}`,
   teamId: "nyk",
+  playerId: null,
   playerName,
   position: "F",
   status,
@@ -12,6 +26,9 @@ const entry = (playerName: string, status: InjuryStatus): InjuryReportEntry => (
   impactNote: null,
   headshotKey: null,
   minutes: null,
+  points: null,
+  averagesSeason: null,
+  withoutHim: null,
 });
 
 describe("ruledOut", () => {
@@ -32,6 +49,44 @@ describe("byAvailability", () => {
   });
 });
 
+describe("starterStatus", () => {
+  const listed = (playerName: string, status: InjuryStatus, playerId: string | null) => ({ ...entry(playerName, status), playerId });
+
+  it("takes his status from the report by player id, and Active when the report does not list him", () => {
+    const report = [listed("Anunoby", "QUESTIONABLE", "og-anunoby"), listed("Hart", "OUT", "josh-hart"), listed("Unknown", "OUT", null)];
+    expect(starterStatus("og-anunoby", report)).toBe("QUESTIONABLE");
+    expect(starterStatus("josh-hart", report)).toBe("OUT");
+    expect(starterStatus("jalen-brunson", report)).toBe("ACTIVE");
+    expect(starterStatus("jalen-brunson", [])).toBe("ACTIVE");
+  });
+
+  it("does not match a name, only the id", () => {
+    expect(starterStatus("anunoby", [listed("anunoby", "OUT", null)])).toBe("ACTIVE");
+  });
+
+  it("names Active beside every report status", () => {
+    expect(STARTER_STATUS_LABELS).toEqual({ ...INJURY_STATUS_LABELS, ACTIVE: "Active" });
+  });
+});
+
+describe("byMinutes", () => {
+  const played = (playerName: string, status: InjuryStatus, minutes: number | null) => ({ ...entry(playerName, status), minutes });
+
+  it("puts the most minutes per game first and a player with no games last", () => {
+    const report = [played("A", "OUT", 12.5), played("B", "PROBABLE", null), played("C", "QUESTIONABLE", 34.1), played("D", "OUT", 20)];
+    expect(byMinutes(report).map((item) => item.playerName)).toEqual(["C", "D", "A", "B"]);
+  });
+
+  it("keeps the order it was given on a tie, so ruled out comes first after byAvailability", () => {
+    const report = [played("A", "QUESTIONABLE", 18), played("B", "OUT", 18), played("C", "PROBABLE", null), played("D", "OUT", null)];
+    expect(byMinutes(byAvailability(report)).map((item) => item.playerName)).toEqual(["B", "A", "D", "C"]);
+  });
+
+  it("shows three before the rest fold", () => {
+    expect(INJURY_ROWS_SHOWN).toBe(3);
+  });
+});
+
 describe("absenceMinutes", () => {
   const row = (season: number, min: number | null) => ({ season, min });
 
@@ -40,6 +95,32 @@ describe("absenceMinutes", () => {
     expect(absenceMinutes([row(2025, 30), row(2025, 34)], 2026)).toBe(32);
     expect(absenceMinutes([row(2025, 30), row(2025, 34)], 2025)).toBe(32);
     expect(absenceMinutes([row(2026, 0), row(2026, null)], 2026)).toBeNull();
+  });
+});
+
+describe("formatInjuryAverages", () => {
+  it("writes minutes and points, naming last season only when they come from it", () => {
+    expect(formatInjuryAverages({ minutes: 31.24, points: 20.06, averagesSeason: 2026 }, 2026)).toBe("31.2 min · 20.1 pts");
+    expect(formatInjuryAverages({ minutes: 31.24, points: 20.06, averagesSeason: 2025 }, 2026)).toBe("31.2 min · 20.1 pts · last season");
+    expect(formatInjuryAverages({ minutes: null, points: null, averagesSeason: null }, 2026)).toBeNull();
+  });
+});
+
+describe("absenceAverages", () => {
+  const row = (season: number, min: number | null, pts: number) => ({ season, min, pts });
+
+  it("takes minutes and points from the same season, leaving out games he did not play", () => {
+    expect(absenceAverages([row(2026, 30, 20), row(2026, 0, 0), row(2026, 34, 26), row(2025, 20, 8)], 2026)).toEqual({
+      season: 2026,
+      games: 2,
+      minutes: 32,
+      points: 23,
+    });
+  });
+
+  it("falls back to last season only when he has not played this one, and is null with no games", () => {
+    expect(absenceAverages([row(2026, null, 0), row(2025, 30, 18), row(2025, 26, 12)], 2026)).toEqual({ season: 2025, games: 2, minutes: 28, points: 15 });
+    expect(absenceAverages([row(2026, 0, 0)], 2026)).toBeNull();
   });
 });
 

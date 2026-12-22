@@ -24,18 +24,54 @@ export function minutesPerGame(rows: readonly { season: number; min: number | nu
  * A season he has not played, and no earlier season to use, is null.
  */
 export function absenceMinutes(rows: readonly { season: number; min: number | null }[], season: number): number | null {
-  const played = minutesPerGame(rows, season);
-  if (played !== null) return played;
-  if (season === DEFAULT_SEASON) return minutesPerGame(rows, PRIOR_SEASON);
+  const shown = absenceSeason(rows, season);
+  return shown === null ? null : minutesPerGame(rows, shown);
+}
+
+/** The season his averages come from: the one on screen when he has played it, else last season for 2026-27. */
+function absenceSeason(rows: readonly { season: number; min: number | null }[], season: number): number | null {
+  if (minutesPerGame(rows, season) !== null) return season;
+  if (season === DEFAULT_SEASON && minutesPerGame(rows, PRIOR_SEASON) !== null) return PRIOR_SEASON;
   return null;
 }
 
-/**
- * Ruled-out players, most minutes first. A player with no games is last.
- * A tie keeps the report's order. Anyone who may still play is left out.
- */
-export function rankRuledOut(entries: readonly InjuryReportEntry[]): InjuryReportEntry[] {
-  return ruledOut(entries)
+/** Minutes and points per game for a player on the injury report, both from the same season. */
+export interface AbsenceAverages {
+  season: number;
+  games: number;
+  minutes: number;
+  points: number;
+}
+
+/** His minutes and points per game, by the same season rule as `absenceMinutes`. A game he did not play is left out. */
+export function absenceAverages(rows: readonly { season: number; min: number | null; pts: number }[], season: number): AbsenceAverages | null {
+  const shown = absenceSeason(rows, season);
+  if (shown === null) return null;
+  let games = 0;
+  let minutes = 0;
+  let points = 0;
+  for (const row of rows) {
+    if (row.season !== shown || row.min === null || row.min <= 0) continue;
+    games += 1;
+    minutes += row.min;
+    points += row.pts;
+  }
+  return { season: shown, games, minutes: minutes / games, points: points / games };
+}
+
+/** "31.2 min · 20.1 pts", with "· last season" when that is where they come from. Null when he has no games to average. */
+export function formatInjuryAverages(entry: Pick<InjuryReportEntry, "minutes" | "points" | "averagesSeason">, season: number): string | null {
+  if (entry.minutes === null || entry.points === null || entry.averagesSeason === null) return null;
+  const line = `${entry.minutes.toFixed(1)} min · ${entry.points.toFixed(1)} pts`;
+  return entry.averagesSeason === season ? line : `${line} · last season`;
+}
+
+/** How many players an injury report shows before the rest fold under "Show more". */
+export const INJURY_ROWS_SHOWN = 3;
+
+/** Most minutes per game first. A player with no games is last. A tie keeps the order it was given. */
+export function byMinutes<T extends Pick<InjuryReportEntry, "minutes">>(entries: readonly T[]): T[] {
+  return entries
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => {
       if (a.entry.minutes === b.entry.minutes) return a.index - b.index;
@@ -44,6 +80,14 @@ export function rankRuledOut(entries: readonly InjuryReportEntry[]): InjuryRepor
       return b.entry.minutes - a.entry.minutes;
     })
     .map(({ entry }) => entry);
+}
+
+/**
+ * Ruled-out players, most minutes first. A player with no games is last.
+ * A tie keeps the report's order. Anyone who may still play is left out.
+ */
+export function rankRuledOut(entries: readonly InjuryReportEntry[]): InjuryReportEntry[] {
+  return byMinutes(ruledOut(entries));
 }
 
 /** The official report line, up to the date and the game it was filed for. */
@@ -112,6 +156,17 @@ export const INJURY_STATUS_LABELS: Record<InjuryStatus, string> = {
   QUESTIONABLE: "Questionable",
   PROBABLE: "Probable",
 };
+
+/** A starter's standing on tonight's report. Active means the report does not name him. */
+export type StarterStatus = InjuryStatus | "ACTIVE";
+
+/** Each starter status in words. */
+export const STARTER_STATUS_LABELS: Record<StarterStatus, string> = { ...INJURY_STATUS_LABELS, ACTIVE: "Active" };
+
+/** His status on the report, matched by player id. Active when the report does not list him. */
+export function starterStatus(playerId: string, injuries: readonly InjuryReportEntry[]): StarterStatus {
+  return injuries.find((entry) => entry.playerId === playerId)?.status ?? "ACTIVE";
+}
 
 const LEAST_LIKELY_TO_PLAY: readonly InjuryStatus[] = ["OUT", "DOUBTFUL", "QUESTIONABLE", "PROBABLE"];
 

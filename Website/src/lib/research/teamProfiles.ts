@@ -1,5 +1,6 @@
 import type { RadarAxis, RankedValue, TeamProfile, TeamStatKey, TeamWindowProfile } from "@/data/types";
 import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
+import { COMPARISON_WINDOW_GAMES } from "./matchup";
 import type { TeamBoxLine } from "./team/teamLog";
 
 /** The columns this chart reads. The fixture files carry more; these are the ones that count. */
@@ -48,37 +49,67 @@ interface Side {
   def: number | null;
 }
 
-/** League profiles for the saved season. A team with no season line is left out. */
+interface Pair {
+  offense: Side;
+  defense: Side;
+}
+
+/** Every club that has a window, with its figures over that window. Ranks are counted inside it. */
+type League = readonly ({ team: string } & Pair)[];
+
+/**
+ * League profiles for the saved season. A team with no season line is left out.
+ * A recent window ranks only the clubs with that many saved games this season,
+ * and is null for a club with fewer. `prior` is last season's line and ranks.
+ */
 export function teamProfiles(
   averages: readonly ProfileAverage[],
   logs: readonly ProfileLog[],
   advanced: readonly ProfilePace[],
   seasonYear: SeasonYear = DEFAULT_SEASON,
 ): Map<string, TeamProfile> {
-  const season = new Map<string, { offense: Side; defense: Side }>();
-  for (const team of new Set(averages.filter((row) => row.season === seasonYear).map((row) => row.team))) {
-    const offense = side(row(averages, team, "general", "base", seasonYear), row(averages, team, "general", "advanced", seasonYear), true);
-    const defense = side(row(averages, team, "general", "opponent", seasonYear), row(averages, team, "general", "advanced", seasonYear), false);
-    if (offense && defense) season.set(team, { offense, defense });
-  }
+  const season = seasonPairs(averages, seasonYear);
   const recent = recentSides(logs, advanced, seasonYear);
+  const leagueOf = (pairs: Map<string, Pair>): League => [...pairs].map(([team, pair]) => ({ team, ...pair }));
+  const recentLeague = (games: number): League =>
+    [...season.keys()].flatMap((team) => {
+      const played = recent.get(team) ?? [];
+      return played.length < games ? [] : [{ team, ...averagePair(played.slice(-games)) }];
+    });
+  const leagues = {
+    l3: recentLeague(COMPARISON_WINDOW_GAMES.l3),
+    l5: recentLeague(COMPARISON_WINDOW_GAMES.l5),
+    l10: recentLeague(COMPARISON_WINDOW_GAMES.l10),
+    l20: recentLeague(COMPARISON_WINDOW_GAMES.l20),
+    season: leagueOf(season),
+    prior: leagueOf(seasonPairs(averages, seasonYear - 1)),
+  };
   const profiles = new Map<string, TeamProfile>();
   for (const team of season.keys()) {
-    const windows = {
-      l3: windowOf(recent.get(team)?.slice(-3) ?? [], season.get(team)!),
-      l5: windowOf(recent.get(team)?.slice(-5) ?? [], season.get(team)!),
-      season: season.get(team)!,
-    };
     profiles.set(team, {
-      l3: ranked(team, "l3", windows, season, recent),
-      l5: ranked(team, "l5", windows, season, recent),
-      season: ranked(team, "season", windows, season, recent),
+      l3: ranked(team, leagues.l3),
+      l5: ranked(team, leagues.l5),
+      l10: ranked(team, leagues.l10),
+      l20: ranked(team, leagues.l20),
+      season: ranked(team, leagues.season)!,
+      prior: ranked(team, leagues.prior),
     });
   }
   return profiles;
 }
 
-function row(averages: readonly ProfileAverage[], team: string, category: string, type: string, seasonYear: SeasonYear): Record<string, number> | null {
+/** Each club's season line, offense and defense. A club missing either is left out. */
+function seasonPairs(averages: readonly ProfileAverage[], seasonYear: number): Map<string, Pair> {
+  const pairs = new Map<string, Pair>();
+  for (const team of new Set(averages.filter((row) => row.season === seasonYear).map((row) => row.team))) {
+    const offense = side(row(averages, team, "general", "base", seasonYear), row(averages, team, "general", "advanced", seasonYear), true);
+    const defense = side(row(averages, team, "general", "opponent", seasonYear), row(averages, team, "general", "advanced", seasonYear), false);
+    if (offense && defense) pairs.set(team, { offense, defense });
+  }
+  return pairs;
+}
+
+function row(averages: readonly ProfileAverage[], team: string, category: string, type: string, seasonYear: number): Record<string, number> | null {
   return averages.find((entry) => entry.season === seasonYear && entry.team === team && entry.category === category && entry.type === type)?.stats ?? null;
 }
 
@@ -178,8 +209,7 @@ function median(values: readonly number[]): number | null {
   return sorted[Math.floor(sorted.length / 2)] ?? null;
 }
 
-function windowOf(games: readonly GameSide[], fallback: { offense: Side; defense: Side }): { offense: Side; defense: Side } {
-  if (games.length === 0) return fallback;
+function averagePair(games: readonly GameSide[]): Pair {
   return { offense: averageSide(games.map((game) => game.offense)), defense: averageSide(games.map((game) => game.defense)) };
 }
 
@@ -203,20 +233,10 @@ function averageSide(sides: readonly Side[]): Side {
   };
 }
 
-function ranked(
-  team: string,
-  window: "l3" | "l5" | "season",
-  windows: Record<"l3" | "l5" | "season", { offense: Side; defense: Side }>,
-  season: Map<string, { offense: Side; defense: Side }>,
-  recent: Map<string, GameSide[]>,
-): TeamWindowProfile {
-  const league = [...season.keys()].map((entry) => {
-    if (window === "season") return { team: entry, ...season.get(entry)! };
-    const games = recent.get(entry) ?? [];
-    const slice = window === "l3" ? games.slice(-3) : games.slice(-5);
-    return { team: entry, ...windowOf(slice, season.get(entry)!) };
-  });
-  const mine = windows[window];
+/** The club's figures and ranks inside one window's league. Null when the club is not in it. */
+function ranked(team: string, league: League): TeamWindowProfile | null {
+  const mine = league.find((entry) => entry.team === team);
+  if (!mine) return null;
   return {
     radar: {
       off: rank(league.map((entry) => ({ team: entry.team, value: entry.offense.off ?? entry.offense.pts })), team, true),

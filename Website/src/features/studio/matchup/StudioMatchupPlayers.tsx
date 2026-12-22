@@ -10,10 +10,10 @@ import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { routes } from "@/lib/routes";
 import { useStampStudio } from "../studioParams";
 import { nested } from "../shared/styles";
-import { MatchupSampleControl } from "./MatchupSampleControl";
-import { SampleViews } from "./SampleViews";
+import { SampleControl } from "../shared/SampleControl";
+import { SampleViews } from "../shared/SampleViews";
 import { MatchupSection } from "./MatchupSection";
-import { SampleFigures } from "./SampleFigures";
+import { SampleFigures } from "../shared/SampleFigures";
 import type { StudioDuelist } from "./studioDuel";
 
 const STEP = 3;
@@ -42,7 +42,7 @@ export function StudioMatchupPlayers({
         section="players"
         filters={
           <div data-sample-controls="">
-            <MatchupSampleControl label="Players sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} scope="players" />
+            <SampleControl label="Players sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} scope="players" />
           </div>
         }
       >

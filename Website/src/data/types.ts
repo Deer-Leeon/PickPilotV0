@@ -11,7 +11,7 @@
 // Reference data
 // ---------------------------------------------------------------------------
 
-export type LeagueId = "nba";
+export type LeagueId = "nba" | "cbb";
 
 export interface League {
   id: LeagueId;
@@ -131,6 +131,8 @@ export interface Game {
   home: GameTeam;
   /** Null when no line was saved before tip. A missing line is not a price of 0. */
   markets: GameMarkets | null;
+  /** The saved opening line. Null when none was saved. Games and the map leave this unread. */
+  openMarkets?: GameMarkets | null;
   /** Which saved file the prices came from. Absent when there is no line. */
   lineFeed?: "odds" | "bdl";
 }
@@ -215,7 +217,15 @@ export interface TeamWindowProfile {
   defense: Record<TeamStatKey, RankedValue>;
 }
 
-export type TeamProfile = Record<StatWindow, TeamWindowProfile>;
+/** Team comparison's samples: the club's latest 3, 5, 10 or 20 games, this season, and last season. */
+export type ComparisonWindow = "l3" | "l5" | "l10" | "l20" | "season" | "prior";
+
+/**
+ * One club over every comparison sample. A recent window is null when the club
+ * has fewer saved games this season than the window takes. `prior` is null
+ * when last season is not saved.
+ */
+export type TeamProfile = { season: TeamWindowProfile } & Record<Exclude<ComparisonWindow, "season">, TeamWindowProfile | null>;
 
 // ---------------------------------------------------------------------------
 // Player stats, props and research
@@ -376,6 +386,8 @@ export type InjuryStatus = "OUT" | "DOUBTFUL" | "QUESTIONABLE" | "PROBABLE";
 export interface InjuryReportEntry {
   id: string;
   teamId: string;
+  /** His player id, the same one the lineups use. Null when the report names someone with no player record. */
+  playerId: string | null;
   playerName: string;
   position: Position;
   status: InjuryStatus;
@@ -388,6 +400,24 @@ export interface InjuryReportEntry {
    * Null when neither season has a game. Never zero for a player who did not play.
    */
   minutes: number | null;
+  /** Points per game, from the same season as `minutes`. Null when that season has no game. */
+  points: number | null;
+  /** The season `minutes` and `points` come from. Null when neither season has a game. */
+  averagesSeason: number | null;
+  /** How the club's leading scorer has done in the games he missed. Null below three games on either side. */
+  withoutHim: TeammateWithout | null;
+}
+
+/** One teammate's points per game with the injured player and without him, this season. */
+export interface TeammateWithout {
+  playerId: string;
+  playerName: string;
+  /** Points per game in the games both played. */
+  together: number;
+  togetherGames: number;
+  /** Points per game in the team's games the injured player missed. */
+  without: number;
+  withoutGames: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -440,6 +470,40 @@ export interface GameRosters {
 }
 
 /** A real game's roster built from the saved pull. Finals carry none of the current injury list. */
+/** One player's line in a club's game, for the starters against bench split. A missing minute stays null. */
+export interface BenchGameLine {
+  min: number | null;
+  pts: number;
+  starter: boolean;
+}
+
+/** One of a club's played games, every player who appeared for it. */
+export interface BenchGame {
+  date: string;
+  lines: BenchGameLine[];
+}
+
+/** Minutes and points per game for one group. */
+export interface BenchGroup {
+  min: number;
+  pts: number;
+}
+
+/** Starters against the bench over a sample of a club's games. */
+export interface BenchDepth {
+  games: number;
+  /** The starters' share of the club's minutes, 0 to 1. */
+  starterMinShare: number;
+  starters: BenchGroup;
+  bench: BenchGroup;
+}
+
+/** The samples Bench offers: the last 10 games and the season. */
+export type BenchSample = Extract<MatchupSample, "l10" | "season">;
+
+/** A club's bench depth in each sample. Null when the sample has no qualifying games. */
+export type ClubBenchDepth = Record<BenchSample, BenchDepth | null>;
+
 export interface RealMatchupSource {
   rosters: GameRosters;
   /** True once the current injury list has been saved. */

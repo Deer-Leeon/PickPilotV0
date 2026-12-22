@@ -72,8 +72,8 @@ export function StudioCourtField({ league, game, rosters, date }: { league: stri
           duelId={duelId}
           listBelow
         />
-        {/* On the court once the starters can be tapped. Below that the card follows the list. */}
-        <div className="pointer-events-none absolute inset-0 z-30 hidden @md/court:block">{cards("overlay")}</div>
+        {/* On the court once the starters can be tapped. Below that the card follows the list. The card sits above the tokens. */}
+        <div className="pointer-events-none absolute inset-0 z-50 hidden @md/court:block">{cards("overlay")}</div>
       </div>
       <div className="flex flex-col gap-3 @md/court:hidden">
         <div className="@md:hidden">

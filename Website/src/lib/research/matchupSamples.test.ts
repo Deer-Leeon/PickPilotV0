@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageLine, matchupSamples, type SampleGame } from "./matchupSamples";
+import { averageLine, comparisonWindowOptions, matchupSamples, type SampleGame } from "./matchupSamples";
 
 function game(opponentAbbr: string, pts: number, reb = 4, ast = 3): SampleGame {
   return { opponentAbbr, pts, reb, ast };
@@ -49,5 +49,11 @@ describe("matchupSamples", () => {
     expect(mixed.season).toEqual(averageLine(current));
     expect(mixed.l5).toEqual(averageLine(current.slice(-5)));
     expect(mixed.h2h.games).toBe(3);
+  });
+});
+
+describe("comparisonWindowOptions", () => {
+  it("offers L3 to L20 and both seasons, labelled like the matchup switch", () => {
+    expect(comparisonWindowOptions("'26-'27").map((option) => option.label)).toEqual(["L3", "L5", "L10", "L20", "'26-'27", "'25-'26"]);
   });
 });

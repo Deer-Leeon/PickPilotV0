@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getLeague, getRealGames, getRealMatchupSources, getRealSlateDates, getRealTeamProfiles } from "@/data/repository";
+import { getBenchDepth, getLeague, getRealGames, getRealMatchupSources, getRealSlateDates, getRealTeamProfiles, getStandingConferences } from "@/data/repository";
 import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
 import { bundlesFor } from "@/features/studio/matchup/studioDuel";
 import { seasonFromQuery } from "@/lib/season";
@@ -28,19 +28,24 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
   const season = seasonFromQuery(query.season);
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [dates, games] = await Promise.all([getRealSlateDates(league.id, season), getRealGames(league.id, season)]);
+  const [dates, games, conferences] = await Promise.all([
+    getRealSlateDates(league.id, season),
+    getRealGames(league.id, season),
+    getStandingConferences(league.id),
+  ]);
   const today = defaultSlateDate(dates);
   const requested = typeof query.date === "string" ? query.date : today;
   const selected = dates.some((entry) => entry.date === requested) ? requested : today;
   // One night at a time. Sending every saved lineup made this page about 25MB and blocked the server.
   const night = games.filter((game) => game.date === selected);
-  const profiles = await getRealTeamProfiles(league.id, season);
-  const bundles = bundlesFor(night, await getRealMatchupSources(night)).map((bundle) => {
+  const [profiles, sources, depth] = await Promise.all([getRealTeamProfiles(league.id, season), getRealMatchupSources(night), getBenchDepth(league.id, night)]);
+  const bundles = bundlesFor(night, sources).map((bundle, index) => {
     const game = night.find((entry) => entry.id === bundle.gameId);
     const away = game ? profiles.get(game.away.team.abbr) : undefined;
     const home = game ? profiles.get(game.home.team.abbr) : undefined;
-    return away && home ? { ...bundle, awayTeam: { profile: away }, homeTeam: { profile: home } } : bundle;
+    const withDepth = { ...bundle, depth: depth[index] ?? null };
+    return away && home ? { ...withDepth, awayTeam: { profile: away }, homeTeam: { profile: home } } : withDepth;
   });
 
-  return <StudioMatchupScreen league={league} dates={dates} games={games} bundles={bundles} />;
+  return <StudioMatchupScreen league={league} dates={dates} games={games} bundles={bundles} conferences={conferences} />;
 }

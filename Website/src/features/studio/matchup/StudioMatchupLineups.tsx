@@ -1,21 +1,19 @@
 "use client";
 
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import type { Game, MatchupSample, StatWindow } from "@/data/types";
+import type { ComparisonWindow, Game, MatchupSample } from "@/data/types";
 import { cn } from "@/lib/cn";
-import { STAT_WINDOWS } from "@/lib/research/matchup";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
-import { sampleOptions } from "@/lib/research/sample";
-import { groupTitle, nested } from "../shared/styles";
-import { teamAccent } from "../shared/teamAccent";
-import { MatchupSampleControl } from "./MatchupSampleControl";
-import { SampleViews } from "./SampleViews";
+import type { ComparisonView } from "@/lib/research/studio/teamLines";
+import { TeamComparison } from "../shared/comparison/TeamComparison";
+import { nested } from "../shared/styles";
+import { matchupAccents } from "../shared/teamAccent";
+import { SampleControl } from "../shared/SampleControl";
+import { SampleViews } from "../shared/SampleViews";
 import { MatchupSection } from "./MatchupSection";
 import { PositionalDuelMatrix } from "./PositionalDuelMatrix";
-import { StudioTeamEfficiency } from "./StudioTeamEfficiency";
-import type { StudioMatchupBundle } from "./studioDuel";
+import { injuryReportShown, type StudioMatchupBundle } from "./studioDuel";
 
-/** The positional duels, with team efficiency beside them from a wide section. */
+/** The positional duels, with Team comparison beside them from a wide section. */
 export function StudioMatchupLineups({
   league,
   game,
@@ -26,6 +24,10 @@ export function StudioMatchupLineups({
   onSample,
   teamWindow,
   onTeamWindow,
+  compare,
+  onCompare,
+  attack,
+  onAttack,
 }: {
   league: string;
   game: Game;
@@ -34,17 +36,23 @@ export function StudioMatchupLineups({
   sample: MatchupSample;
   seasonLabel: string;
   onSample: (sample: MatchupSample) => void;
-  teamWindow: StatWindow;
-  onTeamWindow: (window: StatWindow) => void;
+  teamWindow: ComparisonWindow;
+  onTeamWindow: (window: ComparisonWindow) => void;
+  compare: ComparisonView;
+  onCompare: (view: ComparisonView) => void;
+  attack: "away" | "home";
+  onAttack: (side: "away" | "home") => void;
 }) {
   const { awayTeam, homeTeam } = bundle;
+  const colors = matchupAccents(game.away.team, game.home.team);
+  const injuries = injuryReportShown(game, bundle) ? { away: bundle.awayInjuries, home: bundle.homeInjuries } : null;
   return (
     <div data-sample-root="lineups">
       <MatchupSection
         section="lineups"
         filters={
           <div data-sample-controls="">
-            <MatchupSampleControl label="Lineups sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} scope="lineups" />
+            <SampleControl label="Lineups sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} scope="lineups" />
           </div>
         }
       >
@@ -60,37 +68,23 @@ export function StudioMatchupLineups({
                   status={bundle.rosters.lineupStatus}
                   awayStarters={bundle.awayStarters}
                   homeStarters={bundle.homeStarters}
+                  injuries={injuries}
                 />
               )}
             </SampleViews>
             {awayTeam && homeTeam ? (
-              <section data-sample-root="team" className={cn(nested, "min-w-0 p-5")}>
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className={groupTitle}>Team efficiency</h3>
-                  <div data-sample-controls="">
-                    <SegmentedControl
-                      label="Team efficiency sample"
-                      options={sampleOptions(STAT_WINDOWS)}
-                      value={teamWindow}
-                      onChange={onTeamWindow}
-                      font="sans"
-                      scope="team"
-                    />
-                  </div>
-                </div>
-                <SampleViews scope="team" samples={STAT_WINDOWS}>
-                  {(window) => (
-                    <StudioTeamEfficiency
-                      game={game}
-                      awayTeam={awayTeam}
-                      homeTeam={homeTeam}
-                      sample={window}
-                      awayColor={teamAccent(game.away.team)}
-                      homeColor={teamAccent(game.home.team)}
-                    />
-                  )}
-                </SampleViews>
-              </section>
+              <TeamComparison
+                className={cn(nested, "p-5")}
+                away={{ abbr: game.away.team.abbr, profile: awayTeam.profile, color: colors.away }}
+                home={{ abbr: game.home.team.abbr, profile: homeTeam.profile, color: colors.home }}
+                window={teamWindow}
+                onWindow={onTeamWindow}
+                seasonLabel={seasonLabel}
+                view={compare}
+                onView={onCompare}
+                attack={attack}
+                onAttack={onAttack}
+              />
             ) : null}
           </div>
         </div>

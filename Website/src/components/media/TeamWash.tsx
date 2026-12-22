@@ -23,13 +23,24 @@ function rowFade(color: string): string {
   return `linear-gradient(90deg, ${stops.join(", ")})`;
 }
 
+/** A fade down a column, strongest at the club's name and quieter toward the last five. */
+function columnFade(color: string): string {
+  const peak = 0.34;
+  const stops = [0, 0.16, 0.34, 0.52, 0.7, 0.86, 1].map((t) => {
+    const alpha = peak * (1 - t) ** 1.35;
+    return `${withAlpha(color, Number(alpha.toFixed(3)))} ${(t * 100).toFixed(0)}%`;
+  });
+  return `linear-gradient(180deg, ${stops.join(", ")})`;
+}
+
 /**
  * A quiet bloom of one team's colour behind a row, the same idea as the glow
  * on each half of the court. It eases out before the prices. `quiet` is for a
  * row in a long list, so the page does not turn into a wall of colour. `bleed`
  * starts the colour at the card's edge, under the row's padding. `row` is the
  * odds line: one even fade across the name, not a spotlight. `hint` is the
- * small mark behind a score in the header.
+ * small mark behind a score in the header. `column` fills a team column and
+ * fades the colour downward.
  */
 export function TeamWash({
   color,
@@ -37,16 +48,23 @@ export function TeamWash({
   hint = false,
   bleed = false,
   row = false,
+  column = false,
 }: {
   color: string;
   quiet?: boolean;
   hint?: boolean;
   bleed?: boolean;
   row?: boolean;
+  column?: boolean;
 }) {
   const lift = hint ? "0.05rem" : quiet ? "0.15rem" : "0.6rem";
   const rowEdge = "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)";
-  const style: CSSProperties = row
+  const style: CSSProperties = column
+    ? {
+        inset: 0,
+        backgroundImage: columnFade(color),
+      }
+    : row
     ? {
         backgroundImage: rowFade(color),
         left: bleed ? "-1.25rem" : 0,

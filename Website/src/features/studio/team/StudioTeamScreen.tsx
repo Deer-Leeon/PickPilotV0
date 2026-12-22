@@ -6,12 +6,12 @@ import { TeamLogo } from "@/components/media/TeamLogo";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { GameStatus } from "@/data/types";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
-import { formatPercent, formatRecord, formatShortDate, formatTipTime, formatWeekdayDate } from "@/lib/format";
+import { formatPercent, formatRecord, formatShortDate, formatStreak, formatTipTime, formatWeekdayDate } from "@/lib/format";
 import { formatOdds } from "@/lib/research/odds";
 import type { DatedGame } from "@/lib/search/destination";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { teamRate, teamSample, teamStreak, type TeamNight, type TeamResultMarket } from "@/lib/research/team/teamLog";
-import { MatchupSampleControl } from "../matchup/MatchupSampleControl";
+import { SampleControl } from "../shared/SampleControl";
 import { pageTitle } from "../shared/styles";
 import { useMatchupHref } from "../shared/useMatchupHref";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
@@ -41,7 +41,7 @@ export function StudioTeamScreen({ league, team, record, dates, dated, nights, p
   const rate = teamRate(sample, market);
   const streak = teamStreak(nights);
   const decided = record && record.wins + record.losses > 0 ? record : null;
-  const summary = [decided ? formatRecord(decided) : null, streak ? `${streak.side}${streak.length}` : null].filter((part) => part !== null).join(" · ");
+  const summary = [decided ? formatRecord(decided) : null, streak ? formatStreak(streak) : null].filter((part) => part !== null).join(" · ");
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -58,7 +58,7 @@ export function StudioTeamScreen({ league, team, record, dates, dated, nights, p
           {next ? <TeamNextGame night={next} dated={dated} today={today} abbr={abbr} href={matchupHref} /> : null}
           <section className="@container flex flex-col gap-3 rounded-xl bg-card p-4">
             <SegmentedControl label="Result" options={MARKETS} value={market} onChange={setMarket} font="sans" />
-            <MatchupSampleControl label="Sample" value={window} onChange={setWindow} seasonLabel={league.seasonShortLabel} />
+            <SampleControl label="Sample" value={window} onChange={setWindow} seasonLabel={league.seasonShortLabel} />
             <p className="text-body font-semibold whitespace-nowrap tabular-nums text-fg">
               {rate.rate === null ? "No matching games" : `${rate.hits} of ${rate.total} · ${formatPercent(rate.rate)}`}
             </p>

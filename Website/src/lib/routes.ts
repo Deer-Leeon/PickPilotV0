@@ -1,7 +1,10 @@
-import type { MatchupSample, StatId, StatWindow } from "@/data/types";
+import type { BenchSample, ComparisonWindow, MatchupSample, StatId, StatWindow } from "@/data/types";
+import { firstMockupWidget, type MockupGroup, type MockupWidgetId } from "@/features/studio/mockups/catalog";
 import type { StudioTrend } from "@/lib/research/chart";
 import type { PropWindow } from "@/lib/research/propWindows";
 import type { EdgeStat } from "@/lib/research/studio/scoringEdge";
+import type { ShareStat } from "@/lib/research/studio/scoringShare";
+import type { ComparisonView } from "@/lib/research/studio/teamLines";
 import { TEAM_RESULT_DEFAULT_MARKET, type TeamResultMarket } from "@/lib/research/team/teamLog";
 
 /**
@@ -19,7 +22,7 @@ function withQuery(path: string, values: Record<string, string | undefined>): st
 }
 
 /** Studio Matchup's sections, in page order. */
-export const STUDIO_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "injuries"] as const;
+export const STUDIO_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "bench", "injuries"] as const;
 export type StudioMatchupSection = (typeof STUDIO_MATCHUP_SECTIONS)[number];
 
 export const STUDIO_MATCHUP_SECTION_LABELS: Record<StudioMatchupSection, string> = {
@@ -28,6 +31,7 @@ export const STUDIO_MATCHUP_SECTION_LABELS: Record<StudioMatchupSection, string>
   lineups: "Lineups",
   players: "Players",
   share: "Scoring share",
+  bench: "Bench",
   injuries: "Injuries",
 };
 
@@ -48,8 +52,16 @@ export interface StudioMatchupView {
   players: MatchupSample;
   /** Scoring share, on its own. */
   share: MatchupSample;
-  /** Team efficiency's ranks. Those exist for the last 3, the last 5 and the season. */
-  team: StatWindow;
+  /** The stat Scoring share splits: points, rebounds or assists. */
+  dist: ShareStat;
+  /** Bench's sample: the last 10 games or the season. */
+  bench: BenchSample;
+  /** Team comparison's sample: the last 3, 5, 10 or 20 games, this season, or last season. */
+  team: ComparisonWindow;
+  /** Team comparison's view: the radar with ranks, or one offense against the other defense. */
+  compare: ComparisonView;
+  /** The club whose offense Lines puts first. */
+  attack: "away" | "home";
   stat: EdgeStat;
   rotation: Rotation;
   section: StudioMatchupSection;
@@ -59,7 +71,11 @@ export const STUDIO_MATCHUP_DEFAULTS: StudioMatchupView = {
   window: "season",
   players: "season",
   share: "season",
+  dist: "pts",
+  bench: "season",
   team: "season",
+  compare: "radar",
+  attack: "away",
   stat: "PTS",
   rotation: "starters",
   section: "odds",
@@ -138,7 +154,7 @@ export const routes = {
     const params = new URLSearchParams();
     if (gameId) params.set("game", gameId);
     if (date) params.set("date", date);
-    for (const key of ["window", "players", "share", "team", "stat", "rotation"] as const) {
+    for (const key of ["window", "players", "share", "dist", "bench", "team", "compare", "attack", "stat", "rotation"] as const) {
       const value = view?.[key];
       if (value && value !== STUDIO_MATCHUP_DEFAULTS[key]) params.set(key, value);
     }
@@ -199,6 +215,27 @@ export const routes = {
       market: view?.market && view.market !== "ALL" ? view.market : undefined,
       grade: view?.grade === "A" ? "A" : undefined,
     }),
+  /**
+   * The local mockups gallery. Pregame, each group's first widget, the first
+   * player, points, the last play, and Him are left out. The page itself is served
+   * only on the local workbench. The caller leaves `player` off for the first of the five.
+   */
+  studioMockups: (
+    league: string,
+    view?: { group?: MockupGroup; widget?: MockupWidgetId; player?: string; dist?: "reb" | "ast" | "fg3"; play?: number; shots?: "both" | "makes" },
+  ) => {
+    const group = view?.group;
+    const widget = view?.widget;
+    const first = firstMockupWidget(group ?? "pregame");
+    return withQuery(`/${league}/studio/mockups`, {
+      group: group && group !== "pregame" ? group : undefined,
+      widget: widget && widget !== first ? widget : undefined,
+      player: view?.player,
+      dist: view?.dist,
+      play: view?.play !== undefined ? String(view.play) : undefined,
+      shots: view?.shots,
+    });
+  },
   /** One club. The team id is required. Win, this season and the season ranks are left out. */
   studioTeam: (league: string, teamId: string, view?: Partial<StudioTeamView> & { date?: string }) => {
     const params = new URLSearchParams();
@@ -221,11 +258,11 @@ export interface ResearchLinks {
   game: (gameId: string, section: StudioMatchupSection) => string;
 }
 
-/** Studio's pages for the slate date in view. A game link opens the Matchup section it names. */
-export function studioLinks(league: string, date?: string): ResearchLinks {
+/** Studio's pages for the slate date in view. A game link opens the Matchup section it names. Player links can keep the night when Matchup leaves tonight out. */
+export function studioLinks(league: string, date?: string, playerDate: string | undefined = date): ResearchLinks {
   const stamp = (href: string) => withStudioSeason(href);
   return {
-    player: (playerId, stat) => stamp(routes.studioPlayers(league, playerId, date, undefined, { stat })),
+    player: (playerId, stat) => stamp(routes.studioPlayers(league, playerId, playerDate, undefined, { stat })),
     game: (gameId, section) => stamp(routes.studioMatchup(league, gameId, date, { section })),
   };
 }

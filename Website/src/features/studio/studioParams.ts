@@ -3,9 +3,12 @@
 import { useEffect } from "react";
 import { parseAsString, parseAsStringLiteral, throttle, useQueryState, useQueryStates } from "nuqs";
 import type { Game, SlateDate } from "@/data/types";
-import { STAT_WINDOWS } from "@/lib/research/matchup";
+import { BENCH_SAMPLES } from "@/lib/research/benchDepth";
+import { COMPARISON_WINDOWS } from "@/lib/research/matchup";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
+import { SHARE_STATS } from "@/lib/research/studio/scoringShare";
+import { COMPARISON_VIEWS } from "@/lib/research/studio/teamLines";
 import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
 import { STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
 import { useHydrated } from "@/hooks/useHydrated";
@@ -121,13 +124,17 @@ const matchupViewParsers = {
   window: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.window),
   players: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.players),
   share: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.share),
-  team: parseAsStringLiteral(STAT_WINDOWS).withDefault(STUDIO_MATCHUP_DEFAULTS.team),
+  dist: parseAsStringLiteral(SHARE_STATS).withDefault(STUDIO_MATCHUP_DEFAULTS.dist),
+  bench: parseAsStringLiteral(BENCH_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.bench),
+  team: parseAsStringLiteral(COMPARISON_WINDOWS).withDefault(STUDIO_MATCHUP_DEFAULTS.team),
+  compare: parseAsStringLiteral(COMPARISON_VIEWS).withDefault(STUDIO_MATCHUP_DEFAULTS.compare),
+  attack: parseAsStringLiteral(["away", "home"] as const).withDefault(STUDIO_MATCHUP_DEFAULTS.attack),
   stat: parseAsStringLiteral(EDGE_STATS).withDefault(STUDIO_MATCHUP_DEFAULTS.stat),
   rotation: parseAsStringLiteral(ROTATIONS).withDefault(STUDIO_MATCHUP_DEFAULTS.rotation),
 };
 
 /**
- * Matchup's section samples, team-efficiency window, stat and rotation. Each
+ * Matchup's section samples, Scoring share's stat, Bench's sample, Team comparison's window, view and offense, stat and rotation. Each
  * section keeps its own sample. They stay in the URL, so Back from a player
  * returns to the same view, and they carry over when the game changes.
  */
@@ -137,13 +144,21 @@ export function useStudioMatchupView() {
     sample: view.window,
     players: view.players,
     share: view.share,
+    dist: view.dist,
+    bench: view.bench,
     teamWindow: view.team,
+    compare: view.compare,
+    attack: view.attack,
     stat: view.stat,
     rotation: view.rotation,
     setSample: (window: typeof view.window) => void setView({ window }),
     setPlayers: (players: typeof view.players) => void setView({ players }),
     setShare: (share: typeof view.share) => void setView({ share }),
+    setDist: (dist: typeof view.dist) => void setView({ dist }),
+    setBench: (bench: typeof view.bench) => void setView({ bench }),
     setTeamWindow: (team: typeof view.team) => void setView({ team }),
+    setCompare: (compare: typeof view.compare) => void setView({ compare }),
+    setAttack: (attack: typeof view.attack) => void setView({ attack }),
     setStat: (stat: typeof view.stat) => void setView({ stat }),
     setRotation: (rotation: typeof view.rotation) => void setView({ rotation }),
   };

@@ -1,4 +1,5 @@
 import type { SlateDate } from "@/data/types";
+import { dayNumber } from "@/lib/slateDate";
 
 /** A full regular season is 30 teams times 82 games. */
 const REGULAR_SEASON_GAMES = 1230;
@@ -145,9 +146,4 @@ function lastRegularIndex(dates: readonly SlateDate[], target: number): number {
 function playInLength(dates: readonly SlateDate[]): number {
   const bracket = dates.findIndex((entry) => entry.gameCount >= 3);
   return bracket > 0 ? bracket : 0;
-}
-
-function dayNumber(iso: string): number {
-  const [year, month, day] = iso.split("-").map(Number);
-  return Math.floor(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1) / 86_400_000);
 }

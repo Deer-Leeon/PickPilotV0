@@ -1,4 +1,5 @@
 import type { Game, SlateDate, Team } from "@/data/types";
+import { withRecordsBefore } from "@/lib/research/recordsBeforeTip";
 import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
 import schedule from "./real-schedule.json";
 import bdlLines from "./real-bdl-lines.json";
@@ -10,7 +11,7 @@ import { NBA_TEAMS } from "./teams";
 export interface RealScheduleRow {
   date: string;
   startsAt: string;
-  status: "final" | "scheduled" | "postponed";
+  status: "final" | "live" | "scheduled" | "postponed";
   away: string;
   home: string;
   awayScore: number | null;
@@ -19,15 +20,14 @@ export interface RealScheduleRow {
   season?: number;
 }
 
-/** A scheduled or postponed row keeps no score, including a vendor's 0–0. A final 0 stays. */
+/** A scheduled or postponed row keeps no score, including a vendor's 0–0. A final or live 0 stays. */
 export function shownScore(status: RealScheduleRow["status"], score: number | null): number | null {
-  if (status !== "final" || typeof score !== "number" || Number.isNaN(score)) return null;
+  if ((status !== "final" && status !== "live") || typeof score !== "number" || Number.isNaN(score)) return null;
   return score;
 }
 
-function standing(tally: ReadonlyMap<string, { wins: number; losses: number }>, abbr: string): { wins: number; losses: number } {
-  return { ...(tally.get(abbr) ?? { wins: 0, losses: 0 }) };
-}
+/** Replaced by `withRecordsBefore` with the earlier finals. */
+const NO_GAMES = { wins: 0, losses: 0 } as const;
 
 /**
  * Schedule rows become Games. Records count earlier finals in this file only:
@@ -45,53 +45,33 @@ export function buildRealGames(
   const sorted = [...rows].sort(
     (a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt) || a.away.localeCompare(b.away) || a.home.localeCompare(b.home),
   );
-  const tally = new Map<string, { wins: number; losses: number }>();
-  const games: Game[] = [];
-  let index = 0;
-
-  while (index < sorted.length) {
-    const date = sorted[index]?.date;
-    if (!date) break;
-    const night: RealScheduleRow[] = [];
-    while (index < sorted.length && sorted[index]?.date === date) {
-      const row = sorted[index];
-      if (row) night.push(row);
-      index += 1;
-    }
-    const built: Game[] = [];
-    for (const row of night) {
+  return withRecordsBefore(
+    sorted.flatMap((row): Game[] => {
       const away = byAbbr.get(row.away);
       const home = byAbbr.get(row.home);
-      if (!away || !home) continue;
+      if (!away || !home) return [];
       const id = `${away.id}-${home.id}`;
       const odds = lines.find((line) => line.date === row.date && line.id === id);
-      const saved = odds ?? fallback.find((line) => line.date === row.date && line.id === id);
-      built.push({
-        id,
-        leagueId: "nba",
-        date: row.date,
-        startsAt: row.startsAt,
-        status: row.status,
-        network: "",
-        venue: home.venue ?? { name: home.city, city: home.city },
-        away: { team: away, record: standing(tally, away.abbr), score: shownScore(row.status, row.awayScore) },
-        home: { team: home, record: standing(tally, home.abbr), score: shownScore(row.status, row.homeScore) },
-        markets: saved ? marketsFromSaved(saved) : null,
-        ...(saved ? { lineFeed: odds ? ("odds" as const) : ("bdl" as const) } : {}),
-      });
-    }
-    for (const game of built) {
-      if (game.status !== "final" || typeof game.away.score !== "number" || typeof game.home.score !== "number") continue;
-      if (game.away.score === game.home.score) continue;
-      const awayWon = game.away.score > game.home.score;
-      const away = standing(tally, game.away.team.abbr);
-      const home = standing(tally, game.home.team.abbr);
-      tally.set(game.away.team.abbr, awayWon ? { wins: away.wins + 1, losses: away.losses } : { wins: away.wins, losses: away.losses + 1 });
-      tally.set(game.home.team.abbr, awayWon ? { wins: home.wins, losses: home.losses + 1 } : { wins: home.wins + 1, losses: home.losses });
-    }
-    games.push(...built);
-  }
-  return games;
+      const opening = fallback.find((line) => line.date === row.date && line.id === id);
+      const saved = odds ?? opening;
+      return [
+        {
+          id,
+          leagueId: "nba",
+          date: row.date,
+          startsAt: row.startsAt,
+          status: row.status,
+          network: "",
+          venue: home.venue ?? { name: home.city, city: home.city },
+          away: { team: away, record: NO_GAMES, score: shownScore(row.status, row.awayScore) },
+          home: { team: home, record: NO_GAMES, score: shownScore(row.status, row.homeScore) },
+          markets: saved ? marketsFromSaved(saved) : null,
+          openMarkets: opening ? marketsFromSaved(opening) : null,
+          ...(saved ? { lineFeed: odds ? ("odds" as const) : ("bdl" as const) } : {}),
+        },
+      ];
+    }),
+  );
 }
 
 /**

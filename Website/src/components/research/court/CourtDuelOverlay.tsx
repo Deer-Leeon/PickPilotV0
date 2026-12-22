@@ -40,7 +40,7 @@ export function CourtDuelOverlay({ league, selection, away, home, playerHref, cl
     return (
       <div
         data-duel-card=""
-        className={flow ? "relative w-full" : cn("pointer-events-none absolute inset-y-0 z-30 flex items-center p-3", selection.side === "away" ? "left-0 w-1/2" : "right-0 w-1/2")}
+        className={flow ? "relative w-full" : cn("pointer-events-none absolute inset-y-0 z-50 flex items-center p-3", selection.side === "away" ? "left-0 w-1/2" : "right-0 w-1/2")}
       >
         <SoloCard league={league} href={playerHref(entry.player.id)} entry={entry} roster={roster} opponent={selection.side === "away" ? home.team.abbr : away.team.abbr} atHome={selection.side === "home"} closeFor={closeFor} accent={selection.side === "away" ? awayAccent : homeAccent} />
       </div>
@@ -57,7 +57,7 @@ export function CourtDuelOverlay({ league, selection, away, home, playerHref, cl
   const rows = duelStatRows(awayEntry.averages.season, homeEntry.averages.season);
 
   return (
-    <div data-duel-card="" className={flow ? "relative w-full" : "pointer-events-none absolute inset-0 z-30 flex items-center justify-center px-6"}>
+    <div data-duel-card="" className={flow ? "relative w-full" : "pointer-events-none absolute inset-0 z-50 flex items-center justify-center px-6"}>
       <div className="animate-rise-in pointer-events-auto relative z-0 w-full max-w-2xl overflow-hidden rounded-2xl bg-inset px-6 py-5 shadow-overlay">
         <MatchupWash away={away.team.color} home={home.team.color} />
         <CloseControl closeFor={closeFor} />

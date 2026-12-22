@@ -1,8 +1,9 @@
 /**
  * The only place that knows where images live.
  *
- * Data carries keys (logoKey, headshotKey), never URLs. Today the keys are
- * NBA ids and the images load from NBA.com. The sports in the top bar are
+ * Data carries keys (logoKey, headshotKey), never URLs. NBA keys are NBA ids
+ * and load from NBA.com. A college key is `cbb:` plus the ESPN team id.
+ * The sports in the top bar are
  * files in `public/sports`. Both are fine for development and are not licensed
  * for a public product. When licensed images are ready, change these functions
  * and nothing else.
@@ -25,7 +26,12 @@ export function sportLogoUrl(sportId: string): string | null {
 }
 
 export function teamLogoUrl(logoKey: string | null): string | null {
-  return logoKey ? `https://cdn.nba.com/logos/nba/${logoKey}/primary/L/logo.svg` : null;
+  if (!logoKey) return null;
+  if (logoKey.startsWith("cbb:")) {
+    const id = logoKey.slice(4);
+    return id ? `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png` : null;
+  }
+  return `https://cdn.nba.com/logos/nba/${logoKey}/primary/L/logo.svg`;
 }
 
 /** `card` is the circle. `stage` is the same cutout, large enough for the top three. */

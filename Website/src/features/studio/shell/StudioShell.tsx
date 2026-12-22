@@ -39,8 +39,10 @@ interface StudioShellProps {
   books: readonly Sportsbook[];
   /** The `@standouts` route that mirrors the page. */
   standOuts: ReactNode;
-  /** The Players card's top performers. Empty on every other page. */
+  /** The side card's resting list: top performers on Players, standings on Matchup. Matchup still opens on Stand Outs. Empty on every other page. */
   rail: ReactNode;
+  /** The mockups page. Null hides the header control. */
+  mockupsHref?: string | null;
   children: ReactNode;
 }
 
@@ -48,7 +50,8 @@ interface StudioShellProps {
  * Studio's frame, rendered once by the layout so it stays put between pages:
  * header, rail (tab bar on phones), the page, and the side panel. The map
  * keeps the header and the phone tab bar, and leaves the rail and the docked
- * card off; its slip opens as a sheet. The page
+ * card off; its slip opens as a sheet. Mockups keeps the rail and leaves the
+ * docked card off, so a drawing can use the page width. The page
  * and the panel stay as they are until the next ones are ready, so a tab or
  * a game never opens onto a loading screen. Each page draws its own header
  * at the top of its content. On a phone every sheet and menu inside is the
@@ -58,12 +61,13 @@ interface StudioShellProps {
  * bar. The line's state sits above this shell, so the shell can stay mounted
  * while the page and the panel wait. Back returns each page to where it was scrolled.
  */
-export function StudioShell({ league, leagues, dates, games, records, players, trends, books, standOuts, rail, children }: StudioShellProps) {
+export function StudioShell({ league, leagues, dates, games, records, players, trends, books, standOuts, rail, mockupsHref = null, children }: StudioShellProps) {
   usePanelAttribute();
   usePressFeedback();
   useHistoryTraversal();
   const pathname = usePathname();
   const map = pathname.includes("/studio/map");
+  const mockups = pathname.includes("/studio/mockups");
   const main = useRef<HTMLElement>(null);
   usePageArrival(main, pathname);
   return (
@@ -74,7 +78,8 @@ export function StudioShell({ league, leagues, dates, games, records, players, t
             <StudioHeader
               league={league}
               leagues={leagues}
-              search={<StudioFinderButton leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} />}
+              search={<StudioFinderButton pinned={mockups} leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} />}
+              mockupsHref={mockupsHref}
             />
             <div className="relative flex min-h-0 flex-1">
               {map ? null : <StudioRail league={league.id} dates={dates} games={games} />}
@@ -90,7 +95,7 @@ export function StudioShell({ league, leagues, dates, games, records, players, t
                   </div>
                 </div>
               ) : null}
-              <StudioPanel leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} standOuts={<HoldSlot>{standOuts}</HoldSlot>} rail={rail ? <HoldSlot>{rail}</HoldSlot> : null} sheetOnly={map} />
+              <StudioPanel leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} standOuts={<HoldSlot>{standOuts}</HoldSlot>} rail={rail ? <HoldSlot>{rail}</HoldSlot> : null} sheetOnly={map || mockups} />
             </div>
             <StudioTabBar league={league.id} dates={dates} games={games} />
           </div>

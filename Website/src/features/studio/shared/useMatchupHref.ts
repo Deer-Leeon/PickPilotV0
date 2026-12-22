@@ -8,7 +8,7 @@ import { useStampStudio } from "../studioParams";
 
 /**
  * Builds Studio's "Research matchup" links. A link to the game last read on
- * Matchup reopens it as the reader left it there: the same sample, stat,
+ * Matchup reopens it as the reader left it there: the same samples, stat,
  * rotation and section. Any other game opens fresh. Until the page has
  * hydrated the plain link is used, so it matches the server's HTML.
  */

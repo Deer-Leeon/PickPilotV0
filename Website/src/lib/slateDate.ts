@@ -11,9 +11,50 @@ export function easternSlateDay(now: Date = new Date()): string {
   }).format(now);
 }
 
+/** Whole days since 1970-01-01 for a `YYYY-MM-DD` date, so two dates can be subtracted. */
+export function dayNumber(iso: string): number {
+  const [year, month, day] = iso.split("-").map(Number);
+  return Math.floor(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1) / 86_400_000);
+}
+
+/** The `YYYY-MM-DD` date `days` after `iso`. A negative count goes back. */
+export function shiftDay(iso: string, days: number): string {
+  return new Date((dayNumber(iso) + days) * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** The date a slate opens on: today when it has games, otherwise the next night that does. */
 export function defaultSlateDate(dates: readonly SlateDate[]): string {
   return dates.find((entry) => entry.isToday)?.date ?? dates[0]?.date ?? "";
+}
+
+/**
+ * The night a Players address asks for. The date wins. A named game fills in
+ * when the date is left out, so a link from tonight's matchup still opens
+ * tonight even when a later night is the Players default.
+ */
+export function playerNightRequest(date?: string, gameDate?: string): string | undefined {
+  return date || gameDate || undefined;
+}
+
+/**
+ * The night of a named game. The same clubs can meet more than once, so the
+ * id alone is not enough: tonight if they play tonight, otherwise the next
+ * meeting, otherwise the last one.
+ */
+export function nightForGameId(
+  games: readonly { id: string; date: string; startsAt: string }[],
+  gameId: string,
+  today: string,
+): string | undefined {
+  const mine = games.filter((game) => game.id === gameId);
+  if (mine.length === 0) return undefined;
+  const onToday = mine.find((game) => game.date === today);
+  if (onToday) return onToday.date;
+  const byTip = (a: { date: string; startsAt: string }, b: { date: string; startsAt: string }) =>
+    a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt);
+  const upcoming = mine.filter((game) => game.date > today).sort(byTip)[0];
+  if (upcoming) return upcoming.date;
+  return [...mine].sort((a, b) => byTip(b, a))[0]?.date;
 }
 
 /**

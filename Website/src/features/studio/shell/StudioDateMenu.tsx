@@ -43,10 +43,18 @@ export function StudioDateMenu({ dates, selectedDate, onSelectDate, className }:
     setForDate(selectedDate);
     setView(null);
   }
-  const selectedPhase = phases.find((phase) => phase.months.some((month) => month.id === selectedGroup)) ?? phases[0] ?? null;
-  const phase = phases.find((item) => item.id === view?.phaseId) ?? selectedPhase;
-  const month = phase?.months.find((item) => item.id === view?.monthId) ?? phase?.months.find((item) => item.id === selectedGroup) ?? phase?.months[0] ?? null;
+  const anchorGroup = sections.find((section) => section.dates.some((entry) => entry.date === tonight))?.id ?? selectedGroup;
+  const homePhase = phases.find((phase) => phase.months.some((month) => month.id === anchorGroup)) ?? phases[0] ?? null;
+  const phase = phases.find((item) => item.id === view?.phaseId) ?? homePhase;
+  const month = phase?.months.find((item) => item.id === view?.monthId) ?? phase?.months.find((item) => item.id === anchorGroup) ?? phase?.months[0] ?? null;
   const shown = sections.find((section) => section.id === month?.id);
+  const listedAnchor =
+    month?.id === anchorGroup
+      ? (shown?.dates.find((entry) => entry.date === tonight)?.date ??
+        shown?.dates.find((entry) => tonight !== null && entry.date >= tonight)?.date ??
+        shown?.dates.at(-1)?.date ??
+        null)
+      : null;
   const searching = query.trim().length > 0;
   const listed = teamsMatching(browsing ? ranked : clubs, query);
   const teamList = browsing && !searching ? ranked : listed;
@@ -85,6 +93,7 @@ export function StudioDateMenu({ dates, selectedDate, onSelectDate, className }:
       label="Choose a date"
       options={options}
       value={selectedDate}
+      pin={listedAnchor}
       onSelect={onSelectDate}
       onHighlight={nightsOpen ? setHovered : undefined}
       aside={hoveredNight && slate.length > 0 ? <DateSlatePreview label={hoveredNight.label} games={slate} onLeave={() => setHovered(null)} /> : undefined}

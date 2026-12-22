@@ -4,12 +4,12 @@ import type { PhoneCase } from "./cases";
 
 /**
  * The Studio page header on a phone: one 44px crumb row on every page, and on
- * Matchup the section tabs under it. The crumb row folds on a scroll down and
- * comes back on a scroll up, so the bars that stay put keep within rule 1 of
- * `docs/PHONE.md`.
+ * Matchup the night's games above that row and the section tabs under it.
+ * The games and the crumb row fold on a scroll down and come back on a scroll
+ * up, so the bars that stay put keep within rule 1 of `docs/PHONE.md`.
  */
 const ROW = 44;
-const MATCHUP: PhoneCase = { name: "Matchup", path: "/nba/studio/matchup?game=chi-orl" };
+const MATCHUP: PhoneCase = { name: "Matchup", path: "/nba/studio/matchup?date=2026-12-10&game=chi-orl" };
 
 const PAGES: readonly PhoneCase[] = [
   { name: "Games", path: "/nba/studio" },
@@ -26,6 +26,7 @@ function readHeader(page: Page) {
     const tabs = shown('nav[aria-label="Matchup sections"]');
     return {
       topBar: box(shown("header")),
+      games: box(shown("[data-header-games]")),
       crumbs: box(shown('nav[aria-label="Context"]')),
       tabs: box(tabs),
       folded: document.querySelector("[data-collapsed]")?.getAttribute("data-collapsed") === "true",
@@ -54,7 +55,9 @@ for (const phoneCase of PAGES) {
 test("Matchup: the crumb row folds on a scroll down and comes back on a scroll up", async ({ page }) => {
   expect(await openCase(page, MATCHUP)).toEqual([]);
   const open = await readHeader(page);
-  expect(open.tabs!.bottom - open.topBar!.bottom, "the header under the top bar").toBeLessThanOrEqual(2 * ROW + 1);
+  expect(open.games, "the night's games").not.toBeNull();
+  expect(open.games!.bottom, "the games sit above the crumbs").toBeLessThanOrEqual(open.crumbs!.top + 1);
+  expect(open.tabs!.bottom - open.topBar!.bottom, "the header under the top bar").toBeLessThanOrEqual(open.games!.height + 2 * ROW + 1);
 
   await scrollPage(page, 400);
   await expect.poll(async () => (await readHeader(page)).folded).toBe(true);
@@ -111,4 +114,41 @@ test("Players: the game on screen is named in full", async ({ page }) => {
   await expect(game).toBeVisible();
   await expect(game).toContainText("Atlanta Hawks");
   await expect(game).toContainText("Final");
+});
+
+/** Visible night rows in the open date menu, top to bottom. */
+async function visibleNights(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const menu = [...document.querySelectorAll<HTMLElement>('[aria-label="Choose a date"]')].find((el) => el.getClientRects().length > 0);
+    if (!menu) return [];
+    const scroller = [...menu.querySelectorAll<HTMLElement>("*")].find((el) => {
+      const overflow = getComputedStyle(el).overflowY;
+      return (overflow === "auto" || overflow === "scroll") && el.scrollHeight > el.clientHeight + 1;
+    });
+    const frame = (scroller ?? menu).getBoundingClientRect();
+    return [...menu.querySelectorAll<HTMLElement>("[data-choice]")]
+      .filter((row) => {
+        const box = row.getBoundingClientRect();
+        return box.bottom > frame.top + 1 && box.top < frame.bottom - 1;
+      })
+      .map((row) => row.dataset.choice ?? "");
+  });
+}
+
+test("the date menu opens with the current slate night as the third row", async ({ page }) => {
+  expect(await openCase(page, PAGES[0])).toEqual([]);
+  await page.getByRole("button", { name: "Tonight" }).filter({ visible: true }).click();
+  const menu = page.getByRole("dialog", { name: "Choose a date" }).or(page.locator('[aria-label="Choose a date"]'));
+  await expect(menu.first()).toBeVisible();
+  const anchor = await page.locator("[data-autofocus]").filter({ visible: true }).getAttribute("data-choice");
+  expect(anchor).toBeTruthy();
+  await expect.poll(() => visibleNights(page).then((rows) => rows[2] ?? "")).toBe(anchor);
+});
+
+test("the date menu still puts the current slate night third from another night", async ({ page }) => {
+  expect(await openCase(page, { name: "Games older night", path: "/nba/studio?date=2026-12-12" })).toEqual([]);
+  await page.locator('nav[aria-label="Context"]').getByRole("button").filter({ visible: true }).first().click();
+  const anchor = await page.locator("[data-autofocus]").filter({ visible: true }).getAttribute("data-choice");
+  expect(anchor).toBeTruthy();
+  await expect.poll(() => visibleNights(page).then((rows) => rows[2] ?? "")).toBe(anchor);
 });

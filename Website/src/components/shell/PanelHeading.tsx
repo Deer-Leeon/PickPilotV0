@@ -18,10 +18,12 @@ interface PanelHeadingProps {
   titleClassName: string;
   /** The line under the Stand Outs title. */
   hintClassName: string;
+  /** Matchup's overview sits under the title, so that card leaves the hint off. */
+  hint?: boolean;
 }
 
 /** The side panel's title row: the slip with its pick count, or Stand Outs with a hint. */
-export function PanelHeading({ slip, count, titleClassName, hintClassName }: PanelHeadingProps) {
+export function PanelHeading({ slip, count, titleClassName, hintClassName, hint = true }: PanelHeadingProps) {
   if (slip) {
     return (
       <h2 className={titleClassName}>
@@ -32,7 +34,7 @@ export function PanelHeading({ slip, count, titleClassName, hintClassName }: Pan
   return (
     <>
       <h2 className={titleClassName}>{STAND_OUTS}</h2>
-      <p className={hintClassName}>{STAND_OUTS_HINT}</p>
+      {hint ? <p className={hintClassName}>{STAND_OUTS_HINT}</p> : null}
     </>
   );
 }

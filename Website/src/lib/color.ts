@@ -71,6 +71,17 @@ function channelsToHex([red, green, blue]: [number, number, number]): string {
   return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
 }
 
+/**
+ * Straight-line distance between two colours in RGB, from 0 (the same) to
+ * about 441 (black to white). Unlike contrast, it tells a red from a green of
+ * the same brightness.
+ */
+export function colorDistance(a: string, b: string): number {
+  const [r1, g1, b1] = channels(a);
+  const [r2, g2, b2] = channels(b);
+  return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+}
+
 /** The same colour at an opacity from 0 to 1, for a glow that keeps the team's hue. */
 export function withAlpha(hex: string, alpha: number): string {
   const [red, green, blue] = channels(hex);

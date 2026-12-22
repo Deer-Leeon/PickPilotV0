@@ -599,9 +599,9 @@
 /*
  * The court duel and the player-board chips are real controls, so a click
  * changes the page before its scripts attach and never loads a new document.
- * The card sits over the court once that duel is checked. The other starters
- * step back. One stat view and one performer strip show, and a sort reorders
- * the rows that are already on the page.
+ * The card sits over the court once that duel is checked, above the other
+ * starters, who step back. One stat view and one performer strip show, and a
+ * sort reorders the rows that are already on the page.
  */
 [data-court] .court-duel-card {
   display: none;
@@ -794,6 +794,10 @@
 [data-sample-for] {
   display: none;
 }
+/* The mockups gallery draws one player's sheet. The chip's radio shows it before scripts attach. */
+[data-mockup-sheet] {
+  display: none;
+}
 [data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="h2h"]:checked) [data-sample-for="lineups"][data-sample-view="h2h"],
 [data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="h2h"]:checked) [data-sample-for="players"][data-sample-view="h2h"],
 [data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="h2h"]:checked) [data-sample-for="share"][data-sample-view="h2h"],
@@ -804,23 +808,38 @@
 [data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="l10"]:checked) [data-sample-for="lineups"][data-sample-view="l10"],
 [data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="l10"]:checked) [data-sample-for="players"][data-sample-view="l10"],
 [data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="l10"]:checked) [data-sample-for="share"][data-sample-view="l10"],
+[data-sample-root="team"]:has([data-sample-controls] input[data-sample-root="team"][value="l10"]:checked) [data-sample-for="team"][data-sample-view="l10"],
+[data-sample-root="bench"]:has([data-sample-controls] input[data-sample-root="bench"][value="l10"]:checked) [data-sample-for="bench"][data-sample-view="l10"],
 [data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="l20"]:checked) [data-sample-for="lineups"][data-sample-view="l20"],
 [data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="l20"]:checked) [data-sample-for="players"][data-sample-view="l20"],
 [data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="l20"]:checked) [data-sample-for="share"][data-sample-view="l20"],
+[data-sample-root="team"]:has([data-sample-controls] input[data-sample-root="team"][value="l20"]:checked) [data-sample-for="team"][data-sample-view="l20"],
 [data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="season"]:checked) [data-sample-for="lineups"][data-sample-view="season"],
 [data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="season"]:checked) [data-sample-for="players"][data-sample-view="season"],
 [data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="season"]:checked) [data-sample-for="share"][data-sample-view="season"],
 [data-sample-root="team"]:has([data-sample-controls] input[data-sample-root="team"][value="season"]:checked) [data-sample-for="team"][data-sample-view="season"],
+[data-sample-root="bench"]:has([data-sample-controls] input[data-sample-root="bench"][value="season"]:checked) [data-sample-for="bench"][data-sample-view="season"],
 [data-sample-root="lineups"]:has([data-sample-controls] input[data-sample-root="lineups"][value="prior"]:checked) [data-sample-for="lineups"][data-sample-view="prior"],
 [data-sample-root="players"]:has([data-sample-controls] input[data-sample-root="players"][value="prior"]:checked) [data-sample-for="players"][data-sample-view="prior"],
 [data-sample-root="share"]:has([data-sample-controls] input[data-sample-root="share"][value="prior"]:checked) [data-sample-for="share"][data-sample-view="prior"],
-[data-sample-root="team"]:has([data-sample-controls] input[data-sample-root="team"][value="l3"]:checked) [data-sample-for="team"][data-sample-view="l3"] {
+[data-sample-root="team"]:has([data-sample-controls] input[data-sample-root="team"][value="prior"]:checked) [data-sample-for="team"][data-sample-view="prior"],
+[data-sample-root="team"]:has([data-sample-controls] input[data-sample-root="team"][value="l3"]:checked) [data-sample-for="team"][data-sample-view="l3"],
+[data-sample-root="compare"]:has([data-sample-controls] input[data-sample-root="compare"][value="radar"]:checked) [data-sample-for="compare"][data-sample-view="radar"],
+[data-sample-root="compare"]:has([data-sample-controls] input[data-sample-root="compare"][value="lines"]:checked) [data-sample-for="compare"][data-sample-view="lines"] {
   display: block;
 }
 [data-sample-root="lineups"]:not(:has([data-sample-controls] input[data-sample-root="lineups"]:checked)) [data-sample-for="lineups"][data-sample-view="season"],
 [data-sample-root="players"]:not(:has([data-sample-controls] input[data-sample-root="players"]:checked)) [data-sample-for="players"][data-sample-view="season"],
 [data-sample-root="share"]:not(:has([data-sample-controls] input[data-sample-root="share"]:checked)) [data-sample-for="share"][data-sample-view="season"],
-[data-sample-root="team"]:not(:has([data-sample-controls] input[data-sample-root="team"]:checked)) [data-sample-for="team"][data-sample-view="season"] {
+[data-sample-root="team"]:not(:has([data-sample-controls] input[data-sample-root="team"]:checked)) [data-sample-for="team"][data-sample-view="season"],
+[data-sample-root="bench"]:not(:has([data-sample-controls] input[data-sample-root="bench"]:checked)) [data-sample-for="bench"][data-sample-view="season"],
+[data-sample-root="compare"]:not(:has([data-sample-controls] input[data-sample-root="compare"]:checked)) [data-sample-for="compare"][data-sample-view="radar"],
+[data-sample-root="dist"]:has([data-sample-controls] input[data-sample-root="dist"][value="pts"]:checked) [data-sample-for="dist"][data-sample-view="pts"],
+[data-sample-root="dist"]:has([data-sample-controls] input[data-sample-root="dist"][value="reb"]:checked) [data-sample-for="dist"][data-sample-view="reb"],
+[data-sample-root="dist"]:has([data-sample-controls] input[data-sample-root="dist"][value="ast"]:checked) [data-sample-for="dist"][data-sample-view="ast"],
+[data-sample-root="dist"]:has([data-sample-controls] input[data-sample-root="dist"][value="fg3"]:checked) [data-sample-for="dist"][data-sample-view="fg3"],
+[data-sample-root="dist"]:has([data-sample-controls] input[data-sample-root="dist"][value="fga"]:checked) [data-sample-for="dist"][data-sample-view="fga"],
+[data-sample-root="dist"]:not(:has([data-sample-controls] input[data-sample-root="dist"]:checked)) [data-sample-for="dist"][data-sample-view="pts"] {
   display: block;
 }
 
@@ -876,7 +895,9 @@ html[data-reading-section="matchup-injuries"] [data-section-nav] a[href="#matchu
   }
 }
 [data-player-card]:not(:has(input[data-panel-pick]:checked)) [data-panel-layer="performers"],
+[data-player-card][data-panel-rest="standings"]:not(:has(input[data-panel-pick]:checked)) [data-panel-layer="standings"],
 [data-player-card]:has(input[data-panel-pick][value="performers"]:checked) [data-panel-layer="performers"],
+[data-player-card]:has(input[data-panel-pick][value="standings"]:checked) [data-panel-layer="standings"],
 [data-player-card]:has(input[data-panel-pick][value="standOuts"]:checked) [data-panel-layer="standOuts"],
 [data-player-card]:has(input[data-panel-pick][value="slip"]:checked) [data-panel-layer="slip"] {
   opacity: 1;
@@ -885,7 +906,8 @@ html[data-reading-section="matchup-injuries"] [data-section-nav] a[href="#matchu
 
 /*
  * Chart filters and every market. Checking the box opens the panel straight away,
- * before the page's scripts attach. Below 640px the panel stays hidden and a sheet opens.
+ * before the page's scripts attach. From 640px the filter panel slides in from the right.
+ * Below 640px the panel stays hidden and a sheet opens.
  */
 [data-prop-markets] [data-markets-panel] {
   display: none;
@@ -911,17 +933,42 @@ html[data-reading-section="matchup-injuries"] [data-section-nav] a[href="#matchu
   }
   [data-prop-filters] [data-prop-filter-grid] {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 0px;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
-  [data-prop-filters]:has(input[data-filter-open]:checked) [data-prop-filter-grid] {
-    grid-template-columns: minmax(0, 1fr) 18rem;
-  }
-  [data-prop-filters]:has(input[data-filter-open]:checked) [data-filter-drawer] {
+  /* Width 0 clips the 18rem panel. Left-aligned, the panel rides the growing slot and slides in from the right. */
+  [data-prop-filters] [data-filter-drawer] {
     display: flex;
+    justify-content: flex-start;
+    width: 0;
     min-width: 0;
     min-height: 0;
     overflow: hidden;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  [data-prop-filters] [data-filter-drawer] > * {
+    width: 18rem;
+    flex: 0 0 18rem;
+  }
+  [data-prop-filters]:has(input[data-filter-open]:checked) [data-filter-drawer] {
+    width: 18rem;
     pointer-events: auto;
+    visibility: visible;
+  }
+}
+@media (width >= 40rem) and (prefers-reduced-motion: no-preference) {
+  [data-prop-filters] [data-chart-header] {
+    transition: padding-right 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  [data-prop-filters] [data-filter-drawer] {
+    transition:
+      width 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      visibility 0s linear 220ms;
+  }
+  [data-prop-filters]:has(input[data-filter-open]:checked) [data-filter-drawer] {
+    transition:
+      width 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      visibility 0s;
   }
 }
 /* The checked filter tab shows its chips. A search takes the place of that group. */

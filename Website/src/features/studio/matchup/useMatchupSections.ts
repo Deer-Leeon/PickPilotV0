@@ -39,10 +39,10 @@ export function useMatchupSections({ container, gameId, date, view }: MatchupSec
     restore();
   }, []);
 
-  const { window: sample, players, share, team, stat, rotation } = view;
+  const { window: sample, players, share, dist, bench, team, compare, attack, stat, rotation } = view;
   useEffect(() => {
-    setLastMatchup({ gameId, date, window: sample, players, share, team, stat, rotation, section });
-  }, [setLastMatchup, gameId, date, sample, players, share, team, stat, rotation, section]);
+    setLastMatchup({ gameId, date, window: sample, players, share, dist, bench, team, compare, attack, stat, rotation, section });
+  }, [setLastMatchup, gameId, date, sample, players, share, dist, bench, team, compare, attack, stat, rotation, section]);
 
   const jump = (next: StudioMatchupSection) => {
     spy.scrollTo(next);

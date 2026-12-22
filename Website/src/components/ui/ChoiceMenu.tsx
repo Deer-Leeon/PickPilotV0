@@ -20,6 +20,8 @@ interface ChoiceMenuProps {
   groups?: readonly ChoiceGroup[];
   /** The option in use. It is marked and gets focus when the menu opens. */
   value: string | null;
+  /** When set, that option is the third row. The date menu uses this for Tonight. */
+  pin?: string | null;
   onSelect: (value: string) => void;
   /** A link shown above the options, e.g. to the game's matchup. */
   lead?: { label: string; href: string };
@@ -61,7 +63,7 @@ interface ChoiceMenuProps {
  * opens it before the page's scripts attach. On a phone, once the page has
  * hydrated, the list opens as a bottom sheet instead.
  */
-export function ChoiceMenu({ label, options, groups, value, onSelect, lead, children, triggerLabel, wrap = false, align = "start", jumpBar, body, onVisibleGroup, onHighlight, aside, onOpenChange, menuClassName, sheetSize, sheetClassName, className, caret = true }: ChoiceMenuProps) {
+export function ChoiceMenu({ label, options, groups, value, pin = null, onSelect, lead, children, triggerLabel, wrap = false, align = "start", jumpBar, body, onVisibleGroup, onHighlight, aside, onOpenChange, menuClassName, sheetSize, sheetClassName, className, caret = true }: ChoiceMenuProps) {
   const { anchor, id: rawId, arm, open, setOpen } = useAnchoredPopover();
   const menuId = `menu${rawId.replace(/[^a-zA-Z0-9]/g, "")}`;
   const anchorName = `--${menuId}`;
@@ -100,6 +102,8 @@ export function ChoiceMenu({ label, options, groups, value, onSelect, lead, chil
         options={options}
         groups={groups}
         value={value}
+        pin={pin}
+        open={open}
         onChoose={choose}
         lead={lead}
         onLead={close}

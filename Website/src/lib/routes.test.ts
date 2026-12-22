@@ -18,6 +18,32 @@ describe("switchLeagueHref", () => {
   });
 });
 
+describe("routes.studioMockups", () => {
+  it("is the bare page for the first pregame widget", () => {
+    expect(routes.studioMockups("nba")).toBe("/nba/studio/mockups");
+    expect(routes.studioMockups("nba", { group: "pregame", widget: "ai" })).toBe("/nba/studio/mockups");
+    expect(routes.studioMockups("nba", { group: "pregame", widget: "share" })).toBe("/nba/studio/mockups?widget=share");
+  });
+
+  it("names a later widget, and a group's first widget stays out", () => {
+    expect(routes.studioMockups("nba", { widget: "health" })).toBe("/nba/studio/mockups?widget=health");
+    expect(routes.studioMockups("nba", { group: "live" })).toBe("/nba/studio/mockups?group=live");
+    expect(routes.studioMockups("nba", { group: "live", widget: "game" })).toBe("/nba/studio/mockups?group=live");
+    expect(routes.studioMockups("nba", { group: "live", widget: "standings" })).toBe("/nba/studio/mockups?group=live&widget=standings");
+    expect(routes.studioMockups("nba", { group: "college", widget: "bench" })).toBe("/nba/studio/mockups?group=college&widget=bench");
+  });
+
+  it("keeps the player and the counting stat, and leaves points out", () => {
+    expect(routes.studioMockups("nba", { player: "jayson-tatum" })).toBe("/nba/studio/mockups?player=jayson-tatum");
+    expect(routes.studioMockups("nba", { dist: "reb" })).toBe("/nba/studio/mockups?dist=reb");
+    expect(routes.studioMockups("nba", { group: "live", player: "jayson-tatum", dist: "fg3" })).toBe(
+      "/nba/studio/mockups?group=live&player=jayson-tatum&dist=fg3",
+    );
+    expect(routes.studioMockups("nba", { group: "live", play: 12 })).toBe("/nba/studio/mockups?group=live&play=12");
+    expect(routes.studioMockups("nba", { group: "live", shots: "makes" })).toBe("/nba/studio/mockups?group=live&shots=makes");
+  });
+});
+
 describe("routes.studioMap", () => {
   it("names the date and the game", () => {
     expect(routes.studioMap("nba")).toBe("/nba/studio/map");
@@ -40,6 +66,23 @@ describe("routes.studioMatchup", () => {
     expect(routes.studioMatchup("nba", "g1", undefined, { window: "season", stat: "PTS", rotation: "starters", section: "odds" })).toBe(
       "/nba/studio/matchup?game=g1",
     );
+    expect(routes.studioMatchup("nba", "g1", undefined, { compare: "radar", attack: "away" })).toBe("/nba/studio/matchup?game=g1");
+  });
+
+  it("keeps Bench's last 10 and its section, and leaves its season default out", () => {
+    expect(routes.studioMatchup("nba", "g1", undefined, { bench: "l10", section: "bench" })).toBe("/nba/studio/matchup?game=g1&bench=l10&section=bench");
+    expect(routes.studioMatchup("nba", "g1", undefined, { bench: "season" })).toBe("/nba/studio/matchup?game=g1");
+  });
+
+  it("keeps Team comparison's view and offense", () => {
+    expect(routes.studioMatchup("nba", "g1", undefined, { team: "l5", compare: "lines", attack: "home" })).toBe(
+      "/nba/studio/matchup?game=g1&team=l5&compare=lines&attack=home",
+    );
+  });
+
+  it("keeps Scoring share's stat after its sample, and leaves points out", () => {
+    expect(routes.studioMatchup("nba", "g1", undefined, { share: "l10", dist: "reb" })).toBe("/nba/studio/matchup?game=g1&share=l10&dist=reb");
+    expect(routes.studioMatchup("nba", "g1", undefined, { dist: "pts" })).toBe("/nba/studio/matchup?game=g1");
   });
 });
 

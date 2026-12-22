@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { locateStandOut } from "@/lib/flash";
 import type { StandOut, StandOutTone } from "@/lib/research/standOuts/standOut";
 import { EmptyState } from "./EmptyState";
+import { ShowMoreButton } from "./ShowMoreButton";
 import { type StandOutRowState } from "./standOutRows";
 import { useStandOutRows } from "./useStandOutRows";
 
@@ -42,21 +43,27 @@ function ToneArrow({ tone, className }: { tone: StandOutTone; className?: string
   );
 }
 
-function StandOutRow({ item, fade }: { item: StandOut; fade: boolean }) {
+function StandOutRow({ item, fade, dense }: { item: StandOut; fade: boolean; dense: boolean }) {
   return (
     <div className={cn(fade && "animate-stand-out-in motion-reduce:animate-none")}>
       <div className="flex items-stretch rounded-xl bg-raised transition hover:bg-active">
         <button
           type="button"
           onClick={() => locateStandOut(item.targets, item.tone)}
-          className="flex min-w-0 flex-1 items-center gap-3 p-2.5 text-left"
+          className={cn("flex min-w-0 flex-1 items-center text-left", dense ? "min-h-11 gap-2 px-2 py-1.5" : "gap-3 p-2.5")}
         >
-          <span className={cn("flex h-10 w-14 shrink-0 items-center justify-center rounded-lg font-mono text-body font-bold", TONE_MARK[item.tone])}>
+          <span
+            className={cn(
+              "flex shrink-0 items-center justify-center rounded-lg font-mono font-bold",
+              dense ? "h-8 w-12 text-label" : "h-10 w-14 text-body",
+              TONE_MARK[item.tone],
+            )}
+          >
             {item.figure ?? <ToneArrow tone={item.tone} className="size-3.5" />}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block wrap-break-word text-label font-semibold text-fg">{item.subject}</span>
-            <span className="mt-0.5 block text-label leading-snug text-fg-muted">{item.text}</span>
+            <span className={cn("block text-label leading-snug text-fg-muted", dense ? "mt-0" : "mt-0.5")}>{item.text}</span>
           </span>
         </button>
         {/* The row itself shows the spot on this page. The arrow is the way to go and research it. */}
@@ -83,6 +90,8 @@ interface StandOutListProps {
   words?: StandOutWords;
   /** Rows shown per group before "Show more". */
   visible?: number;
+  /** Tighter rows, so Matchup's overview and the findings share the side card. */
+  dense?: boolean;
   className?: string;
 }
 
@@ -92,16 +101,16 @@ interface StandOutListProps {
  * page. Changing a filter leaves the rows that are still there and fades in
  * a new one. "Show more" stays as it was.
  */
-export function StandOutList({ items, words = DEFAULT_WORDS, visible = DEFAULT_VISIBLE, className }: StandOutListProps) {
+export function StandOutList({ items, words = DEFAULT_WORDS, visible = DEFAULT_VISIBLE, dense = false, className }: StandOutListProps) {
   const rows = useStandOutRows(items);
   const [open, setOpen] = useState<Record<StandOutTone, boolean>>({ good: false, bad: false });
   const id = useId();
   if (!rows.some((row) => row.motion !== "leave")) {
-    return <EmptyState className={cn("flex-1", className)} title="Nothing stands out here" description={words.none} />;
+    return <EmptyState className={cn("flex-1", dense && "py-6", className)} title="Nothing stands out here" description={words.none} />;
   }
 
   return (
-    <div className={cn("space-y-5 p-4", className)}>
+    <div className={cn(dense ? "space-y-3 px-3 pb-3" : "space-y-5 p-4", className)}>
       {TONES.map((tone) => {
         const { label, empty } = words[tone];
         const group = rows.filter((row) => row.item.tone === tone);
@@ -111,7 +120,7 @@ export function StandOutList({ items, words = DEFAULT_WORDS, visible = DEFAULT_V
         const listId = `${id}-${tone}`;
         return (
           <section key={tone} aria-label={label}>
-            <h3 className="mb-2.5 flex items-center gap-2 text-caption">
+            <h3 className={cn("flex items-center gap-2 text-caption", dense ? "mb-1.5" : "mb-2.5")}>
               <span className={cn("flex items-center gap-1 rounded-full py-1 pl-1.5 pr-2 font-bold", TONE_MARK[tone])}>
                 <ToneArrow tone={tone} className="size-2.5" />
                 {label}
@@ -121,24 +130,22 @@ export function StandOutList({ items, words = DEFAULT_WORDS, visible = DEFAULT_V
             {shown.length === 0 ? (
               <p className="text-label text-fg-subtle">{empty}</p>
             ) : (
-              <ul id={listId} className="space-y-2">
+              <ul id={listId} className={dense ? "space-y-1.5" : "space-y-2"}>
                 {shown.map((row) => (
                   <li key={row.item.id}>
-                    <StandOutRow item={row.item} fade={row.motion === "enter" || row.motion === "arrive"} />
+                    <StandOutRow item={row.item} fade={row.motion === "enter" || row.motion === "arrive"} dense={dense} />
                   </li>
                 ))}
               </ul>
             )}
             {folded > 0 ? (
-              <button
-                type="button"
-                aria-expanded={open[tone]}
-                aria-controls={listId}
-                onClick={() => setOpen((current) => ({ ...current, [tone]: !current[tone] }))}
-                className="tap-target mt-2 rounded-md px-1 text-label font-medium text-fg-muted transition hover:text-fg"
-              >
-                {open[tone] ? "Show fewer" : `Show ${folded} more`}
-              </button>
+              <ShowMoreButton
+                open={open[tone]}
+                folded={folded}
+                controls={listId}
+                onToggle={() => setOpen((current) => ({ ...current, [tone]: !current[tone] }))}
+                className={dense ? "mt-1" : "mt-2"}
+              />
             ) : null}
           </section>
         );

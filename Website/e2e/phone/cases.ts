@@ -1,3 +1,5 @@
+import { injuriesMatchup } from "./savedMatchups";
+
 /**
  * The Studio and map pages the phone tests check, in the page check's case
  * shape (`scripts/page-check.js`). A case's name is its key in
@@ -13,6 +15,8 @@ export interface PhoneCase {
   click?: string;
   /** A CSS selector for a control that changes the page itself, which is then checked as the page. */
   press?: string;
+  /** A CSS selector clicked after the sheet is open, so the check covers what that control shows. */
+  then?: string;
   /** The URL opens a sheet by itself. */
   sheet?: boolean;
 }
@@ -42,11 +46,24 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Games date menu", path: "/nba/studio", open: "Tonight" },
 
   { name: "Matchup", path: MATCHUP },
+  { name: "Matchup win and health", path: `${MATCHUP}&section=odds` },
+  { name: "Matchup recent form", path: `${MATCHUP}&section=odds`, press: "[data-odds-form]" },
   { name: "Matchup court", path: `${MATCHUP}&section=court` },
   { name: "Matchup lineups", path: `${MATCHUP}&section=lineups` },
+  { name: "Matchup team lines", path: `${MATCHUP}&section=lineups&compare=lines` },
+  { name: "Matchup team swap", path: `${MATCHUP}&section=lineups&compare=lines`, press: "[data-team-swap]" },
+  { name: "Matchup team last 20", path: `${MATCHUP}&section=lineups&team=l20` },
+  { name: "Matchup team last season", path: `${MATCHUP}&section=lineups&team=prior&compare=lines` },
   { name: "Matchup players", path: `${MATCHUP}&section=players` },
   { name: "Matchup scoring share", path: `${MATCHUP}&section=share` },
+  { name: "Matchup share rebounds", path: `${MATCHUP}&section=share&dist=reb` },
   { name: "Matchup injuries", path: `${MATCHUP}&section=injuries` },
+  // A scheduled game still shows the saved injury report. A final keeps none.
+  { name: "Matchup injuries report", path: injuriesMatchup().path },
+  { name: "Matchup bench", path: "/nba/studio/matchup?date=2026-12-12&game=nyk-mia&section=bench" },
+  { name: "Matchup bench L10", path: "/nba/studio/matchup?date=2026-12-12&game=nyk-mia&section=bench&bench=l10" },
+  { name: "Matchup lineups status", path: "/nba/studio/matchup?date=2026-12-12&game=nyk-mia&section=lineups" },
+  { name: "Matchup preview open", path: "/nba/studio/matchup?date=2026-12-12&game=cha-was&section=odds", open: "Stand Outs" },
   // The check drops the "@" from a label, and the header's game menu is the first button that starts "CHI".
   { name: "Matchup game menu", path: MATCHUP, open: "CHI" },
 
@@ -67,6 +84,8 @@ export const PHONE_CASES: readonly PhoneCase[] = [
     { name: `${name} stand outs`, path, click: STAND_OUTS },
     { name: `${name} slip`, path, click: SLIP },
   ]),
+  { name: "Matchup standings", path: MATCHUP, click: STAND_OUTS, then: 'input[data-panel-pick][value="standings"]' },
+  { name: "Matchup standings next game", path: MATCHUP, click: STAND_OUTS, then: 'a[aria-label="Boston Celtics next game"]' },
 
   { name: "League menu", path: "/nba/studio", click: '[aria-label="PickPilot menu"]' },
 

@@ -93,7 +93,7 @@ export function StudioLeadersScreen({
               </div>
               <ol className="flex flex-col">
                 {ranked.map((row, index) => (
-                  <LeaderRowView key={row.id} league={league.id} row={row} rank={index + 1} window={window} date={dated} />
+                  <LeaderRowView key={row.id} league={league.id} row={row} rank={index + 1} window={window} date={selectedDate} />
                 ))}
               </ol>
             </div>

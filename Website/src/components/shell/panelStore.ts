@@ -8,6 +8,8 @@ import { MEDIA, useMediaQuery } from "@/hooks/useMediaQuery";
 import { PANEL_ATTRIBUTE, PANEL_STORAGE_KEY, PANEL_STORAGE_VERSION } from "./panelBoot";
 
 export type PanelView = "standOuts" | "slip";
+/** What covers a resting list. Matchup can also show the standings over Stand Outs. */
+export type PanelCover = PanelView | "standings";
 
 interface PanelState {
   /** The docked panel's view. Saved, so it is as the user left it. */
@@ -15,16 +17,17 @@ interface PanelState {
   /** The sheet's view below the docking width. Not saved: a sheet never opens by itself. */
   sheet: PanelView | null;
   /**
-   * What covers the Players card. Null leaves the top performers showing.
-   * Saved on its own, so closing it does not close the card on any other page.
+   * What covers the resting list. Null is the page default: top performers on
+   * Players, Stand Outs on Matchup. Saved on its own, so closing it does not
+   * close the card on any other page.
    */
-  playersCover: PanelView | null;
+  playersCover: PanelCover | null;
   /** Opens the view, swaps to it from the other one, or closes it when it is already open. */
   toggle: (view: PanelView, docked: boolean) => void;
   /** Shows this view. The one already open stays open. */
   select: (view: PanelView, docked: boolean) => void;
-  /** Shows this cover over the Players list. Null is the top performers. */
-  selectPlayersCover: (view: PanelView | null) => void;
+  /** Shows this cover over the resting list. Null is the page default: top performers on Players, Stand Outs on Matchup. */
+  selectPlayersCover: (view: PanelCover | null) => void;
   close: () => void;
 }
 
@@ -48,7 +51,7 @@ export const usePanelStore = create<PanelState>()(
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as { view?: PanelView | null };
         const view = saved.view === "slip" || saved.view === "standOuts" || saved.view === null ? saved.view : current.view;
-        // Players always opens on the top performers. A cover chosen earlier does not hide them on the next visit.
+        // Players always opens on the top performers, and Matchup on Stand Outs. A cover chosen earlier does not hide that on the next visit.
         return { ...current, view, playersCover: null };
       },
       migrate: (persisted, version) => {
@@ -88,14 +91,15 @@ export function usePanel() {
   const close = usePanelStore((state) => state.close);
   const chosen: PanelView = saved === "slip" ? "slip" : "standOuts";
   const view: PanelView | null = ready ? (docked ? saved === "slip" || saved === "standOuts" ? saved : null : sheet) : null;
-  const playersCover: PanelView | null = ready && (savedCover === "slip" || savedCover === "standOuts") ? savedCover : null;
+  const playersCover: PanelCover | null =
+    ready && (savedCover === "slip" || savedCover === "standOuts" || savedCover === "standings") ? savedCover : null;
   return {
     /** False until the saved view has been read. */
     ready,
     view,
     /** The choice kept for the header. A closed panel still reads as Stand Outs, so one of the two is always on. */
     chosen,
-    /** The cover over the Players list. Closed until the save is read, and closed when nothing was saved. */
+    /** The cover over the resting list. Closed until the save is read, and closed when nothing was saved. */
     playersCover,
     docked,
     toggle: (view: PanelView) => toggle(view, docked),

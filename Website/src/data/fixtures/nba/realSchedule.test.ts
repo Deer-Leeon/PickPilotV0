@@ -39,6 +39,8 @@ describe("real schedule", () => {
     expect(shownScore("postponed", 0)).toBeNull();
     expect(shownScore("final", 0)).toBe(0);
     expect(shownScore("final", 111)).toBe(111);
+    expect(shownScore("live", 14)).toBe(14);
+    expect(shownScore("live", 0)).toBe(0);
   });
 
   it("counts earlier finals and leaves a scheduled 0–0 blank", () => {
@@ -89,16 +91,35 @@ describe("real schedule", () => {
     expect(finished?.away.score).toBe(106);
     expect(finished?.home.score).toBe(101);
     expect(finished?.markets?.spread.away.line).toBe(8.5);
+    expect(finished?.markets?.spread.away.price).toBe(-115);
+    expect(finished?.openMarkets?.spread.away.line).toBe(8.5);
+    expect(finished?.openMarkets?.spread.away.price).toBe(-106);
+    expect(finished?.lineFeed).toBe("odds");
     expect(finished?.markets?.total.over.line).toBe(222.5);
     expect(finished?.markets?.total.over.line).not.toBe(106 + 101);
 
     const scheduled = games.find((game) => game.date === "2026-12-11" && game.id === "sas-bos");
-    expect(scheduled?.status).toBe("scheduled");
-    expect(scheduled?.away.score).toBeNull();
-    expect(scheduled?.home.score).toBeNull();
+    expect(scheduled?.status).toBe("final");
+    expect(scheduled?.away.score).toBe(84);
+    expect(scheduled?.home.score).toBe(94);
+    const upcoming = games.find((game) => game.status === "scheduled");
+    expect(upcoming?.away.score).toBeNull();
+    expect(upcoming?.home.score).toBeNull();
     expect(scheduled?.markets?.spread.away.line).toBe(-2.5);
     expect(scheduled?.markets?.total.over.line).toBe(211.5);
     expect(scheduled?.markets?.total.under.line).toBe(211.5);
+    expect(scheduled?.openMarkets?.spread.away.line).toBe(-2.5);
+    expect(scheduled?.lineFeed).toBe("odds");
+
+    const openingOnly = games.find((game) => game.date === "2026-12-03" && game.id === "was-mia");
+    expect(openingOnly?.lineFeed).toBe("bdl");
+    expect(openingOnly?.openMarkets?.spread.away.line).toBe(10.5);
+    expect(openingOnly?.markets?.spread.away.line).toBe(10.5);
+
+    const latestOnly = games.find((game) => game.date === "2026-12-13" && game.id === "tor-okc");
+    expect(latestOnly?.lineFeed).toBe("odds");
+    expect(latestOnly?.openMarkets?.spread.away.line).toBe(4.5);
+    expect(latestOnly?.markets?.spread.away.line).toBe(4.5);
     expect(loadRealGames(2025).some((game) => game.date >= "2026-10-20")).toBe(false);
     expect(loadRealGames(2025).find((game) => game.date === "2026-06-13" && game.id === "nyk-sas")).toMatchObject({
       status: "final",

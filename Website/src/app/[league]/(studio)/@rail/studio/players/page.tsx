@@ -1,7 +1,6 @@
-import { getCachedLeaguePerformers, getRealSlateDates, getSavedPlayerNights } from "@/data/repository";
+import { getCachedLeaguePerformers, getPlayersSlate } from "@/data/repository";
 import { LeagueRail } from "@/features/studio/players/LeagueRail";
 import { seasonFromQuery } from "@/lib/season";
-import { playerSlate } from "@/lib/slateDate";
 
 type Props = PageProps<"/[league]/studio/players">;
 
@@ -13,12 +12,6 @@ export default async function StudioPlayersRail({ params, searchParams }: Props)
   const { league } = await params;
   const query = await searchParams;
   const season = seasonFromQuery(query.season);
-  const [schedule, populated, performers] = await Promise.all([
-    getRealSlateDates(league, season),
-    getSavedPlayerNights(league),
-    getCachedLeaguePerformers(season),
-  ]);
-  const requested = typeof query.date === "string" ? query.date : undefined;
-  const { date, today } = playerSlate(schedule, populated, requested);
+  const [{ date, today }, performers] = await Promise.all([getPlayersSlate(league, query, season), getCachedLeaguePerformers(season)]);
   return <LeagueRail league={league} rows={performers.rows} dates={performers.dates} date={date} today={today} />;
 }

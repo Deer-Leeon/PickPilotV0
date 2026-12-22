@@ -1,10 +1,10 @@
 /**
- * One paced save of the NBA GOAT trial: game ids, box scores, lineups, and
+ * One paced save of the NBA GOAT feeds: game ids, box scores, lineups, and
  * the current injury list. Not imported by the website. Safe to stop and run
  * again. A page already on disk is not requested a second time, except an
  * empty live prop or a dated projection for a game in the next week, and the
  * last page of the projection list. Books post those later, so a blank page
- * is asked again.
+ * is asked again. Requests wait on the key's own rate-limit headers.
  *
  *   node --experimental-strip-types scripts/pull-goat.mts
  *   node --experimental-strip-types scripts/pull-goat.mts 2025
@@ -29,6 +29,7 @@ import {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtureDir = resolve(root, "Website/src/data/fixtures/nba");
 const checkpoint = resolve(root, "vendor-samples/balldontlie/pages.jsonl");
+const liveFile = resolve(root, "vendor-samples/balldontlie/live.jsonl");
 const GAP_MS = 12_500;
 const LINEUP_BATCH = 15;
 const CURRENT_SEASON = 2026;
@@ -59,6 +60,16 @@ function loadCheckpoint(): void {
   try {
     const text = readFileSync(checkpoint, "utf8");
     for (const line of text.split("\n")) {
+      if (!line) continue;
+      const page = JSON.parse(line) as GoatPage;
+      saved.set(page.key, page);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  try {
+    const live = readFileSync(liveFile, "utf8");
+    for (const line of live.split("\n")) {
       if (!line) continue;
       const page = JSON.parse(line) as GoatPage;
       saved.set(page.key, page);
@@ -144,7 +155,15 @@ function publishFeeds(ids: ReturnType<typeof reduceGoat>["ids"]): void {
 
 const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 
-let nextAt = 0;
+let remaining = 1;
+let resetAt = 0;
+
+function noteLimit(response: Response): void {
+  const left = Number(response.headers.get("x-ratelimit-remaining"));
+  const reset = Number(response.headers.get("x-ratelimit-reset"));
+  if (Number.isFinite(left)) remaining = left;
+  if (Number.isFinite(reset) && reset > 0) resetAt = reset < 1e12 ? reset * 1000 : reset;
+}
 
 function authFailed(status: number): boolean {
   return status === 401 || status === 402 || status === 403;
@@ -152,15 +171,16 @@ function authFailed(status: number): boolean {
 
 async function call(url: string): Promise<unknown> {
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    const wait = Math.max(0, nextAt - Date.now());
-    if (wait > 0) await sleep(wait);
-    nextAt = Date.now() + GAP_MS;
-    const response = await fetch(url, { headers: { Authorization: key }, signal: AbortSignal.timeout(60_000) });
-    if (response.status === 429) {
-      const retry = Number(response.headers.get("retry-after"));
-      const pause = Math.max(GAP_MS, Number.isFinite(retry) && retry > 0 ? retry * 1000 : 60_000);
+    if (remaining <= 0 && resetAt > Date.now()) {
+      const pause = resetAt - Date.now() + 250;
       console.log(`Rate limit, waiting ${Math.round(pause / 1000)}s.`);
-      nextAt = Date.now() + pause;
+      await sleep(pause);
+    }
+    const response = await fetch(url, { headers: { Authorization: key }, signal: AbortSignal.timeout(60_000) });
+    noteLimit(response);
+    if (response.status === 429) {
+      remaining = 0;
+      if (resetAt <= Date.now()) resetAt = Date.now() + GAP_MS;
       continue;
     }
     if (response.status >= 500 && attempt < 5) {
@@ -393,7 +413,7 @@ function writeSchedule(season: number): void {
   const existing = JSON.parse(readFileSync(schedulePath, "utf8")) as {
     date: string;
     startsAt: string;
-    status?: string;
+    status?: "final" | "live" | "scheduled" | "postponed";
     away: string;
     home: string;
     awayScore?: number | null;
