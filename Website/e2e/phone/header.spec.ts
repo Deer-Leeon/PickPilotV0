@@ -116,10 +116,13 @@ test("Players: the game on screen is named in full", async ({ page }) => {
   await expect(game).toContainText("Final");
 });
 
-/** Visible night rows in the open date menu, top to bottom. */
+/** Visible night rows in the open date menu, top to bottom. The phone sheet is a dialog named by its title. */
 async function visibleNights(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const menu = [...document.querySelectorAll<HTMLElement>('[aria-label="Choose a date"]')].find((el) => el.getClientRects().length > 0);
+    const shown = (el: HTMLElement) => el.getClientRects().length > 0;
+    const menu = [...document.querySelectorAll<HTMLElement>('[aria-label="Choose a date"], [role="dialog"]')].find(
+      (el) => shown(el) && el.querySelector("[data-choice]"),
+    );
     if (!menu) return [];
     const scroller = [...menu.querySelectorAll<HTMLElement>("*")].find((el) => {
       const overflow = getComputedStyle(el).overflowY;

@@ -1,4 +1,4 @@
-import { getRealGames, getRealLeaders, getRealSlateDates } from "@/data/repository";
+import { getCachedLeaders, getRealGames, getRealSlateDates } from "@/data/repository";
 import { StudioLeadersStandOuts } from "@/features/studio/leaders/StudioLeadersStandOuts";
 import { seasonFromQuery } from "@/lib/season";
 import { defaultSlateDate } from "@/lib/slateDate";
@@ -17,7 +17,8 @@ export default async function StudioLeadersStandOutsSlot({ params, searchParams 
   const requested = typeof query.date === "string" ? query.date : undefined;
   const date = requested && dates.some((entry) => entry.date === requested) ? requested : defaultSlateDate(dates);
   const games = await getRealGames(league, season);
-  const rows = await getRealLeaders(league, games.filter((game) => game.date === date));
+  const night = games.filter((game) => game.date === date);
+  const rows = await getCachedLeaders(season, date);
   const posted = rows.filter((row) => row.kind === "player" && row.price !== 0);
-  return <StudioLeadersStandOuts league={league} dates={dates} games={games} rows={posted} />;
+  return <StudioLeadersStandOuts league={league} dates={dates} games={night} rows={posted} />;
 }

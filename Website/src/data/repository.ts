@@ -1,5 +1,4 @@
 import { cacheLife } from "next/cache";
-import { connection } from "next/server";
 import type { SearchPlayer } from "@/lib/search/catalog";
 import type { SearchTrendNight } from "@/lib/search/trending";
 import type { MockupCastPlayer } from "@/lib/research/studio/mockupCast";
@@ -26,6 +25,7 @@ import { defaultSlateDate, easternSlateDay, nightForGameId, playerNightRequest, 
 import { clubRecords, type ClubRecord } from "@/lib/slateTeams";
 import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
 import { loadRealGames, realSlateDates, realSlateTonight } from "./fixtures/nba/realSchedule";
+import { shareGameTeams, sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
 import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
 import type {
   ClubBenchDepth,
@@ -65,9 +65,14 @@ export async function getSportsbooks(leagueId: string): Promise<Sportsbook[]> {
   return leagueId === NBA.id ? [...SPORTSBOOKS] : [];
 }
 
-/** The Eastern calendar day for this request. Read once, after the response is tied to the request. */
+/**
+ * The Eastern calendar day. Cached for a minute so a tab link can prefetch the
+ * next page. `connection()` would keep that page off the prefetch, and the
+ * click would wait for the whole board.
+ */
 async function slateToday(): Promise<string> {
-  await connection();
+  "use cache";
+  cacheLife("minutes");
   return easternSlateDay();
 }
 
@@ -172,6 +177,15 @@ export async function getRealGames(leagueId: string, season: SeasonYear = DEFAUL
   return loadRealGames(season);
 }
 
+/**
+ * The season's games with one object per club. Pages that send the whole
+ * season to the browser use this so the payload does not copy each team
+ * once per game.
+ */
+export async function getSharedSeasonGames(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<Game[]> {
+  return shareGameTeams(await getRealGames(leagueId, season));
+}
+
 /** Each club's conference from the saved standings. Any other league is an empty map. */
 export async function getStandingConferences(leagueId: string): Promise<Record<string, "East" | "West">> {
   if (leagueId !== "nba") return {};
@@ -198,6 +212,14 @@ export async function getRealLeaders(leagueId: string, games: readonly Game[]): 
   if (leagueId !== "nba" || games.length === 0) return [];
   const { loadRealLeaders } = await import("./fixtures/nba/realResearchLoad");
   return loadRealLeaders(games);
+}
+
+/** The same night's leaders, kept so a return to the tab does not rebuild every log. */
+export async function getCachedLeaders(season: SeasonYear, date: string): Promise<LeaderRow[]> {
+  "use cache";
+  cacheLife("max");
+  const games = (await getRealGames("nba", season)).filter((game) => game.date === date);
+  return getRealLeaders("nba", games);
 }
 
 /** The saved injury list for the teams in these games. Finals stay empty. */
@@ -227,6 +249,14 @@ export async function getCachedSeasonCards(season: SeasonYear = DEFAULT_SEASON):
     awayInjuries: injuries[index]?.away ?? [],
     homeInjuries: injuries[index]?.home ?? [],
   }));
+}
+
+/**
+ * The Games board, with each club's team and injury list named once. The
+ * cache stores copies, so the sharing happens after the read.
+ */
+export async function getSeasonCards(season: SeasonYear = DEFAULT_SEASON): Promise<SeasonBoardCard[]> {
+  return shareSeasonCards(await getCachedSeasonCards(season));
 }
 
 export interface PlayerNightLoad {
@@ -262,6 +292,14 @@ export async function getCachedPlayerNight(season: SeasonYear, date: string): Pr
   cacheLife("max");
   const games = (await getRealGames("nba", season)).filter((game) => game.date === date);
   return loadPlayerNight(games);
+}
+
+/**
+ * The night already on the Players page, with each club and roster named once.
+ * A player switch reads this from the page, so it does not ask the server again.
+ */
+export async function getPlayerNight(season: SeasonYear, date: string): Promise<PlayerNightLoad> {
+  return sharePlayerNight(await getCachedPlayerNight(season, date));
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getBenchDepth, getLeague, getRealGames, getRealMatchupSources, getRealSlateDates, getRealTeamProfiles, getStandingConferences } from "@/data/repository";
+import { getBenchDepth, getLeague, getRealMatchupSources, getRealSlateDates, getRealTeamProfiles, getSharedSeasonGames, getStandingConferences } from "@/data/repository";
 import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
 import { bundlesFor } from "@/features/studio/matchup/studioDuel";
 import { seasonFromQuery } from "@/lib/season";
@@ -30,7 +30,7 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
   if (!league) notFound();
   const [dates, games, conferences] = await Promise.all([
     getRealSlateDates(league.id, season),
-    getRealGames(league.id, season),
+    getSharedSeasonGames(league.id, season),
     getStandingConferences(league.id),
   ]);
   const today = defaultSlateDate(dates);

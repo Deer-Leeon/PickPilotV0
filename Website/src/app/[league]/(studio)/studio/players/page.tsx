@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getCachedLeaguePerformers, getCachedPlayerNight, getLeague, getPlayersSlate } from "@/data/repository";
+import { getCachedLeaguePerformers, getLeague, getPlayerNight, getPlayersSlate } from "@/data/repository";
 import { StudioPlayersScreen } from "@/features/studio/players/StudioPlayersScreen";
 import { broadcastPropBoard } from "@/lib/research/broadcast/broadcastProps";
 import { routes } from "@/lib/routes";
@@ -21,7 +21,7 @@ export default async function StudioPlayersPage({ params, searchParams }: Props)
   const season = seasonFromQuery(query.season);
   const { dates, date, today, requestedDate } = await getPlayersSlate(league.id, query, season);
   if (requestedDate && requestedDate !== date) redirect(routes.studioPlayersOn(league.id, query, date === today ? undefined : date));
-  const [night, performers] = await Promise.all([getCachedPlayerNight(season, date), getCachedLeaguePerformers(season)]);
+  const [night, performers] = await Promise.all([getPlayerNight(season, date), getCachedLeaguePerformers(season)]);
   const researchById = Object.fromEntries(night.research.map((item) => [item.player.id, item]));
 
   return (

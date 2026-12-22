@@ -1,4 +1,4 @@
-import { getCachedSeasonCards, getRealSlateDates } from "@/data/repository";
+import { getRealSlateDates, getSeasonCards } from "@/data/repository";
 import { StudioStandOuts } from "@/features/studio/shell/StudioStandOuts";
 import { slateStandOuts } from "@/lib/research/standOuts/slate";
 import { studioLinks } from "@/lib/routes";
@@ -14,7 +14,7 @@ export const instant = false;
 export default async function StudioGamesStandOutsSlot({ params, searchParams }: Props) {
   const { league } = await params;
   const season = seasonFromQuery((await searchParams).season);
-  const [dates, cards] = await Promise.all([getRealSlateDates(league, season), getCachedSeasonCards(season)]);
+  const [dates, cards] = await Promise.all([getRealSlateDates(league, season), getSeasonCards(season)]);
   const today = defaultSlateDate(dates);
   const lists = Object.fromEntries(
     dates.map(({ date }) => [

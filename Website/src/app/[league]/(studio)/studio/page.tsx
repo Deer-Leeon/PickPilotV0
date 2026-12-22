@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StudioGamesScreen } from "@/features/studio/games/StudioGamesScreen";
-import { getCachedSeasonCards, getLeague, getRealSlateDates } from "@/data/repository";
+import { getLeague, getRealSlateDates, getSeasonCards } from "@/data/repository";
 import { seasonFromQuery } from "@/lib/season";
 
 export const metadata: Metadata = { title: "Games" };
@@ -16,7 +16,7 @@ export default async function StudioGamesPage({ params, searchParams }: Props) {
   const season = seasonFromQuery((await searchParams).season);
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [dates, cards] = await Promise.all([getRealSlateDates(league.id, season), getCachedSeasonCards(season)]);
+  const [dates, cards] = await Promise.all([getRealSlateDates(league.id, season), getSeasonCards(season)]);
 
   return <StudioGamesScreen league={league} dates={dates} cards={cards} />;
 }

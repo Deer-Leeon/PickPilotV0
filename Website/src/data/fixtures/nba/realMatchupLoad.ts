@@ -47,10 +47,16 @@ export function loadScheduledInjuries(games: readonly Game[], season: SeasonYear
   const saved = injuriesByGames.get(games);
   if (saved) return saved;
   const index = loadGoatIndex();
+  const byTeam = new Map<string, InjuryReportEntry[]>();
+  const forTeam = (team: Game["away"]["team"]) => {
+    const hit = byTeam.get(team.id);
+    if (hit) return hit;
+    const entries = injuryCards(team, index, season);
+    byTeam.set(team.id, entries);
+    return entries;
+  };
   const cards = games.map((game) =>
-    game.status === "scheduled"
-      ? { away: injuryCards(game.away.team, index, season), home: injuryCards(game.home.team, index, season) }
-      : { away: [], home: [] },
+    game.status === "scheduled" ? { away: forTeam(game.away.team), home: forTeam(game.home.team) } : { away: [], home: [] },
   );
   injuriesByGames.set(games, cards);
   return cards;

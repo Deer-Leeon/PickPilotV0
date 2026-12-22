@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getLeague, getRealGames, getRealLeaders, getRealSlateDates } from "@/data/repository";
+import { getCachedLeaders, getLeague, getRealGames, getRealSlateDates } from "@/data/repository";
 import { StudioLeadersScreen } from "@/features/studio/leaders/StudioLeadersScreen";
 import { seasonFromQuery } from "@/lib/season";
 import { defaultSlateDate } from "@/lib/slateDate";
@@ -23,6 +23,7 @@ export default async function StudioLeadersPage({ params, searchParams }: Props)
   const requested = typeof query.date === "string" ? query.date : undefined;
   const date = requested && dates.some((entry) => entry.date === requested) ? requested : today;
   const night = games.filter((game) => game.date === date);
-  const rows = await getRealLeaders(league.id, night);
-  return <StudioLeadersScreen league={league} dates={dates} games={games} rows={rows} />;
+  const rows = await getCachedLeaders(season, date);
+  // A new night reloads this page, so the board only needs the games on screen.
+  return <StudioLeadersScreen league={league} dates={dates} games={night} rows={rows} />;
 }
