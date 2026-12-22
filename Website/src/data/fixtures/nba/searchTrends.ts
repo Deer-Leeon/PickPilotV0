@@ -4,8 +4,10 @@ import { loadGoatIndex } from "./realMatchupLoad";
 import { played } from "./realGoat";
 import { loadRealGames } from "./realSchedule";
 import { loadSearchPlayers } from "./searchPlayers";
+import { savedNbaRevision } from "../../savedNba";
 
 let cached: SearchTrendNight[] | null = null;
+let cachedRevision = -1;
 
 function series(): TrendPlayer[] {
   const index = loadGoatIndex();
@@ -28,7 +30,9 @@ function series(): TrendPlayer[] {
 
 /** One list per night. Built once from the saved logs. Ten rows show; a few extra stay so Recent can repeat some. */
 export function loadSearchTrends(): SearchTrendNight[] {
-  if (cached) return cached;
+  const revision = savedNbaRevision();
+  if (cached && cachedRevision === revision) return cached;
+  cachedRevision = revision;
   const players = series();
   const teamsByDate = new Map<string, Set<string>>();
   for (const game of loadRealGames(DEFAULT_SEASON)) {

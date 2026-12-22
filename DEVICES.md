@@ -22,7 +22,7 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-There is no env file and no database. The games and research are the saved vendor files in the repo. Team logos and player photos load from `cdn.nba.com`, so the machine needs the internet for those pictures. The pages themselves do not.
+The website reads Supabase when the keys below are present. Without them it reads the saved vendor files in the repo, which is enough for `npm run dev` and `npm run verify`. Team logos and player photos load from `cdn.nba.com`, so the machine needs the internet for those pictures.
 
 `npm run dev` on `home` serves localhost on `home`. From the MacBook, use Cursor's port forwarding, or open the site on the home Mac.
 
@@ -61,11 +61,18 @@ vercel link        # choose the existing PickPilot project
 
 Nothing the app needs to boot is left out of git. `node_modules`, `.next`, and the phone tests' `test-results/` and `playwright-report/` are created by the commands above. Do not copy them between machines.
 
-`.env` at the repo root holds `BALLDONTLIE_API_KEY` and `ODDS_API_KEY`. The website does not read it; the vendor pull scripts do. Git ignores `.env`, and the shared drive copy is what both machines use. A GitHub clone will not include it. Never commit that file.
+`.env` at the repo root holds `BALLDONTLIE_API_KEY` and `ODDS_API_KEY` for the vendor pull scripts. The live NBA site also needs `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_DB_PASSWORD` in that same file. The service role key and the database password stay secret. Git ignores `.env`, and the shared drive copy is what both machines use. A GitHub clone will not include it. Never commit that file.
+
+After the keys are in `.env`, apply the schema and seed once:
+
+```bash
+node --experimental-strip-types scripts/apply-supabase.mts
+node --experimental-strip-types scripts/seed-supabase.mts
+```
 
 ## Keeping the scores current
 
-`scripts/keep-current.mts` is the always-on pull. It reads the rate limit from each Ball Don't Lie response and uses the full allowance. Load it once on the machine that stays on with this disk mounted:
+`scripts/keep-current.mts` is the always-on pull. It reads the rate limit from each Ball Don't Lie response and uses the full allowance. It still writes the local JSON files. When the Supabase keys are in `.env`, it then publishes the read snapshot, bumps `data_revision`, and upserts the tables after that. The revision bump is what lets an open page refresh without a redeploy. Load it once on the machine that stays on with this disk mounted:
 
 ```bash
 node --experimental-strip-types scripts/install-keep-current.mts

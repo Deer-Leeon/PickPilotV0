@@ -16,10 +16,13 @@
     "verify": "npm run check && PHONE_FRESH_BUILD=1 playwright test"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "clsx": "^2.1.1",
     "d3-geo": "^3.1.2",
+    "drizzle-orm": "^0.45.4",
     "next": "16.4.6",
     "nuqs": "^2.10.3",
+    "postgres": "^4.3.0",
     "radix-ui": "^1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -37,6 +40,7 @@
     "@types/react-dom": "^19",
     "@types/topojson-client": "^3.1.5",
     "@types/topojson-specification": "^1.0.5",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",

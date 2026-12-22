@@ -1,6 +1,7 @@
 import { headshotFor } from "./headshots";
 import { loadGoatIndex } from "./realMatchupLoad";
 import type { SearchPlayer } from "@/lib/search/catalog";
+import { savedNbaRevision } from "../../savedNba";
 
 interface Sighting {
   name: string;
@@ -10,10 +11,13 @@ interface Sighting {
 }
 
 let cached: SearchPlayer[] | null = null;
+let cachedRevision = -1;
 
 /** Every saved player, once, on the club he was last with. Built once. */
 export function loadSearchPlayers(): SearchPlayer[] {
-  if (cached) return cached;
+  const revision = savedNbaRevision();
+  if (cached && cachedRevision === revision) return cached;
+  cachedRevision = revision;
   const index = loadGoatIndex();
   const seen = new Map<number, Sighting>();
   const put = (id: number, name: string, team: string, position: string, date: string) => {

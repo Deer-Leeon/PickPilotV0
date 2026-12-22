@@ -1,0 +1,70 @@
+import { gunzipSync, gzipSync } from "node:zlib";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SavedNba } from "./savedNba";
+
+/** Private bucket the website reads. The service role writes it after each publish. */
+export const NBA_SNAPSHOT_BUCKET = "nba-read";
+export const NBA_SNAPSHOT_OBJECT = "snapshot.json.gz";
+
+const REQUIRED: (keyof SavedNba)[] = [
+  "revision",
+  "schedule",
+  "lines",
+  "bdlLines",
+  "logs",
+  "lineups",
+  "injuries",
+  "props",
+  "zones",
+  "averages",
+  "advanced",
+  "standings",
+  "gameIds",
+];
+
+/** Gzip the reconstructed NBA snapshot the pages already know how to read. */
+export function packNbaSnapshot(saved: SavedNba): Buffer {
+  return gzipSync(Buffer.from(JSON.stringify(saved)), { level: 6 });
+}
+
+/** The snapshot inside a gzip payload, or null when the bytes are not a complete save. */
+export function unpackNbaSnapshot(bytes: Uint8Array): SavedNba | null {
+  try {
+    const parsed = JSON.parse(gunzipSync(bytes).toString("utf8")) as Partial<SavedNba>;
+    if (typeof parsed.revision !== "number") return null;
+    for (const key of REQUIRED) {
+      if (parsed[key] === undefined) return null;
+    }
+    if (!Array.isArray(parsed.schedule) || !Array.isArray(parsed.logs) || !Array.isArray(parsed.props)) return null;
+    return parsed as SavedNba;
+  } catch {
+    return null;
+  }
+}
+
+async function ensureBucket(client: SupabaseClient): Promise<void> {
+  const existing = await client.storage.getBucket(NBA_SNAPSHOT_BUCKET);
+  if (existing.data) return;
+  const created = await client.storage.createBucket(NBA_SNAPSHOT_BUCKET, { public: false, fileSizeLimit: 20_000_000 });
+  if (created.error && !/already exists/i.test(created.error.message)) throw new Error(created.error.message);
+}
+
+/** Write the read snapshot the site loads in one request. */
+export async function writeNbaSnapshot(client: SupabaseClient, saved: SavedNba): Promise<void> {
+  await ensureBucket(client);
+  const body = packNbaSnapshot(saved);
+  const uploaded = await client.storage.from(NBA_SNAPSHOT_BUCKET).upload(NBA_SNAPSHOT_OBJECT, body, {
+    upsert: true,
+    contentType: "application/gzip",
+    cacheControl: "0",
+  });
+  if (uploaded.error) throw new Error(uploaded.error.message);
+}
+
+/** The published snapshot, or null when it has not been written yet. */
+export async function readNbaSnapshot(client: SupabaseClient): Promise<SavedNba | null> {
+  const downloaded = await client.storage.from(NBA_SNAPSHOT_BUCKET).download(NBA_SNAPSHOT_OBJECT);
+  if (downloaded.error || !downloaded.data) return null;
+  const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
+  return unpackNbaSnapshot(bytes);
+}

@@ -4,7 +4,7 @@ import { loadRealGames } from "./realSchedule";
 import { loadMockupCast } from "./realMatchupLoad";
 import { headshotFor } from "./headshots";
 import { NBA_TEAMS } from "./teams";
-import savedLineups from "./real-lineups.json";
+import { savedNba } from "../../savedNba";
 import savedPlays from "./real-plays.json";
 import type { SavedLineup } from "./realGoat";
 import type { SavedPlay, SavedPlayGame } from "./realPlays";
@@ -61,7 +61,7 @@ function playedHeadshots(lineups: ReadonlyMap<string, SavedLineup>, key: string)
 export function loadMockupLive(): MockupLive[] {
   const teams = new Map(NBA_TEAMS.map((team) => [team.abbr, team]));
   const tapes = new Map((savedPlays as SavedPlayGame[]).map((row) => [`${row.date}|${row.away}|${row.home}`, row]));
-  const lineups = new Map((savedLineups as SavedLineup[]).map((row) => [`${row.date}|${row.away}|${row.home}`, row]));
+  const lineups = new Map(savedNba().lineups.map((row) => [`${row.date}|${row.away}|${row.home}`, row]));
   return loadMockupCast().map((player): MockupLive => {
     const team = teams.get(player.teamAbbr);
     const game = team ? latestFinal(player.teamAbbr) : null;

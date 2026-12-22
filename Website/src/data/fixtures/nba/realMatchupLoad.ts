@@ -10,24 +10,25 @@ import { clubGame } from "@/lib/research/studio/teamHealth";
 import { mockupRestFor, type MockupRest } from "@/lib/research/studio/teamRest";
 import { clubNights, toScheduleNight } from "@/lib/research/team/teamLog";
 import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
-import bdlLines from "./real-bdl-lines.json";
-import savedLines from "./real-lines.json";
 import type { SavedGameLine } from "./realLines";
 import { loadRealGames } from "./realSchedule";
-import injuries from "./real-injuries.json";
-import lineups from "./real-lineups.json";
-import logs from "./real-player-games.json";
 import { headshotFor } from "./headshots";
 import { buildRealMatchupSource, indexGoat, injuryEntry, type GoatIndex } from "./realMatchup";
-import { played, type SavedInjuryReport, type SavedLineup, type SavedPlayerGame } from "./realGoat";
+import { played } from "./realGoat";
 import { NBA_TEAMS } from "./teams";
-import savedStandings from "./real-standings.json";
 import type { SavedStanding } from "./realStandings";
+import { savedNba, savedNbaRevision } from "../../savedNba";
 
 let cached: GoatIndex | null = null;
+let cachedRevision = -1;
 
 export function loadGoatIndex(): GoatIndex {
-  cached ??= indexGoat(lineups as SavedLineup[], logs as SavedPlayerGame[], injuries as SavedInjuryReport);
+  const revision = savedNbaRevision();
+  if (!cached || cachedRevision !== revision) {
+    const saved = savedNba();
+    cached = indexGoat(saved.lineups, saved.logs, saved.injuries);
+    cachedRevision = revision;
+  }
   return cached;
 }
 
@@ -195,7 +196,7 @@ export function loadMockupLastFive(): MockupLastFive[] {
 /** Each club's conference from the saved standings file. */
 export function loadStandingConferences(): Record<string, "East" | "West"> {
   const conferences: Record<string, "East" | "West"> = {};
-  for (const row of savedStandings as SavedStanding[]) conferences[row.abbr] = row.conference;
+  for (const row of savedNba().standings) conferences[row.abbr] = row.conference;
   return conferences;
 }
 
@@ -222,7 +223,7 @@ function standingClub(team: Team, saved: ReadonlyMap<string, SavedStanding>): Mo
 export function loadMockupStandings(): MockupStandings[] {
   const games = loadRealGames();
   const teams = new Map(NBA_TEAMS.map((team) => [team.abbr, team]));
-  const saved = new Map((savedStandings as SavedStanding[]).map((row) => [row.abbr, row]));
+  const saved = new Map(savedNba().standings.map((row) => [row.abbr, row]));
   const conferences = loadStandingConferences();
   return loadMockupCast().flatMap((player): MockupStandings[] => {
     const team = teams.get(player.teamAbbr);
@@ -259,8 +260,8 @@ function quoteMap(lines: readonly SavedGameLine[]): Map<string, MockupLineQuote>
 export function loadMockupOdds(): MockupOdds[] {
   const games = loadRealGames();
   const teams = new Map(NBA_TEAMS.map((team) => [team.abbr, team]));
-  const opens = quoteMap(bdlLines as SavedGameLine[]);
-  const latests = quoteMap(savedLines as SavedGameLine[]);
+  const opens = quoteMap(savedNba().bdlLines);
+  const latests = quoteMap(savedNba().lines);
   return loadMockupCast().flatMap((player): MockupOdds[] => {
     const team = teams.get(player.teamAbbr);
     if (!team) return [];

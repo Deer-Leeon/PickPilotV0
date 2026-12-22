@@ -1,8 +1,7 @@
 import type { BenchGame, ClubBenchDepth, Game } from "../../types";
 import { benchDepthBySample } from "@/lib/research/benchDepth";
 import { seasonOfDate } from "@/lib/season";
-import lineups from "./real-lineups.json";
-import logs from "./real-player-games.json";
+import { savedNba, savedNbaRevision } from "../../savedNba";
 import type { SavedLineup, SavedPlayerGame } from "./realGoat";
 
 /** Each club's played games by season, oldest first. */
@@ -49,10 +48,16 @@ export function clubBenchDepth(index: BenchIndex, abbr: string, date: string): C
 }
 
 let cached: BenchIndex | null = null;
+let cachedRevision = -1;
 
 /** Both clubs' bench depth for each game, in the same order. Built once from the saved files. */
 export function loadBenchDepth(games: readonly Game[]): { away: ClubBenchDepth; home: ClubBenchDepth }[] {
-  cached ??= indexBenchGames(lineups as SavedLineup[], logs as SavedPlayerGame[]);
+  const revision = savedNbaRevision();
+  if (!cached || cachedRevision !== revision) {
+    const saved = savedNba();
+    cached = indexBenchGames(saved.lineups, saved.logs);
+    cachedRevision = revision;
+  }
   const index = cached;
   return games.map((game) => ({
     away: clubBenchDepth(index, game.away.team.abbr, game.date),

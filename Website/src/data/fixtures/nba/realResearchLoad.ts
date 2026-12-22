@@ -2,27 +2,33 @@ import type { Game, GameMatchup, LeaderRow, PlayerResearch, TeamProfile } from "
 import { teamBoxLines, teamProfiles } from "@/lib/research/teamProfiles";
 import type { TeamBoxLine } from "@/lib/research/team/teamLog";
 import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
-import advanced from "./real-advanced.json";
-import averages from "./real-team-averages.json";
-import logs from "./real-player-games.json";
-import props from "./real-props.json";
-import zones from "./real-shot-zones.json";
-import type { SavedAdvanced, SavedProp, SavedShotZone, SavedTeamAverage } from "./realGoatFeeds";
-import type { SavedPlayerGame } from "./realGoat";
 import { loadGoatIndex } from "./realMatchupLoad";
 import { buildRealLeaders, buildRealMatchups, buildRealResearch, type RealResearchInput } from "./realResearch";
+import { savedNba, savedNbaRevision } from "../../savedNba";
 
 let input: RealResearchInput | null = null;
+let inputRevision = -1;
+let playerNights: ReadonlySet<string> | null = null;
 
 export function loadRealResearchInput(): RealResearchInput {
-  input ??= {
-    index: loadGoatIndex(),
-    logs: logs as SavedPlayerGame[],
-    props: props as SavedProp[],
-    zones: zones as SavedShotZone[],
-    averages: averages as unknown as SavedTeamAverage[],
-    advanced: advanced as SavedAdvanced[],
-  };
+  const revision = savedNbaRevision();
+  if (!input || inputRevision !== revision) {
+    const saved = savedNba();
+    input = {
+      index: loadGoatIndex(),
+      logs: saved.logs,
+      props: saved.props,
+      zones: saved.zones,
+      averages: saved.averages,
+      advanced: saved.advanced,
+    };
+    inputRevision = revision;
+    profilesBySeason.clear();
+    boxesBySeason.clear();
+    researchByPlayer.clear();
+    matchupsByGames.clear();
+    playerNights = null;
+  }
   return input;
 }
 
@@ -69,8 +75,6 @@ export function loadRealMatchups(games: readonly Game[]): GameMatchup[] {
 export function loadRealLeaders(games: readonly Game[]): LeaderRow[] {
   return buildRealLeaders(games, loadRealResearchInput());
 }
-
-let playerNights: ReadonlySet<string> | null = null;
 
 /** Dates that have a saved lineup or a saved prop. A schedule night is not enough. */
 export function savedPlayerNightDates(): ReadonlySet<string> {

@@ -1,9 +1,7 @@
 import type { Game, SlateDate, Team } from "@/data/types";
 import { withRecordsBefore } from "@/lib/research/recordsBeforeTip";
 import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
-import schedule from "./real-schedule.json";
-import bdlLines from "./real-bdl-lines.json";
-import savedLines from "./real-lines.json";
+import { savedNba, savedNbaRevision } from "../../savedNba";
 import { marketsFromSaved, type SavedGameLine } from "./realLines";
 import { NBA_TEAMS } from "./teams";
 
@@ -93,13 +91,20 @@ export function realSlateDates(games: readonly Game[], today: string): SlateDate
 }
 
 const cached = new Map<SeasonYear, Game[]>();
+let cachedRevision = -1;
 
-/** One saved season, built once. Records count only the games in that season. */
+/** One saved season, built once per data revision. Records count only the games in that season. */
 export function loadRealGames(season: SeasonYear = DEFAULT_SEASON): Game[] {
+  const revision = savedNbaRevision();
+  if (cachedRevision !== revision) {
+    cached.clear();
+    cachedRevision = revision;
+  }
   const hit = cached.get(season);
   if (hit) return hit;
-  const rows = (schedule as RealScheduleRow[]).filter((row) => (row.season ?? DEFAULT_SEASON) === season);
-  const games = buildRealGames(rows, NBA_TEAMS, savedLines as SavedGameLine[], bdlLines as SavedGameLine[]);
+  const saved = savedNba();
+  const rows = saved.schedule.filter((row) => (row.season ?? DEFAULT_SEASON) === season);
+  const games = buildRealGames(rows, NBA_TEAMS, saved.lines, saved.bdlLines);
   cached.set(season, games);
   return games;
 }

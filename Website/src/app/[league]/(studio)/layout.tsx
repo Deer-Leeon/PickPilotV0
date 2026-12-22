@@ -7,7 +7,9 @@ import { PreviewCover } from "@/components/preview/PreviewChrome";
 import { ClearFiltersScript } from "@/components/research/prop/ClearFiltersScript";
 import { PanelBootScript } from "@/components/shell/PanelBootScript";
 import { SectionFollowScript } from "@/components/ui/SectionFollowScript";
-import { getClubRecords, getLeague, getLeagues, getRealSlateDates, getSearchPlayers, getSearchTrends, getShellGames, getSportsbooks } from "@/data/repository";
+import { getClubRecords, getLeague, getLeagues, getNbaRevision, getRealSlateDates, getSearchPlayers, getSearchTrends, getShellGames, getSportsbooks } from "@/data/repository";
+import { readPublicSupabaseEnv } from "@/data/supabaseEnv";
+import { DataRevisionListener } from "@/features/studio/shell/DataRevisionListener";
 import { StudioFrameGate } from "@/features/studio/shell/StudioFrameGate";
 import { StudioShell } from "@/features/studio/shell/StudioShell";
 import { StudioTheme, StudioThemeFrame } from "@/features/studio/shell/StudioTheme";
@@ -80,7 +82,7 @@ async function StudioFrame({ params, standOuts, rail, children }: { params: Para
   const { league: leagueId } = await params;
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [leagues, books, dates, games, records, players, trends, host] = await Promise.all([
+  const [leagues, books, dates, games, records, players, trends, host, revision] = await Promise.all([
     getLeagues(),
     getSportsbooks(league.id),
     getRealSlateDates(league.id, 2026),
@@ -89,23 +91,28 @@ async function StudioFrame({ params, standOuts, rail, children }: { params: Para
     getSearchPlayers(league.id),
     getSearchTrends(league.id),
     headers().then((value) => value.get("host")),
+    getNbaRevision(),
   ]);
   const mockupsHref = localWorkbench(host) ? routes.studioMockups(league.id) : null;
+  const live = readPublicSupabaseEnv();
   return (
-    <StudioShell
-      league={league}
-      leagues={leagues}
-      dates={dates}
-      games={games}
-      records={records}
-      players={players}
-      trends={trends}
-      books={books}
-      standOuts={standOuts}
-      rail={rail}
-      mockupsHref={mockupsHref}
-    >
-      {children}
-    </StudioShell>
+    <>
+      {live ? <DataRevisionListener url={live.url} anonKey={live.anonKey} revision={revision} /> : null}
+      <StudioShell
+        league={league}
+        leagues={leagues}
+        dates={dates}
+        games={games}
+        records={records}
+        players={players}
+        trends={trends}
+        books={books}
+        standOuts={standOuts}
+        rail={rail}
+        mockupsHref={mockupsHref}
+      >
+        {children}
+      </StudioShell>
+    </>
   );
 }

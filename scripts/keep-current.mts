@@ -5,11 +5,13 @@
  *
  * A game in progress is written as live, with the score. Pages that change
  * through the day are kept in vendor-samples/balldontlie/live.jsonl so a later
- * full pull does not put the old page back.
+ * full pull does not put the old page back. When Supabase keys are in `.env`,
+ * a changed file is packed into the read snapshot, `data_revision` is bumped,
+ * and the tables are upserted after that.
  *
  *   node --experimental-strip-types scripts/keep-current.mts
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { readFileSync, writeFileSync, writeSync, mkdirSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,6 +97,8 @@ function readJson<T>(name: string): T {
   return JSON.parse(readFileSync(resolve(fixtureDir, name), "utf8")) as T;
 }
 
+let nbaDirty = false;
+
 function writeIfChanged(name: string, value: unknown): boolean {
   const path = resolve(fixtureDir, name);
   const next = `${JSON.stringify(value)}\n`;
@@ -104,7 +108,51 @@ function writeIfChanged(name: string, value: unknown): boolean {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   writeFileSync(path, next);
+  nbaDirty = true;
   return true;
+}
+
+let tableSync: ChildProcess | null = null;
+let tablesBehind = false;
+
+function startTableSync(): void {
+  if (tableSync && tableSync.exitCode === null) {
+    tablesBehind = true;
+    return;
+  }
+  tablesBehind = false;
+  tableSync = spawn(process.execPath, ["--experimental-strip-types", "--import", "./scripts/node-ts.mjs", "./scripts/sync-supabase.mts"], {
+    cwd: resolve(root, "Website"),
+    stdio: "inherit",
+  });
+  tableSync.on("exit", (code) => {
+    if (code !== 0) console.log(`Supabase sync exited ${code ?? "missing"}`);
+    tableSync = null;
+    if (tablesBehind) startTableSync();
+  });
+}
+
+function runWebsiteScript(script: string, extra: string[] = []): number | null {
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", "--import", "./scripts/node-ts.mjs", script, ...extra], {
+    cwd: resolve(root, "Website"),
+    stdio: "inherit",
+  });
+  return result.status;
+}
+
+function publishNba(): void {
+  if (!nbaDirty) return;
+  nbaDirty = false;
+  const published = runWebsiteScript("./scripts/publish-snapshot.mts");
+  if (published !== 0) {
+    nbaDirty = true;
+    console.log(`NBA snapshot publish exited ${published ?? "missing"}`);
+    const fallback = runWebsiteScript("./scripts/sync-supabase.mts", ["--bump"]);
+    if (fallback !== 0) console.log(`Supabase sync exited ${fallback ?? "missing"}`);
+    else nbaDirty = false;
+    return;
+  }
+  startTableSync();
 }
 
 const live = new Map<string, GoatPage>();
@@ -648,6 +696,8 @@ while (true) {
     if (Date.now() - collegeAt > 30 * 60_000) refreshCollege();
     refreshPlays();
   }
+
+  publishNba();
 
   const wait = remaining <= 0 ? Math.max(250, resetAt - Date.now() + 250) : limit >= 60 ? 1_000 : 5_000;
   await sleep(wait);
