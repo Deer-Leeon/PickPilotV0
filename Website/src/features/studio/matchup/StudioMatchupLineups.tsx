@@ -58,7 +58,7 @@ export function StudioMatchupLineups({
       >
         <div className="@container">
           <div className="grid items-start gap-4 @3xl:grid-cols-2">
-            <SampleViews scope="lineups" samples={MATCHUP_SAMPLES} className="min-w-0">
+            <SampleViews scope="lineups" samples={MATCHUP_SAMPLES} first={sample} className="min-w-0">
               {(window) => (
                 <PositionalDuelMatrix
                   league={league}

@@ -23,6 +23,7 @@ import type { LeaguePerformers } from "@/lib/research/broadcast/playerBoard";
 import type { PlayerFile, PlayerNightBoard } from "@/lib/research/broadcast/playerFile";
 import type { SearchIndex } from "@/lib/search/trending";
 import { shellGames, slateDatesFor, unpackGames, type PackedGames, type ShellSeason } from "@/lib/shellSeason";
+import { packLeaderBoard, type PackedLeaderBoard } from "@/lib/research/studio/leaderBoard";
 import { defaultSlateDate, easternSlateDay, nightForGameId, playerNightRequest, playerSlate } from "@/lib/slateDate";
 import type { ClubRecord } from "@/lib/slateTeams";
 import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
@@ -35,7 +36,6 @@ import type {
   ClubBenchDepth,
   Game,
   InjuryReportEntry,
-  LeaderRow,
   League,
   RealMatchupSource,
   SlateDate,
@@ -106,7 +106,7 @@ export async function getRealSlateDates(leagueId: string, season: SeasonYear = D
   return slateDatesFor(shell.season.nights.map((night) => ({ date: night.date, gameCount: night.games.length })), today);
 }
 
-/** Dates that have a saved roster or a saved prop. The Players page opens on the newest of these. */
+/** Dates that have a saved roster or a saved prop. The Players page opens on tonight's, or the next of these. */
 export async function getSavedPlayerNights(leagueId: string): Promise<ReadonlySet<string>> {
   if (leagueId !== "nba") return new Set();
   return new Set((await readShared("shell")).playerNights);
@@ -198,10 +198,9 @@ export async function getStandingConferences(leagueId: string): Promise<Record<s
   return (await readShared("clubs")).conferences;
 }
 
-/** One night's player props that have a real sample. */
-export async function getNightLeaders(leagueId: string, date: string): Promise<LeaderRow[]> {
-  if (leagueId !== "nba") return [];
-  return readNight("leaders", date);
+/** One night's player props that have a real sample and a price, with each player written once. */
+export async function getNightLeaders(leagueId: string, date: string): Promise<PackedLeaderBoard> {
+  return packLeaderBoard(date, leagueId === "nba" ? await readNight("leaders", date) : []);
 }
 
 export interface SeasonBoardCard {

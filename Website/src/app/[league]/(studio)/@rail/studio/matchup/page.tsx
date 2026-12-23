@@ -1,7 +1,7 @@
 import { getRealGames, getRealSlateDates, getStandingConferences } from "@/data/repository";
 import { StandingsRail } from "@/features/studio/matchup/StandingsRail";
 import { conferenceTables } from "@/lib/research/studio/conferenceTable";
-import type { ClubGame } from "@/lib/search/destination";
+import { teamNextMatchupHref, type ClubGame } from "@/lib/search/destination";
 import { seasonFromQuery } from "@/lib/season";
 import { defaultSlateDate } from "@/lib/slateDate";
 
@@ -35,5 +35,7 @@ export default async function StudioMatchupRail({ params, searchParams }: Props)
     homeId: entry.home.team.id,
     status: entry.status,
   }));
-  return <StandingsRail league={league} game={game} tables={conferenceTables(game, games, conferences)} dated={dated} today={today} />;
+  const tables = conferenceTables(game, games, conferences);
+  const nextGames = Object.fromEntries(tables.flatMap((table) => table.rows.map((row) => [row.team.id, teamNextMatchupHref(league, row.team.id, dated, today)])));
+  return <StandingsRail game={game} tables={tables} nextGames={nextGames} />;
 }

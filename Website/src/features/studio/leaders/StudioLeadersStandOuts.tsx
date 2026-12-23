@@ -1,46 +1,42 @@
 "use client";
 
 import { Suspense } from "react";
-import type { Game, LeaderRow, SlateDate } from "@/data/types";
+import type { Game, SlateDate } from "@/data/types";
 import { leaderStandOuts } from "@/lib/research/standOuts/leaders";
-import { STUDIO_LEADERS_DEFAULTS, filterStudioLeaders, rankStudioLeaders, type StudioLeaderFilter } from "@/lib/research/studio/studioLeaders";
-import type { LeaderWindow } from "@/lib/research/leaders";
+import type { StandOut } from "@/lib/research/standOuts/standOut";
+import { filterStudioLeaders, rankStudioLeaders } from "@/lib/research/studio/studioLeaders";
 import { studioLinks } from "@/lib/routes";
-import { defaultSlateDate } from "@/lib/slateDate";
 import { StandOutList } from "@/components/ui/StandOutList";
 import { useStudioLeaders, useStudioLeadersView } from "../studioParams";
+import { useLeaderRows } from "./leaderRowsStore";
 
 interface StudioLeadersStandOutsProps {
   league: string;
   dates: readonly SlateDate[];
   games: readonly Pick<Game, "id" | "date" | "startsAt">[];
-  /** Every posted leader row; the panel narrows them as the board does. */
-  rows: readonly LeaderRow[];
+  /** The findings for the address, worked out on the server. */
+  items: readonly StandOut[];
 }
 
 /**
- * Studio Leaders' Stand Outs, worked out from the rows the board shows: the
- * same date, game, market, window and Grade A choice, read with the hooks the
- * page uses, so changing any of them changes the panel too. Only the search
- * box is left out. Until the URL is read it shows tonight's default board.
+ * Studio Leaders' Stand Outs. The server's findings come with the page. Once
+ * the board is on screen they are worked out from its rows, with the same
+ * date, game, market, window and Grade A choice, so changing any of them
+ * changes the panel too. Only the search box is left out.
  */
 export function StudioLeadersStandOuts(props: StudioLeadersStandOutsProps) {
-  const today = defaultSlateDate(props.dates);
-  const fallback = { date: today, gameId: null, market: STUDIO_LEADERS_DEFAULTS.market, gradeA: false };
   return (
-    <Suspense fallback={<Board {...props} filter={fallback} window={STUDIO_LEADERS_DEFAULTS.window} dated={undefined} playerDate={today} />}>
-      <FromUrl {...props} />
+    <Suspense fallback={<StandOutList items={props.items} />}>
+      <FromBoard {...props} />
     </Suspense>
   );
 }
 
-function FromUrl(props: StudioLeadersStandOutsProps) {
-  const { selectedDate, today, gameId } = useStudioLeaders(props.dates, props.games);
+function FromBoard({ league, dates, games, items }: StudioLeadersStandOutsProps) {
+  const rows = useLeaderRows((state) => state.rows);
+  const { selectedDate, today, gameId } = useStudioLeaders(dates, games);
   const { window, market, gradeA } = useStudioLeadersView();
-  return <Board {...props} filter={{ date: selectedDate, gameId, market, gradeA }} window={window} dated={selectedDate === today ? undefined : selectedDate} playerDate={selectedDate} />;
-}
-
-function Board({ league, rows, filter, window, dated, playerDate }: StudioLeadersStandOutsProps & { filter: StudioLeaderFilter; window: LeaderWindow; dated?: string; playerDate?: string }) {
-  const ranked = rankStudioLeaders(filterStudioLeaders(rows, filter), window);
-  return <StandOutList items={leaderStandOuts(ranked, window, studioLinks(league, dated, playerDate))} />;
+  if (rows === null || (rows[0] && rows[0].date !== selectedDate)) return <StandOutList items={items} />;
+  const ranked = rankStudioLeaders(filterStudioLeaders(rows, { date: selectedDate, gameId, market, gradeA }), window);
+  return <StandOutList items={leaderStandOuts(ranked, window, studioLinks(league, selectedDate === today ? undefined : selectedDate, selectedDate))} />;
 }

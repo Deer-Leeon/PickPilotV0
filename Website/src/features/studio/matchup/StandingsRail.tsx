@@ -6,9 +6,10 @@ import type { Game } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { formatGamesBehind, formatMatchup, formatStreak, formatWeekdayDate, formatWinPct } from "@/lib/format";
 import type { ConferenceRow, ConferenceTable } from "@/lib/research/studio/conferenceTable";
-import { teamNextMatchupHref, type ClubGame } from "@/lib/search/destination";
 import { useStampStudio } from "../studioParams";
 import { fieldLabel, sectionTitle } from "../shared/styles";
+
+type NextGames = Readonly<Record<string, string | null>>;
 
 const FIGURES = ["W", "L", "PCT", "GB", "STRK"] as const;
 
@@ -18,17 +19,14 @@ const FIGURES = ["W", "L", "PCT", "GB", "STRK"] as const;
  * A row opens that club's soonest unfinished game.
  */
 export function StandingsRail({
-  league,
   game,
   tables,
-  dated,
-  today,
+  nextGames,
 }: {
-  league: string;
   game: Game;
   tables: readonly ConferenceTable[];
-  dated: readonly ClubGame[];
-  today: string;
+  /** The matchup each club's row opens, by team id. Null when it has no saved game. */
+  nextGames: NextGames;
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col px-3 pt-4 pb-4">
@@ -41,7 +39,7 @@ export function StandingsRail({
       ) : (
         <div className="flex flex-col gap-4">
           {tables.map((table) => (
-            <ConferenceBlock key={table.conference} league={league} table={table} dated={dated} today={today} />
+            <ConferenceBlock key={table.conference} table={table} nextGames={nextGames} />
           ))}
         </div>
       )}
@@ -50,15 +48,11 @@ export function StandingsRail({
 }
 
 function ConferenceBlock({
-  league,
   table,
-  dated,
-  today,
+  nextGames,
 }: {
-  league: string;
   table: ConferenceTable;
-  dated: readonly ClubGame[];
-  today: string;
+  nextGames: NextGames;
 }) {
   return (
     <table className="w-full border-separate border-spacing-y-0.5 text-label">
@@ -80,7 +74,7 @@ function ConferenceBlock({
       </thead>
       <tbody>
         {table.rows.map((row) => (
-          <Row key={row.team.id} league={league} row={row} dated={dated} today={today} />
+          <Row key={row.team.id} row={row} nextGames={nextGames} />
         ))}
       </tbody>
     </table>
@@ -88,18 +82,14 @@ function ConferenceBlock({
 }
 
 function Row({
-  league,
   row,
-  dated,
-  today,
+  nextGames,
 }: {
-  league: string;
   row: ConferenceRow;
-  dated: readonly ClubGame[];
-  today: string;
+  nextGames: NextGames;
 }) {
   const stamp = useStampStudio();
-  const href = teamNextMatchupHref(league, row.team.id, dated, today);
+  const href = nextGames[row.team.id] ?? null;
   const figures = [
     row.wins,
     row.losses,

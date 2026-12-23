@@ -1,5 +1,7 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { REVISION_COOKIE } from "@/lib/revisionWatch";
 import { fromPlayerFile, playerFileNames, type PlayerFile, type PlayerNightFile } from "@/lib/research/broadcast/playerFile";
 import { ensureSavedNba, savedNbaRevision } from "../savedNba";
 import { phoneSavedFiles, readSupabaseEnv } from "../supabaseEnv";
@@ -22,7 +24,8 @@ function liveReads(): boolean {
 export const studioManifest = cache(async (): Promise<StudioManifest | null> => {
   if (!liveReads()) return null;
   await connection();
-  return currentManifest();
+  const seen = Number((await cookies()).get(REVISION_COOKIE)?.value);
+  return currentManifest(Number.isFinite(seen) ? seen : 0);
 });
 
 /** This key's file now, then the copy this deploy carries. */

@@ -72,7 +72,7 @@ node --experimental-strip-types scripts/seed-supabase.mts
 
 ## Keeping the scores current
 
-`scripts/keep-current.mts` is the always-on pull. It reads the rate limit from each Ball Don't Lie response and uses the full allowance. It still writes the local JSON files. When the Supabase keys are in `.env`, it then publishes the changed small files the pages read, which is what lets an open page refresh without a redeploy, and separately copies changed rows into the tables. What it already published and synced is kept in `vendor-samples/balldontlie/` (`studio-publish.json`, `table-sync.json.gz`). Without those two files the next run publishes everything again, so only one machine should run this. Load it once on the machine that stays on with this disk mounted:
+`scripts/keep-current.mts` is the always-on pull. It reads the rate limit from each Ball Don't Lie response and uses the full allowance. It still writes the local JSON files. When the Supabase keys are in `.env`, it then publishes the changed small files the pages read, which is what lets an open page refresh without a redeploy, and separately copies changed rows into the tables. What it already published and synced is kept in `vendor-samples/balldontlie/` (`studio-publish.json`, `table-sync.json.gz`). Without those two files the next run publishes everything again, so only one machine should run this. Tonight's props are asked for first, so each game's prices are at most about 10 minutes old; the log's `Oldest tonight` says how old. Load it once on the machine that stays on with this disk mounted:
 
 ```bash
 node --experimental-strip-types scripts/install-keep-current.mts

@@ -46,7 +46,7 @@ export function StudioMatchupPlayers({
           </div>
         }
       >
-        <SampleViews scope="players" samples={MATCHUP_SAMPLES}>
+        <SampleViews scope="players" samples={MATCHUP_SAMPLES} first={sample}>
           {(window) => <PlayerSample league={league} game={game} date={date} sample={window} players={players} />}
         </SampleViews>
       </MatchupSection>

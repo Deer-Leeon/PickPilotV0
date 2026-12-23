@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getBenchDepth, getLeague, getRealMatchupSources, getRealSlateDates, getRealTeamProfiles, getRealGames, getStandingConferences } from "@/data/repository";
 import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
 import { bundlesFor } from "@/features/studio/matchup/studioDuel";
+import { matchupForm } from "@/lib/research/studio/matchupForm";
 import { seasonFromQuery } from "@/lib/season";
 import { defaultSlateDate } from "@/lib/slateDate";
 
@@ -47,5 +48,6 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
     return away && home ? { ...withDepth, awayTeam: { profile: away }, homeTeam: { profile: home } } : withDepth;
   });
 
-  return <StudioMatchupScreen league={league} dates={dates} games={games} bundles={bundles} conferences={conferences} />;
+  const forms = Object.fromEntries(night.map((game) => [game.id, matchupForm(game, games, conferences)]));
+  return <StudioMatchupScreen league={league} dates={dates} games={night} bundles={bundles} forms={forms} />;
 }

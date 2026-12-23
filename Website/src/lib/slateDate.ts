@@ -29,8 +29,8 @@ export function defaultSlateDate(dates: readonly SlateDate[]): string {
 
 /**
  * The night a Players address asks for. The date wins. A named game fills in
- * when the date is left out, so a link from tonight's matchup still opens
- * tonight even when a later night is the Players default.
+ * when the date is left out, so a link from a matchup opens the night those
+ * clubs play.
  */
 export function playerNightRequest(date?: string, gameDate?: string): string | undefined {
   return date || gameDate || undefined;
@@ -59,8 +59,9 @@ export function nightForGameId(
 
 /**
  * The Players page. The menu and the night it opens on are the saved nights
- * that have a roster. A request for any other night opens the newest of those.
- * That newest night is the one a bare address means.
+ * that have a roster. A bare address, or a request for any other night, opens
+ * tonight when it has one, otherwise the next night that does, otherwise the
+ * latest one before it.
  */
 export function playerSlate(
   dates: readonly SlateDate[],
@@ -73,10 +74,11 @@ export function playerSlate(
     const date = requested && dates.some((entry) => entry.date === requested) ? requested : today;
     return { dates: [...dates], date, today };
   }
-  const newest = available[available.length - 1]!.date;
-  const shown = available.map((entry) => ({ ...entry, isToday: entry.date === newest }));
-  const date = requested && populated.has(requested) ? requested : newest;
-  return { dates: shown, date, today: newest };
+  const slate = defaultSlateDate(dates);
+  const current = (available.find((entry) => entry.date >= slate) ?? available[available.length - 1]!).date;
+  const shown = available.map((entry) => ({ ...entry, isToday: entry.date === current }));
+  const date = requested && populated.has(requested) ? requested : current;
+  return { dates: shown, date, today: current };
 }
 
 /**

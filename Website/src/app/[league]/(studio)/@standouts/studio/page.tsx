@@ -1,5 +1,6 @@
 import { getNightCards, getRealSlateDates } from "@/data/repository";
 import { StudioStandOuts } from "@/features/studio/shell/StudioStandOuts";
+import { packStandOuts } from "@/lib/research/standOuts/packStandOuts";
 import { slateStandOuts } from "@/lib/research/standOuts/slate";
 import { studioLinks } from "@/lib/routes";
 import { seasonFromQuery } from "@/lib/season";
@@ -20,7 +21,7 @@ export default async function StudioGamesStandOutsSlot({ params, searchParams }:
   const requested = typeof query.date === "string" ? query.date : undefined;
   const date = requested && dates.some((entry) => entry.date === requested) ? requested : today;
   const cards = await getNightCards(league, date);
-  const lists = {
+  const lists = packStandOuts({
     [date]: slateStandOuts(
       cards.map((card) => ({
         game: card.game,
@@ -34,6 +35,6 @@ export default async function StudioGamesStandOutsSlot({ params, searchParams }:
       })),
       studioLinks(league, date === today ? undefined : date, date),
     ),
-  };
+  });
   return <StudioStandOuts dates={dates} games={[]} by="date" lists={lists} />;
 }

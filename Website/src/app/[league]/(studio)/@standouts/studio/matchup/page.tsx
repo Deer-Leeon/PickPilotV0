@@ -1,6 +1,7 @@
 import { getRealGames, getRealMatchupSources, getRealSlateDates, getStandingConferences } from "@/data/repository";
 import { StudioStandOuts } from "@/features/studio/shell/StudioStandOuts";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
+import { packStandOuts } from "@/lib/research/standOuts/packStandOuts";
 import { studioMatchupViews } from "@/lib/research/standOuts/studio/matchup";
 import { matchupViewKey } from "@/lib/research/standOuts/studio/viewKeys";
 import { lastFiveMatchup } from "@/lib/research/studio/mockupLastFive";
@@ -33,14 +34,14 @@ export default async function StudioMatchupStandOutsSlot({ params, searchParams 
   const selected = dates.some((entry) => entry.date === requested) ? requested : today;
   const games = allGames.filter((game) => game.date === selected);
   const sources = await getRealMatchupSources(games);
-  const lists = Object.fromEntries(
+  const lists = packStandOuts(Object.fromEntries(
     games.flatMap((game, index) => {
       const rosters = sources[index]?.rosters;
       if (!rosters) return [];
       const view = studioMatchupViews({ game, rosters, lines: null, links: studioLinks(league, game.date === today ? undefined : game.date, game.date) });
       return MATCHUP_SAMPLES.flatMap((window) => EDGE_STATS.map((stat) => [matchupViewKey(game.id, window, stat), view(window, stat)]));
     }),
-  );
+  ));
   const previews = Object.fromEntries(
     games.map((game, index) => {
       const source = sources[index];
@@ -62,5 +63,5 @@ export default async function StudioMatchupStandOutsSlot({ params, searchParams 
       ];
     }),
   );
-  return <StudioStandOuts dates={dates} games={games} by="gameView" lists={lists} previews={previews} />;
+  return <StudioStandOuts dates={dates} games={games.map(({ id, date, startsAt }) => ({ id, date, startsAt }))} by="gameView" lists={lists} previews={previews} />;
 }

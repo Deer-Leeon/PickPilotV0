@@ -49,7 +49,16 @@ describe("playerSlate", () => {
   ];
   const populated = new Set(["2026-12-11", "2026-12-13"]);
 
-  it("opens on the newest night that has a roster", () => {
+  it("opens on tonight when it has a roster, even with a later one saved", () => {
+    const nights = [...slate, { date: "2026-12-18", isToday: false, live: false, gameCount: 5 }];
+    const page = playerSlate(nights, new Set(["2026-12-13", "2026-12-16", "2026-12-18"]));
+    expect(page.date).toBe("2026-12-16");
+    expect(page.today).toBe("2026-12-16");
+    expect(slateJump(page.dates, "2026-12-18")).toEqual({ date: "2026-12-16", label: "Tonight" });
+    expect(playerSlate(nights, new Set(["2026-12-13", "2026-12-18"])).date).toBe("2026-12-18");
+  });
+
+  it("opens on the latest night before tonight when none is ahead", () => {
     const page = playerSlate(slate, populated);
     expect(page.date).toBe("2026-12-13");
     expect(page.today).toBe("2026-12-13");
@@ -61,7 +70,7 @@ describe("playerSlate", () => {
     expect(playerSlate(slate, populated, "2026-12-11").date).toBe("2026-12-11");
   });
 
-  it("replaces a night with no roster with the newest one", () => {
+  it("replaces a night with no roster with the current one", () => {
     expect(playerSlate(slate, populated, "2026-12-16").date).toBe("2026-12-13");
     expect(playerSlate(slate, populated, "2026-12-12").date).toBe("2026-12-13");
   });

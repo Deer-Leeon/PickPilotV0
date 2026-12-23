@@ -9,7 +9,7 @@ import type { Game, League, SlateDate } from "@/data/types";
 import { routes } from "@/lib/routes";
 import { studioMapOddsLook } from "../shared/OddsButton";
 import { useMatchupHref } from "../shared/useMatchupHref";
-import { useStampStudio, useStudioMapView, useStudioMatchup, type StudioMapView } from "../studioParams";
+import { useLoadedMatchup, useStampStudio, useStudioMapView, type StudioMapView } from "../studioParams";
 import { StudioMapList } from "./StudioMapList";
 import { StudioMapSheet } from "./StudioMapSheet";
 
@@ -23,7 +23,7 @@ const VIEW_OPTIONS: readonly { value: StudioMapView; label: string }[] = [
  * list of games and the map take turns, and the chosen game's card sits under the map.
  */
 export function StudioMapScreen({ league, dates, games }: { league: League; dates: readonly SlateDate[]; games: readonly Game[] }) {
-  const { selectedDate, today, night, gameId, selectGame } = useStudioMatchup(dates, games);
+  const { selectedDate, today, night, gameId, selectGame } = useLoadedMatchup(dates, games);
   const { view, setView } = useStudioMapView();
   const [dismissedId, setDismissedId] = useState<string | null>(null);
   const game = gameId !== dismissedId ? night.find((entry) => entry.id === gameId) : undefined;

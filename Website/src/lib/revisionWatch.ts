@@ -4,6 +4,14 @@ export const REVISION_CHECK_MS = 15_000;
 /** A server can hold the last manifest for a few seconds. One more look after that catches it. */
 export const REVISION_FOLLOW_UP_MS = 4_000;
 
+/** Tells whichever server answers next what this browser has seen, so none answers with older data. */
+export const REVISION_COOKIE = "pp-revision";
+
+/** The cookie to write. It outlives the few seconds servers can differ, and no more. */
+export function revisionCookie(revision: number): string {
+  return `${REVISION_COOKIE}=${revision}; path=/; max-age=120; samesite=lax`;
+}
+
 export interface RevisionWatch {
   check: () => Promise<void>;
   stop: () => void;
@@ -25,7 +33,8 @@ export function watchRevision({
   /** The revision on screen. */
   loaded: () => number;
   visible: () => boolean;
-  refresh: () => void;
+  /** Load the page again, at this revision or later. */
+  refresh: (newest: number) => void;
 }): RevisionWatch {
   let stopped = false;
   let asking = false;
@@ -39,7 +48,7 @@ export function watchRevision({
       asking = false;
     });
     if (stopped || newest === null || newest <= loaded()) return;
-    refresh();
+    refresh(newest);
     if (followedUp === newest) return;
     followedUp = newest;
     clearTimeout(followUp);

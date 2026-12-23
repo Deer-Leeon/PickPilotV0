@@ -1,13 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Term } from "@/components/ui/Term";
-import type { Game, LeaderRow, League, SlateDate } from "@/data/types";
+import type { Game, League, SlateDate } from "@/data/types";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
+import { useStarted } from "@/hooks/useStarted";
 import { cn } from "@/lib/cn";
 import { explain } from "@/lib/glossary";
 import { routes } from "@/lib/routes";
+import { unpackLeaderBoard, type PackedLeaderBoard } from "@/lib/research/studio/leaderBoard";
 import { filterStudioLeaders, rankStudioLeaders } from "@/lib/research/studio/studioLeaders";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { card, fieldLabel, pageTitle } from "../shared/styles";
@@ -15,19 +17,23 @@ import { useMatchupHref } from "../shared/useMatchupHref";
 import { useStampStudio, useStudioLeaders, useStudioLeadersView } from "../studioParams";
 import { LeaderRowView } from "./LeaderRowView";
 import { LeadersControls } from "./LeadersControls";
+import { useLeaderRows } from "./leaderRowsStore";
 import { LEADER_COLUMNS } from "./leadersLayout";
+
+/** The rows in the first HTML. The rest are added once the page has started. */
+const FIRST_ROWS = 40;
 
 /** The slate's posted props, ranked by the selected window's hit rate. */
 export function StudioLeadersScreen({
   league,
   dates,
   games,
-  rows,
+  board,
 }: {
   league: League;
   dates: readonly SlateDate[];
   games: readonly Game[];
-  rows: readonly LeaderRow[];
+  board: PackedLeaderBoard;
 }) {
   const { selectedDate, selectDate, night, gameId, selectGame } = useStudioLeaders(dates, games);
   const dated = dates.find((entry) => entry.date === selectedDate)?.isToday ? undefined : selectedDate;
@@ -38,6 +44,13 @@ export function StudioLeadersScreen({
   const gameHref = (id: string) =>
     stamp(routes.studioLeaders(league.id, dated, { game: id || undefined, window, market, grade: gradeA ? "A" : undefined }));
   const [query, setQuery] = useState("");
+  const started = useStarted();
+  const rows = useMemo(() => unpackLeaderBoard(board), [board]);
+  const publish = useLeaderRows((state) => state.publish);
+  useEffect(() => {
+    publish(rows);
+    return () => publish(null);
+  }, [publish, rows]);
   const ranked = rankStudioLeaders(filterStudioLeaders(rows, { date: selectedDate, gameId, market, gradeA, query }), window);
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -92,7 +105,7 @@ export function StudioLeadersScreen({
                 <span className="text-right">Price</span>
               </div>
               <ol className="flex flex-col">
-                {ranked.map((row, index) => (
+                {(started ? ranked : ranked.slice(0, FIRST_ROWS)).map((row, index) => (
                   <LeaderRowView key={row.id} league={league.id} row={row} rank={index + 1} window={window} date={selectedDate} />
                 ))}
               </ol>

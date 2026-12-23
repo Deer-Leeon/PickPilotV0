@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import type { Game, SlateDate } from "@/data/types";
+import { standOutsIn, type PackedStandOuts } from "@/lib/research/standOuts/packStandOuts";
 import type { StandOut } from "@/lib/research/standOuts/standOut";
 import { matchupViewKey } from "@/lib/research/standOuts/studio/viewKeys";
 import type { PreviewText } from "@/lib/research/studio/preview";
@@ -17,7 +18,7 @@ interface StudioStandOutsProps {
   games: readonly Pick<Game, "id" | "date" | "startsAt">[];
   /** Whether the lists are keyed by slate date, or by game, sample and duel stat (`matchupViewKey`). */
   by: "date" | "gameView";
-  lists: Readonly<Record<string, readonly StandOut[]>>;
+  lists: PackedStandOuts;
   /** Matchup's overview for each game, shown above that game's stand-outs. */
   previews?: Readonly<Record<string, PreviewText>>;
 }
@@ -34,7 +35,7 @@ export function StudioStandOuts(props: StudioStandOutsProps) {
   return (
     <Suspense
       fallback={
-        <StandOutBody preview={preview} items={props.lists[fallback] ?? []} dense={props.previews != null} />
+        <StandOutBody preview={preview} items={standOutsIn(props.lists, fallback)} dense={props.previews != null} />
       }
     >
       <FromUrl {...props} />
@@ -48,7 +49,7 @@ function FromUrl({ dates, games, by, lists, previews }: StudioStandOutsProps) {
   const { sample, stat } = useStudioMatchupView();
   const key = by === "date" ? selectedDate : gameId ? matchupViewKey(gameId, sample, stat) : "";
   const preview = gameId ? previews?.[gameId] : undefined;
-  return <StandOutBody preview={preview} items={lists[key] ?? []} dense={previews != null} />;
+  return <StandOutBody preview={preview} items={standOutsIn(lists, key)} dense={previews != null} />;
 }
 
 function StandOutBody({ preview, items, dense }: { preview: PreviewText | undefined; items: readonly StandOut[]; dense: boolean }) {

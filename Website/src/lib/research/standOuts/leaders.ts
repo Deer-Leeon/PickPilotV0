@@ -1,6 +1,6 @@
-import type { LeaderRow } from "@/data/types";
 import type { ResearchLinks } from "@/lib/routes";
 import { leaderWindowRecord, type LeaderWindow } from "../leaders";
+import type { LeaderBoardRow } from "../studio/leaderBoard";
 import { pickStandOuts, type StandOut, type StandOutTone } from "./standOut";
 import { standOutTargets } from "./targets";
 import { sampleRecord, samplePhrase } from "./wording";
@@ -17,7 +17,7 @@ export function recentRun(lastFive: readonly boolean[]): { made: number; misses:
   return misses >= COOLING_MISSES ? { made: RECENT_RUN - misses, misses, tone: "bad" } : null;
 }
 
-export function leaderHref({ target }: LeaderRow, links: ResearchLinks): string {
+export function leaderHref({ target }: Pick<LeaderBoardRow, "target">, links: ResearchLinks): string {
   return target.kind === "player" ? links.player(target.playerId, target.stat) : links.game(target.gameId, "odds");
 }
 
@@ -27,7 +27,7 @@ export function leaderHref({ target }: LeaderRow, links: ResearchLinks): string 
  * rate hides a recent slide. The text names the prop, the run, and the record
  * in the board's window, unless that window is the run itself.
  */
-export function leaderStandOuts(ranked: readonly LeaderRow[], window: LeaderWindow, links: ResearchLinks): StandOut[] {
+export function leaderStandOuts(ranked: readonly LeaderBoardRow[], window: LeaderWindow, links: ResearchLinks): StandOut[] {
   const perfect: StandOut[] = [];
   const cooling: { item: StandOut; misses: number; rank: number }[] = [];
 

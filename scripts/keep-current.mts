@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { fanduelLines, fanduelProps, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
 import { nextCursor, reduceGoat, scheduleGames, type GoatPage, type SavedGameId, type SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
+import { nextPropGame, oldestTonight, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
 import { publishWait } from "../Website/src/data/studioFiles/publishWait.ts";
 import { syncWait } from "../Website/src/data/syncWait.ts";
 import { mockupCast, type CastLine } from "../Website/src/lib/research/studio/mockupCast.ts";
@@ -358,17 +359,18 @@ function applyLines(pages: readonly GoatPage[], ids: readonly SavedGameId[]): vo
   writeIfChanged("real-bdl-lines.json", [...existing.filter((row) => !keys.has(`${row.date}|${row.id}`)), ...fresh]);
 }
 
-function applyProps(pages: readonly GoatPage[], ids: readonly SavedGameId[]): void {
+function applyProps(pages: readonly GoatPage[], ids: readonly SavedGameId[]): number {
   const fresh = fanduelProps(pages, ids);
-  if (fresh.length === 0) return;
+  if (fresh.length === 0) return 0;
   const games = new Set(fresh.map((row) => row.vendorGameId));
   const existing = readJson<SavedProp[]>("real-props.json");
   writeIfChanged("real-props.json", [...existing.filter((row) => !games.has(row.vendorGameId)), ...fresh]);
-  console.log(`Props ${fresh.length}.`);
+  return fresh.length;
 }
 
 let oddsCursor = 0;
-let propCursor = 0;
+let propTurn = 0;
+const propsChecked = new Map<number, PropCheck>();
 let tailCursor = 0;
 let injuriesAt = 0;
 let standingsFinals = -1;
@@ -434,13 +436,28 @@ async function refreshOdds(date: string): Promise<void> {
   applyLines(pages, readJson<SavedGameId[]>("real-game-ids.json"));
 }
 
-async function refreshProp(game: SavedGameId): Promise<void> {
+/** Check the props that are due next. Picked when its turn comes, so two in one round are two games. */
+async function refreshNextProp(): Promise<void> {
+  const games = upcomingProps();
+  const today = easternDay(0);
+  const opened = new Set(games.filter((game) => live.has(`props:opening:${game.vendorId}`)).map((game) => game.vendorId));
+  const game = nextPropGame(games, { today, now: Date.now(), checks: propsChecked, opened, turn: propTurn });
+  if (!game) return;
+  propTurn += 1;
+  const found = await refreshProp(game);
+  propsChecked.set(game.vendorId, { at: Date.now(), empty: found === 0 });
+  const oldest = oldestTonight(games, { today, now: Date.now(), checks: propsChecked });
+  console.log(`Props ${game.date} ${game.away}@${game.home} ${found ?? "no answer"}.${oldest === null ? "" : ` Oldest tonight ${(oldest / 60_000).toFixed(1)} minutes.`}`);
+}
+
+/** How many props the game has. Null when the provider did not answer. */
+async function refreshProp(game: SavedGameId): Promise<number | null> {
   const opening = game.state === "final" || game.state === "in_progress";
   const body = await call(propsUrl(game.vendorId, opening));
-  if (body === null) return;
+  if (body === null) return null;
   const page: GoatPage = { key: `props:${opening ? "opening" : "live"}:${game.vendorId}`, kind: "props", body };
   remember(page);
-  applyProps([page], readJson<SavedGameId[]>("real-game-ids.json"));
+  return applyProps([page], readJson<SavedGameId[]>("real-game-ids.json"));
 }
 
 async function refreshInjuries(): Promise<void> {
@@ -666,6 +683,7 @@ while (true) {
   const liveGames = inProgress(today);
   const lineup = liveGames[Math.floor(Date.now() / 60_000) % Math.max(1, liveGames.length)];
   if (lineup) head.push(() => refreshLineups(lineup));
+  for (let count = propChecks(limit, head.length); count > 0; count -= 1) head.push(refreshNextProp);
 
   const tail: Array<() => Promise<void>> = [];
   if (Date.now() - injuriesAt > 15 * 60_000) tail.push(() => refreshInjuries());
@@ -675,14 +693,6 @@ while (true) {
     await refreshOdds(oddsDate);
     oddsCursor += 1;
   });
-  const props = upcomingProps();
-  const prop = props[propCursor % Math.max(1, props.length)];
-  if (prop) {
-    tail.push(async () => {
-      await refreshProp(prop);
-      propCursor += 1;
-    });
-  }
   const projectedDates = scheduledHorizonDates();
   const projectedDate = projectedDates[projectedCursor % Math.max(1, projectedDates.length)];
   if (projectedDate) {
@@ -701,11 +711,12 @@ while (true) {
   const room = Math.max(1, limit - head.length);
   const extra: Array<() => Promise<void>> = [];
   for (let index = 0; index < Math.min(room, tail.length); index += 1) extra.push(tail[(tailCursor + index) % tail.length]!);
-  tailCursor += extra.length;
 
-  for (const job of [...head, ...extra]) {
+  for (const [index, job] of [...head, ...extra].entries()) {
     if (remaining <= 0 && resetAt > Date.now()) break;
     await job();
+    // A job the allowance did not reach keeps its turn.
+    if (index >= head.length) tailCursor += 1;
   }
 
   if (quiet()) {

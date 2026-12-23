@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LeaderRow } from "@/data/types";
-import { filterStudioLeaders, rankStudioLeaders } from "./studioLeaders";
+import { filterStudioLeaders, rankStudioLeaders, studioLeadersQuery } from "./studioLeaders";
 
 function row(partial: Pick<LeaderRow, "id" | "hits" | "sample" | "lastTen" | "grade" | "price">): LeaderRow {
   return {
@@ -64,5 +64,11 @@ describe("filterStudioLeaders", () => {
     expect(ids({ market: "PTS" })).toEqual(["pts-a"]);
     expect(ids({ gradeA: true })).toEqual(["pts-a"]);
     expect(ids({ query: " REB " })).toEqual(["reb-b"]);
+  });
+});
+describe("studioLeadersQuery", () => {
+  it("reads the address as the page does, with the default for a value it does not know", () => {
+    expect(studioLeadersQuery({ game: "bos-nyk", market: "AST", grade: "A", window: "season" }, ["bos-nyk"])).toEqual({ gameId: "bos-nyk", market: "AST", gradeA: true, window: "season" });
+    expect(studioLeadersQuery({ game: "lal-den", market: "X", grade: "B", window: "l3" }, ["bos-nyk"])).toEqual({ gameId: null, market: "ALL", gradeA: false, window: "l10" });
   });
 });

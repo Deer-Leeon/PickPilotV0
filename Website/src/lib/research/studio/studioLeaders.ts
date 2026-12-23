@@ -1,6 +1,7 @@
-import type { LeaderCategory, LeaderRow } from "@/data/types";
+import type { LeaderCategory } from "@/data/types";
 import { gradeRank, isTopGrade } from "@/lib/research/grades";
 import { DEFAULT_LEADER_WINDOW, LEADER_WINDOWS, leaderWindowRecord, type LeaderWindow } from "@/lib/research/leaders";
+import type { LeaderBoardRow } from "./leaderBoard";
 
 export const STUDIO_MARKETS = ["ALL", "PTS", "REB", "AST", "3PM", "COMBO"] as const;
 export type StudioMarket = (typeof STUDIO_MARKETS)[number];
@@ -20,8 +21,18 @@ export interface StudioLeaderFilter {
   query?: string;
 }
 
+/** The board's view an address asks for, read as the page reads it. A value the board does not know is its default. */
+export function studioLeadersQuery(query: Record<string, string | string[] | undefined>, gameIds: readonly string[]): { gameId: string | null; market: StudioMarket; gradeA: boolean; window: LeaderWindow } {
+  return {
+    gameId: gameIds.find((id) => id === query.game) ?? null,
+    market: STUDIO_MARKETS.find((market) => market === query.market) ?? STUDIO_LEADERS_DEFAULTS.market,
+    gradeA: query.grade === "A",
+    window: STUDIO_LEADER_WINDOWS.find((window) => window === query.window) ?? STUDIO_LEADERS_DEFAULTS.window,
+  };
+}
+
 /** The posted player props the board lists for the date, game, market, grade and search on screen. */
-export function filterStudioLeaders(rows: readonly LeaderRow[], { date, gameId, market, gradeA, query = "" }: StudioLeaderFilter): LeaderRow[] {
+export function filterStudioLeaders<Row extends LeaderBoardRow>(rows: readonly Row[], { date, gameId, market, gradeA, query = "" }: StudioLeaderFilter): Row[] {
   const needle = query.trim().toLowerCase();
   return rows.filter((row) => {
     if (row.kind !== "player" || row.price === 0 || row.date !== date) return false;
@@ -45,7 +56,7 @@ export const STUDIO_MARKET_LABELS: Record<StudioMarket, string> = {
  * Highest hit rate first, then the better stored grade, then the better price.
  * A window with no record is left out.
  */
-export function rankStudioLeaders(rows: readonly LeaderRow[], window: LeaderWindow): LeaderRow[] {
+export function rankStudioLeaders<Row extends LeaderBoardRow>(rows: readonly Row[], window: LeaderWindow): Row[] {
   return rows
     .flatMap((row) => {
       const record = leaderWindowRecord(row, window);
@@ -60,7 +71,7 @@ export function rankStudioLeaders(rows: readonly LeaderRow[], window: LeaderWind
     .map((entry) => entry.row);
 }
 
-function gradeScore(row: LeaderRow): number {
+function gradeScore(row: LeaderBoardRow): number {
   return row.grade ? gradeRank(row.grade) : Number.POSITIVE_INFINITY;
 }
 

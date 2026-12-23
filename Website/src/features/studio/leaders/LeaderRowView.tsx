@@ -4,13 +4,14 @@ import Link from "next/link";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { TeamWash } from "@/components/media/TeamWash";
 import { GradeBadge } from "@/components/ui/Badge";
-import type { LeaderRow } from "@/data/types";
+import type { StatId } from "@/data/types";
 import { propLeg } from "@/features/slip/legs";
 import { useSlip } from "@/features/slip/useSlip";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
 import { hitRateTone } from "@/lib/research/hitRate";
 import { leaderWindowRecord, type LeaderWindow } from "@/lib/research/leaders";
+import type { LeaderBoardRow } from "@/lib/research/studio/leaderBoard";
 import { formatOdds } from "@/lib/research/odds";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { routes } from "@/lib/routes";
@@ -25,7 +26,7 @@ const RATE_TONE = { good: "text-good-fg", warn: "text-warn-fg", bad: "text-bad-f
  * rate on the right, then the grade and the price across the row, so the line
  * and the price always show in full. From the list's `@2xl` it is one grid row.
  */
-export function LeaderRowView({ league, row, rank, window, date }: { league: string; row: LeaderRow; rank: number; window: LeaderWindow; date?: string }) {
+export function LeaderRowView({ league, row, rank, window, date }: { league: string; row: LeaderBoardRow; rank: number; window: LeaderWindow; date?: string }) {
   const stamp = useStampStudio();
   const record = leaderWindowRecord(row, window);
   const playerId = row.target.kind === "player" ? row.target.playerId : null;
@@ -76,9 +77,9 @@ function SlipButton({
   sample,
 }: {
   league: string;
-  row: LeaderRow;
+  row: LeaderBoardRow;
   playerId: string;
-  stat: NonNullable<Extract<LeaderRow["target"], { kind: "player" }>["stat"]>;
+  stat: StatId;
   hits: number;
   sample: number;
 }) {

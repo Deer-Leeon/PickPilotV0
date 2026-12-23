@@ -54,7 +54,7 @@ The site is Studio with its map. The Classic and the first Broadcast designs are
 | `/nba/studio` | Studio **Games**: an odds board, one card per game with spread, moneyline and total in shared columns. Each price is the line over the odds. Colors switches Original and Harbor. Leaving the palette off keeps Original | none |
 | `/nba/studio/map` | **Broadcast**: the night on a map. A thin, scrollable list of the games sits on the left, each with its odds and **Research matchup**. Clicking a row, a city, or a flight chooses that game; its card stays at the bottom center of the map. On a phone the list is the page, and **List | Map** under the header switches to the map (`?view=map`), with the chosen game's card under it. Research matchup opens Studio Matchup. The page does not scroll as a whole. Original and Harbor are Studio's | none |
 | `/nba/studio/matchup` | Studio **Matchup**, reached from a game: a game header that stays on screen, the night's games as logo pairs, then Odds, Court, Lineups, Players, Scoring share, Bench and Injuries down one page, each section its own card. The side card opens on Stand Outs, and the conference standings stay one tap away | none |
-| `/nba/studio/players` | Studio **Players**: the newest night that has a saved roster, then a roster column (a "Change player" sheet below a 48rem page) beside one player's chart, then Shot zones or the game log. A night with no roster opens that newest night. A named game with no date opens that game's night | none |
+| `/nba/studio/players` | Studio **Players**: tonight when it has a saved roster, else the next night that does, else the latest one before it; then a roster column (a "Change player" sheet below a 48rem page) beside one player's chart, then Shot zones or the game log. A night with no roster opens the same default night. A named game with no date opens that game's night | none |
 | `/nba/studio/leaders` | Studio **Leaders**: the slate's props ranked by hit rate. One grid lines up the player, the hit rate (green from 80%, amber from 60%, red below), the grade and the price, with no book mark. The whole player column opens his page | none |
 | `/nba/studio/team` | Studio **Team**, opened from search: this season's record and streak, the next or last game, a Win / Spread / Total chart, the same games in a short log, and this season's efficiency ranks for that club. The next or last game opens the matchup | none |
 | `/nba/studio/mockups` | **Mockups**, a local gallery for team widgets before they join a page: four groups (Pregame, Live, College, More), one widget at a time, for one player at a time. It exists only on port 3000 at localhost, loopback, or a private IP, and every other host gets not found. See [Studio mockups gallery](#studio-mockups-gallery). CBB is not a Studio league | none |
@@ -89,7 +89,7 @@ The prototype's "VIEW" dropdown is gone. What it switched between is now a URL, 
 | `?rotation=full` | Studio matchup | Kept for old links. Lineups shows the starters; the bench is in Players |
 | `?bench=l10` | Studio matchup | `l10`, `season` (omitted): Bench's sample |
 | `?section=court` | Studio matchup | `odds` (omitted), `court`, `lineups`, `players`, `share`, `bench`, `injuries`: the section in view. Follows the scroll, and the page opens on it. An old `comparison` value opens on Odds. An old `?lineup=court` opens Court |
-| `?date=2026-11-13` | Studio players | A night with a saved roster. The newest such night is left out. A night with no roster opens that newest night. A night change is a history entry, so Back restores the previous night |
+| `?date=2026-11-13` | Studio players | A night with a saved roster. The default night (tonight, else the next with a roster, else the latest past one) is left out, and a night with no roster opens it. A night change is a history entry, so Back restores the previous night |
 | `?player=josh-hart` | Studio players | The player on the chart. The best grade on the slate is left out. Choosing one swaps the chart on the page. A player change is a history entry, so Back restores the previous player and night |
 | `?game=nyk-bos` | Studio players | The roster's game. The selected player's game is left out. With no date, that game's night. A game change is a history entry, so Back restores the previous roster game |
 | `?stat=REB` | Studio players | The market on the chart, one the player has posted. His featured prop is left out, and a player or date change clears it |
@@ -412,7 +412,8 @@ src/
                           (one club's starters against bench: the ring, bench points
                           and bench/BenchBars),
                           SampleViews (one block per sample, shown by its switch
-                          before scripts attach), SampleFigures (PTS, REB and AST
+                          before scripts attach; with `first`, only that block is in the
+                          first HTML and the rest follow once the page starts), SampleFigures (PTS, REB and AST
                           for one sample), SampleControl (H2H, L5, L10, L20 and
                           the two seasons; College Lineups leaves last season off),
                           RankedName (a club name, with its AP rank in front when
@@ -477,7 +478,8 @@ src/
                           From the list's @2xl a row is one grid row (leadersLayout); below
                           it, two lines: the player and hit rate, then the grade and a
                           full-width price, so the line and price always show whole.
-                          StudioLeadersStandOuts
+                          leaderRowsStore unpacks the night's rows once for the list and
+                          StudioLeadersStandOuts. The first HTML carries 40 rows
       team/               StudioTeamScreen (the page), TeamResultChart, TeamGameLog,
                           TeamRanks, TeamStandOuts and teamParams. Search opens it;
                           the next or last game opens the matchup
@@ -489,7 +491,8 @@ src/
                           widgets/college/); MockupWaiting is the card for a waiting tab.
                           mockupParams.ts holds its URL state. Served only on port 3000 at a
                           local host (`localWorkbench`)
-      studioParams.ts     The URL state of every Studio screen
+      studioParams.ts     The URL state of every Studio screen. useLoadedMatchup keeps the loaded
+                          night on screen until the next one arrives
     slip/                 Research slip: slipStore and useSlip (the saved picks), legs and
                           featuredOverLeg (the leg builders), slipCopy (the slip's titles,
                           counts and empty state). StudioSlip draws it
@@ -521,6 +524,10 @@ src/
                           tip windows, slate cells, the injury boost, the order of a player's props,
                           and breakdownLabels (zone, shot and play names, and which breakdown
                           view shows a stand-out's target)
+      studio/leaderBoard.ts Packs a night's Leaders rows, naming each club once
+      studio/matchupForm.ts Both clubs' form, standings and rest for one game, worked out on the
+                          server so the page does not carry the season's games
+      standOuts/packStandOuts.ts Several Stand Outs lists with each finding written once
       linePath.ts         The Matchup Odds open caption for each price, or the one line
                           when the opening save and the latest save cannot be compared
       broadcast/          Maths Studio and the map took over from the first Broadcast design:
@@ -575,7 +582,8 @@ src/
     repository.ts         The only door between the screens and the data
     studioFiles/          The small files every NBA page reads: format (shapes, names, the
                           manifest), build (works each one out), collect, pack (the copy in a
-                          deploy), storage (the bucket), source (memory, deploy, Storage), read
+                          deploy), storage (the bucket), source (memory, deploy, Storage),
+                          manifestDue (when to look for a newer manifest), read
                           (what repository.ts calls), publish (which nights to build again)
     savedNba.ts           The whole save: from the JSON files, or the fallback copy in Storage
                           when a small file is missing everywhere
@@ -583,10 +591,10 @@ src/
     nbaSnapshot.ts        Packs and reads the fallback copy of the save
     supabaseEnv.ts        Reads the Supabase keys. The service role stays on the server
     supabaseClient.ts     The server `@supabase/supabase-js` client
-    loadNbaFromSupabase.ts Not used by the site. Rebuilds the save from the tables
     publishNba.ts         Seeds the tables from the JSON files
     tableChanges.ts       Which rows differ from the last copy written to the tables
     syncWait.ts           How far apart table syncs run
+    propRota.ts           Which game's props keep-current asks for next: tonight first
     syncNba.ts            Upserts those rows, records a price move, and writes a closing line when a game is final
     fixtures/nba/         The 30 teams, the book colours, the checked headshot names, and the saved schedule, Odds API lines, BallDontLie lines, lineups, box scores, injuries, team averages, pace, props, shot zones, standings, mockup plays and the headshot map. There is no second, made-up slate
     fixtures/cbb/         The saved 2026-27 college slice the College mockups read: clubs, teams, games, box scores, standings, AP polls, odds, and plays
@@ -647,7 +655,8 @@ docs/
 1. `scripts/keep-current.mts` (repo root) writes the saved JSON, then runs `scripts/publish-studio-files.mts`. That builds only the nights that changed: a price, prop or lineup changes its own night; a result changes its night through the coming week; an injury, an average or the standings change today through the coming week. The league-wide files are built every time.
 2. Each file is named by its content and never changes. New ones are uploaded first and `studio/manifest.json`, which names the current file for every night, goes last. A stopped run leaves the site on the previous save, and the next run carries on.
 3. A page reads the manifest (kept for 3 seconds), then only the files it needs: from memory, from the copy in the deploy, then from Storage through a cache every server shares. The newer of the Storage manifest and the deploy's own is used. When Storage does not answer in 0.8 seconds the page opens on the last manifest, and Storage is left alone for 15 seconds.
-4. An open page asks `/api/nba/revision` every 15 seconds while it is visible, and when it comes back into view, and refreshes once when the number is higher. The `data_revision` row in the database is an extra signal and not needed.
+4. An open page asks `/api/nba/revision` every 15 seconds while it is visible, and when it comes back into view, and refreshes once when the number is higher. The `data_revision` row in the database is an extra signal and not needed. The page also keeps the revision it shows in a short-lived `pp-revision` cookie. Each server holds its own manifest for a few seconds, so one that is behind that cookie looks again before it answers. If Storage does not answer, it can still give the older data until the next check.
+5. `keep-current` asks for props one game at a time, in the order `data/propRota.ts` gives. Tonight's games go round first (at most about 10 minutes old on a full night), and one check in six goes to later nights.
 
 `publish-studio-files.mts --full` builds every night again. Run it once after deploying a change to a calculation, or Storage keeps the old numbers for nights that did not change; `keep-current` also does it once a day in quiet hours. A full pass removes files that nothing named on two passes at least 20 hours apart. Raise `STUDIO_FILES_FORMAT` in `studioFiles/format.ts` when a file's shape changes: the site then ignores older files and uses the deploy's until the next publish.
 

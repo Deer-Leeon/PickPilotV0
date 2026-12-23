@@ -23,7 +23,7 @@ export default async function StudioLeadersPage({ params, searchParams }: Props)
   const requested = typeof query.date === "string" ? query.date : undefined;
   const date = requested && dates.some((entry) => entry.date === requested) ? requested : today;
   const night = games.filter((game) => game.date === date);
-  const rows = await getNightLeaders(league.id, date);
+  const board = await getNightLeaders(league.id, date);
   // A new night reloads this page, so the board only needs the games on screen.
-  return <StudioLeadersScreen league={league} dates={dates} games={night} rows={rows} />;
+  return <StudioLeadersScreen league={league} dates={dates} games={night} board={board} />;
 }

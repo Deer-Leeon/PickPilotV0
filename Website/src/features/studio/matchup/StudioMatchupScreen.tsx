@@ -4,14 +4,11 @@ import { useMemo, useRef } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { Game, League, SlateDate } from "@/data/types";
 import { formatWeekdayDate } from "@/lib/format";
-import { LAST_EIGHT_GAMES, lastFiveMatchup } from "@/lib/research/studio/mockupLastFive";
-import { oddsLastEightDaysMatchup } from "@/lib/research/studio/oddsLastEightDays";
+import type { MatchupForm } from "@/lib/research/studio/matchupForm";
 import { nightGames } from "@/lib/research/studio/mockupNight";
-import { standingsBeforeMatchup } from "@/lib/research/studio/mockupStandings";
-import { restMatchup } from "@/lib/research/studio/teamRest";
 import { routes } from "@/lib/routes";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
-import { useStampStudio, useStudioMatchup, useStudioMatchupSection, useStudioMatchupView } from "../studioParams";
+import { useLoadedMatchup, useStampStudio, useStudioMatchupSection, useStudioMatchupView } from "../studioParams";
 import { TeamSelector } from "../shared/teams/TeamSelector";
 import { StudioMatchupBar } from "./StudioMatchupBar";
 import { StudioMatchupBench } from "./StudioMatchupBench";
@@ -35,42 +32,27 @@ export function StudioMatchupScreen({
   dates,
   games,
   bundles,
-  conferences,
+  forms,
 }: {
   league: League;
   dates: readonly SlateDate[];
+  /** The night's games. Another date is loaded when it is chosen. */
   games: readonly Game[];
   bundles: readonly StudioMatchupBundle[];
-  conferences: Readonly<Record<string, "East" | "West">>;
+  /** Both clubs' form before each game, by game id. */
+  forms: Readonly<Record<string, MatchupForm>>;
 }) {
-  const matchup = useStudioMatchup(dates, games);
-  // The URL moves to the new night before its lineups arrive. Keep this night up until they do.
-  const ready = bundles.length === 0 || bundles.some((entry) => entry.date === matchup.selectedDate);
-  const selectedDate = ready ? matchup.selectedDate : bundles[0]!.date;
-  const night = ready
-    ? matchup.night
-    : games.filter((entry) => entry.date === selectedDate).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const heldGame = night.some((entry) => entry.id === matchup.gameId) ? matchup.gameId : (night[0]?.id ?? null);
-  const gameId = ready ? matchup.gameId : heldGame;
-  const selectDate = matchup.selectDate;
-  const selectGame = matchup.selectGame;
+  const { selectedDate, night, gameId, selectDate, selectGame } = useLoadedMatchup(dates, games);
   const matchupView = useStudioMatchupView();
   const { sample, players, share, dist, bench, teamWindow, compare, attack, stat, rotation } = matchupView;
   const { setSample, setPlayers, setShare, setDist, setBench, setTeamWindow, setCompare, setAttack } = matchupView;
   const scroller = useRef<HTMLDivElement>(null);
   const game = night.find((entry) => entry.id === gameId);
   const bundle = bundles.find((entry) => entry.gameId === gameId && entry.date === game?.date);
-  const lastFive = useMemo(() => (game ? lastFiveMatchup(game, games) : null), [game, games]);
-  const lastEightGames = useMemo(() => (game ? lastFiveMatchup(game, games, LAST_EIGHT_GAMES) : null), [game, games]);
-  const standings = useMemo(() => (game ? standingsBeforeMatchup(game, games, conferences) : null), [game, games, conferences]);
-  const rest = useMemo(() => (game ? restMatchup(game, games) : null), [game, games]);
-  const lastEightDays = useMemo(
-    () => (rest && lastEightGames ? oddsLastEightDaysMatchup(rest, lastEightGames) : null),
-    [rest, lastEightGames],
-  );
+  const form = game ? forms[game.id] : undefined;
   const selectorGames = useMemo(() => (game ? nightGames(game.date, games) : null), [game, games]);
   const dated = dates.find((entry) => entry.date === selectedDate)?.isToday ? undefined : selectedDate;
-  // Players opens on its newest saved night, which can be later than tonight, so player links keep this matchup's night.
+  // Players can open on another night when this one has no roster, so player links name this matchup's night.
   const playerDate = selectedDate;
   const seasonLabel = league.seasonShortLabel;
   const stamp = useStampStudio();
@@ -144,10 +126,10 @@ export function StudioMatchupScreen({
         }
       />
       <div ref={scroller} data-page-scroller className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-8 sm:px-8">
-        {game && bundle && lastFive && lastEightDays && standings && rest && selectorGames ? (
+        {game && bundle && form && selectorGames ? (
           <>
             <div className="flex flex-col">
-                <StudioMatchupOdds league={league.id} game={game} bundle={bundle} lastFive={lastFive} lastEightDays={lastEightDays} standings={standings} rest={rest} />
+                <StudioMatchupOdds league={league.id} game={game} bundle={bundle} {...form} />
                 <StudioMatchupCourt league={league.id} game={game} bundle={bundle} date={playerDate} />
                 <StudioMatchupLineups
                   league={league.id}

@@ -20,6 +20,7 @@ describe("watchRevision", () => {
     refresh.mockImplementation(() => (page.loaded = 6));
     await vi.advanceTimersByTimeAsync(REVISION_CHECK_MS * 3);
     expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledWith(6);
     handle.stop();
   });
 

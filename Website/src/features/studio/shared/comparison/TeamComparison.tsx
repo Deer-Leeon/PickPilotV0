@@ -75,7 +75,7 @@ export function TeamComparison({
             </div>
           </div>
         </div>
-        <SampleViews scope="team" samples={COMPARISON_WINDOWS}>
+        <SampleViews scope="team" samples={COMPARISON_WINDOWS} first={window}>
           {(sample) => {
             const awayWindow = away.profile[sample];
             const homeWindow = home.profile[sample];

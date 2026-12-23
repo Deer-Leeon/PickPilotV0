@@ -114,6 +114,18 @@ export type StudioMapView = (typeof STUDIO_MAP_VIEWS)[number];
 
 const mapViewParser = parseAsStringLiteral(STUDIO_MAP_VIEWS).withDefault("list").withOptions({ history: "replace" });
 
+/**
+ * `useStudioMatchup` for a page that carries one night. The URL moves to a new
+ * date before its games arrive, so the night on screen stays until they do.
+ */
+export function useLoadedMatchup<T extends Pick<Game, "id" | "date" | "startsAt">>(dates: readonly SlateDate[], games: readonly T[]) {
+  const matchup = useStudioMatchup(dates, games);
+  const loaded = games[0]?.date;
+  if (loaded === undefined || loaded === matchup.selectedDate) return matchup;
+  const night = [...games].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  return { ...matchup, selectedDate: loaded, night, gameId: night[0]?.id ?? null };
+}
+
 /** The map page's phone view: the list of games (left out of the URL) or the map. Wider screens show both. */
 export function useStudioMapView() {
   const [view, setView] = useQueryState("view", mapViewParser);

@@ -852,7 +852,7 @@ Every page gets its data through `src/data/repository.ts`. When the API exists, 
 | `getBenchDepth` | both clubs' starters against bench before tip | `player_game` |
 | `getRealTeamProfiles` | every club's averages and league ranks | `team_rank_snapshot` |
 | `getTeamBoxLines` | points, rebounds and assists for each club in each saved game | `player_game` |
-| `getNightLeaders` | one night's props that have a real sample | `player_game`, `team_game`, `market`, `offer_current` |
+| `getNightLeaders` | one night's props that have a real sample, packed with each club named once (`PackedLeaderBoard`) | `player_game`, `team_game`, `market`, `offer_current` |
 | `getMockupCast` | five players for the local mockups gallery, each the leading scorer of a different club, with that club's season totals | `player_game` |
 | `getMockupNights` | every game on the night of the game Health uses, earliest tip first, away then home, with the score only for a final | `game` |
 | `getMockupRest` | both clubs' full days off before the game Health uses, and which of the eight days before it each club played, counted from finals in the same season | `game` |

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { watchRevision, type RevisionWatch } from "@/lib/revisionWatch";
+import { revisionCookie, watchRevision, type RevisionWatch } from "@/lib/revisionWatch";
 import { dataRoutes } from "@/lib/routes";
 
 async function readRevision(league: string): Promise<number | null> {
@@ -24,9 +24,15 @@ async function readRevision(league: string): Promise<number | null> {
 export function DataRevisionListener({ league, url, anonKey, revision }: { league: string; url: string; anonKey: string; revision: number }) {
   const router = useRouter();
   const loaded = useRef(revision);
+  const newest = useRef(0);
   const watch = useRef<RevisionWatch | null>(null);
 
   useEffect(() => {
+    // Only forward. After an older answer the cookie still names the newer save, and the next check asks again.
+    if (revision > newest.current) {
+      newest.current = revision;
+      document.cookie = revisionCookie(revision);
+    }
     loaded.current = revision;
   }, [revision]);
 
@@ -35,7 +41,10 @@ export function DataRevisionListener({ league, url, anonKey, revision }: { leagu
       read: () => readRevision(league),
       loaded: () => loaded.current,
       visible: () => document.visibilityState === "visible",
-      refresh: () => router.refresh(),
+      refresh: (published) => {
+        document.cookie = revisionCookie(published);
+        router.refresh();
+      },
     });
     watch.current = started;
     const ask = () => void started.check();
