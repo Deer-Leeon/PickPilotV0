@@ -20,6 +20,12 @@ function withTs(specifier, parent) {
   return null;
 }
 
+/** The app imports JSON the bundler's way, without the `type` Node asks for. */
+export async function load(url, context, nextLoad) {
+  if (!url.endsWith(".json")) return nextLoad(url, context);
+  return nextLoad(url, { ...context, format: "json", importAttributes: { ...context.importAttributes, type: "json" } });
+}
+
 export async function resolve(specifier, context, nextResolve) {
   const rewritten = withTs(specifier, context.parentURL);
   if (rewritten) return nextResolve(rewritten, context);

@@ -8,9 +8,6 @@ import { PanelHeading, panelTitle, STAND_OUTS_HINT } from "@/components/shell/Pa
 import { usePanel, type PanelView } from "@/components/shell/panelStore";
 import { useSlip } from "@/features/slip/useSlip";
 import { cn } from "@/lib/cn";
-import { routes } from "@/lib/routes";
-import { PerformerRail } from "../players/PerformerRail";
-import { useBoardRail } from "../players/boardRailStore";
 import { PlayerPanel } from "./PlayerPanel";
 import { StudioFinder, type FinderData } from "./StudioFinder";
 import { sectionTitle } from "../shared/styles";
@@ -130,11 +127,10 @@ interface StudioPanelProps extends FinderData {
 /** Studio's side panel. On Players the card rests on the top performers. On Matchup it opens on Stand Outs, and the standings stay one tap away. */
 export function StudioPanel({ games, standOuts, rail = null, sheetOnly = false, ...finder }: StudioPanelProps) {
   const panel = usePanel();
-  const stored = useBoardRail();
   const pathname = usePathname();
   const onPlayers = pathname.includes("/studio/players");
   const onMatchup = pathname.includes("/studio/matchup");
-  const performers = rail ?? (onPlayers && stored ? <PerformerRail rows={stored.rows} onOpen={stored.open} hrefFor={(id) => routes.studioPlayers(finder.leagueId, id)} /> : null);
+  const performers = rail;
   const railOn = (onPlayers || onMatchup) && performers != null;
   const restId = onMatchup ? "standings" : "performers";
   const restLabel = onMatchup ? "Standings" : "Top performers";

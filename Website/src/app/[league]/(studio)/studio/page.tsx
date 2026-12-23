@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StudioGamesScreen } from "@/features/studio/games/StudioGamesScreen";
-import { getLeague, getRealSlateDates, getSeasonCards } from "@/data/repository";
+import { getLeague, getNightCards, getRealSlateDates } from "@/data/repository";
 import { seasonFromQuery } from "@/lib/season";
+import { defaultSlateDate } from "@/lib/slateDate";
 
 export const metadata: Metadata = { title: "Games" };
 
@@ -13,10 +14,15 @@ type Props = PageProps<"/[league]/studio">;
 
 export default async function StudioGamesPage({ params, searchParams }: Props) {
   const { league: leagueId } = await params;
-  const season = seasonFromQuery((await searchParams).season);
+  const query = await searchParams;
+  const season = seasonFromQuery(query.season);
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [dates, cards] = await Promise.all([getRealSlateDates(league.id, season), getSeasonCards(season)]);
+  const dates = await getRealSlateDates(league.id, season);
+  const today = defaultSlateDate(dates);
+  const requested = typeof query.date === "string" ? query.date : undefined;
+  const date = requested && dates.some((entry) => entry.date === requested) ? requested : today;
+  const cards = await getNightCards(league.id, date);
 
   return <StudioGamesScreen league={league} dates={dates} cards={cards} />;
 }

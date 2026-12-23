@@ -25,6 +25,11 @@ const SORTS = [
   { id: "hitRate", label: "Hit rate" },
 ] as const;
 
+/** The radio the reader left checked in this group. */
+function checkedValue(root: HTMLElement, filter: "cat" | "sort"): string | undefined {
+  return root.querySelector<HTMLInputElement>(`input[data-filter="${filter}"]:checked`)?.value;
+}
+
 /** Lineup, grade and hit rate. A phone sheet keeps them in one tray. Everywhere else each option is its own button. */
 function SortChoices({
   sort,
@@ -129,10 +134,23 @@ type ControlsProps = Omit<PropRosterBodyProps, "league" | "selectedId" | "onSele
 /** The roster's team switch, search, sort and categories. On a phone the captions stay off and the stats stay on one line. */
 export function PropRosterControls({ game, side, query, category, sort, onQuery, onCategory, onSort, onSide, brief = false, touch = false }: ControlsProps) {
   const root = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
   // Back and a shared link move the checks. A click has already moved them.
   useEffect(() => {
     const node = root.current;
     if (!node) return;
+    const first = !started.current;
+    started.current = true;
+    if (first) {
+      // A chip tapped before this script ran is checked on the page and unknown to the address. The tap wins.
+      const cat = CATEGORIES.find((item) => item.id === checkedValue(node, "cat"))?.id;
+      const order = SORTS.find((item) => item.id === checkedValue(node, "sort"))?.id;
+      if (cat && cat !== category) onCategory(cat);
+      if (order && order !== sort) onSort(order);
+      const team = node.querySelector<HTMLInputElement>('input[data-roster="side"]:checked')?.value;
+      if ((team === "away" || team === "home") && team !== side) onSide(team);
+      return;
+    }
     const sideInput = node.querySelector<HTMLInputElement>(`input[data-roster="side"][value="${side}"]`);
     if (sideInput && !sideInput.checked) sideInput.checked = true;
     for (const [filter, value] of [
@@ -142,7 +160,7 @@ export function PropRosterControls({ game, side, query, category, sort, onQuery,
       const input = node.querySelector<HTMLInputElement>(`input[data-filter="${filter}"][value="${value}"]`);
       if (input && !input.checked) input.checked = true;
     }
-  }, [side, category, sort]);
+  }, [side, category, sort, onCategory, onSort, onSide]);
   const chip = touch ? "h-11 min-w-11" : "py-1 max-sm:h-11 max-sm:min-w-11 max-sm:py-0";
   const idle = "bg-inset text-fg-soft hover:bg-raised hover:text-fg active:bg-raised";
   const sideName = useId();

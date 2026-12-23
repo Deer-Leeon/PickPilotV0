@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
+import type { Locator } from "@playwright/test";
+import { expect, test } from "./phoneTest";
 import { openCase } from "./audit";
 import type { PhoneCase } from "./cases";
 import { injuriesMatchup, PINNED_FINAL, projectedMatchup, questionableMatchup, unpostedMatchup, upcomingMatchupPath } from "./savedMatchups";
@@ -162,13 +163,16 @@ test("the duels name the lineup and keep every surname whole", async ({ page }) 
 });
 
 test("each starter carries his status from tonight's injury report", async ({ page }) => {
-  // A scheduled game whose report lists exactly one starter as questionable; the other nine are not on it.
+  // A scheduled game whose report lists exactly one starter as questionable.
   expect(await openCase(page, QUESTIONABLE)).toEqual([]);
   const duels = page.locator("[data-duels]").filter({ visible: true });
   const questionable = duels.getByText("Questionable", { exact: true });
   await expect(questionable).toHaveCount(1);
   await expect(duels.locator("a", { has: page.getByText("Questionable", { exact: true }) })).toContainText(QUESTIONABLE_GAME.playerName.split(" ").at(-1)!);
-  await expect(duels.getByText("Active", { exact: true })).toHaveCount(9);
+  await expect(duels.getByText("Active", { exact: true })).toHaveCount(QUESTIONABLE_GAME.activeCount);
+  for (const status of QUESTIONABLE_GAME.otherStatuses) {
+    await expect(duels.getByText(status, { exact: true })).toHaveCount(QUESTIONABLE_GAME.otherStatuses.filter((word) => word === status).length);
+  }
   const cut = await duels.evaluate((el) => [...el.querySelectorAll<HTMLElement>("span.font-mono")].filter((tag) => tag.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).length);
   expect(cut).toBe(0);
 });
@@ -259,7 +263,7 @@ test("going back to the list keeps the chosen game in view", async ({ page }) =>
 
 test("a desktop window keeps the list beside the map and the card on it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(MAP_VIEW.path);
+  await page.goto(MAP_VIEW.path, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("radiogroup", { name: "Show" })).toBeHidden();
   const list = await page.getByRole("complementary", { name: "Games" }).boundingBox();
   const map = await page.getByRole("img", { name: /on a map/ }).boundingBox();

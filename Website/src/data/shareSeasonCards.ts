@@ -1,5 +1,5 @@
-import type { Game, GameMatchup, GameRoster, GameRosters, InjuryReportEntry, OppRanks, Player, PlayerGameLogEntry, PlayerResearch, RotationPlayer, Team } from "./types";
-import type { PlayerNightLoad, SeasonBoardCard } from "./repository";
+import type { Game, NightMatchup, GameRoster, GameRosters, InjuryReportEntry, OppRanks, Player, PlayerGameLogEntry, PlayerResearch, BoardPlayer, Team } from "./types";
+import type { SeasonBoardCard } from "./repository";
 
 const NO_INJURIES: InjuryReportEntry[] = [];
 
@@ -27,11 +27,11 @@ export function shareSeasonCards(cards: readonly SeasonBoardCard[]): SeasonBoard
  * One night's research, with each club, game, player and roster named once.
  * The cache stores a copy on every player, and the chart still reads his own log.
  */
-export function sharePlayerNight(night: PlayerNightLoad): PlayerNightLoad {
+export function sharePlayerNight<T extends { games: Game[]; matchups: NightMatchup[]; research: PlayerResearch[] }>(night: T): T {
   const teams = new Map<string, Team>();
   const games = new Map<string, Game>();
   const people = new Map<string, Player>();
-  const rosters = new Map<string, GameRosters>();
+  const rosters = new Map<string, GameRosters<BoardPlayer>>();
   const injuries = new Map<string, InjuryReportEntry[]>();
 
   const gameOf = (game: Game) => {
@@ -48,21 +48,21 @@ export function sharePlayerNight(night: PlayerNightLoad): PlayerNightLoad {
     people.set(player.id, player);
     return player;
   };
-  const sideOf = (side: GameRoster): GameRoster => ({
+  const sideOf = (side: GameRoster<BoardPlayer>): GameRoster<BoardPlayer> => ({
     team: shareTeam(side.team, teams),
     starters: side.starters.map(rotationOf),
     bench: side.bench.map(rotationOf),
     injuries: shareInjuries(side.team.id, side.injuries, injuries),
   });
-  const rotationOf = (entry: RotationPlayer): RotationPlayer => ({ ...entry, player: playerOf(entry.player) });
-  const rostersOf = (value: GameRosters): GameRosters => {
+  const rotationOf = (entry: BoardPlayer): BoardPlayer => ({ ...entry, player: playerOf(entry.player) });
+  const rostersOf = (value: GameRosters<BoardPlayer>): GameRosters<BoardPlayer> => {
     const hit = rosters.get(value.gameId);
     if (hit) return hit;
     const next = { ...value, away: sideOf(value.away), home: sideOf(value.home) };
     rosters.set(value.gameId, next);
     return next;
   };
-  const matchupOf = (matchup: GameMatchup): GameMatchup => ({
+  const matchupOf = (matchup: NightMatchup): NightMatchup => ({
     ...matchup,
     rosters: rostersOf(matchup.rosters),
     spotlightPlayer: matchup.spotlightPlayer ? playerOf(matchup.spotlightPlayer) : null,
@@ -79,6 +79,7 @@ export function sharePlayerNight(night: PlayerNightLoad): PlayerNightLoad {
   });
 
   return {
+    ...night,
     games: night.games.map(gameOf),
     matchups: night.matchups.map(matchupOf),
     research: night.research.map(researchOf),
@@ -111,7 +112,7 @@ function shareTeam(team: Team, teams: Map<string, Team>): Team {
  * The other ranks are empty on every log row, and writing them out once per
  * game is most of a night's page.
  */
-function slimLog(log: readonly PlayerGameLogEntry[]): PlayerGameLogEntry[] {
+export function slimLog(log: readonly PlayerGameLogEntry[]): PlayerGameLogEntry[] {
   return log.map((entry) => ({ ...entry, oppRanks: { dvp: entry.oppRanks.dvp } as OppRanks }));
 }
 

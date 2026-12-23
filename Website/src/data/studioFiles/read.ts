@@ -1,0 +1,103 @@
+import { cache } from "react";
+import { connection } from "next/server";
+import { fromPlayerFile, playerFileNames, type PlayerFile, type PlayerNightFile } from "@/lib/research/broadcast/playerFile";
+import { ensureSavedNba, savedNbaRevision } from "../savedNba";
+import { phoneSavedFiles, readSupabaseEnv } from "../supabaseEnv";
+import type { PlayerResearch } from "../types";
+import type { BuiltNight } from "./build";
+import type { NightFiles, NightKind, SharedFiles, SharedKey, StudioFileKey, StudioManifest } from "./format";
+import { currentManifest, packedManifest, readStudioFile } from "./source";
+
+/** The name a night has when it was worked out here instead of read from a file. */
+export const COMPUTED_VERSION = "saved";
+
+function liveReads(): boolean {
+  return !phoneSavedFiles() && readSupabaseEnv() !== null && process.env.VITEST !== "true" && process.env.NODE_ENV !== "test";
+}
+
+/**
+ * The files this request reads, or null when it works from the saved JSON.
+ * One request keeps one answer, so a publish in the middle never mixes two saves.
+ */
+export const studioManifest = cache(async (): Promise<StudioManifest | null> => {
+  if (!liveReads()) return null;
+  await connection();
+  return currentManifest();
+});
+
+/** This key's file now, then the copy this deploy carries. */
+async function fileNames(key: StudioFileKey): Promise<string[]> {
+  const manifest = await studioManifest();
+  if (!manifest) return [];
+  return [...new Set([manifest.files[key], packedManifest()?.files[key]])].filter((name) => name !== undefined);
+}
+
+let computed = new Map<string, unknown>();
+let computedRevision = -1;
+
+/** Work a file out from the save. The last resort with keys, and the only path without them. */
+async function compute<T>(key: string, build: (builders: typeof import("./build")) => T): Promise<T> {
+  await ensureSavedNba();
+  if (computedRevision !== savedNbaRevision()) {
+    computed = new Map();
+    computedRevision = savedNbaRevision();
+  }
+  if (!computed.has(key)) computed.set(key, build(await import("./build")));
+  return computed.get(key) as T;
+}
+
+async function firstReadable<T>(key: StudioFileKey, read: (name: string) => Promise<T>): Promise<T | null> {
+  for (const name of await fileNames(key)) {
+    try {
+      return await read(name);
+    } catch (error) {
+      console.error(`Studio file ${key} (${name}) was not readable.`, error);
+    }
+  }
+  return null;
+}
+
+export async function readShared<K extends SharedKey>(key: K): Promise<SharedFiles[K]> {
+  return (await firstReadable(key, (name) => readStudioFile<SharedFiles[K]>(name))) ?? compute(key, (builders) => builders.buildSharedFile(key));
+}
+
+export async function readNight<K extends Exclude<NightKind, "night">>(kind: K, date: string): Promise<NightFiles[K]> {
+  const key = `${kind}/${date}` as const;
+  return (await firstReadable(key, (name) => readStudioFile<NightFiles[K]>(name))) ?? compute(key, (builders) => builders.buildNightFile(kind, date));
+}
+
+export interface PlayerNightRead extends Omit<PlayerNightFile, "players" | "partners"> {
+  /** The night file's name. It changes when anything on the night does. */
+  version: string;
+  research: PlayerResearch[];
+}
+
+function builtNight(date: string): Promise<BuiltNight> {
+  return compute(`night/${date}`, (builders) => builders.buildPlayerNight(date));
+}
+
+/** One player's file and the player across from him, from a night with this name. */
+export async function readPlayerFiles(date: string, version: string, playerId: string): Promise<PlayerFile[]> {
+  if (version === COMPUTED_VERSION) {
+    const { board, players } = await builtNight(date);
+    return [playerId, board.partners[playerId]].flatMap((id) => (id ? (players.get(id) ?? []) : []));
+  }
+  const night = await readStudioFile<PlayerNightFile>(version);
+  return Promise.all(playerFileNames(night, playerId).map((name) => readStudioFile<PlayerFile>(name)));
+}
+
+/** A night's board by name. */
+export async function readNightBoard(date: string, version: string): Promise<Omit<PlayerNightFile, "players" | "partners">> {
+  const { games, matchups, rows } = version === COMPUTED_VERSION ? (await builtNight(date)).board : await readStudioFile<PlayerNightFile>(version);
+  return { games, matchups, rows };
+}
+
+async function openNight(date: string, version: string, playerId: string | null): Promise<PlayerNightRead> {
+  const [board, files] = await Promise.all([readNightBoard(date, version), playerId ? readPlayerFiles(date, version, playerId) : []]);
+  return { ...board, version, research: files.flatMap((file) => fromPlayerFile(file, board) ?? []) };
+}
+
+/** The night's board, and research for the named player. */
+export async function readPlayerNight(date: string, playerId: string | null): Promise<PlayerNightRead> {
+  return (await firstReadable(`night/${date}`, (name) => openNight(date, name, playerId))) ?? openNight(date, COMPUTED_VERSION, playerId);
+}

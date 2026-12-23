@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getBenchDepth, getLeague, getRealMatchupSources, getRealSlateDates, getRealTeamProfiles, getSharedSeasonGames, getStandingConferences } from "@/data/repository";
+import { getBenchDepth, getLeague, getRealMatchupSources, getRealSlateDates, getRealTeamProfiles, getRealGames, getStandingConferences } from "@/data/repository";
 import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
 import { bundlesFor } from "@/features/studio/matchup/studioDuel";
 import { seasonFromQuery } from "@/lib/season";
@@ -30,7 +30,7 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
   if (!league) notFound();
   const [dates, games, conferences] = await Promise.all([
     getRealSlateDates(league.id, season),
-    getSharedSeasonGames(league.id, season),
+    getRealGames(league.id, season),
     getStandingConferences(league.id),
   ]);
   const today = defaultSlateDate(dates);
@@ -38,7 +38,7 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
   const selected = dates.some((entry) => entry.date === requested) ? requested : today;
   // One night at a time. Sending every saved lineup made this page about 25MB and blocked the server.
   const night = games.filter((game) => game.date === selected);
-  const [profiles, sources, depth] = await Promise.all([getRealTeamProfiles(league.id, season), getRealMatchupSources(night), getBenchDepth(league.id, night)]);
+  const [profiles, sources, depth] = await Promise.all([getRealTeamProfiles(league.id), getRealMatchupSources(night), getBenchDepth(league.id, night)]);
   const bundles = bundlesFor(night, sources).map((bundle, index) => {
     const game = night.find((entry) => entry.id === bundle.gameId);
     const away = game ? profiles.get(game.away.team.abbr) : undefined;

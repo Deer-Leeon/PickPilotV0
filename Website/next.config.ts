@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Every page reads `.studio-files`, and falls back to the saved JSON when a
+  // file is missing there and in Storage. The server reads both with a path
+  // built at runtime, so tracing has to name them.
+  outputFileTracingIncludes: {
+    "/*": ["./.studio-files/*", "./src/data/fixtures/nba/*.json"],
+  },
   // The site is opened at localhost or 127.0.0.1. Without the host, Next
   // refuses that host's dev resources, the page paints from the server, and a
   // click is a full browser load.

@@ -455,18 +455,21 @@ export interface RotationPlayer {
   featuredHits: { hits: number; total: number } | null;
 }
 
-export interface GameRoster {
+/** A rotation player without his averages, which only Matchup draws. */
+export type BoardPlayer = Omit<RotationPlayer, "averages" | "samples">;
+
+export interface GameRoster<P = RotationPlayer> {
   team: Team;
-  starters: RotationPlayer[];
-  bench: RotationPlayer[];
+  starters: P[];
+  bench: P[];
   injuries: InjuryReportEntry[];
 }
 
-export interface GameRosters {
+export interface GameRosters<P = RotationPlayer> {
   gameId: string;
   lineupStatus: "confirmed" | "projected";
-  away: GameRoster;
-  home: GameRoster;
+  away: GameRoster<P>;
+  home: GameRoster<P>;
 }
 
 /** A real game's roster built from the saved pull. Finals carry none of the current injury list. */
@@ -516,13 +519,21 @@ export interface SlateGamePlayers {
   rosters: GameRosters;
 }
 
-export interface GameMatchup {
-  rosters: GameRosters;
+export interface GameMatchup<P = RotationPlayer> {
+  rosters: GameRosters<P>;
   /** Null when the team ranks were not saved. */
   comparison: { away: TeamProfile; home: TeamProfile } | null;
   /** The player the "Prop Research" shortcut opens. */
   spotlightPlayer: Player | null;
 }
+
+/** The one team figure the Players page reads: how the club ranks on defense. */
+interface DefenseRank {
+  season: { radar: Pick<TeamProfile["season"]["radar"], "def"> };
+}
+
+/** A game as the Players page holds it. */
+export type NightMatchup = Omit<GameMatchup<BoardPlayer>, "comparison"> & { comparison: { away: DefenseRank; home: DefenseRank } | null };
 
 export interface PlayerResearch {
   player: Player;
@@ -542,7 +553,7 @@ export interface PlayerResearch {
   similar: SimilarPlayerComp[];
   /** The OUT teammate the "without" filter refers to, if any. */
   teammateOut: InjuryReportEntry | null;
-  rosters: GameRosters;
+  rosters: GameRosters<BoardPlayer>;
 }
 
 export type LeaderCategory = "PTS" | "REB" | "AST" | "3PM" | "COMBO" | "TEAM";

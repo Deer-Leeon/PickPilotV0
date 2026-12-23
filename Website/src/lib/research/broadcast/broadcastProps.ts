@@ -1,4 +1,4 @@
-import type { Game, GameMatchup, GameRoster, PlayerProp, PlayerResearch, RotationPlayer, StatId } from "@/data/types";
+import type { Game, NightMatchup, GameRoster, PlayerProp, PlayerResearch, BoardPlayer, StatId } from "@/data/types";
 import { formatTipTime } from "@/lib/format";
 import { defaultBroadcastPlayer, opponentPropRank, type PropLogGame } from "./propLog";
 import { comparedPlayer } from "./propQueue";
@@ -48,7 +48,7 @@ export interface BroadcastPropGame {
 /** Tonight's rotations, with each player's existing log and featured prop. */
 export function broadcastPropBoard(
   games: readonly Game[],
-  matchups: readonly (GameMatchup | null)[],
+  matchups: readonly (NightMatchup | null)[],
   research: ReadonlyMap<string, PlayerResearch>,
 ): BroadcastPropGame[] {
   return games.flatMap((game, index) => {
@@ -106,14 +106,14 @@ export function pickBroadcastPlayer(board: readonly BroadcastPropGame[], query: 
 export function resolveBroadcastPlayer(
   query: Record<string, string | string[] | undefined>,
   games: readonly Game[],
-  matchups: readonly (GameMatchup | null)[],
+  matchups: readonly (NightMatchup | null)[],
 ): BroadcastPlayerPick {
   const read = (key: string) => (typeof query[key] === "string" ? (query[key] as string) : null);
   return pickBroadcastPlayer(broadcastPropBoard(games, matchups, new Map()), { player: read("player"), game: read("game") });
 }
 
 /** The stat of the player's featured prop in tonight's rotations. Null when he has none. */
-export function featuredStat(matchups: readonly (GameMatchup | null)[], playerId: string | null): StatId | null {
+export function featuredStat(matchups: readonly (NightMatchup | null)[], playerId: string | null): StatId | null {
   for (const matchup of matchups) {
     if (!matchup) continue;
     for (const roster of [matchup.rosters.away, matchup.rosters.home]) {
@@ -133,8 +133,8 @@ export function broadcastMarket(ordered: readonly PlayerProp[], featuredStat: St
 }
 
 function sidePlayers(
-  roster: GameRoster,
-  opponent: GameRoster,
+  roster: GameRoster<BoardPlayer>,
+  opponent: GameRoster<BoardPlayer>,
   opponentDefRank: number | null,
   isHome: boolean,
   research: ReadonlyMap<string, PlayerResearch>,
@@ -147,9 +147,9 @@ function sidePlayers(
 }
 
 function toPlayer(
-  entry: RotationPlayer,
+  entry: BoardPlayer,
   opponentName: string | null,
-  roster: GameRoster,
+  roster: GameRoster<BoardPlayer>,
   opponentAbbr: string,
   isHome: boolean,
   opponentDefRank: number | null,

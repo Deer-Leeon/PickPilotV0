@@ -1,6 +1,7 @@
 import type { Game, SlateDate, Team } from "@/data/types";
 import { withRecordsBefore } from "@/lib/research/recordsBeforeTip";
 import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
+import { slateDatesFor } from "@/lib/shellSeason";
 import { savedNba, savedNbaRevision } from "../../savedNba";
 import { marketsFromSaved, type SavedGameLine } from "./realLines";
 import { NBA_TEAMS } from "./teams";
@@ -80,14 +81,7 @@ export function buildRealGames(
 export function realSlateDates(games: readonly Game[], today: string): SlateDate[] {
   const counts = new Map<string, number>();
   for (const game of games) counts.set(game.date, (counts.get(game.date) ?? 0) + 1);
-  const dates = [...counts.keys()].sort();
-  const current = dates.find((date) => date >= today) ?? dates.at(-1) ?? today;
-  return dates.map((date) => ({
-    date,
-    isToday: date === current,
-    live: date === today,
-    gameCount: counts.get(date) ?? 0,
-  }));
+  return slateDatesFor([...counts].map(([date, gameCount]) => ({ date, gameCount })), today);
 }
 
 const cached = new Map<SeasonYear, Game[]>();

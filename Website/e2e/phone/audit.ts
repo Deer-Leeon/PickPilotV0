@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import type { PhoneCase } from "./cases";
+import { RECORDING } from "./knownIssues";
 
 const PAGE_CHECK = path.join(__dirname, "../../scripts/page-check.js");
 
@@ -33,7 +34,7 @@ interface OpenOptions {
  * problem, if any.
  */
 export async function openCase(page: Page, phoneCase: PhoneCase, { safeBottom }: OpenOptions = {}): Promise<string[]> {
-  await page.goto(phoneCase.path);
+  await page.goto(phoneCase.path, { waitUntil: "domcontentloaded" });
   if (safeBottom !== undefined) await page.addStyleTag({ content: `html { --safe-bottom: ${safeBottom}px; }` });
   await page.addScriptTag({ path: PAGE_CHECK });
   return page.evaluate((entry) => window.pageCheck.here.open({ ...entry, phone: true }), phoneCase);
@@ -43,7 +44,7 @@ export async function openCase(page: Page, phoneCase: PhoneCase, { safeBottom }:
 export async function auditPage(page: Page, phoneCase: PhoneCase): Promise<PhoneAudit> {
   const setup = await openCase(page, phoneCase);
   if (setup.length) return { issues: setup, screenshot: Buffer.alloc(0) };
-  const screenshot = await page.screenshot({ type: "jpeg", quality: 75, scale: "css" });
+  const screenshot = RECORDING ? await page.screenshot({ type: "jpeg", quality: 75, scale: "css" }) : Buffer.alloc(0);
   const issues = await page.evaluate(() => window.pageCheck.here.audit());
   return { issues, screenshot };
 }

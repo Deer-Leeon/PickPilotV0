@@ -243,7 +243,18 @@ export function injuriesMatchup(): InjuryMatchup {
 
 export interface QuestionableMatchup extends SavedMatchup {
   playerName: string;
+  /** Starters the report does not list. They show Active. */
+  activeCount: number;
+  /** Status words for listed starters who are not the questionable one. */
+  otherStatuses: string[];
 }
+
+const STATUS_WORD: Record<SavedInjury["status"], string> = {
+  OUT: "Out",
+  DOUBTFUL: "Doubtful",
+  QUESTIONABLE: "Questionable",
+  PROBABLE: "Probable",
+};
 
 /** A scheduled game with a posted five and exactly one questionable starter. */
 export function questionableMatchup(): QuestionableMatchup {
@@ -260,8 +271,13 @@ export function questionableMatchup(): QuestionableMatchup {
       return injury ? [{ player, injury }] : [];
     });
     const questionable = listed.filter((row) => row.injury.status === "QUESTIONABLE");
-    if (listed.length === 1 && questionable.length === 1) {
-      return { ...asMatchup(game, "lineups"), playerName: questionable[0]!.player.name };
+    if (questionable.length === 1) {
+      return {
+        ...asMatchup(game, "lineups"),
+        playerName: questionable[0]!.player.name,
+        activeCount: starters.length - listed.length,
+        otherStatuses: listed.filter((row) => row.injury.status !== "QUESTIONABLE").map((row) => STATUS_WORD[row.injury.status]),
+      };
     }
   }
   throw new Error("No scheduled game with a posted five and exactly one questionable starter.");

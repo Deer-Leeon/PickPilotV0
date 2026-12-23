@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getLeague, getRealSlateDates, getSharedSeasonGames } from "@/data/repository";
+import { getLeague, getRealSlateDates, getRealGames } from "@/data/repository";
 import { StudioMapScreen } from "@/features/studio/map/StudioMapScreen";
 import { seasonFromQuery } from "@/lib/season";
 
@@ -16,6 +16,6 @@ export default async function StudioMapPage({ params, searchParams }: Props) {
   const season = seasonFromQuery((await searchParams).season);
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [dates, games] = await Promise.all([getRealSlateDates(league.id, season), getSharedSeasonGames(league.id, season)]);
+  const [dates, games] = await Promise.all([getRealSlateDates(league.id, season), getRealGames(league.id, season)]);
   return <StudioMapScreen league={league} dates={dates} games={games} />;
 }

@@ -1,8 +1,8 @@
-import { getPlayerNight, getPlayersSlate } from "@/data/repository";
+import { getPlayerNightView, getPlayersSlate } from "@/data/repository";
 import { PropsStandOuts } from "@/features/studio/players/PropsStandOuts";
-import { broadcastMarket, broadcastPropBoard, featuredStat, resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
-import { boardRows } from "@/lib/research/broadcast/playerBoard";
+import { broadcastMarket, featuredStat, resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { PROP_WINDOWS } from "@/lib/research/propWindows";
+import { unpackBoardRows } from "@/lib/research/broadcast/boardRowPack";
 import { playerBoardStandOuts } from "@/lib/research/standOuts/playerBoard";
 import { STUDIO_PLAYER_SHOWS, playerMarketStandOuts } from "@/lib/research/standOuts/playerMarket";
 import { playerViewKey } from "@/lib/research/standOuts/studio/viewKeys";
@@ -25,10 +25,10 @@ export default async function StudioPlayersStandOutsSlot({ params, searchParams 
   const query = await searchParams;
   const season = seasonFromQuery(query.season);
   const { date, today } = await getPlayersSlate(league, query, season);
-  const night = await getPlayerNight(season, date);
-  const researchById = new Map(night.research.map((item) => [item.player.id, item]));
-  const board = playerBoardStandOuts(boardRows(broadcastPropBoard(night.games, night.matchups, researchById)), studioLinks(league, date === today ? undefined : date));
   const named = typeof query.player === "string" ? query.player : null;
+  const night = await getPlayerNightView(date, named);
+  const researchById = new Map(night.research.map((item) => [item.player.id, item]));
+  const board = playerBoardStandOuts(unpackBoardRows(night.rows), studioLinks(league, date === today ? undefined : date));
   if (!named) return <PropsStandOuts board={board} lists={{}} defaultStat="PTS" />;
   const { playerId } = resolveBroadcastPlayer(query, night.games, night.matchups);
   const research = researchById.get(playerId ?? "") ?? null;

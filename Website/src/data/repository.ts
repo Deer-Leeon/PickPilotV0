@@ -1,9 +1,7 @@
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife } from "next/cache";
 import { connection } from "next/server";
-import { ensureSavedNba, savedNbaRevision } from "./savedNba";
-import { readSupabaseEnv } from "./supabaseEnv";
-import type { SearchPlayer } from "@/lib/search/catalog";
-import type { SearchTrendNight } from "@/lib/search/trending";
+import { ensureSavedNba } from "./savedNba";
+import { phoneSavedFiles, readSupabaseEnv } from "./supabaseEnv";
 import type { MockupCastPlayer } from "@/lib/research/studio/mockupCast";
 import type { MockupRest } from "@/lib/research/studio/teamRest";
 import type { MockupLastFive } from "@/lib/research/studio/mockupLastFive";
@@ -21,25 +19,25 @@ import type { MockupTop25 } from "@/lib/research/studio/mockupTop25";
 import type { MockupSplits } from "@/lib/research/studio/mockupSplits";
 import type { MockupNight } from "@/lib/research/studio/mockupNight";
 import type { TeamBoxLine } from "@/lib/research/team/teamLog";
-import { latestTeamGames } from "@/lib/latestTeamGames";
-import { broadcastPropBoard } from "@/lib/research/broadcast/broadcastProps";
-import { leaguePerformers, type LeaguePerformers } from "@/lib/research/broadcast/playerBoard";
+import type { LeaguePerformers } from "@/lib/research/broadcast/playerBoard";
+import type { PlayerFile, PlayerNightBoard } from "@/lib/research/broadcast/playerFile";
+import type { SearchIndex } from "@/lib/search/trending";
+import { shellGames, slateDatesFor, unpackGames, type PackedGames, type ShellSeason } from "@/lib/shellSeason";
 import { defaultSlateDate, easternSlateDay, nightForGameId, playerNightRequest, playerSlate } from "@/lib/slateDate";
-import { clubRecords, type ClubRecord } from "@/lib/slateTeams";
+import type { ClubRecord } from "@/lib/slateTeams";
 import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
-import { loadRealGames, realSlateDates, realSlateTonight } from "./fixtures/nba/realSchedule";
-import { shareGameTeams, sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
-import { DEFAULT_SEASON, type SeasonYear } from "@/lib/season";
+import { realSlateDates } from "./fixtures/nba/realSchedule";
+import { sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
+import type { MatchupFile } from "./studioFiles/format";
+import { COMPUTED_VERSION, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, studioManifest, type PlayerNightRead } from "./studioFiles/read";
+import { DEFAULT_SEASON, PRIOR_SEASON, type SeasonYear } from "@/lib/season";
 import type {
   ClubBenchDepth,
   Game,
-  GameMatchup,
   InjuryReportEntry,
   LeaderRow,
   League,
-  PlayerResearch,
   RealMatchupSource,
-  ShellGame,
   SlateDate,
   Sportsbook,
   TeamProfile,
@@ -48,10 +46,9 @@ import type {
 /**
  * The only door between the UI and the data.
  *
- * Pages call these functions and nothing else in src/data. They read Supabase
- * when the keys are set, and the saved NBA files when they are not. The
- * signatures stay the same, so no page or component changes. Every function
- * is async for that reason.
+ * Pages call these functions and nothing else in src/data. With Supabase keys
+ * they read the small published files (`studioFiles/`), and only the ones the
+ * page needs. Without keys the same files are worked out from the saved JSON.
  */
 
 export async function getLeague(leagueId: string): Promise<League | null> {
@@ -79,39 +76,40 @@ async function slateToday(): Promise<string> {
   return easternSlateDay();
 }
 
-async function readyNba(): Promise<number> {
+/** The mockups gallery reads the whole save. It is served on the local workbench only. */
+async function liveNba(): Promise<void> {
+  if (!phoneSavedFiles() && readSupabaseEnv() !== null && process.env.NODE_ENV !== "test") await connection();
   await ensureSavedNba();
-  return savedNbaRevision();
+}
+
+/** The revision the open page last loaded. A change means keep-current published new files. */
+export async function getNbaRevision(): Promise<number> {
+  return (await studioManifest())?.revision ?? 0;
 }
 
 /**
- * Page reads wait for the request. Snapshot and table reads use fetch, and
- * prerender rejects a fetch that is still open when it finishes. Cached
- * functions call `readyNba` instead: `connection()` cannot run inside `"use cache"`.
+ * Each Players night's current file name, by date. A night the browser holds
+ * is still current while its name is the same. Empty without published files.
  */
-async function liveNba(): Promise<number> {
-  if (readSupabaseEnv() && process.env.VITEST !== "true" && process.env.NODE_ENV !== "test") await connection();
-  return readyNba();
+export async function getNightVersions(leagueId: string): Promise<Record<string, string>> {
+  if (leagueId !== "nba") return {};
+  const prefix = "night/";
+  const files = Object.entries((await studioManifest())?.files ?? {});
+  return Object.fromEntries(files.flatMap(([key, name]) => (key.startsWith(prefix) ? [[key.slice(prefix.length), name]] : [])));
 }
 
-/** The revision the open page last loaded. A change means keep-current wrote new rows. */
-export async function getNbaRevision(): Promise<number> {
-  return liveNba();
-}
-
-/** Nights in one saved season. Today is the Eastern day, or the next night that has games. */
+/** Nights in the season. Today is the Eastern day, or the next night that has games. */
 export async function getRealSlateDates(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<SlateDate[]> {
   if (leagueId !== "nba") return [];
-  await liveNba();
-  return realSlateDates(loadRealGames(season), await slateToday());
+  if (season !== DEFAULT_SEASON) return realSlateDates(await getRealGames(leagueId, season), await slateToday());
+  const [shell, today] = await Promise.all([readShared("shell"), slateToday()]);
+  return slateDatesFor(shell.season.nights.map((night) => ({ date: night.date, gameCount: night.games.length })), today);
 }
 
 /** Dates that have a saved roster or a saved prop. The Players page opens on the newest of these. */
 export async function getSavedPlayerNights(leagueId: string): Promise<ReadonlySet<string>> {
   if (leagueId !== "nba") return new Set();
-  await liveNba();
-  const { savedPlayerNightDates } = await import("./fixtures/nba/realResearchLoad");
-  return savedPlayerNightDates();
+  return new Set((await readShared("shell")).playerNights);
 }
 
 /**
@@ -128,150 +126,82 @@ export async function getPlayersSlate(
   const [schedule, populated, shell] = await Promise.all([
     getRealSlateDates(leagueId, season),
     getSavedPlayerNights(leagueId),
-    !requestedDate && gameId ? getShellGames(leagueId, season) : Promise.resolve([]),
+    !requestedDate && gameId ? getShellSeason(leagueId) : Promise.resolve(null),
   ]);
-  const gameDate = gameId ? nightForGameId(shell, gameId, defaultSlateDate(schedule)) : undefined;
+  const gameDate = gameId ? nightForGameId(shell ? shellGames(shell) : [], gameId, defaultSlateDate(schedule)) : undefined;
   return { ...playerSlate(schedule, populated, playerNightRequest(requestedDate, gameDate)), requestedDate };
 }
 
-/** Wins and losses from the finals of one season. The date menu sorts by these and never shows them. */
-export async function getClubRecords(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<ClubRecord[]> {
+/** Wins and losses from the season's finals. The date menu sorts by these and never shows them. */
+export async function getClubRecords(leagueId: string): Promise<ClubRecord[]> {
   if (leagueId !== "nba") return [];
-  await liveNba();
-  return clubRecords(
-    loadRealGames(season).map((game) => ({
-      status: game.status,
-      away: { id: game.away.team.id, score: game.away.score ?? null },
-      home: { id: game.home.team.id, score: game.home.score ?? null },
-    })),
-  );
-}
-
-/** Players the top search can open. Each one is on the club he was last with. */
-export async function getSearchPlayers(leagueId: string): Promise<SearchPlayer[]> {
-  if (leagueId !== "nba") return [];
-  await liveNba();
-  const { loadSearchPlayers } = await import("./fixtures/nba/searchPlayers");
-  return loadSearchPlayers();
-}
-
-/** Who is moving on each night: last five against the season, for the search. */
-export async function getSearchTrends(leagueId: string): Promise<SearchTrendNight[]> {
-  if (leagueId !== "nba") return [];
-  await liveNba();
-  const { loadSearchTrends } = await import("./fixtures/nba/searchTrends");
-  return loadSearchTrends();
+  return (await readShared("shell")).records;
 }
 
 /** Who plays and when, for the rail and the slip. Scores and prices stay on the page that needs them. */
-export async function getShellGames(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<ShellGame[]> {
-  if (leagueId !== "nba") return [];
-  await liveNba();
-  return loadRealGames(season).map(({ id, date, startsAt, away, home }) => ({
-    id,
-    date,
-    startsAt,
-    away: { team: away.team },
-    home: { team: home.team },
-  }));
+export async function getShellSeason(leagueId: string): Promise<ShellSeason> {
+  if (leagueId !== "nba") return { teams: [], nights: [] };
+  return (await readShared("shell")).season;
 }
 
-/** Saved lineups, samples, and the current injury list for these games. The files are the source. */
+/** Players the top search can open, each on the club he was last with, and who is moving on each night. */
+export async function getSearchIndex(leagueId: string): Promise<SearchIndex> {
+  if (leagueId !== "nba") return { players: [], trends: [] };
+  return readShared("search");
+}
+
+const unpacked = new WeakMap<PackedGames, Game[]>();
+
+function gamesIn(packed: PackedGames): Game[] {
+  const have = unpacked.get(packed);
+  if (have) return have;
+  const games = unpackGames(packed);
+  unpacked.set(packed, games);
+  return games;
+}
+
+/** Every saved game in one season, in schedule order, with one object per club. */
+export async function getRealGames(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<Game[]> {
+  if (leagueId !== "nba") return [];
+  return gamesIn(season === PRIOR_SEASON ? (await readShared("history")).prior : await readShared("season"));
+}
+
+/** The matchup files for these games, with where each game sits in its night. */
+async function matchupPlaces(games: readonly Game[]): Promise<{ file: MatchupFile; index: number }[]> {
+  const season = await getRealGames("nba");
+  const dates = [...new Set(games.map((game) => game.date))];
+  const files = new Map(await Promise.all(dates.map(async (date) => [date, await readNight("matchup", date)] as const)));
+  return games.flatMap((game) => {
+    const file = files.get(game.date);
+    const index = season.filter((entry) => entry.date === game.date).findIndex((entry) => entry.id === game.id);
+    return file && index >= 0 ? [{ file, index }] : [];
+  });
+}
+
+/** Saved lineups, samples, and the current injury list for these games, in the same order. */
 export async function getRealMatchupSources(games: readonly Game[]): Promise<RealMatchupSource[]> {
   if (games.length === 0) return [];
-  await liveNba();
-  const { loadRealMatchupSources } = await import("./fixtures/nba/realMatchupLoad");
-  return loadRealMatchupSources(games);
+  return (await matchupPlaces(games)).flatMap(({ file, index }) => file.sources[index] ?? []);
 }
 
 /** Both clubs' starters against bench before tip, for the last 10 and the season, per game in the same order. */
 export async function getBenchDepth(leagueId: string, games: readonly Game[]): Promise<{ away: ClubBenchDepth; home: ClubBenchDepth }[]> {
   if (leagueId !== "nba" || games.length === 0) return games.map(() => ({ away: EMPTY_BENCH, home: EMPTY_BENCH }));
-  await liveNba();
-  const { loadBenchDepth } = await import("./fixtures/nba/realBenchLoad");
-  return loadBenchDepth(games);
+  return (await matchupPlaces(games)).flatMap(({ file, index }) => file.depth[index] ?? []);
 }
 
 const EMPTY_BENCH: ClubBenchDepth = { l10: null, season: null };
 
-/** Saved-schedule games on a date, in tip-off order. Defaults to today, or the next night with games. */
-export async function getRealSlate(leagueId: string, date?: string, season: SeasonYear = DEFAULT_SEASON): Promise<Game[]> {
-  if (leagueId !== "nba") return [];
-  await liveNba();
-  const games = loadRealGames(season);
-  const target = date ?? realSlateTonight(await slateToday(), season);
-  return games.filter((game) => game.date === target);
-}
-
-/** Every saved game in one season, in schedule order. The date menus read this. */
-export async function getRealGames(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<Game[]> {
-  if (leagueId !== "nba") return [];
-  await liveNba();
-  return loadRealGames(season);
-}
-
-/**
- * The season's games with one object per club. Pages that send the whole
- * season to the browser use this so the payload does not copy each team
- * once per game.
- */
-export async function getSharedSeasonGames(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<Game[]> {
-  return shareGameTeams(await getRealGames(leagueId, season));
-}
-
 /** Each club's conference from the saved standings. Any other league is an empty map. */
 export async function getStandingConferences(leagueId: string): Promise<Record<string, "East" | "West">> {
   if (leagueId !== "nba") return {};
-  await liveNba();
-  const { loadStandingConferences } = await import("./fixtures/nba/realMatchupLoad");
-  return loadStandingConferences();
-}
-
-/** Props, log, and shot zones for one player in one saved game. */
-export async function getRealPlayerResearch(leagueId: string, playerId: string, game: Game): Promise<PlayerResearch | null> {
-  if (leagueId !== "nba") return null;
-  await liveNba();
-  const { loadRealResearch } = await import("./fixtures/nba/realResearchLoad");
-  return loadRealResearch(game, playerId);
-}
-
-/** Rosters and featured props for these saved games. */
-export async function getRealPropMatchups(leagueId: string, games: readonly Game[]): Promise<GameMatchup[]> {
-  if (leagueId !== "nba" || games.length === 0) return [];
-  await liveNba();
-  const { loadRealMatchups } = await import("./fixtures/nba/realResearchLoad");
-  return loadRealMatchups(games);
+  return (await readShared("clubs")).conferences;
 }
 
 /** One night's player props that have a real sample. */
-export async function getRealLeaders(leagueId: string, games: readonly Game[]): Promise<LeaderRow[]> {
-  if (leagueId !== "nba" || games.length === 0) return [];
-  await liveNba();
-  const { loadRealLeaders } = await import("./fixtures/nba/realResearchLoad");
-  return loadRealLeaders(games);
-}
-
-async function cachedLeaders(season: SeasonYear, date: string, revision: number): Promise<LeaderRow[]> {
-  "use cache";
-  cacheLife("max");
-  cacheTag(`nba-${revision}`);
-  await readyNba();
-  const games = loadRealGames(season).filter((game) => game.date === date);
-  const { loadRealLeaders } = await import("./fixtures/nba/realResearchLoad");
-  return loadRealLeaders(games);
-}
-
-/** The same night's leaders, kept so a return to the tab does not rebuild every log. */
-export async function getCachedLeaders(season: SeasonYear, date: string): Promise<LeaderRow[]> {
-  return cachedLeaders(season, date, await liveNba());
-}
-
-/** The saved injury list for the teams in these games. Finals stay empty. */
-export async function getRealInjuryCards(leagueId: string, games: readonly Game[]): Promise<{ away: InjuryReportEntry[]; home: InjuryReportEntry[] }[]> {
-  if (leagueId !== "nba") return games.map(() => ({ away: [], home: [] }));
-  await liveNba();
-  const { loadScheduledInjuries } = await import("./fixtures/nba/realMatchupLoad");
-  return loadScheduledInjuries(games);
+export async function getNightLeaders(leagueId: string, date: string): Promise<LeaderRow[]> {
+  if (leagueId !== "nba") return [];
+  return readNight("leaders", date);
 }
 
 export interface SeasonBoardCard {
@@ -280,119 +210,66 @@ export interface SeasonBoardCard {
   homeInjuries: InjuryReportEntry[];
 }
 
-/**
- * One season's Games board. The saved files change only when the site is
- * deployed, so a later visit reads this instead of scanning the logs again.
- */
-async function cachedSeasonCards(season: SeasonYear, revision: number): Promise<SeasonBoardCard[]> {
-  "use cache";
-  cacheLife("max");
-  cacheTag(`nba-${revision}`);
-  await readyNba();
-  const games = loadRealGames(season);
-  const { loadScheduledInjuries } = await import("./fixtures/nba/realMatchupLoad");
-  const injuries = loadScheduledInjuries(games);
-  return games.map((game, index) => ({
-    game,
-    awayInjuries: injuries[index]?.away ?? [],
-    homeInjuries: injuries[index]?.home ?? [],
-  }));
+/** One night of the Games board. A finished game shows no injuries. The date menu asks for that night again. */
+export async function getNightCards(leagueId: string, date: string): Promise<SeasonBoardCard[]> {
+  if (leagueId !== "nba") return [];
+  const [games, injuries] = await Promise.all([getRealGames(leagueId), readShared("injuries")]);
+  const cards = games
+    .filter((game) => game.date === date)
+    .map((game) => {
+      const listed = (id: string): InjuryReportEntry[] => (game.status === "scheduled" ? (injuries[id] ?? []) : []);
+      return { game, awayInjuries: listed(game.away.team.id), homeInjuries: listed(game.home.team.id) };
+    });
+  return shareSeasonCards(cards);
 }
 
-export async function getCachedSeasonCards(season: SeasonYear = DEFAULT_SEASON): Promise<SeasonBoardCard[]> {
-  return cachedSeasonCards(season, await liveNba());
+export type { PlayerNightRead };
+
+/** One night's board and the named player's research, with each club and roster named once. */
+export async function getPlayerNightView(date: string, playerId: string | null): Promise<PlayerNightRead> {
+  return sharePlayerNight(await readPlayerNight(date, playerId));
 }
 
-/**
- * The Games board, with each club's team and injury list named once. The
- * cache stores copies, so the sharing happens after the read.
- */
-export async function getSeasonCards(season: SeasonYear = DEFAULT_SEASON): Promise<SeasonBoardCard[]> {
-  return shareSeasonCards(await getCachedSeasonCards(season));
+/** A night's board by its file name. The browser asks for this before a night is opened. */
+export async function getNightBoard(leagueId: string, date: string, version: string): Promise<PlayerNightBoard | null> {
+  if (leagueId !== "nba" || !(await openableNight(date, version))) return null;
+  return readNightBoard(date, version);
 }
 
-export interface PlayerNightLoad {
-  games: Game[];
-  matchups: GameMatchup[];
-  research: PlayerResearch[];
+/** One player's research on a night, and the player across from him. Empty when neither has any. */
+export async function getPlayerFiles(leagueId: string, date: string, version: string, playerId: string): Promise<PlayerFile[] | null> {
+  if (leagueId !== "nba" || !(await openableNight(date, version))) return null;
+  return readPlayerFiles(date, version, playerId);
 }
 
-/** Rosters, props and logs for these games. A player kept from two games keeps the later one. */
-async function loadPlayerNight(games: Game[]): Promise<PlayerNightLoad> {
-  await readyNba();
-  const { loadRealMatchups, loadRealResearch } = await import("./fixtures/nba/realResearchLoad");
-  const matchups = loadRealMatchups(games);
-  const researchById = new Map<string, PlayerResearch>();
-  for (let index = 0; index < games.length; index++) {
-    const matchup = matchups[index];
-    const game = games[index];
-    if (!matchup || !game) continue;
-    for (const roster of [matchup.rosters.away, matchup.rosters.home]) {
-      for (const entry of [...roster.starters, ...roster.bench]) {
-        const detail = loadRealResearch(game, entry.player.id);
-        if (detail) researchById.set(entry.player.id, detail);
-      }
-    }
-  }
-  return { games, matchups, research: [...researchById.values()] };
-}
+const FILE_NAME = /^[0-9a-f]{24}$/;
 
-/**
- * Every roster player's research for one night. A player switch reads this
- * from the page already on screen, so it does not ask the server again.
- */
-async function cachedPlayerNight(season: SeasonYear, date: string, revision: number): Promise<PlayerNightLoad> {
-  "use cache";
-  cacheLife("max");
-  cacheTag(`nba-${revision}`);
-  await readyNba();
-  const games = loadRealGames(season).filter((game) => game.date === date);
-  return loadPlayerNight(games);
-}
-
-export async function getCachedPlayerNight(season: SeasonYear, date: string): Promise<PlayerNightLoad> {
-  return cachedPlayerNight(season, date, await liveNba());
-}
-
-/**
- * The night already on the Players page, with each club and roster named once.
- * A player switch reads this from the page, so it does not ask the server again.
- */
-export async function getPlayerNight(season: SeasonYear, date: string): Promise<PlayerNightLoad> {
-  return sharePlayerNight(await getCachedPlayerNight(season, date));
+/** A published file name, or a night of the season on a machine that has no published files. */
+async function openableNight(date: string, version: string): Promise<boolean> {
+  if (version !== COMPUTED_VERSION) return FILE_NAME.test(version);
+  return (await readShared("shell")).season.nights.some((night) => night.date === date);
 }
 
 /**
  * The best last-10 hit rates in the league, from each club's latest
  * final. The result does not follow a night, a search or a stat chip.
  */
-async function cachedLeaguePerformers(season: SeasonYear, revision: number): Promise<LeaguePerformers> {
-  "use cache";
-  cacheLife("max");
-  cacheTag(`nba-${revision}`);
-  await readyNba();
-  const night = await loadPlayerNight(latestTeamGames(loadRealGames(season)));
-  const board = broadcastPropBoard(
-    night.games,
-    night.matchups,
-    new Map(night.research.map((item) => [item.player.id, item])),
-  );
-  return leaguePerformers(
-    board,
-    new Map(night.games.map((game) => [game.id, game.date])),
-  );
+export async function getLeaguePerformers(leagueId: string): Promise<LeaguePerformers> {
+  if (leagueId !== "nba") return { rows: [], dates: {} };
+  return readShared("performers");
 }
 
-export async function getCachedLeaguePerformers(season: SeasonYear = DEFAULT_SEASON): Promise<LeaguePerformers> {
-  return cachedLeaguePerformers(season, await liveNba());
-}
-
-/** Team comparison's profiles for the saved season. A team with no averages is absent. */
-export async function getRealTeamProfiles(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<Map<string, TeamProfile>> {
+/** Team comparison's profiles for the season. A team with no averages is absent. */
+export async function getRealTeamProfiles(leagueId: string): Promise<Map<string, TeamProfile>> {
   if (leagueId !== "nba") return new Map();
-  await liveNba();
-  const { loadRealProfiles } = await import("./fixtures/nba/realResearchLoad");
-  return loadRealProfiles(season);
+  return new Map((await readShared("clubs")).profiles);
+}
+
+/** Points, rebounds and assists for each club in each saved game. A game with no played rows is absent. */
+export async function getTeamBoxLines(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<TeamBoxLine[]> {
+  if (leagueId !== "nba") return [];
+  const history = await readShared("history");
+  return season === PRIOR_SEASON ? history.priorBoxes : history.boxes;
 }
 
 /**
@@ -594,12 +471,4 @@ export async function getMockupCbbSplits(leagueId: string): Promise<MockupSplits
   if (leagueId !== "nba") return [];
   const { loadMockupCbbSplits } = await import("./fixtures/cbb/cbbMockupLoad");
   return loadMockupCbbSplits();
-}
-
-/** Points, rebounds and assists for each club in each saved game. A game with no played rows is absent. */
-export async function getTeamBoxLines(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<TeamBoxLine[]> {
-  if (leagueId !== "nba") return [];
-  await liveNba();
-  const { loadTeamBoxLines } = await import("./fixtures/nba/realResearchLoad");
-  return loadTeamBoxLines(season);
 }

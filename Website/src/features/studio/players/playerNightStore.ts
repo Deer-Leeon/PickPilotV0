@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { PlayerResearch, StatId } from "@/data/types";
+import type { StandOut } from "@/lib/research/standOuts/standOut";
 
 /**
  * The night the Players page already loaded. The chart and Stand Outs both
@@ -15,6 +16,25 @@ export interface PlayerNight {
   fallbackId: string | null;
   research: Readonly<Record<string, PlayerResearch>>;
   featured: Readonly<Record<string, StatId>>;
+  /** Players asked for by name. One of them with no research has none. */
+  settled: ReadonlySet<string>;
+  /** Board findings for this night, used when the address names no player. */
+  board: readonly StandOut[];
+}
+
+/** Add research the page did not have yet. A player already on the page stays the same object. */
+export function mergePlayerResearch(
+  current: Readonly<Record<string, PlayerResearch>>,
+  incoming: readonly PlayerResearch[],
+): Readonly<Record<string, PlayerResearch>> {
+  let changed = false;
+  const research = { ...current };
+  for (const item of incoming) {
+    if (research[item.player.id]) continue;
+    research[item.player.id] = item;
+    changed = true;
+  }
+  return changed ? research : current;
 }
 
 /** The address still names this night. Tonight may be omitted or written out. */

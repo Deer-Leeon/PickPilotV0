@@ -250,6 +250,17 @@ export const routes = {
 };
 
 /**
+ * Addresses the open page reads data from. A night's `version` is its file
+ * name, so an answer never changes and the browser can keep it.
+ */
+export const dataRoutes = {
+  revision: (league: string) => `/api/${league}/revision`,
+  search: (league: string, revision: number) => `/api/${league}/search?v=${revision}`,
+  night: (league: string, date: string, version: string) => `/api/${league}/nights/${date}/${version}`,
+  player: (league: string, date: string, version: string, playerId: string) => `/api/${league}/nights/${date}/${version}/${encodeURIComponent(playerId)}`,
+};
+
+/**
  * Where a finding about a player or a game links to. The stand-out
  * calculations take one of these, so they link to the slate date in view.
  */

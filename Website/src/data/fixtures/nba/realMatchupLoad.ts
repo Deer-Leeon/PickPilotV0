@@ -38,29 +38,10 @@ export function loadRealMatchupSources(games: readonly Game[]): RealMatchupSourc
   return games.map((game) => buildRealMatchupSource(game, index));
 }
 
-const injuriesByGames = new WeakMap<readonly Game[], { away: InjuryReportEntry[]; home: InjuryReportEntry[] }[]>();
-
-/**
- * Injury chips for the Games board. Finals stay empty. Reads the saved report
- * and the box-score minutes, and not the props or shot files.
- */
-export function loadScheduledInjuries(games: readonly Game[], season: SeasonYear = DEFAULT_SEASON): { away: InjuryReportEntry[]; home: InjuryReportEntry[] }[] {
-  const saved = injuriesByGames.get(games);
-  if (saved) return saved;
+/** Each club's injury chips for the Games board. Reads the saved report and the box-score minutes, and not the props or shot files. */
+export function loadClubInjuries(season: SeasonYear = DEFAULT_SEASON): Record<string, InjuryReportEntry[]> {
   const index = loadGoatIndex();
-  const byTeam = new Map<string, InjuryReportEntry[]>();
-  const forTeam = (team: Game["away"]["team"]) => {
-    const hit = byTeam.get(team.id);
-    if (hit) return hit;
-    const entries = injuryCards(team, index, season);
-    byTeam.set(team.id, entries);
-    return entries;
-  };
-  const cards = games.map((game) =>
-    game.status === "scheduled" ? { away: forTeam(game.away.team), home: forTeam(game.home.team) } : { away: [], home: [] },
-  );
-  injuriesByGames.set(games, cards);
-  return cards;
+  return Object.fromEntries(NBA_TEAMS.map((team) => [team.id, injuryCards(team, index, season)]));
 }
 
 /**

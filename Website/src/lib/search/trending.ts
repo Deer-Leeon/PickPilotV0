@@ -3,6 +3,7 @@ import { formatAverage } from "@/lib/format";
 import { average, takeSample } from "@/lib/research/sample";
 import { samplePhrase } from "@/lib/research/standOuts/wording";
 import { statNoun } from "@/lib/research/stats";
+import type { SearchPlayer } from "./catalog";
 
 /** How many trending rows the box shows, with or without Recent above them. */
 export const TREND_SHOW = 10;
@@ -48,6 +49,12 @@ export interface TrendPick {
 export interface SearchTrendNight {
   date: string;
   players: readonly TrendPick[];
+}
+
+/** What the search box loads when it is opened. */
+export interface SearchIndex {
+  players: SearchPlayer[];
+  trends: SearchTrendNight[];
 }
 
 interface Ranked extends TrendPick {

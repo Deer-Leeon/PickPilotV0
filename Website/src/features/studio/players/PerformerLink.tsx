@@ -10,20 +10,25 @@ export function PerformerLink({
   row,
   href,
   onOpen,
+  onWarm,
   className,
   children,
 }: {
   row: BoardRow;
   href: string;
   onOpen: (id: string) => void;
+  onWarm?: (id: string) => void;
   className?: string;
   children: ReactNode;
 }) {
+  const warm = () => onWarm?.(row.id);
   return (
     <a
       href={href}
       {...flashKey(standOutTargets.player(row.id))}
       onClick={(event) => openPlayerClick(event, () => onOpen(row.id))}
+      onPointerEnter={warm}
+      onFocus={warm}
       aria-label={`Research ${row.name}`}
       className={className}
     >

@@ -25,10 +25,12 @@ export function PerformerFaces({
   rows,
   onOpen,
   hrefFor,
+  onWarm,
 }: {
   rows: readonly BoardRow[];
   onOpen: (id: string) => void;
   hrefFor: (id: string) => string;
+  onWarm?: (id: string) => void;
 }) {
   const seats = podium(rows);
   const crowd = seats.length === 3;
@@ -44,7 +46,7 @@ export function PerformerFaces({
             crowd && (lead ? "z-10 -mx-[9%] w-[48%]" : "w-[34%]"),
           )}
         >
-          <PerformerLink row={row} href={hrefFor(row.id)} onOpen={onOpen} className="flex min-h-11 w-full items-end justify-center">
+          <PerformerLink row={row} href={hrefFor(row.id)} onOpen={onOpen} onWarm={onWarm} className="flex min-h-11 w-full items-end justify-center">
             <Face row={row} lead={lead} />
           </PerformerLink>
         </li>

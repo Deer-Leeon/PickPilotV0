@@ -73,20 +73,32 @@ describe("board rows", () => {
   it("reads the last 10 as a rate, and leaves a push out of the over", () => {
     const [row] = boardRows(slate([player("a", "PTS", [12, 12, 12, 12, 12, 12, 12, 12, 8, 8])]));
     expect(row).toMatchObject({ hits: 8, total: 10, rate: 0.8, matchup: "@ BOS" });
-    expect(row!.bars.map((bar) => bar.hit)).toEqual([true, true, true, true, true, true, true, true, false, false]);
-    expect(row!.bars[0]!.share).toBe(1);
-    expect(row!.bars[8]!.share).toBeCloseTo(8 / 12);
+    expect(row!.bars.map(([, hit]) => hit)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 0, 0]);
+    expect(row!.bars[0]![0]).toBe(1);
+    expect(row!.bars[8]![0]).toBeCloseTo(8 / 12);
 
     const [push] = boardRows(slate([player("b", "PTS", [10, 12], { line: 10 })]));
-    expect(push!.bars.map((bar) => bar.hit)).toEqual([false, true]);
+    expect(push!.bars.map(([, hit]) => hit)).toEqual([0, 1]);
     expect(push).toMatchObject({ hits: 1, total: 1, rate: 1 });
+  });
+
+  it("leaves a missing log out of the sample, and Over stays strictly greater than the line", () => {
+    const [missing] = boardRows(slate([player("gone", "PTS", [])]));
+    expect(missing).toMatchObject({ hits: null, total: null, rate: null, bars: [] });
+
+    const [push] = boardRows(slate([player("push", "PTS", [10.5, 11], { line: 10.5 })]));
+    expect(push!.bars.map(([, hit]) => hit)).toEqual([0, 1]);
+    expect(push).toMatchObject({ hits: 1, total: 1, rate: 1 });
+
+    const [empty] = boardRows(slate([player("empty", "PTS", [], { line: 10.5 })]));
+    expect(empty).toMatchObject({ hits: null, total: null, rate: null });
   });
 
   it("keeps a player with no line, and does not treat a missing sample as 0%", () => {
     const [open, priced] = boardRows(slate([player("open", null, [20, 20]), player("priced", "PTS", [], { price: 0, home: true })]));
     expect(open).toMatchObject({ stat: "PTS", line: null, overPrice: null, rate: null, hits: null, total: null });
     expect(open!.bars).toHaveLength(2);
-    expect(open!.bars.every((bar) => bar.hit === null)).toBe(true);
+    expect(open!.bars.every(([, hit]) => hit === null)).toBe(true);
     expect(priced).toMatchObject({ overPrice: null, rate: null, matchup: "vs NYK", bars: [] });
   });
 
@@ -114,7 +126,7 @@ describe("board rows", () => {
     expect(reb.map((row) => row.id)).toEqual(["low", "open"]);
     expect(reb[0]).toMatchObject({ stat: "REB", line: 4.5, overPrice: -120, grade: "A", defenseRank: 4, rate: 1, hits: 5, total: 5 });
     expect(reb[1]).toMatchObject({ stat: "REB", line: null, rate: null, defenseRank: 22 });
-    expect(reb[1]!.bars.every((bar) => bar.hit === null)).toBe(true);
+    expect(reb[1]!.bars.every(([, hit]) => hit === null)).toBe(true);
     expect(visibleBoard(rows, "", "PTS", "slate")[1]).toMatchObject({ line: null, defenseRank: 12 });
     expect(topPerformers(reb).map((row) => row.id)).toEqual(["low"]);
   });

@@ -6,10 +6,11 @@ import type { SavedGameId, SavedInjuryReport, SavedLineup, SavedPlayerGame } fro
 import type { SavedGameLine } from "./fixtures/nba/realLines";
 import type { RealScheduleRow } from "./fixtures/nba/realSchedule";
 import type { SavedStanding } from "./fixtures/nba/realStandings";
-import { loadSavedNbaFromSupabase } from "./loadNbaFromSupabase";
-import { readNbaSnapshot } from "./nbaSnapshot";
-import { readSupabaseEnv } from "./supabaseEnv";
-import { readDataRevision, supabaseReader } from "./supabaseClient";
+import { REVISION_TIMEOUT_MS, SNAPSHOT_DOWNLOAD_TIMEOUT_MS, snapshotCoversRevision, snapshotIsFresh, withTimeout } from "./nbaLoadPolicy";
+import { readNbaSnapshot, readPublishedRevision } from "./nbaSnapshot";
+import { phoneSavedFiles, readSupabaseEnv } from "./supabaseEnv";
+import { supabaseReader } from "./supabaseClient";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface SavedNba {
   revision: number;
@@ -29,8 +30,7 @@ export interface SavedNba {
 
 let snapshot: SavedNba | null = null;
 let loading: Promise<SavedNba> | null = null;
-/** The data_revision already fetched for. A snapshot that is still behind is not downloaded again on every page. */
-let checkedRevision = -1;
+let lastCheckedAt = 0;
 
 function fixturePath(name: string): string {
   return resolve(dirname(fileURLToPath(import.meta.url)), "fixtures/nba", name);
@@ -65,13 +65,28 @@ function supabaseReady(): boolean {
 
 /** Tests keep the committed JSON, even when this machine has Supabase keys. */
 function savedFilesOnly(): boolean {
-  return !supabaseReady() || process.env.VITEST === "true" || process.env.NODE_ENV === "test";
+  return phoneSavedFiles() || !supabaseReady() || process.env.VITEST === "true" || process.env.NODE_ENV === "test";
+}
+
+async function downloadPublished(client: SupabaseClient): Promise<SavedNba | null> {
+  return withTimeout(readNbaSnapshot(client).catch(() => null), SNAPSHOT_DOWNLOAD_TIMEOUT_MS);
+}
+
+async function liveRevision(client: SupabaseClient): Promise<number | null> {
+  return withTimeout(readPublishedRevision(client), REVISION_TIMEOUT_MS);
 }
 
 /**
- * Load the NBA snapshot the pages read. With Supabase keys, this is the
- * published Storage snapshot, or the tables when that snapshot is missing.
- * Without keys, and in tests, it is the saved JSON files.
+ * Load the whole NBA save. A page only needs it when a small file it asked for
+ * is missing from Storage and from the deploy. With Supabase keys, this is the
+ * published Storage snapshot. Without keys, and in tests, it is the saved JSON files.
+ *
+ * A page does not wait on `data_revision`. That row is what an open page
+ * subscribes to. The revision file is read first. A check that misses its
+ * timeout keeps the snapshot already loaded, because a down Storage host
+ * must not hold the page. The snapshot is downloaded when that file says the
+ * loaded copy is behind. A download that misses its timeout keeps the loaded
+ * snapshot, or the saved JSON files when nothing is loaded yet.
  */
 export async function ensureSavedNba(): Promise<SavedNba> {
   if (savedFilesOnly()) {
@@ -79,30 +94,44 @@ export async function ensureSavedNba(): Promise<SavedNba> {
     return snapshot;
   }
   if (loading) return loading;
+  if (snapshot && snapshotIsFresh(lastCheckedAt, Date.now())) return snapshot;
   loading = (async () => {
     const client = supabaseReader();
     if (!client) {
       snapshot = readSavedNbaFromFiles();
       return snapshot;
     }
-    const revision = await readDataRevision(client);
-    if (snapshot && snapshot.revision >= revision) return snapshot;
-    if (snapshot && checkedRevision === revision) return snapshot;
-    const published = await readNbaSnapshot(client);
-    checkedRevision = revision;
-    // The published snapshot is the copy the pages read. Paging the tables
-    // holds the board on the skeleton, so a snapshot that is one publish
-    // behind still wins over that scan.
-    if (published) {
-      snapshot = published;
+    if (snapshot) {
+      lastCheckedAt = Date.now();
+      const revision = await liveRevision(client);
+      // A timed-out check is not a reason to download. Storage is what just failed.
+      if (revision === null || snapshotCoversRevision(snapshot.revision, revision)) return snapshot;
+      const published = await downloadPublished(client);
+      if (published) {
+        snapshot = published;
+      }
       return snapshot;
     }
-    snapshot = await loadSavedNbaFromSupabase(client, revision);
+    const published = await downloadPublished(client);
+    if (published) {
+      snapshot = published;
+      lastCheckedAt = Date.now();
+      return snapshot;
+    }
+    // Storage did not answer. The saved files are in this deploy, so the board still opens.
+    snapshot = readSavedNbaFromFiles();
+    lastCheckedAt = Date.now();
     return snapshot;
   })().finally(() => {
     loading = null;
   });
   return loading;
+}
+
+/** Load the saved JSON whatever keys this machine has. The publisher and the build work from the files, never from Storage. */
+export function ensureSavedNbaFromFiles(): SavedNba {
+  snapshot = readSavedNbaFromFiles();
+  return snapshot;
 }
 
 /** The snapshot already loaded for this request. JSON files fill in when keys are absent. */

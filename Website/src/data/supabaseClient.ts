@@ -71,3 +71,25 @@ export async function readAllRows<T>(client: SupabaseClient, table: string, colu
   }
   return rows;
 }
+
+/** Values per request, so the address stays short. */
+const IN_CHUNK = 100;
+
+/** The rows whose `column` is one of these values. Sorted by every column read, so a row never falls between two pages. */
+export async function readRowsIn<T>(client: SupabaseClient, table: string, columns: string, column: string, values: readonly number[]): Promise<T[]> {
+  const rows: T[] = [];
+  const order = [column, ...columns.split(",").filter((name) => name !== column)];
+  for (let index = 0; index < values.length; index += IN_CHUNK) {
+    const chunk = values.slice(index, index + IN_CHUNK);
+    for (let from = 0; ; from += PAGE) {
+      const query = client.from(table).select(columns).in(column, chunk);
+      for (const name of order) query.order(name);
+      const { data, error } = await query.range(from, from + PAGE - 1);
+      if (error) throw error;
+      const page = (data ?? []) as T[];
+      rows.push(...page);
+      if (page.length < PAGE) break;
+    }
+  }
+  return rows;
+}

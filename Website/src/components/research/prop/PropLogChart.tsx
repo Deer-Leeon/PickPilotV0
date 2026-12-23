@@ -7,10 +7,14 @@ import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import type { StudioTrend } from "@/lib/research/chart";
 import { applyLogFilters, filteredRate, litWindow, previewChoice, serializeLogFilters, type LogFilterChoice } from "@/lib/research/logFilters";
 import { PROP_WINDOWS, PROP_WINDOW_LABELS } from "@/lib/research/propWindows";
+import { useStarted } from "@/hooks/useStarted";
 import { reflectChoice } from "./drawerSync";
 import { ChartOverlays } from "./ChartOverlays";
 import { ChartSample } from "./ChartSample";
 import { WindowRates } from "./WindowRates";
+
+/** Games in a window past which its bars wait for the page to start. */
+const LONG_WINDOW = 12;
 
 /**
  * The selected market's log for the chosen sample: short bars against the line,
@@ -92,10 +96,12 @@ export function PropLogChart({
       rate: filteredRate(sample.games, prop.stat, prop.line),
     };
   });
+  // A long log is most of the page's HTML. One that is not on screen is drawn once the page has started.
+  const started = useStarted();
   const samples = [
     ...PROP_WINDOWS.map((window) => ({ id: window, choice: drawn(window) })),
     ...(lit === null ? [{ id: "custom" as const, choice }] : []),
-  ];
+  ].filter((sample) => started || sample.id === lit || sample.id === "custom" || (windows.find((entry) => entry.window === sample.id)?.total ?? 0) <= LONG_WINDOW);
   return (
     <div {...flashKey(standOutTargets.chart)} data-prop-chart="" className="pt-3 pb-5 @md:px-5">
       <div data-chart-header className="flex items-center gap-4 px-3 @md:px-0">

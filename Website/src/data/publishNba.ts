@@ -473,9 +473,3 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     counts: { fixtures: saved.schedule.length, playerGames: saved.logs.length, props: saved.props.length, injuries: saved.injuries.entries.length },
   };
 }
-
-/** Re-seed from the saved files. keep-current calls this after a file changes. */
-export async function publishSavedNba(client: SupabaseClient, saved: SavedNba): Promise<number> {
-  const result = await seedNbaDatabase(client, saved);
-  return result.revision;
-}

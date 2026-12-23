@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./phoneTest";
 
 /**
  * The map on a phone: one tap on a flight chooses its game, and a pinch, a
@@ -11,9 +11,8 @@ const card = (page: Page) => page.getByRole("article", { name: "Chosen game" }).
 const zoomGroup = (page: Page) => page.locator('svg[aria-label*="on a map"] > g[transform]');
 
 async function open(page: Page) {
-  await page.goto(MAP_VIEW);
+  await page.goto(MAP_VIEW, { waitUntil: "domcontentloaded" });
   await expect(card(page)).toHaveCount(1);
-  await page.waitForLoadState("networkidle");
 }
 
 /** The curved flight, not the state or the arena that share its name. */

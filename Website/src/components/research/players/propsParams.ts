@@ -10,13 +10,15 @@ import { BROADCAST_PLAYER_TABS } from "@/lib/routes";
 /**
  * The date decides which night the server loads, so a new date reloads the page.
  * The player is already in that night, so choosing one only changes the address.
+ * Player, night and roster game push a history entry, so Back restores the
+ * previous player and night. Chart chips still replace.
  * `compare` is an old link and is cleared.
  */
 const keys = {
-  player: parseAsString,
-  date: parseAsString.withOptions({ shallow: false }),
+  player: parseAsString.withOptions({ history: "push" }),
+  date: parseAsString.withOptions({ shallow: false, history: "push" }),
   compare: parseAsString,
-  game: parseAsString,
+  game: parseAsString.withOptions({ history: "push" }),
   q: parseAsString,
   sort: parseAsString,
   /** The roster's category filter. */

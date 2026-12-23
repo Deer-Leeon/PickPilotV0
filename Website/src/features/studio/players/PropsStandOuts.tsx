@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo } from "react";
 import { usePropsParams } from "@/components/research/players/propsParams";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { StandOutList } from "@/components/ui/StandOutList";
 import type { StatId } from "@/data/types";
 import { broadcastMarket } from "@/lib/research/broadcast/broadcastProps";
@@ -44,14 +45,27 @@ function FromUrl({ lists, defaultStat, board }: PropsStandOutsProps) {
   const computed = useMemo(() => {
     if (!loaded || !playerId) return null;
     const research = loaded.research[playerId] ?? null;
-    if (!research) return [];
+    if (!research) return null;
     const ordered = orderProps(research.props, research.gameLog);
     const market = broadcastMarket(ordered, loaded.featured[playerId] ?? null, params.stat);
     if (!market) return [];
     return playerMarketStandOuts({ research, stat: market.stat, window: sample }, STUDIO_PLAYER_SHOWS);
   }, [loaded, playerId, params.stat, sample]);
-  if (!playerId) return <StandOutList items={board} />;
+  if (night !== null && !nightIsCurrent(night, params.date)) return <StandOutsLoading />;
+  if (!playerId) return <StandOutList items={loaded?.board ?? board} />;
+  if (loaded && playerId && loaded.research[playerId] == null && !loaded.settled.has(playerId)) return <StandOutsLoading />;
+  if (loaded && playerId && loaded.research[playerId] == null) return <StandOutList items={[]} />;
   if (computed !== null) return <StandOutList items={computed} />;
   const shown = params.stat && lists[playerViewKey(params.stat, sample)] ? params.stat : defaultStat;
   return <StandOutList items={lists[playerViewKey(shown, sample)] ?? []} />;
+}
+
+function StandOutsLoading() {
+  return (
+    <div role="status" aria-label="Loading" className="space-y-2 p-4">
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-14 w-full rounded-xl" />
+    </div>
+  );
 }

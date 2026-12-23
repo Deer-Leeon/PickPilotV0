@@ -27,6 +27,10 @@ export function StudioGamesScreen({
 }) {
   const { selectedDate, selectDate } = useStudioDate(dates);
   const [filter, setFilter] = useState<StudioFilter>("all");
+  const chooseDate = (next: string) => {
+    // That night's games are loaded with the page, so the date has to be asked for again.
+    selectDate(next, { shallow: false, scroll: false });
+  };
   const slate = cards
     .filter((card) => card.game.date === selectedDate)
     .filter((card) => matchesStudioFilter(card.game, filter))
@@ -39,7 +43,7 @@ export function StudioGamesScreen({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-canvas">
-      <StudioPageHeader dates={dates} selectedDate={selectedDate} onSelectDate={selectDate} />
+      <StudioPageHeader dates={dates} selectedDate={selectedDate} onSelectDate={chooseDate} />
       {/* No top padding: the board's sticky header would stop short of the edge by that much. */}
       <div ref={scroller} data-page-scroller className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6">
         <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-3">

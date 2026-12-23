@@ -6,18 +6,20 @@
  * A game in progress is written as live, with the score. Pages that change
  * through the day are kept in vendor-samples/balldontlie/live.jsonl so a later
  * full pull does not put the old page back. When Supabase keys are in `.env`,
- * a changed file is packed into the read snapshot, `data_revision` is bumped,
- * and the tables are upserted after that.
+ * a change is published as the small files the pages read, and the tables get
+ * the changed rows separately, at most every ten minutes.
  *
  *   node --experimental-strip-types scripts/keep-current.mts
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { readFileSync, writeFileSync, writeSync, mkdirSync, unlinkSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync, writeSync, mkdirSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fanduelLines, fanduelProps, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
 import { nextCursor, reduceGoat, scheduleGames, type GoatPage, type SavedGameId, type SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
+import { publishWait } from "../Website/src/data/studioFiles/publishWait.ts";
+import { syncWait } from "../Website/src/data/syncWait.ts";
 import { mockupCast, type CastLine } from "../Website/src/lib/research/studio/mockupCast.ts";
 
 console.log = (...parts: unknown[]) => {
@@ -97,7 +99,8 @@ function readJson<T>(name: string): T {
   return JSON.parse(readFileSync(resolve(fixtureDir, name), "utf8")) as T;
 }
 
-let nbaDirty = false;
+/** A publish at the start picks up whatever changed while this was stopped. */
+let nbaDirty = true;
 
 function writeIfChanged(name: string, value: unknown): boolean {
   const path = resolve(fixtureDir, name);
@@ -107,52 +110,66 @@ function writeIfChanged(name: string, value: unknown): boolean {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  writeFileSync(path, next);
+  // Moved into place whole, because the table sync can be reading it.
+  writeFileSync(`${path}.part`, next);
+  renameSync(`${path}.part`, path);
   nbaDirty = true;
+  tablesBehind = true;
   return true;
 }
 
+const scriptArgs = ["--no-warnings", "--experimental-strip-types", "--import", "./scripts/node-ts.mjs"];
+const websiteDir = resolve(root, "Website");
+
 let tableSync: ChildProcess | null = null;
-let tablesBehind = false;
+let tablesBehind = true;
+let syncFailures = 0;
+let syncedAt = 0;
 
+/** Copy the changed rows into the tables. One run at a time, and further apart each time one fails. */
 function startTableSync(): void {
-  if (tableSync && tableSync.exitCode === null) {
-    tablesBehind = true;
-    return;
-  }
+  if (!tablesBehind || tableSync || Date.now() - syncedAt < syncWait(syncFailures)) return;
   tablesBehind = false;
-  tableSync = spawn(process.execPath, ["--experimental-strip-types", "--import", "./scripts/node-ts.mjs", "./scripts/sync-supabase.mts"], {
-    cwd: resolve(root, "Website"),
-    stdio: "inherit",
-  });
+  syncedAt = Date.now();
+  tableSync = spawn(process.execPath, [...scriptArgs, "./scripts/sync-supabase.mts"], { cwd: websiteDir, stdio: "inherit", timeout: 9 * 60_000 });
   tableSync.on("exit", (code) => {
-    if (code !== 0) console.log(`Supabase sync exited ${code ?? "missing"}`);
     tableSync = null;
-    if (tablesBehind) startTableSync();
+    // 3 means it worked and has older nights left to write.
+    if (code === 3) tablesBehind = true;
+    if (code === 0 || code === 3) {
+      syncFailures = 0;
+      return;
+    }
+    tablesBehind = true;
+    syncFailures += 1;
+    console.log(`Supabase sync exited ${code ?? "missing"}. Next try in ${syncWait(syncFailures) / 60_000} minutes.`);
   });
 }
 
-function runWebsiteScript(script: string, extra: string[] = []): number | null {
-  const result = spawnSync(process.execPath, ["--experimental-strip-types", "--import", "./scripts/node-ts.mjs", script, ...extra], {
-    cwd: resolve(root, "Website"),
-    stdio: "inherit",
-  });
-  return result.status;
+let publishFailures = 0;
+let publishedAt = 0;
+
+function runPublish(extra: string[], timeout: number): boolean {
+  publishedAt = Date.now();
+  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-studio-files.mts", ...extra], { cwd: websiteDir, stdio: "inherit", timeout });
+  publishFailures = result.status === 0 ? 0 : publishFailures + 1;
+  if (publishFailures > 0) console.log(`Publish exited ${result.status ?? "missing"}. Next try in ${publishWait(publishFailures) / 1000} seconds.`);
+  return result.status === 0;
 }
 
+/** Publish what changed. A failed run keeps its place, and the files stay marked as changed. */
 function publishNba(): void {
-  if (!nbaDirty) return;
-  nbaDirty = false;
-  const published = runWebsiteScript("./scripts/publish-snapshot.mts");
-  if (published !== 0) {
-    nbaDirty = true;
-    console.log(`NBA snapshot publish exited ${published ?? "missing"}`);
-    const fallback = runWebsiteScript("./scripts/sync-supabase.mts", ["--bump"]);
-    if (fallback !== 0) console.log(`Supabase sync exited ${fallback ?? "missing"}`);
-    else nbaDirty = false;
-    return;
-  }
-  startTableSync();
+  if (!nbaDirty || Date.now() - publishedAt < publishWait(publishFailures)) return;
+  nbaDirty = !runPublish([], 5 * 60_000);
+}
+
+let dailyAt = 0;
+
+/** Build every night again, once a day. The publisher knows when the last one was. */
+function publishDaily(): void {
+  if (Date.now() - dailyAt < 60 * 60_000) return;
+  dailyAt = Date.now();
+  runPublish(["--daily"], 20 * 60_000);
 }
 
 const live = new Map<string, GoatPage>();
@@ -695,9 +712,11 @@ while (true) {
     if (averagesFor !== today && finalsToday() > 0) await refreshAverages();
     if (Date.now() - collegeAt > 30 * 60_000) refreshCollege();
     refreshPlays();
+    publishDaily();
   }
 
   publishNba();
+  startTableSync();
 
   const wait = remaining <= 0 ? Math.max(250, resetAt - Date.now() + 250) : limit >= 60 ? 1_000 : 5_000;
   await sleep(wait);

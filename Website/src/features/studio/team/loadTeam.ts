@@ -44,8 +44,8 @@ export async function loadStudioTeam(leagueId: string, teamQuery: unknown, seaso
     getRealSlateDates(leagueId, season),
     getRealGames(leagueId, season),
     getRealGames(leagueId, PRIOR_SEASON),
-    getRealTeamProfiles(leagueId, season),
-    getClubRecords(leagueId, season),
+    getRealTeamProfiles(leagueId),
+    getClubRecords(leagueId),
     getTeamBoxLines(leagueId, season),
     getTeamBoxLines(leagueId, PRIOR_SEASON),
   ]);

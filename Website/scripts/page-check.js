@@ -435,15 +435,18 @@
       return { scope: win.document.body };
     }
     stillMotion(win.document);
-    if (!(await until(() => ready(win), 15000))) return { setup: "setup: the page did not finish loading" };
-    await settle(win);
+    // Phone tests still wait up to 15s for hydration; a shorter cap marked a slow first paint as a failed setup.
+    const readyMs = 15000;
+    const settleNow = () => (entry.phone ? settle(win, 100, 1000) : settle(win));
+    if (!(await until(() => ready(win), readyMs))) return { setup: "setup: the page did not finish loading" };
+    await settleNow();
 
     let scope = win.document.body;
     if (entry.press) {
       const button = findButton(win, { click: entry.press, nth: entry.nth });
       if (!button) return { setup: `setup: no visible "${entry.press}" control` };
       button.click();
-      await settle(win);
+      await settleNow();
     }
     const opens = entry.open || entry.click;
     if (opens) {
@@ -454,14 +457,14 @@
     if (opens || entry.sheet) {
       const dialog = await until(() => win.document.querySelector('[role="dialog"]'), 10000);
       if (!dialog) return { setup: "setup: the sheet did not open" };
-      await settle(win);
+      await settleNow();
       scope = dialog;
     }
     if (entry.then) {
       const next = findButton(win, { click: entry.then });
       if (!next) return { setup: `setup: no visible "${entry.then}" control` };
       next.click();
-      await settle(win);
+      await settleNow();
     }
     return { scope };
   }

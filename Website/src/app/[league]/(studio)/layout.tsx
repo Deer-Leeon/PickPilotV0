@@ -7,8 +7,9 @@ import { PreviewCover } from "@/components/preview/PreviewChrome";
 import { ClearFiltersScript } from "@/components/research/prop/ClearFiltersScript";
 import { PanelBootScript } from "@/components/shell/PanelBootScript";
 import { SectionFollowScript } from "@/components/ui/SectionFollowScript";
-import { getClubRecords, getLeague, getLeagues, getNbaRevision, getRealSlateDates, getSearchPlayers, getSearchTrends, getShellGames, getSportsbooks } from "@/data/repository";
+import { getClubRecords, getLeague, getLeagues, getNbaRevision, getNightVersions, getRealSlateDates, getShellSeason, getSportsbooks } from "@/data/repository";
 import { readPublicSupabaseEnv } from "@/data/supabaseEnv";
+import { NightVersions } from "@/features/studio/players/NightVersions";
 import { DataRevisionListener } from "@/features/studio/shell/DataRevisionListener";
 import { StudioFrameGate } from "@/features/studio/shell/StudioFrameGate";
 import { StudioShell } from "@/features/studio/shell/StudioShell";
@@ -82,30 +83,29 @@ async function StudioFrame({ params, standOuts, rail, children }: { params: Para
   const { league: leagueId } = await params;
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [leagues, books, dates, games, records, players, trends, host, revision] = await Promise.all([
+  const [leagues, books, dates, season, records, host, revision, versions] = await Promise.all([
     getLeagues(),
     getSportsbooks(league.id),
-    getRealSlateDates(league.id, 2026),
-    getShellGames(league.id, 2026),
-    getClubRecords(league.id, 2026),
-    getSearchPlayers(league.id),
-    getSearchTrends(league.id),
+    getRealSlateDates(league.id),
+    getShellSeason(league.id),
+    getClubRecords(league.id),
     headers().then((value) => value.get("host")),
     getNbaRevision(),
+    getNightVersions(league.id),
   ]);
   const mockupsHref = localWorkbench(host) ? routes.studioMockups(league.id) : null;
   const live = readPublicSupabaseEnv();
   return (
     <>
-      {live ? <DataRevisionListener url={live.url} anonKey={live.anonKey} revision={revision} /> : null}
+      <NightVersions versions={versions} />
+      {live ? <DataRevisionListener league={league.id} url={live.url} anonKey={live.anonKey} revision={revision} /> : null}
       <StudioShell
         league={league}
         leagues={leagues}
         dates={dates}
-        games={games}
+        season={season}
         records={records}
-        players={players}
-        trends={trends}
+        revision={revision}
         books={books}
         standOuts={standOuts}
         rail={rail}

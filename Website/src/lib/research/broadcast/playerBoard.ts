@@ -26,18 +26,17 @@ export const LEAGUE_PERFORMER_COUNT = PERFORMER_FEATURED + PERFORMER_FOLLOWING;
 export const PERFORMER_MIN_SAMPLE = 5;
 
 /** The chips under the search. All uses the featured market. */
-const BOARD_STATS = ["PTS", "REB", "AST", "3PM", "RA"] as const satisfies readonly StatId[];
+export const BOARD_STATS = ["PTS", "REB", "AST", "3PM", "RA"] as const satisfies readonly StatId[];
 
 /** Every chip, in the order the board draws it. */
 export const BOARD_CATS = ["ALL", ...BOARD_STATS] as const satisfies readonly PropCategory[];
 
-export interface BoardBar {
-  id: string;
-  /** This game's total against the tallest in the strip, from 0 to 1. */
-  share: number;
-  /** Strictly over the line. A push is not a hit. Null when the night has no line for this stat. */
-  hit: boolean | null;
-}
+/**
+ * One game: its total against the tallest in the strip, from 0 to 1, then
+ * whether it went strictly over the line. A push is not over. Null when the
+ * night has no line for this stat. A pair, because a night holds thousands.
+ */
+export type BoardBar = readonly [share: number, hit: 0 | 1 | null];
 
 /** The numbers one stat chip shows for a player. */
 export interface BoardView {
@@ -117,11 +116,7 @@ function viewFor(log: readonly PropLogGame[], stat: StatId, posted: PostedLine |
     hits: result && result.total > 0 ? result.hits : null,
     total: result && result.total > 0 ? result.total : null,
     rate: result?.rate ?? null,
-    bars: sample.map((game, index) => ({
-      id: game.id,
-      share: peak > 0 ? values[index]! / peak : 0,
-      hit: line === null ? null : isHit(values[index]!, line),
-    })),
+    bars: values.map((value): BoardBar => [peak > 0 ? Math.round((value / peak) * 100) / 100 : 0, line === null ? null : isHit(value, line) ? 1 : 0]),
     defenseRank: ranks ? (opponentPropRank(stat, ranks)?.rank ?? null) : fallbackRank,
   };
 }

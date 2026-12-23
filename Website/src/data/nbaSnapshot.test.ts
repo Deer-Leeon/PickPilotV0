@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { packNbaSnapshot, unpackNbaSnapshot } from "./nbaSnapshot";
+import { packNbaSnapshot, parsePublishedRevision, unpackNbaSnapshot } from "./nbaSnapshot";
 import type { SavedNba } from "./savedNba";
 
 const sample: SavedNba = {
@@ -25,5 +25,14 @@ describe("NBA read snapshot", () => {
 
   it("rejects bytes that are not a snapshot", () => {
     expect(unpackNbaSnapshot(new Uint8Array([1, 2, 3]))).toBeNull();
+  });
+
+  it("reads the revision file a page checks before the snapshot", () => {
+    expect(parsePublishedRevision('{"revision":230}')).toBe(230);
+  });
+
+  it("rejects a revision file that does not name a revision", () => {
+    expect(parsePublishedRevision('{"revision":"230"}')).toBeNull();
+    expect(parsePublishedRevision("230")).toBeNull();
   });
 });

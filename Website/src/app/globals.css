@@ -597,11 +597,9 @@
 }
 
 /*
- * The court duel and the player-board chips are real controls, so a click
- * changes the page before its scripts attach and never loads a new document.
- * The card sits over the court once that duel is checked, above the other
- * starters, who step back. One stat view and one performer strip show, and a
- * sort reorders the rows that are already on the page.
+ * The court duel is a real control, so a click changes the page before its
+ * scripts attach and never loads a new document. The card sits over the court
+ * once that duel is checked, above the other starters, who step back.
  */
 [data-court] .court-duel-card {
   display: none;
@@ -652,50 +650,6 @@
     scale: 1.15;
   }
 }
-
-.player-board .board-view,
-.player-board .board-performers {
-  display: none;
-}
-.player-board .board-list {
-  display: flex;
-  flex-direction: column;
-}
-.player-board:has([data-filter="cat"][value="ALL"]:checked) .board-view[data-stat="ALL"],
-.player-board:not(:has([data-filter="cat"]:checked)) .board-view[data-stat="ALL"],
-.player-board:has([data-filter="cat"][value="PTS"]:checked) .board-view[data-stat="PTS"],
-.player-board:has([data-filter="cat"][value="REB"]:checked) .board-view[data-stat="REB"],
-.player-board:has([data-filter="cat"][value="AST"]:checked) .board-view[data-stat="AST"],
-.player-board:has([data-filter="cat"][value="3PM"]:checked) .board-view[data-stat="3PM"],
-.player-board:has([data-filter="cat"][value="RA"]:checked) .board-view[data-stat="RA"] {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  flex: 1;
-}
-@media (width < 80rem) {
-  .player-board:has([data-filter="cat"][value="ALL"]:checked) .board-performers[data-stat="ALL"],
-  .player-board:not(:has([data-filter="cat"]:checked)) .board-performers[data-stat="ALL"],
-  .player-board:has([data-filter="cat"][value="PTS"]:checked) .board-performers[data-stat="PTS"],
-  .player-board:has([data-filter="cat"][value="REB"]:checked) .board-performers[data-stat="REB"],
-  .player-board:has([data-filter="cat"][value="AST"]:checked) .board-performers[data-stat="AST"],
-  .player-board:has([data-filter="cat"][value="3PM"]:checked) .board-performers[data-stat="3PM"],
-  .player-board:has([data-filter="cat"][value="RA"]:checked) .board-performers[data-stat="RA"] {
-    display: block;
-  }
-}
-.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="ALL"]:checked) .board-row { order: var(--g-ALL); }
-.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="PTS"]:checked) .board-row { order: var(--g-PTS); }
-.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="REB"]:checked) .board-row { order: var(--g-REB); }
-.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="AST"]:checked) .board-row { order: var(--g-AST); }
-.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="3PM"]:checked) .board-row { order: var(--g-3PM); }
-.player-board:has([data-filter="sort"][value="grade"]:checked):has([data-filter="cat"][value="RA"]:checked) .board-row { order: var(--g-RA); }
-.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="ALL"]:checked) .board-row { order: var(--r-ALL); }
-.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="PTS"]:checked) .board-row { order: var(--r-PTS); }
-.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="REB"]:checked) .board-row { order: var(--r-REB); }
-.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="AST"]:checked) .board-row { order: var(--r-AST); }
-.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="3PM"]:checked) .board-row { order: var(--r-3PM); }
-.player-board:has([data-filter="sort"][value="hitRate"]:checked):has([data-filter="cat"][value="RA"]:checked) .board-row { order: var(--r-RA); }
 
 /* The player roster. The team, the stat and the sort are radios, so the list follows them before its scripts attach. */
 .roster-board:has([data-roster="side"][value="away"]:checked) .roster-row:not([data-side="away"]),

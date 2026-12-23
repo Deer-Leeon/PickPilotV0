@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./phoneTest";
 import { auditPage } from "./audit";
 import { caseSlug, PHONE_CASES } from "./cases";
 import { compareIssues, issueKeys, knownFor, recordCase, RECORDING, SCREENSHOT_DIR } from "./knownIssues";
@@ -17,10 +17,10 @@ for (const phoneCase of PHONE_CASES) {
 
     const setup = issues.filter((issue) => issue.startsWith("setup:"));
     expect(setup, `${phoneCase.path} could not be set up`).toEqual([]);
-    await testInfo.attach("screen", { body: screenshot, contentType: "image/jpeg" });
 
     const found = issueKeys(issues);
     if (RECORDING) {
+      await testInfo.attach("screen", { body: screenshot, contentType: "image/jpeg" });
       recordCase(project, phoneCase.name, found);
       const file = path.join(SCREENSHOT_DIR, project, `${caseSlug(phoneCase.name)}.jpg`);
       mkdirSync(path.dirname(file), { recursive: true });

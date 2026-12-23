@@ -43,8 +43,14 @@ function pick(name: string, files: Record<string, string>): string {
   return (process.env[name] ?? files[name] ?? "").trim();
 }
 
+/** Phone tests set this so a production server still reads the saved JSON, even when `.env` has keys. */
+export function phoneSavedFiles(): boolean {
+  return process.env.PHONE_SAVED_FILES === "1";
+}
+
 /** Server keys. The service role never goes to the browser. */
 export function readSupabaseEnv(): SupabaseEnv | null {
+  if (phoneSavedFiles()) return null;
   const files = fromFiles();
   const url = pick("SUPABASE_URL", files) || pick("NEXT_PUBLIC_SUPABASE_URL", files);
   const anonKey = pick("SUPABASE_ANON_KEY", files) || pick("NEXT_PUBLIC_SUPABASE_ANON_KEY", files);
@@ -55,6 +61,7 @@ export function readSupabaseEnv(): SupabaseEnv | null {
 
 /** Browser keys for the revision subscription. */
 export function readPublicSupabaseEnv(): { url: string; anonKey: string } | null {
+  if (phoneSavedFiles()) return null;
   const files = fromFiles();
   const url = pick("NEXT_PUBLIC_SUPABASE_URL", files) || pick("SUPABASE_URL", files);
   const anonKey = pick("NEXT_PUBLIC_SUPABASE_ANON_KEY", files) || pick("SUPABASE_ANON_KEY", files);

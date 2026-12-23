@@ -1,14 +1,13 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { SportsbooksProvider } from "@/components/media/sportsbooks";
 import { PreviewLock } from "@/components/preview/PreviewChrome";
 import { usePanelAttribute } from "@/components/shell/panelStore";
 import { PhoneLookProvider } from "@/components/ui/phoneLook";
-import type { League, ShellGame, SlateDate, Sportsbook } from "@/data/types";
-import type { SearchPlayer } from "@/lib/search/catalog";
-import type { SearchTrendNight } from "@/lib/search/trending";
+import type { League, SlateDate, Sportsbook } from "@/data/types";
+import { shellGames, type ShellSeason } from "@/lib/shellSeason";
 import type { ClubRecord } from "@/lib/slateTeams";
 import { usePageArrival } from "@/hooks/usePageArrival";
 import { usePressFeedback } from "@/hooks/usePressFeedback";
@@ -27,14 +26,12 @@ interface StudioShellProps {
   leagues: readonly League[];
   /** 2026-27 nights. The date menu reads these. */
   dates: readonly SlateDate[];
-  /** Every saved 2026-27 game, slimmed to the tip and the two clubs. */
-  games: readonly ShellGame[];
+  /** Every saved 2026-27 game as its tip and its two clubs, packed. */
+  season: ShellSeason;
   /** Wins and losses from 2026-27 finals. The date menu sorts by these. */
   records: readonly ClubRecord[];
-  /** Players the search can open. */
-  players: readonly SearchPlayer[];
-  /** Trending players for each night, for the empty search. */
-  trends: readonly SearchTrendNight[];
+  /** The revision the shell loaded, so the search asks for that list once. */
+  revision: number;
   /** The books behind every price badge. */
   books: readonly Sportsbook[];
   /** The `@standouts` route that mirrors the page. */
@@ -61,7 +58,8 @@ interface StudioShellProps {
  * bar. The line's state sits above this shell, so the shell can stay mounted
  * while the page and the panel wait. Back returns each page to where it was scrolled.
  */
-export function StudioShell({ league, leagues, dates, games, records, players, trends, books, standOuts, rail, mockupsHref = null, children }: StudioShellProps) {
+export function StudioShell({ league, leagues, dates, season, records, revision, books, standOuts, rail, mockupsHref = null, children }: StudioShellProps) {
+  const games = useMemo(() => shellGames(season), [season]);
   usePanelAttribute();
   usePressFeedback();
   useHistoryTraversal();
@@ -78,7 +76,7 @@ export function StudioShell({ league, leagues, dates, games, records, players, t
             <StudioHeader
               league={league}
               leagues={leagues}
-              search={<StudioFinderButton pinned={mockups} leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} />}
+              search={<StudioFinderButton pinned={mockups} leagueId={league.id} games={games} records={records} dates={dates} revision={revision} />}
               mockupsHref={mockupsHref}
             />
             <div className="relative flex min-h-0 flex-1">
@@ -91,11 +89,11 @@ export function StudioShell({ league, leagues, dates, games, records, players, t
               {map ? (
                 <div className="pointer-events-none absolute top-3 right-3 z-30 hidden w-80 xl:block">
                   <div className="pointer-events-auto">
-                    <StudioFinder leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} />
+                    <StudioFinder leagueId={league.id} games={games} records={records} dates={dates} revision={revision} />
                   </div>
                 </div>
               ) : null}
-              <StudioPanel leagueId={league.id} players={players} games={games} records={records} dates={dates} trends={trends} standOuts={<HoldSlot>{standOuts}</HoldSlot>} rail={rail ? <HoldSlot>{rail}</HoldSlot> : null} sheetOnly={map || mockups} />
+              <StudioPanel leagueId={league.id} games={games} records={records} dates={dates} revision={revision} standOuts={<HoldSlot>{standOuts}</HoldSlot>} rail={rail ? <HoldSlot>{rail}</HoldSlot> : null} sheetOnly={map || mockups} />
             </div>
             <StudioTabBar league={league.id} dates={dates} games={games} />
           </div>

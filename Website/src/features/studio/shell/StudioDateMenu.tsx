@@ -58,8 +58,8 @@ export function StudioDateMenu({ dates, selectedDate, onSelectDate, className }:
   const searching = query.trim().length > 0;
   const listed = teamsMatching(browsing ? ranked : clubs, query);
   const teamList = browsing && !searching ? ranked : listed;
-  // Games and a team already hold the whole season, so a night only changes the address.
-  // Players, Leaders and Matchup load that night with the page, so the night stays a link.
+  // A team page already holds that club's season, so a night only changes the address.
+  // Games, Players, Leaders, Matchup and the map load that night with the page, so the night stays a link.
   const loaded = seasonAlreadyOnPage(pathname);
   const options = (shown?.dates ?? []).map((entry) => {
     const playing = nights?.get(entry.date) ?? [];
@@ -140,10 +140,9 @@ export function StudioDateMenu({ dates, selectedDate, onSelectDate, className }:
   );
 }
 
-/** Games is the studio root. A team page holds that club's season. Both can change night without a new page. */
+/** A team page holds that club's season, so a night can change without a new page. */
 function seasonAlreadyOnPage(pathname: string): boolean {
-  const path = pathname.replace(/\/$/, "");
-  return path.endsWith("/studio") || path.includes("/studio/team");
+  return pathname.replace(/\/$/, "").includes("/studio/team");
 }
 
 /** The night's address on the page that is open. The page's default night is left out. */

@@ -8,22 +8,24 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SEARCH_INPUT_PROPS } from "@/components/ui/searchInput";
 import { useSheetSide } from "@/hooks/useSheetSide";
 import { cn } from "@/lib/cn";
-import { buildCatalog, searchCatalog, type SearchHit, type SearchPlayer, type SearchTeam } from "@/lib/search/catalog";
+import { buildCatalog, searchCatalog, type SearchHit, type SearchTeam } from "@/lib/search/catalog";
 import { gameForTeam, searchHref, type DatedGame } from "@/lib/search/destination";
-import { TREND_SHOW, type SearchTrendNight } from "@/lib/search/trending";
+import { TREND_SHOW } from "@/lib/search/trending";
 import type { ShellGame, SlateDate } from "@/data/types";
 import type { ClubRecord } from "@/lib/slateTeams";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { pauseIdlePrefetch, prefetchSearchHit } from "../players/prefetchNights";
+import { loadSearchIndex, useSearchIndex, useSearchStatus } from "../shared/searchIndexStore";
 import { useStampStudio, useStudioDate } from "../studioParams";
 import { HitList, type FinderSection, type LinkedHit } from "./FinderList";
 
 export interface FinderData {
   leagueId: string;
-  players: readonly SearchPlayer[];
   games: readonly ShellGame[];
   records: readonly ClubRecord[];
   dates: readonly SlateDate[];
-  /** Trending rows for each night, strongest move first. */
-  trends: readonly SearchTrendNight[];
+  /** The revision the shell loaded. The players and trends are asked for once per revision. */
+  revision: number;
 }
 
 function teamsOf(games: readonly ShellGame[], records: readonly ClubRecord[]): SearchTeam[] {
@@ -50,10 +52,11 @@ function teamsOf(games: readonly ShellGame[], records: readonly ClubRecord[]): S
 
 function useFinder(data: FinderData) {
   const stamp = useStampStudio();
+  const index = useSearchIndex();
   const { selectedDate, today } = useStudioDate(data.dates);
   const searches = useRecentStore((state) => state.searches);
   const rememberSearch = useRecentStore((state) => state.rememberSearch);
-  const catalog = useMemo(() => buildCatalog(data.players, teamsOf(data.games, data.records)), [data.players, data.games, data.records]);
+  const catalog = useMemo(() => buildCatalog(index?.players ?? [], teamsOf(data.games, data.records)), [index, data.games, data.records]);
   const dated = useMemo<DatedGame[]>(
     () => data.games.map((game) => ({ id: game.id, date: game.date, startsAt: game.startsAt, awayId: game.away.team.id, homeId: game.home.team.id })),
     [data.games],
@@ -69,13 +72,13 @@ function useFinder(data: FinderData) {
     return linked ? [linked] : [];
   });
   const seen = new Set(recent.map((hit) => `${hit.kind}:${hit.id}`));
-  const trending = (data.trends.find((night) => night.date === selectedDate)?.players ?? []).flatMap((pick) => {
+  const trending = (index?.trends.find((night) => night.date === selectedDate)?.players ?? []).flatMap((pick) => {
     if (seen.has(`player:${pick.id}`)) return [];
     const hit = catalog.find((item) => item.kind === "player" && item.id === pick.id);
     const linked = hit ? link(hit) : null;
     return linked ? [{ ...linked, detail: pick.detail }] : [];
   }).slice(0, TREND_SHOW);
-  return { catalog, recent, trending, remember: (pick: RecentSearch) => rememberSearch(pick), link };
+  return { catalog, recent, trending, today, remember: (pick: RecentSearch) => rememberSearch(pick), link };
 }
 
 /** The box: a field, and the matches under it. `sheet` leaves the list in the flow; the docked box floats it. */
@@ -84,7 +87,9 @@ function FinderBox({ data, sheet = false, onNavigate }: { data: FinderData; shee
   const listId = useId();
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const { catalog, recent, trending, remember, link } = useFinder(data);
+  const { catalog, recent, trending, today, remember, link } = useFinder(data);
+  const loaded = useSearchIndex() !== null;
+  const status = useSearchStatus();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(sheet);
   const [active, setActive] = useState(0);
@@ -95,6 +100,16 @@ function FinderBox({ data, sheet = false, onNavigate }: { data: FinderData; shee
         ...(trending.length > 0 ? [{ heading: "Trending", hits: trending }] : []),
       ];
   const shown = open ? sections.flatMap((section) => section.hits) : [];
+  const highlighted = shown[active];
+  const highlightedHref = highlighted?.kind === "player" ? highlighted.href : null;
+
+  useEffect(() => {
+    if (open) void loadSearchIndex(data.leagueId, data.revision);
+  }, [open, data.leagueId, data.revision]);
+
+  useEffect(() => {
+    if (highlightedHref) prefetchSearchHit(highlightedHref, { league: data.leagueId, today });
+  }, [highlightedHref, data.leagueId, today]);
 
   useEffect(() => {
     if (sheet || !open) return;
@@ -111,6 +126,7 @@ function FinderBox({ data, sheet = false, onNavigate }: { data: FinderData; shee
     setOpen(false);
     field.current?.blur();
     onNavigate?.();
+    if (hit.kind === "player") pauseIdlePrefetch();
     // The list swallows the press so the field keeps focus, which also stops the link from opening. This click moves the page.
     router.push(hit.href);
   };
@@ -138,6 +154,14 @@ function FinderBox({ data, sheet = false, onNavigate }: { data: FinderData; shee
 
   const list = shown.length > 0 ? (
     <HitList sections={sections} active={active} setActive={setActive} onPick={pick} listId={listId} />
+  ) : open && !loaded && status !== "failed" ? (
+    <div role="status" aria-label="Loading players" className="flex flex-col gap-2 p-3">
+      <Skeleton className="h-11 w-full rounded-lg" />
+      <Skeleton className="h-11 w-full rounded-lg" />
+      <Skeleton className="h-11 w-full rounded-lg" />
+    </div>
+  ) : open && !loaded ? (
+    <p className="px-3 py-3 text-body text-fg-muted">Players did not load. Close the search and open it again.</p>
   ) : query.trim() && open ? (
     <p className="px-3 py-3 text-body text-fg-muted">No matching players or teams.</p>
   ) : null;

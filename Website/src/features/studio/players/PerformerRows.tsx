@@ -15,10 +15,12 @@ export function PerformerRows({
   rows,
   onOpen,
   hrefFor,
+  onWarm,
 }: {
   rows: readonly BoardRow[];
   onOpen: (id: string) => void;
   hrefFor: (id: string) => string;
+  onWarm?: (id: string) => void;
 }) {
   return (
     <ul className="flex flex-col px-2">
@@ -31,6 +33,7 @@ export function PerformerRows({
               row={row}
               href={hrefFor(row.id)}
               onOpen={onOpen}
+              onWarm={onWarm}
               className="flex min-h-11 items-center gap-3 rounded-lg px-2 py-2 hover:bg-raised active:bg-raised"
             >
               <PlayerAvatar name={row.name} headshotKey={row.headshotKey} className="size-10!" />

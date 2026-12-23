@@ -4,16 +4,17 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run files && next build",
+    "files": "node --no-warnings --experimental-strip-types --import ./scripts/node-ts.mjs scripts/build-studio-files.mts",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:phone": "playwright test",
-    "test:phone:record": "PHONE_RECORD=1 playwright test",
+    "test:phone": "node scripts/phone-build.mjs && playwright test",
+    "test:phone:record": "PHONE_RECORD=1 node scripts/phone-build.mjs && PHONE_RECORD=1 playwright test",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "verify": "npm run check && PHONE_FRESH_BUILD=1 playwright test"
+    "verify": "npm run check && PHONE_FRESH_BUILD=1 node scripts/phone-build.mjs && PHONE_FRESH_BUILD=1 playwright test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

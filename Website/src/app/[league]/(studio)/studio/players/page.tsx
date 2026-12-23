@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getCachedLeaguePerformers, getLeague, getPlayerNight, getPlayersSlate } from "@/data/repository";
+import { getLeague, getPlayerNightView, getPlayersSlate } from "@/data/repository";
 import { StudioPlayersScreen } from "@/features/studio/players/StudioPlayersScreen";
-import { broadcastPropBoard } from "@/lib/research/broadcast/broadcastProps";
 import { routes } from "@/lib/routes";
 import { seasonFromQuery } from "@/lib/season";
 
@@ -21,20 +20,16 @@ export default async function StudioPlayersPage({ params, searchParams }: Props)
   const season = seasonFromQuery(query.season);
   const { dates, date, today, requestedDate } = await getPlayersSlate(league.id, query, season);
   if (requestedDate && requestedDate !== date) redirect(routes.studioPlayersOn(league.id, query, date === today ? undefined : date));
-  const [night, performers] = await Promise.all([getPlayerNight(season, date), getCachedLeaguePerformers(season)]);
-  const researchById = Object.fromEntries(night.research.map((item) => [item.player.id, item]));
+  const playerId = typeof query.player === "string" ? query.player : null;
+  const night = await getPlayerNightView(date, playerId);
+  const { version, games, matchups, rows } = night;
 
   return (
     <StudioPlayersScreen
       league={league}
       dates={dates}
-      date={date}
-      today={today}
-      night={night.games}
-      games={broadcastPropBoard(night.games, night.matchups, new Map(Object.entries(researchById)))}
-      researchById={researchById}
-      performers={performers.rows}
-      performerDates={performers.dates}
+      server={{ date, today, version, games, matchups, rows, research: Object.fromEntries(night.research.map((item) => [item.player.id, item])) }}
+      loadedPlayer={playerId}
     />
   );
 }

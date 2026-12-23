@@ -1,24 +1,70 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { watchRevision, type RevisionWatch } from "@/lib/revisionWatch";
+import { dataRoutes } from "@/lib/routes";
 
-/** Refresh the open Studio page when keep-current bumps data_revision. */
-export function DataRevisionListener({ url, anonKey, revision }: { url: string; anonKey: string; revision: number }) {
+async function readRevision(league: string): Promise<number | null> {
+  try {
+    const response = await fetch(dataRoutes.revision(league), { cache: "no-store" });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { revision?: unknown };
+    return typeof body.revision === "number" ? body.revision : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Refreshes the open page when newer data is published. The page asks for the
+ * revision itself, so this works while the database is down. A database event
+ * only makes it ask sooner.
+ */
+export function DataRevisionListener({ league, url, anonKey, revision }: { league: string; url: string; anonKey: string; revision: number }) {
   const router = useRouter();
+  const loaded = useRef(revision);
+  const watch = useRef<RevisionWatch | null>(null);
+
   useEffect(() => {
-    const client = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const channel = client
-      .channel("data-revision")
-      .on("postgres_changes", { event: "*", schema: "public", table: "data_revision" }, (payload) => {
-        const next = (payload.new as { revision?: number } | null)?.revision;
-        if (typeof next === "number" && next !== revision) router.refresh();
-      })
-      .subscribe();
+    loaded.current = revision;
+  }, [revision]);
+
+  useEffect(() => {
+    const started = watchRevision({
+      read: () => readRevision(league),
+      loaded: () => loaded.current,
+      visible: () => document.visibilityState === "visible",
+      refresh: () => router.refresh(),
+    });
+    watch.current = started;
+    const ask = () => void started.check();
+    document.addEventListener("visibilitychange", ask);
+    window.addEventListener("focus", ask);
     return () => {
-      void client.removeChannel(channel);
+      document.removeEventListener("visibilitychange", ask);
+      window.removeEventListener("focus", ask);
+      started.stop();
     };
-  }, [anonKey, revision, router, url]);
+  }, [league, router]);
+
+  useEffect(() => {
+    let closed = false;
+    let close = () => {
+      closed = true;
+    };
+    // The page is on screen before this library is asked for.
+    void import("@supabase/supabase-js").then(({ createClient }) => {
+      if (closed) return;
+      const client = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const channel = client
+        .channel("data-revision")
+        .on("postgres_changes", { event: "*", schema: "public", table: "data_revision" }, () => void watch.current?.check())
+        .subscribe();
+      close = () => void client.removeChannel(channel);
+    });
+    return () => close();
+  }, [anonKey, url]);
+
   return null;
 }

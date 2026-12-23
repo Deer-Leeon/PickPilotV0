@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SavedGameLine } from "./fixtures/nba/realLines";
 import { seedNbaDatabase } from "./publishNba";
 import type { SavedNba } from "./savedNba";
-import { bumpDataRevision, readAllRows, readDataRevision } from "./supabaseClient";
+import { readAllRows, readRowsIn } from "./supabaseClient";
 
 const BOOK_ID: Record<string, number> = { FD: 1, DK: 2, MGM: 3, CZR: 4, PIN: 5 };
 
@@ -33,6 +33,8 @@ interface Maps {
   playerId: Map<number, number>;
   fixtureId: Map<string, number>;
   fixtureStatus: Map<number, string>;
+  /** Vendor game ids that already name a fixture. */
+  mappedGames: Set<string>;
 }
 
 async function loadMaps(client: SupabaseClient): Promise<Maps> {
@@ -48,7 +50,9 @@ async function loadMaps(client: SupabaseClient): Promise<Maps> {
   const teamId = new Map(teams.map((team) => [team.abbr, team.id]));
   const abbrById = new Map(teams.map((team) => [team.id, team.abbr]));
   const playerId = new Map<number, number>();
+  const mappedGames = new Set<string>();
   for (const row of maps) {
+    if (row.entity_type === "fixture") mappedGames.add(row.provider_key);
     if (row.entity_type === "player") playerId.set(Number(row.provider_key), row.entity_id);
   }
   const fixtureId = new Map<string, number>();
@@ -60,7 +64,7 @@ async function loadMaps(client: SupabaseClient): Promise<Maps> {
     fixtureId.set(gameKey(fixture.season_id, fixture.slate_date, away, home), fixture.id);
     fixtureStatus.set(fixture.id, fixture.status);
   }
-  return { teamId, playerId, fixtureId, fixtureStatus };
+  return { teamId, playerId, fixtureId, fixtureStatus, mappedGames };
 }
 
 function slugify(name: string): string {
@@ -143,13 +147,11 @@ async function ensurePlayers(client: SupabaseClient, saved: SavedNba, maps: Maps
 }
 
 async function syncGameIds(client: SupabaseClient, saved: SavedNba, maps: Maps): Promise<void> {
-  const existing = await readAllRows<{ entity_type: string; provider_key: string }>(client, "provider_entity_map", "entity_type,provider_key");
-  const have = new Set(existing.filter((row) => row.entity_type === "fixture").map((row) => row.provider_key));
   await insertChunks(
     client,
     "provider_entity_map",
     saved.gameIds.flatMap((game) => {
-      if (have.has(String(game.vendorId))) return [];
+      if (maps.mappedGames.has(String(game.vendorId))) return [];
       const fixture = maps.fixtureId.get(gameKey(game.season, game.date, game.away, game.home));
       if (!fixture) return [];
       return [{ provider_id: 1, entity_type: "fixture", provider_key: String(game.vendorId), entity_id: fixture, confidence: "exact" }];
@@ -158,6 +160,7 @@ async function syncGameIds(client: SupabaseClient, saved: SavedNba, maps: Maps):
 }
 
 async function syncFixtures(client: SupabaseClient, saved: SavedNba, maps: Maps): Promise<void> {
+  if (saved.schedule.length === 0) return;
   await upsertChunks(
     client,
     "fixture",
@@ -233,16 +236,23 @@ async function syncLogs(client: SupabaseClient, saved: SavedNba, maps: Maps): Pr
   );
 }
 
-async function syncLineups(client: SupabaseClient, saved: SavedNba, maps: Maps): Promise<void> {
-  const versions = await readAllRows<{ id: number; fixture_id: number; team_id: number; version: number; is_current: boolean; status: string; source: string }>(
+async function syncLineups(client: SupabaseClient, changed: SavedNba, saved: SavedNba, maps: Maps): Promise<void> {
+  if (changed.lineups.length === 0) return;
+  const nights = new Set(changed.lineups.map((lineup) => lineup.date));
+  const fixtures = fixturesOn(maps, nights);
+  const versions = await readRowsIn<{ id: number; fixture_id: number; team_id: number; version: number; is_current: boolean; status: string; source: string }>(
     client,
     "lineup_version",
     "id,fixture_id,team_id,version,is_current,status,source",
+    "fixture_id",
+    fixtures,
   );
-  const slots = await readAllRows<{ lineup_version_id: number; slot: number; player_id: number; starter: boolean; position: string }>(
+  const slots = await readRowsIn<{ lineup_version_id: number; slot: number; player_id: number; starter: boolean; position: string }>(
     client,
     "lineup_slot",
     "lineup_version_id,slot,player_id,starter,position",
+    "lineup_version_id",
+    versions.filter((version) => version.is_current).map((version) => version.id),
   );
   const current = new Map<string, (typeof versions)[number]>();
   const maxVersion = new Map<string, number>();
@@ -258,7 +268,7 @@ async function syncLineups(client: SupabaseClient, saved: SavedNba, maps: Maps):
     slotsByVersion.set(slot.lineup_version_id, list);
   }
 
-  for (const lineup of saved.lineups) {
+  for (const lineup of changed.lineups) {
     const season = saved.schedule.find((row) => row.date === lineup.date && row.away === lineup.away && row.home === lineup.home)?.season ?? 2026;
     const fixture = maps.fixtureId.get(gameKey(season, lineup.date, lineup.away, lineup.home));
     if (!fixture) continue;
@@ -319,43 +329,29 @@ interface ClosingState {
 interface OfferBook {
   offers: Map<string, OfferState>;
   closing: Map<string, ClosingState>;
-  pendingClosing: Record<string, unknown>[];
+  /** Both by market, book and side, so a line that moves twice in one run is written once. */
+  pendingClosing: Map<string, Record<string, unknown>>;
+  pendingOffers: Map<string, Record<string, unknown>>;
+  pendingChanges: Record<string, unknown>[];
 }
 
-async function currentOffers(client: SupabaseClient): Promise<Map<string, OfferState>> {
-  const [markets, offers] = await Promise.all([
-    readAllRows<{ id: number; fixture_id: number; market_type: string; player_id: number | null; stat_code: string | null; line_feed: string }>(
-      client,
-      "market",
-      "id,fixture_id,market_type,player_id,stat_code,line_feed",
-    ),
-    readAllRows<{ market_id: number; sportsbook_id: number; side: string; line: string | number; price_american: number }>(
-      client,
-      "offer_current",
-      "market_id,sportsbook_id,side,line,price_american",
-    ),
-  ]);
-  const marketById = new Map(markets.map((market) => [market.id, market]));
-  const state = new Map<string, OfferState>();
-  for (const offer of offers) {
-    const market = marketById.get(offer.market_id);
-    if (!market) continue;
-    const line = typeof offer.line === "number" ? offer.line : Number(offer.line);
-    const key = `${market.id}|${offer.sportsbook_id}|${offer.side}`;
-    state.set(key, { marketId: market.id, book: offer.sportsbook_id, side: offer.side, line, price: offer.price_american });
-  }
-  return state;
+interface MarketRow {
+  id: number;
+  fixture_id: number;
+  market_type: string;
+  player_id: number | null;
+  stat_code: string | null;
+  line_feed: string;
 }
 
-async function marketIds(client: SupabaseClient): Promise<{
-  game: Map<string, number>;
-  prop: Map<string, number>;
-}> {
-  const markets = await readAllRows<{ id: number; fixture_id: number; market_type: string; player_id: number | null; stat_code: string | null; line_feed: string }>(
-    client,
-    "market",
-    "id,fixture_id,market_type,player_id,stat_code,line_feed",
-  );
+/** The database ids of every game on these nights. */
+function fixturesOn(maps: Maps, nights: ReadonlySet<string>): number[] {
+  return [...maps.fixtureId].flatMap(([key, id]) => (nights.has(key.split("|")[1] ?? "") ? [id] : []));
+}
+
+/** The markets and prices already stored for these games. Every other game's stay unread. */
+async function storedOffers(client: SupabaseClient, fixtures: readonly number[]): Promise<{ book: OfferBook; game: Map<string, number>; prop: Map<string, number> }> {
+  const markets = await readRowsIn<MarketRow>(client, "market", "id,fixture_id,market_type,player_id,stat_code,line_feed", "fixture_id", fixtures);
   const game = new Map<string, number>();
   const prop = new Map<string, number>();
   for (const market of markets) {
@@ -365,35 +361,36 @@ async function marketIds(client: SupabaseClient): Promise<{
       game.set(`${market.fixture_id}|${market.market_type}|${market.line_feed}`, market.id);
     }
   }
-  return { game, prop };
-}
-
-async function currentClosing(client: SupabaseClient): Promise<Map<string, ClosingState>> {
-  const rows = await readAllRows<{ market_id: number; sportsbook_id: number | null; side: string; line: string | number; price_american: number }>(
-    client,
-    "closing_line",
-    "market_id,sportsbook_id,side,line,price_american",
-  );
-  const state = new Map<string, ClosingState>();
-  for (const row of rows) {
+  const ids = markets.map((market) => market.id);
+  const book: OfferBook = { offers: new Map(), closing: new Map(), pendingClosing: new Map(), pendingOffers: new Map(), pendingChanges: [] };
+  const columns = "market_id,sportsbook_id,side,line,price_american";
+  type PriceRow = { market_id: number; sportsbook_id: number | null; side: string; line: string | number; price_american: number };
+  for (const row of await readRowsIn<PriceRow>(client, "offer_current", columns, "market_id", ids)) {
     if (row.sportsbook_id === null) continue;
-    const line = typeof row.line === "number" ? row.line : Number(row.line);
-    state.set(`${row.market_id}|${row.sportsbook_id}|${row.side}`, { line, price: row.price_american });
+    const key = `${row.market_id}|${row.sportsbook_id}|${row.side}`;
+    book.offers.set(key, { marketId: row.market_id, book: row.sportsbook_id, side: row.side, line: Number(row.line), price: row.price_american });
   }
-  return state;
+  for (const row of await readRowsIn<PriceRow>(client, "closing_line", columns, "market_id", ids)) {
+    if (row.sportsbook_id === null) continue;
+    book.closing.set(`${row.market_id}|${row.sportsbook_id}|${row.side}`, { line: Number(row.line), price: row.price_american });
+  }
+  return { book, game, prop };
 }
 
-async function flushClosing(client: SupabaseClient, book: OfferBook): Promise<void> {
-  if (book.pendingClosing.length === 0) return;
-  await upsertChunks(client, "closing_line", book.pendingClosing, "market_id,sportsbook_id,side");
-  book.pendingClosing = [];
+async function flushOffers(client: SupabaseClient, book: OfferBook): Promise<void> {
+  await upsertChunks(client, "offer_current", [...book.pendingOffers.values()], "market_id,sportsbook_id,side,line");
+  await insertChunks(client, "offer_change", book.pendingChanges);
+  book.pendingOffers.clear();
+  book.pendingChanges = [];
+  await upsertChunks(client, "closing_line", [...book.pendingClosing.values()], "market_id,sportsbook_id,side");
+  book.pendingClosing.clear();
 }
 
 function rememberClosing(book: OfferBook, marketId: number, sportsbook: number, side: string, line: number, price: number): void {
   const key = `${marketId}|${sportsbook}|${side}`;
   const have = book.closing.get(key);
   if (have && have.line === line && have.price === price) return;
-  book.pendingClosing.push({ market_id: marketId, sportsbook_id: sportsbook, side, line, price_american: price });
+  book.pendingClosing.set(key, { market_id: marketId, sportsbook_id: sportsbook, side, line, price_american: price });
   book.closing.set(key, { line, price });
 }
 
@@ -417,12 +414,8 @@ async function writeOffer(
     const { error } = await client.from("offer_current").delete().eq("market_id", marketId).eq("sportsbook_id", sportsbook).eq("side", side).eq("line", have.line);
     if (error) throw new Error(error.message);
   }
-  const { error } = await client.from("offer_current").upsert(
-    { market_id: marketId, sportsbook_id: sportsbook, side, line, price_american: price, is_primary: true, quoted_at: new Date().toISOString() },
-    { onConflict: "market_id,sportsbook_id,side,line" },
-  );
-  if (error) throw new Error(error.message);
-  await insertChunks(client, "offer_change", [{ market_id: marketId, sportsbook_id: sportsbook, side, line, price_american: price }]);
+  book.pendingOffers.set(key, { market_id: marketId, sportsbook_id: sportsbook, side, line, price_american: price, is_primary: true, quoted_at: new Date().toISOString() });
+  book.pendingChanges.push({ market_id: marketId, sportsbook_id: sportsbook, side, line, price_american: price });
   if (closing) rememberClosing(book, marketId, sportsbook, side, line, price);
   book.offers.set(key, { marketId, book: sportsbook, side, line, price });
   return true;
@@ -461,14 +454,14 @@ async function syncLines(client: SupabaseClient, lines: readonly SavedGameLine[]
       }
     }
   }
-  await flushClosing(client, book);
+  await flushOffers(client, book);
   return changed;
 }
 
-async function syncProps(client: SupabaseClient, saved: SavedNba, maps: Maps, book: OfferBook, ids: Map<string, number>): Promise<boolean> {
+async function syncProps(client: SupabaseClient, props: SavedNba["props"], saved: SavedNba, maps: Maps, book: OfferBook, ids: Map<string, number>): Promise<boolean> {
   let changed = false;
   const seasonByVendor = new Map(saved.gameIds.map((game) => [game.vendorId, game.season]));
-  for (const prop of saved.props) {
+  for (const prop of props) {
     const season = seasonByVendor.get(prop.vendorGameId) ?? 2026;
     const fixture = maps.fixtureId.get(gameKey(season, prop.date, prop.away, prop.home));
     const player = maps.playerId.get(prop.playerId);
@@ -489,7 +482,7 @@ async function syncProps(client: SupabaseClient, saved: SavedNba, maps: Maps, bo
     if (await writeOffer(client, book, marketId, 1, "over", prop.line, prop.over, closing)) changed = true;
     if (await writeOffer(client, book, marketId, 1, "under", prop.line, prop.under, closing)) changed = true;
   }
-  await flushClosing(client, book);
+  await flushOffers(client, book);
   return changed;
 }
 
@@ -499,7 +492,13 @@ async function syncInjuries(client: SupabaseClient, saved: SavedNba, maps: Maps)
     "player_availability_current",
     "player_id,status,availability_event_id",
   );
-  const events = await readAllRows<{ id: number; note: string | null }>(client, "availability_event", "id,note");
+  const events = await readRowsIn<{ id: number; note: string | null }>(
+    client,
+    "availability_event",
+    "id,note",
+    "id",
+    current.flatMap((row) => row.availability_event_id ?? []),
+  );
   const noteById = new Map(events.map((event) => [event.id, event.note ?? ""]));
   const have = new Map(current.map((row) => [row.player_id, row]));
   const seen = new Set<number>();
@@ -566,7 +565,7 @@ async function syncAverages(client: SupabaseClient, saved: SavedNba, maps: Maps)
   );
 }
 
-async function syncAdvancedAndZones(client: SupabaseClient, saved: SavedNba, maps: Maps): Promise<void> {
+async function syncAdvancedAndZones(client: SupabaseClient, changed: SavedNba, saved: SavedNba, maps: Maps): Promise<void> {
   const gameOnNight = new Map<string, { away: string; home: string; season: number }>();
   for (const row of saved.schedule) {
     gameOnNight.set(`${row.date}|${row.away}`, { away: row.away, home: row.home, season: row.season ?? 2026 });
@@ -575,7 +574,7 @@ async function syncAdvancedAndZones(client: SupabaseClient, saved: SavedNba, map
   await upsertChunks(
     client,
     "player_advanced",
-    saved.advanced.flatMap((row) => {
+    changed.advanced.flatMap((row) => {
       const game = gameOnNight.get(`${row.date}|${row.team}`);
       if (!game) return [];
       const fixture = maps.fixtureId.get(gameKey(row.season, row.date, game.away, game.home));
@@ -589,7 +588,7 @@ async function syncAdvancedAndZones(client: SupabaseClient, saved: SavedNba, map
   await upsertChunks(
     client,
     "player_shot_zone",
-    saved.zones.flatMap((row) => {
+    changed.zones.flatMap((row) => {
       const game = gameOnNight.get(`${row.date}|${row.team}`);
       if (!game || game.season !== row.season) return [];
       const fixture = maps.fixtureId.get(gameKey(row.season, row.date, game.away, game.home));
@@ -602,38 +601,35 @@ async function syncAdvancedAndZones(client: SupabaseClient, saved: SavedNba, map
   );
 }
 
-/** Seed an empty database, or upsert the rows that moved, then bump the revision. */
-export async function syncSavedNba(
-  client: SupabaseClient,
-  saved: SavedNba,
-  options: { bump?: boolean } = {},
-): Promise<{ revision: number; seeded: boolean }> {
-  const bump = options.bump !== false;
-  const fixtures = await readAllRows<{ id: number }>(client, "fixture", "id");
-  if (fixtures.length === 0) {
-    const seeded = await seedNbaDatabase(client, saved);
-    return { revision: seeded.revision, seeded: true };
+/**
+ * Seed an empty database, or write the rows that changed since the last run.
+ * Only the changed nights' prices and lineups are read back, so a run costs
+ * what changed and not the size of the tables.
+ */
+export async function syncSavedNba(client: SupabaseClient, saved: SavedNba, changed: SavedNba): Promise<{ seeded: boolean }> {
+  const fixtures = await client.from("fixture").select("id").limit(1);
+  if (fixtures.error) throw new Error(fixtures.error.message);
+  if (fixtures.data.length === 0) {
+    await seedNbaDatabase(client, saved);
+    return { seeded: true };
   }
 
   const maps = await loadMaps(client);
-  await ensurePlayers(client, saved, maps);
-  await syncFixtures(client, saved, maps);
-  await syncGameIds(client, saved, maps);
-  await syncLogs(client, saved, maps);
-  await syncLineups(client, saved, maps);
-  const book: OfferBook = {
-    offers: await currentOffers(client),
-    closing: await currentClosing(client),
-    pendingClosing: [],
-  };
-  const ids = await marketIds(client);
-  await syncLines(client, saved.bdlLines, "bdl", saved, maps, book, ids.game);
-  await syncLines(client, saved.lines, "odds", saved, maps, book, ids.game);
-  await syncProps(client, saved, maps, book, ids.prop);
-  await syncInjuries(client, saved, maps);
-  await syncStandings(client, saved, maps);
-  await syncAverages(client, saved, maps);
-  await syncAdvancedAndZones(client, saved, maps);
-  const next = bump ? await bumpDataRevision(client) : await readDataRevision(client);
-  return { revision: next, seeded: false };
+  await ensurePlayers(client, changed, maps);
+  await syncFixtures(client, changed, maps);
+  await syncGameIds(client, changed, maps);
+  await syncLogs(client, changed, maps);
+  await syncLineups(client, changed, saved, maps);
+  const priced = new Set([...changed.bdlLines, ...changed.lines, ...changed.props].map((row) => row.date));
+  if (priced.size > 0) {
+    const { book, game, prop } = await storedOffers(client, fixturesOn(maps, priced));
+    await syncLines(client, changed.bdlLines, "bdl", saved, maps, book, game);
+    await syncLines(client, changed.lines, "odds", saved, maps, book, game);
+    await syncProps(client, changed.props, saved, maps, book, prop);
+  }
+  if (changed.injuries.entries.length > 0) await syncInjuries(client, changed, maps);
+  await syncStandings(client, changed, maps);
+  await syncAverages(client, changed, maps);
+  await syncAdvancedAndZones(client, changed, saved, maps);
+  return { seeded: false };
 }
