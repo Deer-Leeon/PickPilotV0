@@ -135,6 +135,8 @@ export interface Game {
   openMarkets?: GameMarkets | null;
   /** Which saved file the prices came from. Absent when there is no line. */
   lineFeed?: "odds" | "bdl";
+  /** True when the saved BallDontLie line came from its current feed, so it is not the opening one. */
+  lineLive?: true;
 }
 
 /** The rail and the slip only need who plays, and when. Scores and prices stay on the page. */

@@ -846,7 +846,7 @@ Every page gets its data through `src/data/repository.ts`. When the API exists, 
 | `getPlayerNightView` | a night's board and the named player's research | `player`, `player_game`, `participation`, `team_rank_snapshot`, the three split tables, `player_similarity`, `closing_line`, `market`, `offer_current` |
 | `getNightBoard` | a night's board by its file name, for the browser | as above, finished rows only |
 | `getPlayerFiles` | one player's research on a night, and the player across from him | as `getPlayerNightView` |
-| `getNbaRevision` | the published revision an open page compares against | the manifest (`data_revision` is the extra signal) |
+| `getNbaPulse` | the published revision an open page compares against, when its prices and injuries were last confirmed, and the server's clock | `studio/revision.json`, then the manifest (`data_revision` is the extra signal) |
 | `getNightVersions` | each night's current file name, so the browser keeps the nights that did not change | the manifest |
 | `getLeaguePerformers` | the best last-10 hit rates in the league | `player_game`, `market` |
 | `getBenchDepth` | both clubs' starters against bench before tip | `player_game` |

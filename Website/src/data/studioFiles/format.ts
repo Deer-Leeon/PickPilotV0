@@ -7,6 +7,7 @@ import type { SearchPlayer } from "@/lib/search/catalog";
 import type { SearchTrendNight } from "@/lib/search/trending";
 import type { PackedGames, ShellSeason } from "@/lib/shellSeason";
 import type { ClubRecord } from "@/lib/slateTeams";
+import { readChecks, type DataChecks } from "../dataChecks";
 import type { ClubBenchDepth, InjuryReportEntry, LeaderRow, RealMatchupSource, TeamProfile } from "../types";
 
 /**
@@ -103,6 +104,25 @@ export function parseStudioManifest(text: string): StudioManifest | null {
     if (typeof parsed.revision !== "number" || !Number.isFinite(parsed.revision)) return null;
     if (typeof parsed.files !== "object" || parsed.files === null) return null;
     return { format: parsed.format, revision: parsed.revision, files: parsed.files };
+  } catch {
+    return null;
+  }
+}
+
+/** The small file a page asks for first: which save is current, and when its prices were last confirmed. */
+export interface StudioRevision {
+  format: number;
+  revision: number;
+  /** Null when the publisher had no times. */
+  checked: DataChecks | null;
+}
+
+/** Null when these bytes are not a revision this build can read. The manifest answers instead. */
+export function parseStudioRevision(text: string): StudioRevision | null {
+  try {
+    const parsed = JSON.parse(text) as Partial<StudioRevision> | null;
+    if (!parsed || parsed.format !== STUDIO_FILES_FORMAT || typeof parsed.revision !== "number" || !Number.isFinite(parsed.revision)) return null;
+    return { format: parsed.format, revision: parsed.revision, checked: readChecks(parsed.checked) };
   } catch {
     return null;
   }

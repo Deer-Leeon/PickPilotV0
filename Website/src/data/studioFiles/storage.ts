@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NBA_SNAPSHOT_BUCKET } from "../nbaSnapshot";
-import { parseStudioManifest, type EncodedFile, type StudioManifest } from "./format";
+import { parseStudioManifest, parseStudioRevision, type EncodedFile, type StudioManifest, type StudioRevision } from "./format";
 
 const FOLDER = "studio";
 const MANIFEST = `${FOLDER}/manifest.json`;
+const REVISION = `${FOLDER}/revision.json`;
 const FILES = `${FOLDER}/files`;
 
 function bucket(client: SupabaseClient) {
@@ -15,6 +16,13 @@ export async function downloadManifest(client: SupabaseClient, signal?: AbortSig
   const { data, error } = await bucket(client).download(MANIFEST, undefined, { signal });
   if (error || !data) throw new Error(error?.message ?? "The Studio manifest did not download.");
   return parseStudioManifest(await data.text());
+}
+
+/** Null when the file is missing or cannot be read. Throws only when the wait was called off. */
+export async function downloadRevision(client: SupabaseClient, signal?: AbortSignal): Promise<StudioRevision | null> {
+  const { data } = await bucket(client).download(REVISION, undefined, { signal });
+  signal?.throwIfAborted();
+  return data ? parseStudioRevision(await data.text()) : null;
 }
 
 export async function downloadStudioFile(client: SupabaseClient, hash: string): Promise<Uint8Array> {
@@ -31,6 +39,12 @@ export async function uploadStudioFile(client: SupabaseClient, file: EncodedFile
 /** The manifest goes last. Until it is written, pages keep reading the files the previous one names. */
 export async function uploadManifest(client: SupabaseClient, manifest: StudioManifest): Promise<void> {
   const { error } = await bucket(client).upload(MANIFEST, JSON.stringify(manifest), { upsert: true, contentType: "application/json", cacheControl: "0" });
+  if (error) throw new Error(error.message);
+}
+
+/** After the manifest, so a page that reads a new revision here finds the files it names. */
+export async function uploadRevision(client: SupabaseClient, revision: StudioRevision): Promise<void> {
+  const { error } = await bucket(client).upload(REVISION, JSON.stringify(revision), { upsert: true, contentType: "application/json", cacheControl: "0" });
   if (error) throw new Error(error.message);
 }
 

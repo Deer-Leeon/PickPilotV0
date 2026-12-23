@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import { checkKey, dueChecks, fitChecks, openGameIds, type CheckTry } from "./checkRota";
+import type { SavedGameId } from "./fixtures/nba/realGoat";
+import { nextPropGame, propChecks, type PropCheck } from "./propRota";
+
+const MINUTE = 60_000;
+const tonight = "2026-12-23";
+const nextNight = "2026-12-25";
+const now = 10_000 * MINUTE;
+const ago = (minutes: number, ok = true): CheckTry => ({ at: now - minutes * MINUTE, ok });
+const due = (tries: [string, CheckTry][], limit = 5, night: string | null = tonight) =>
+  dueChecks({ now, limit, tonight: night, nextNight, tries: new Map(tries) }).map(checkKey);
+
+describe("dueChecks", () => {
+  it("asks for tonight's odds, then injuries, then the next night", () => {
+    expect(due([])).toEqual([`odds:${tonight}`, "injuries", `odds:${nextNight}`]);
+    expect(due([], 5, null)).toEqual(["injuries", `odds:${nextNight}`]);
+  });
+
+  it("goes faster on a larger allowance", () => {
+    const tries: [string, CheckTry][] = [[`odds:${tonight}`, ago(2)], ["injuries", ago(5)], [`odds:${nextNight}`, ago(5)]];
+    expect(due(tries)).toEqual([]);
+    expect(due(tries, 600)).toEqual([`odds:${tonight}`, "injuries"]);
+  });
+
+  it("tries a failed check again after a minute", () => {
+    expect(due([[`odds:${tonight}`, ago(1, false)], ["injuries", ago(1)], [`odds:${nextNight}`, ago(1)]])).toEqual([`odds:${tonight}`]);
+  });
+});
+
+describe("fitChecks", () => {
+  it("takes what the round has room for, and at least one", () => {
+    const all = dueChecks({ now, limit: 5, tonight, nextNight, tries: new Map() });
+    expect(fitChecks(all, 2)).toEqual({ take: all.slice(0, 1), left: 0 });
+    expect(fitChecks(all, 0).take).toHaveLength(1);
+    expect(fitChecks(all, 500)).toEqual({ take: all, left: 494 });
+    expect(fitChecks([], 0)).toEqual({ take: [], left: 1 });
+  });
+});
+
+describe("openGameIds", () => {
+  it("leaves out a game that is live, over, postponed or past its tip time", () => {
+    const row = (away: string, minutes: number, status = "scheduled", date = tonight) => ({ date, away, home: "NYK", status, startsAt: new Date(now + minutes * MINUTE).toISOString() });
+    const rows = [row("BOS", 5), row("CHI", -1), row("DET", 5, "live"), row("LAL", 5, "final"), row("MIA", 5, "postponed"), row("ORL", 5, "scheduled", nextNight)];
+    expect([...openGameIds(rows, tonight, now)]).toEqual(["bos-nyk"]);
+  });
+});
+
+/** Runs the updater's rounds for four hours and returns the oldest each kind gets, in minutes. */
+function night(limit: number, live: number) {
+  const games: SavedGameId[] = Array.from({ length: 15 }, (_, index) => ({ vendorId: index + 1, date: tonight, away: "BOS", home: "NYK", season: 2026, state: index < live ? "in_progress" : "scheduled" }));
+  const later: SavedGameId[] = Array.from({ length: 40 }, (_, index) => ({ vendorId: index + 100, date: nextNight, away: "BOS", home: "NYK", season: 2026, state: "scheduled" }));
+  const props = new Map<number, PropCheck>();
+  const tries = new Map<string, CheckTry>();
+  const oldest = { odds: 0, injuries: 0, props: 0 };
+  const opened = new Set(games.slice(0, live).map((game) => game.vendorId));
+  let turn = 0;
+  let clock = now;
+  let window = now;
+  let used = 0;
+  const spend = (count: number) => {
+    for (let index = 0; index < count; index += 1) {
+      if (clock - window >= MINUTE) [window, used] = [clock, 0];
+      if (used >= limit) [clock, window, used] = [window + MINUTE, window + MINUTE, 0];
+      used += 1;
+      clock += 300;
+    }
+  };
+  const look = () => {
+    if (clock < now + 30 * MINUTE) return;
+    const age = (at: number | undefined) => (clock - (at ?? now)) / MINUTE;
+    oldest.odds = Math.max(oldest.odds, age(tries.get(`odds:${tonight}`)?.at));
+    oldest.injuries = Math.max(oldest.injuries, age(tries.get("injuries")?.at));
+    for (const game of games.slice(live)) oldest.props = Math.max(oldest.props, age(props.get(game.vendorId)?.at));
+  };
+  while (clock < now + 240 * MINUTE) {
+    const before = live > 0 ? 3 : 1;
+    const checks = propChecks(limit, before);
+    spend(before);
+    for (let index = 0; index < checks; index += 1) {
+      const game = nextPropGame([...games, ...later], { today: tonight, now: clock, checks: props, opened, turn });
+      if (!game) break;
+      turn += 1;
+      spend(1);
+      look();
+      props.set(game.vendorId, { at: clock, empty: false });
+    }
+    const { take, left } = fitChecks(dueChecks({ now: clock, limit, tonight, nextNight, tries }), limit - before - checks);
+    for (const check of take) {
+      spend(2);
+      look();
+      tries.set(checkKey(check), { at: clock, ok: true });
+    }
+    spend(Math.min(left, 3));
+    clock += used >= limit ? Math.max(250, window + MINUTE - clock) : limit >= 60 ? 1_000 : 5_000;
+  }
+  return oldest;
+}
+
+describe("a night with 15 games", () => {
+  it("keeps tonight fresh on the trial", () => {
+    const oldest = night(5, 0);
+    expect(oldest.odds).toBeLessThanOrEqual(6);
+    expect(oldest.injuries).toBeLessThanOrEqual(11);
+    expect(oldest.props).toBeLessThanOrEqual(12);
+  });
+
+  it("still checks the later games while early ones are live", () => {
+    const oldest = night(5, 5);
+    expect(oldest.odds).toBeLessThanOrEqual(7);
+    expect(oldest.injuries).toBeLessThanOrEqual(12);
+    expect(oldest.props).toBeLessThanOrEqual(15);
+  });
+
+  it("keeps everything within two minutes, and injuries within five, on the paid allowance", () => {
+    for (const live of [0, 5]) {
+      const oldest = night(600, live);
+      expect(oldest.odds).toBeLessThanOrEqual(2);
+      expect(oldest.props).toBeLessThanOrEqual(2);
+      expect(oldest.injuries).toBeLessThanOrEqual(5);
+    }
+  });
+});

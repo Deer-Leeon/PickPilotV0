@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { Game, League, SlateDate } from "@/data/types";
 import { routes } from "@/lib/routes";
+import { DataAge } from "../shared/DataAge";
 import { studioMapOddsLook } from "../shared/OddsButton";
 import { useMatchupHref } from "../shared/useMatchupHref";
 import { useLoadedMatchup, useStampStudio, useStudioMapView, type StudioMapView } from "../studioParams";
@@ -64,7 +65,7 @@ export function StudioMapScreen({ league, dates, games }: { league: League; date
             {game ? (
               <>
                 <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 hidden px-4 sm:px-6 md:block">
-                  <MapGameCard league={league.id} look={studioMapOddsLook} compact game={game} matchupHref={href(game)} className="pointer-events-auto" />
+                  <MapGameCard league={league.id} look={studioMapOddsLook} compact game={game} matchupHref={href(game)} age={<DataAge kind="odds" games={[game]} className="mt-1" />} className="pointer-events-auto" />
                 </div>
                 <StudioMapSheet game={game} matchupHref={href(game)} onDismiss={() => setDismissedId(game.id)} className="md:hidden" />
               </>

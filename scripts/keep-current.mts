@@ -18,7 +18,9 @@ import { fileURLToPath } from "node:url";
 import { fanduelLines, fanduelProps, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
 import { nextCursor, reduceGoat, scheduleGames, type GoatPage, type SavedGameId, type SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
-import { nextPropGame, oldestTonight, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
+import { checkKey, dueChecks, fitChecks, openGameIds, PUBLISH_EVERY_MS, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
+import { confirmGames, keepNights, NO_CHECKS, oldestCheck, readChecks, type DataChecks } from "../Website/src/data/dataChecks.ts";
+import { nextPropGame, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
 import { publishWait } from "../Website/src/data/studioFiles/publishWait.ts";
 import { syncWait } from "../Website/src/data/syncWait.ts";
 import { mockupCast, type CastLine } from "../Website/src/lib/research/studio/mockupCast.ts";
@@ -30,6 +32,8 @@ console.log = (...parts: unknown[]) => {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtureDir = resolve(root, "Website/src/data/fixtures/nba");
 const liveFile = resolve(root, "vendor-samples/balldontlie/live.jsonl");
+/** When each price and the injury list were last confirmed. The publisher sends it with the revision. */
+const checksFile = resolve(root, "vendor-samples/balldontlie/checked.json");
 const lockFile = resolve(root, "vendor-samples/balldontlie/keep-current.pid");
 const SEASON = 2026;
 const HORIZON_DAYS = 7;
@@ -147,6 +151,37 @@ function startTableSync(): void {
   });
 }
 
+function loadChecks(): DataChecks {
+  try {
+    return readChecks(JSON.parse(readFileSync(checksFile, "utf8"))) ?? NO_CHECKS;
+  } catch {
+    return NO_CHECKS;
+  }
+}
+
+let checks = loadChecks();
+let checksSent: DataChecks | null = null;
+let checksSentAt = 0;
+
+function saveChecks(next: DataChecks): void {
+  const today = easternDay(0);
+  const later = scheduledHorizonDates().find((date) => date > today);
+  checks = keepNights(next, [today, ...(later ? [later] : [])]);
+  writeFileSync(`${checksFile}.part`, JSON.stringify(checks));
+  renameSync(`${checksFile}.part`, checksFile);
+}
+
+function confirmPrices(date: string, ids: Iterable<string>, kind: "odds" | "props"): void {
+  saveChecks(confirmGames(checks, date, ids, kind, Math.floor(Date.now() / 1000)));
+}
+
+/** How old tonight's oldest price of this kind is, for the log. */
+function oldestNote(kind: "odds" | "props"): string {
+  const today = easternDay(0);
+  const oldest = oldestCheck(checks, today, openGameIds(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now()), kind);
+  return oldest === null ? "" : ` Oldest tonight ${((Date.now() / 1000 - oldest) / 60).toFixed(1)} minutes.`;
+}
+
 let publishFailures = 0;
 let publishedAt = 0;
 
@@ -160,8 +195,22 @@ function runPublish(extra: string[], timeout: number): boolean {
 
 /** Publish what changed. A failed run keeps its place, and the files stay marked as changed. */
 function publishNba(): void {
-  if (!nbaDirty || Date.now() - publishedAt < publishWait(publishFailures)) return;
+  if (!nbaDirty || Date.now() - publishedAt < Math.max(PUBLISH_EVERY_MS, publishWait(publishFailures))) return;
   nbaDirty = !runPublish([], 5 * 60_000);
+  checksSent = checks;
+  checksSentAt = Date.now();
+}
+
+/**
+ * Send only the check times, once a minute, when nothing else went up. Never
+ * while a change waits to be published: the pages still show the old price then.
+ */
+function publishChecks(): void {
+  if (nbaDirty || checks === checksSent || Date.now() - checksSentAt < 55_000) return;
+  checksSentAt = Date.now();
+  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-studio-files.mts", "--checked"], { cwd: websiteDir, stdio: "inherit", timeout: 60_000 });
+  if (result.status === 0) checksSent = checks;
+  else console.log(`Check times not sent (${result.status ?? "missing"}).`);
 }
 
 let dailyAt = 0;
@@ -198,20 +247,26 @@ function remember(page: GoatPage): void {
   saveLive();
 }
 
-async function walk(kind: GoatPage["kind"], urlFor: (cursor?: number) => string, keyFor: (cursor?: number) => string): Promise<GoatPage[]> {
+interface Walked {
+  pages: GoatPage[];
+  /** False when it stopped before the last page. */
+  complete: boolean;
+}
+
+async function walk(kind: GoatPage["kind"], urlFor: (cursor?: number) => string, keyFor: (cursor?: number) => string): Promise<Walked> {
   const pages: GoatPage[] = [];
   let cursor: number | undefined;
   for (let guard = 0; guard < 20; guard += 1) {
     const body = await call(urlFor(cursor));
-    if (body === null) return pages;
+    if (body === null) return { pages, complete: false };
     const page = { key: keyFor(cursor), kind, body };
     remember(page);
     pages.push(page);
     const next = nextCursor(body);
-    if (!next) return pages;
+    if (!next) return { pages, complete: true };
     cursor = next;
   }
-  return pages;
+  return { pages, complete: false };
 }
 
 function gamesUrl(date: string, cursor?: number): string {
@@ -351,12 +406,15 @@ function applyLineups(date: string, pages: readonly GoatPage[]): void {
   writeIfChanged("real-lineups.json", [...next, ...fresh.filter((row) => !seen.has(`${row.date}|${row.away}|${row.home}`))]);
 }
 
-function applyLines(pages: readonly GoatPage[], ids: readonly SavedGameId[]): void {
-  const fresh = fanduelLines(pages, ids);
-  if (fresh.length === 0) return;
+/** Saves the prices of games that have not started, and returns which those are. A started game keeps its last price before tip. */
+function applyLines(date: string, pages: readonly GoatPage[], ids: readonly SavedGameId[]): string[] {
+  const open = openGameIds(readJson<ScheduleRow[]>("real-schedule.json"), date, Date.now());
+  const fresh = fanduelLines(pages, ids).filter((row) => row.date === date && open.has(row.id));
+  if (fresh.length === 0) return [];
   const existing = readJson<{ date: string; id: string }[]>("real-bdl-lines.json");
   const keys = new Set(fresh.map((row) => `${row.date}|${row.id}`));
   writeIfChanged("real-bdl-lines.json", [...existing.filter((row) => !keys.has(`${row.date}|${row.id}`)), ...fresh]);
+  return fresh.map((row) => row.id);
 }
 
 function applyProps(pages: readonly GoatPage[], ids: readonly SavedGameId[]): number {
@@ -372,7 +430,8 @@ let oddsCursor = 0;
 let propTurn = 0;
 const propsChecked = new Map<number, PropCheck>();
 let tailCursor = 0;
-let injuriesAt = 0;
+/** The last try at tonight's odds, the next night's and the injury list. */
+const tries = new Map<string, CheckTry>();
 let standingsFinals = -1;
 let standingsAt = 0;
 let averagesFor = "";
@@ -408,7 +467,7 @@ function quiet(): boolean {
 }
 
 async function refreshGames(date: string): Promise<void> {
-  const pages = await walk("games", (cursor) => gamesUrl(date, cursor), (cursor) => `games:live:${date}:${cursor ?? 0}`);
+  const { pages } = await walk("games", (cursor) => gamesUrl(date, cursor), (cursor) => `games:live:${date}:${cursor ?? 0}`);
   if (pages.length === 0) return;
   applySchedule([date]);
   applyIds(pages);
@@ -425,15 +484,26 @@ async function refreshBox(date: string): Promise<void> {
 }
 
 async function refreshLineups(game: SavedGameId): Promise<void> {
-  const pages = await walk("lineups", (cursor) => lineupsUrl(game.vendorId, cursor), (cursor) => `lineups:refresh:${game.vendorId}:${cursor ?? 0}`);
+  const { pages } = await walk("lineups", (cursor) => lineupsUrl(game.vendorId, cursor), (cursor) => `lineups:refresh:${game.vendorId}:${cursor ?? 0}`);
   const games = [...live.values()].filter((entry) => entry.kind === "games" && entry.key.includes(game.date));
   applyLineups(game.date, [...games, ...pages]);
 }
 
-async function refreshOdds(date: string): Promise<void> {
-  const pages = await walk("odds", (cursor) => oddsUrl(date, cursor), (cursor) => `odds:live:${date}:${cursor ?? 0}`);
-  if (pages.length === 0) return;
-  applyLines(pages, readJson<SavedGameId[]>("real-game-ids.json"));
+/** False when the provider did not give the whole list, which then changes nothing. */
+async function refreshOdds(date: string): Promise<boolean> {
+  const { pages, complete } = await walk("odds", (cursor) => oddsUrl(date, cursor), (cursor) => `odds:live:${date}:${cursor ?? 0}`);
+  if (!complete) return false;
+  const confirmed = applyLines(date, pages, readJson<SavedGameId[]>("real-game-ids.json"));
+  if (confirmed.length > 0) confirmPrices(date, confirmed, "odds");
+  return true;
+}
+
+/** One check of tonight's odds, the next night's or the injury list. */
+async function runCheck(check: Check): Promise<void> {
+  const before = oldestNote("odds");
+  const ok = check.kind === "odds" ? await refreshOdds(check.date) : await refreshInjuries();
+  tries.set(checkKey(check), { at: Date.now(), ok });
+  if (check.kind === "odds") console.log(`Odds ${check.date}${ok ? "" : " no full answer"}.${check.date === easternDay(0) ? before : ""}`);
 }
 
 /** Check the props that are due next. Picked when its turn comes, so two in one round are two games. */
@@ -445,9 +515,9 @@ async function refreshNextProp(): Promise<void> {
   if (!game) return;
   propTurn += 1;
   const found = await refreshProp(game);
+  if (found && game.state === "scheduled") confirmPrices(game.date, [`${game.away}-${game.home}`.toLowerCase()], "props");
   propsChecked.set(game.vendorId, { at: Date.now(), empty: found === 0 });
-  const oldest = oldestTonight(games, { today, now: Date.now(), checks: propsChecked });
-  console.log(`Props ${game.date} ${game.away}@${game.home} ${found ?? "no answer"}.${oldest === null ? "" : ` Oldest tonight ${(oldest / 60_000).toFixed(1)} minutes.`}`);
+  console.log(`Props ${game.date} ${game.away}@${game.home} ${found ?? "no answer"}.${oldestNote("props")}`);
 }
 
 /** How many props the game has. Null when the provider did not answer. */
@@ -460,15 +530,21 @@ async function refreshProp(game: SavedGameId): Promise<number | null> {
   return applyProps([page], readJson<SavedGameId[]>("real-game-ids.json"));
 }
 
-async function refreshInjuries(): Promise<void> {
-  const pages = await walk("injuries", (cursor) => injuriesUrl(cursor), (cursor) => `injuries:${cursor ?? 0}`);
-  if (pages.length === 0) return;
+/** A list that stopped half way is not saved: the players missing from it would look fit. */
+async function refreshInjuries(): Promise<boolean> {
+  const { pages, complete } = await walk("injuries", (cursor) => injuriesUrl(cursor), (cursor) => `injuries:${cursor ?? 0}`);
   const games = [...live.values()].filter((entry) => entry.kind === "games");
-  const report = reduceGoat([...games, ...pages], new Date().toISOString()).injuries;
-  if (report.entries.length === 0) return;
-  writeIfChanged("real-injuries.json", report);
-  injuriesAt = Date.now();
-  console.log(`Injuries ${report.entries.length}.`);
+  const report = complete ? reduceGoat([...games, ...pages], new Date().toISOString()).injuries : null;
+  if (!report || report.entries.length === 0) {
+    console.log("Injuries: no full answer.");
+    return false;
+  }
+  // The same list again only moves its check time. There is nothing to publish.
+  if (JSON.stringify(readJson<{ entries: unknown }>("real-injuries.json").entries) !== JSON.stringify(report.entries)) writeIfChanged("real-injuries.json", report);
+  const age = checks.injuries === undefined ? "" : ` Last confirmed ${((Date.now() / 1000 - checks.injuries) / 60).toFixed(1)} minutes before.`;
+  saveChecks({ ...checks, injuries: Math.floor(Date.now() / 1000) });
+  console.log(`Injuries ${report.entries.length}.${age}`);
+  return true;
 }
 
 async function refreshProjected(date: string): Promise<void> {
@@ -477,7 +553,7 @@ async function refreshProjected(date: string): Promise<void> {
     await refreshGames(date);
     games = [...live.values()].filter((entry) => entry.kind === "games" && entry.key.includes(date));
   }
-  const pages = await walk("projected", (cursor) => projectedUrl(date, cursor), (cursor) => `projected:date:${date}:${cursor ?? 0}`);
+  const { pages } = await walk("projected", (cursor) => projectedUrl(date, cursor), (cursor) => `projected:date:${date}:${cursor ?? 0}`);
   applyLineups(date, [...games, ...pages]);
 }
 
@@ -489,7 +565,7 @@ async function refreshProjectedSeason(): Promise<void> {
     const games = [...live.values()].filter((entry) => entry.kind === "games" && entry.key.includes(date));
     if (games.length === 0) await refreshGames(date);
   }
-  const pages = await walk("projected", (cursor) => projectedSeasonUrl(cursor), (cursor) => `projected:${cursor ?? 0}`);
+  const { pages } = await walk("projected", (cursor) => projectedSeasonUrl(cursor), (cursor) => `projected:${cursor ?? 0}`);
   const games = [...live.values()].filter((entry) => entry.kind === "games" && dates.some((date) => entry.key.includes(date)));
   for (const date of dates) applyLineups(date, [...games, ...pages]);
 }
@@ -686,14 +762,17 @@ while (true) {
   for (let count = propChecks(limit, head.length); count > 0; count -= 1) head.push(refreshNextProp);
 
   const tail: Array<() => Promise<void>> = [];
-  if (Date.now() - injuriesAt > 15 * 60_000) tail.push(() => refreshInjuries());
   if (finalsToday() !== standingsFinals || Date.now() - standingsAt > 30 * 60_000) tail.push(() => refreshStandings());
-  const oddsDate = easternDay(oddsCursor % HORIZON_DAYS);
-  tail.push(async () => {
-    await refreshOdds(oddsDate);
-    oddsCursor += 1;
-  });
   const projectedDates = scheduledHorizonDates();
+  const nextNight = projectedDates.find((date) => date > today) ?? null;
+  const laterNights = projectedDates.filter((date) => nextNight !== null && date > nextNight);
+  const oddsDate = laterNights[oddsCursor % Math.max(1, laterNights.length)];
+  if (oddsDate) {
+    tail.push(async () => {
+      await refreshOdds(oddsDate);
+      oddsCursor += 1;
+    });
+  }
   const projectedDate = projectedDates[projectedCursor % Math.max(1, projectedDates.length)];
   if (projectedDate) {
     tail.push(async () => {
@@ -708,7 +787,10 @@ while (true) {
     });
   }
 
-  const room = Math.max(1, limit - head.length);
+  const tonight = openGameIds(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now()).size > 0 ? today : null;
+  const { take, left: room } = fitChecks(dueChecks({ now: Date.now(), limit, tonight, nextNight, tries }), limit - head.length);
+  for (const check of take) head.push(() => runCheck(check));
+
   const extra: Array<() => Promise<void>> = [];
   for (let index = 0; index < Math.min(room, tail.length); index += 1) extra.push(tail[(tailCursor + index) % tail.length]!);
 
@@ -727,6 +809,7 @@ while (true) {
   }
 
   publishNba();
+  publishChecks();
   startTableSync();
 
   const wait = remaining <= 0 ? Math.max(250, resetAt - Date.now() + 250) : limit >= 60 ? 1_000 : 5_000;

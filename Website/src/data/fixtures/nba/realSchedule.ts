@@ -67,6 +67,7 @@ export function buildRealGames(
           markets: saved ? marketsFromSaved(saved) : null,
           openMarkets: opening ? marketsFromSaved(opening) : null,
           ...(saved ? { lineFeed: odds ? ("odds" as const) : ("bdl" as const) } : {}),
+          ...(opening?.live ? { lineLive: true as const } : {}),
         },
       ];
     }),

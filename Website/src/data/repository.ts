@@ -26,11 +26,12 @@ import { shellGames, slateDatesFor, unpackGames, type PackedGames, type ShellSea
 import { packLeaderBoard, type PackedLeaderBoard } from "@/lib/research/studio/leaderBoard";
 import { defaultSlateDate, easternSlateDay, nightForGameId, playerNightRequest, playerSlate } from "@/lib/slateDate";
 import type { ClubRecord } from "@/lib/slateTeams";
+import type { DataPulse } from "./dataChecks";
 import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
 import { realSlateDates } from "./fixtures/nba/realSchedule";
 import { sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
 import type { MatchupFile } from "./studioFiles/format";
-import { COMPUTED_VERSION, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, studioManifest, type PlayerNightRead } from "./studioFiles/read";
+import { COMPUTED_VERSION, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, studioManifest, studioRevision, type PlayerNightRead } from "./studioFiles/read";
 import { DEFAULT_SEASON, PRIOR_SEASON, type SeasonYear } from "@/lib/season";
 import type {
   ClubBenchDepth,
@@ -82,9 +83,11 @@ async function liveNba(): Promise<void> {
   await ensureSavedNba();
 }
 
-/** The revision the open page last loaded. A change means keep-current published new files. */
-export async function getNbaRevision(): Promise<number> {
-  return (await studioManifest())?.revision ?? 0;
+/** The current revision, where a change means keep-current published new files, when its prices and injuries were last confirmed, and this server's clock in milliseconds, so an age does not depend on the reader's. */
+export async function getNbaPulse(): Promise<DataPulse> {
+  const pulse = await studioRevision();
+  await connection();
+  return { ...pulse, now: Date.now() };
 }
 
 /**

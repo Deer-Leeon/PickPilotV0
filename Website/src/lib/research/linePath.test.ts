@@ -23,8 +23,8 @@ function markets(partial: {
   };
 }
 
-function game(partial: Partial<Pick<Game, "markets" | "openMarkets" | "lineFeed">>): Pick<Game, "markets" | "openMarkets" | "lineFeed"> {
-  return { markets: null, openMarkets: null, ...partial };
+function game(partial: Partial<Pick<Game, "markets" | "openMarkets" | "lineFeed" | "lineLive" | "status">>): Pick<Game, "markets" | "openMarkets" | "lineFeed" | "lineLive" | "status"> {
+  return { status: "scheduled", markets: null, openMarkets: null, ...partial };
 }
 
 describe("linePath", () => {
@@ -65,11 +65,18 @@ describe("linePath", () => {
     expect(path.note).toBeNull();
   });
 
-  it("says Opening line when the card is showing the open", () => {
-    const open = markets({});
-    const path = linePath(game({ lineFeed: "bdl", openMarkets: open, markets: open }));
-    expect(path.captions).toBeNull();
-    expect(path.note).toBe("Opening line");
+  it("names a BallDontLie price by what is known about it", () => {
+    const saved = markets({});
+    const note = (more: Partial<Pick<Game, "lineLive" | "status">>) => linePath(game({ lineFeed: "bdl", openMarkets: saved, markets: saved, ...more }));
+    expect(note({ lineLive: true })).toEqual({ captions: null, note: "Latest line" });
+    expect(note({ lineLive: true, status: "live" }).note).toBe("Last line before tip");
+    expect(note({ lineLive: true, status: "final" }).note).toBe("Last line before tip");
+    expect(note({}).note).toBe("Saved line");
+    expect(note({ status: "final" }).note).toBe("Saved line");
+  });
+
+  it("does not call a current price the open", () => {
+    expect(linePath(game({ lineFeed: "odds", lineLive: true, openMarkets: markets({}), markets: markets({}) })).captions).toBeNull();
   });
 
   it("says only the latest was saved when there is no open", () => {

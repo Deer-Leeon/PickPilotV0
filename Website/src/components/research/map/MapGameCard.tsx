@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import { MatchupWash } from "@/components/media/TeamWash";
 import { ResearchMatchupLink } from "@/components/research/ResearchMatchupLink";
@@ -17,6 +18,7 @@ export function MapGameCard({
   league,
   look,
   compact = false,
+  age,
 }: {
   game: Game;
   matchupHref: string;
@@ -26,6 +28,8 @@ export function MapGameCard({
   look?: SlateCellLook;
   /** A shorter card, for the one that sits on the map. */
   compact?: boolean;
+  /** How long ago the prices were confirmed. */
+  age?: ReactNode;
 }) {
   const travel = travelLine(game);
   const prices = league && look ? <OddsGrid league={league} game={game} look={look} compact={compact} /> : null;
@@ -62,6 +66,7 @@ export function MapGameCard({
             </div>
           </div>
         )}
+        {age}
         <div className="mt-1.5 flex items-center gap-2">
           <MapTripLine game={game} />
           <span className="ml-auto shrink-0">
@@ -93,6 +98,7 @@ export function MapGameCard({
         </span>
       </div>
       {prices ? <div className="mt-3">{prices}</div> : null}
+      {age}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         {travel ? (
           <p className="flex min-w-0 items-center gap-2 text-label text-fg-soft tabular-nums" aria-live="polite">

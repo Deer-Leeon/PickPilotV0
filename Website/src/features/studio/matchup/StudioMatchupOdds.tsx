@@ -6,6 +6,7 @@ import type { OddsLastEightDay } from "@/lib/research/studio/oddsLastEightDays";
 import type { MockupStandingClub } from "@/lib/research/studio/mockupStandings";
 import { gameWinPredictor } from "@/lib/research/studio/mockupWin";
 import type { MockupRestClub } from "@/lib/research/studio/teamRest";
+import { DataAge } from "../shared/DataAge";
 import { MatchupSection } from "./MatchupSection";
 import { StudioMainLinesCard } from "./StudioMainLinesCard";
 import type { StudioMatchupBundle } from "./studioDuel";
@@ -30,7 +31,7 @@ export function StudioMatchupOdds({
 }) {
   const win = gameWinPredictor(game);
   return (
-    <MatchupSection section="odds">
+    <MatchupSection section="odds" controls={<DataAge kind="odds" games={[game]} />}>
       <StudioMainLinesCard
         league={league}
         game={game}

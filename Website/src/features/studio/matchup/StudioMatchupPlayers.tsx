@@ -9,6 +9,7 @@ import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { routes } from "@/lib/routes";
 import { useStampStudio } from "../studioParams";
+import { DataAge } from "../shared/DataAge";
 import { nested } from "../shared/styles";
 import { SampleControl } from "../shared/SampleControl";
 import { SampleViews } from "../shared/SampleViews";
@@ -40,6 +41,7 @@ export function StudioMatchupPlayers({
     <div data-sample-root="players">
       <MatchupSection
         section="players"
+        controls={<DataAge kind="props" subject="Props" games={[game]} />}
         filters={
           <div data-sample-controls="">
             <SampleControl label="Players sample" value={sample} onChange={onSample} seasonLabel={seasonLabel} scope="players" />

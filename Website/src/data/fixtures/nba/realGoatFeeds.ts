@@ -258,7 +258,7 @@ export function fanduelLines(pages: readonly GoatPage[], games: readonly SavedGa
       if (!current || preferLine(current, next)) lines.set(key, next);
     }
   }
-  return [...lines.values()].map((posted) => posted.line).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  return [...lines.values()].map((posted): SavedGameLine => (posted.live ? { ...posted.line, live: true } : posted.line)).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 
 /** How far the two prices sit from a pick-em. The posted line is the closer pair. */

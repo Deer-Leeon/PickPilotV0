@@ -10,6 +10,7 @@ import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cn } from "@/lib/cn";
 import { formatRecord, formatTipTime } from "@/lib/format";
 import { openPlayerClick } from "@/lib/openPlayerClick";
+import { DataAge } from "../shared/DataAge";
 
 const LIST_ODDS: SlateCellLook = {
   tile: "inline-flex items-center justify-center rounded-md px-1 py-0.5 text-caption max-md:min-h-11",
@@ -49,6 +50,7 @@ export function StudioMapList({
   useScrollMemory(list);
   return (
     <aside aria-label="Games" data-map-pane="list" className="flex min-h-0 flex-1 flex-col bg-card md:w-96 md:flex-none">
+      <DataAge kind="odds" games={games} className="shrink-0 px-4 pt-1" />
       <ul ref={list} data-page-scroller className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
         {games.map((game) => (
           <MapGameRow

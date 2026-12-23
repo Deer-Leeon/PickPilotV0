@@ -57,7 +57,8 @@ describe("reduceFeeds", () => {
     const live = page("odds:live:2026-12-10:0", "odds", [prices, { ...prices, vendor: "draftkings", total_value: "221" }]);
     const lines = fanduelLines([opening, live], [GAME]);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ id: "chi-orl", date: "2026-12-10", book: "FD", total: { over: { line: 223.5, price: -105 } } });
+    expect(lines[0]).toMatchObject({ id: "chi-orl", date: "2026-12-10", book: "FD", total: { over: { line: 223.5, price: -105 } }, live: true });
+    expect(fanduelLines([opening], [GAME])[0]).not.toHaveProperty("live");
     expect(fanduelLines([page("odds:live:2026-12-10:0", "odds", [{ ...prices, total_value: null }])], [GAME])).toEqual([]);
   });
 

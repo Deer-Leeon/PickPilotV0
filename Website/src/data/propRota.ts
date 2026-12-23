@@ -64,10 +64,3 @@ export function nextPropGame(games: readonly SavedGameId[], { today, now, checks
 export function propChecks(limit: number, before: number): number {
   return Math.max(1, Math.min(Math.max(2, Math.floor(limit / 60)), limit - before - 1));
 }
-
-/** How long ago the most out-of-date of tonight's games was checked. Null until each has been, and once all have started. */
-export function oldestTonight(games: readonly SavedGameId[], { today, now, checks }: Pick<PropRota, "today" | "now" | "checks">): number | null {
-  const ages = games.filter((game) => game.date === today && game.state === "scheduled").map((game) => now - (checks.get(game.vendorId)?.at ?? -Infinity));
-  const oldest = Math.max(...ages);
-  return Number.isFinite(oldest) ? oldest : null;
-}

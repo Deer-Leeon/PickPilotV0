@@ -55,16 +55,22 @@ function totalCaption(open: MarketSide, latest: MarketSide, side: "over" | "unde
   return `Open ${side === "over" ? "o" : "u"}${openLine}`;
 }
 
+function bdlNote({ lineLive, status }: Pick<Game, "lineLive" | "status">): string {
+  if (!lineLive) return "Saved line";
+  return status === "live" || status === "final" ? "Last line before tip" : "Latest line";
+}
+
 /**
  * The Matchup card keeps the latest price on the button. When the opening line
  * and the latest save share a book, each side gets its open caption. One save
- * gets one note. A missing price is left out.
+ * gets one note, which never calls a price the opening line unless that is
+ * known. A missing price is left out.
  */
-export function linePath(game: Pick<Game, "markets" | "openMarkets" | "lineFeed">): LinePath {
+export function linePath(game: Pick<Game, "markets" | "openMarkets" | "lineFeed" | "lineLive" | "status">): LinePath {
   const latest = game.markets;
   if (!latest) return EMPTY;
   const open = game.openMarkets ?? null;
-  if (open && game.lineFeed === "odds" && bookOf(open) === bookOf(latest)) {
+  if (open && !game.lineLive && game.lineFeed === "odds" && bookOf(open) === bookOf(latest)) {
     return {
       captions: {
         spread: { away: spreadCaption(open.spread.away, latest.spread.away), home: spreadCaption(open.spread.home, latest.spread.home) },
@@ -74,7 +80,7 @@ export function linePath(game: Pick<Game, "markets" | "openMarkets" | "lineFeed"
       note: null,
     };
   }
-  if (game.lineFeed === "bdl") return { captions: null, note: "Opening line" };
+  if (game.lineFeed === "bdl") return { captions: null, note: bdlNote(game) };
   if (game.lineFeed === "odds") return { captions: null, note: "Only the latest line was saved" };
   return EMPTY;
 }

@@ -9,6 +9,7 @@ import { formatWeekdayDate } from "@/lib/format";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { StudioFaceOffCard, type StudioCardData } from "./StudioFaceOffCard";
 import { StudioSlateHeader } from "../shared/StudioSlateGrid";
+import { DataAge } from "../shared/DataAge";
 import { pageTitle } from "../shared/styles";
 import { useStudioDate } from "../studioParams";
 import { STUDIO_FILTERS, STUDIO_FILTER_LABELS, matchesStudioFilter, type StudioFilter } from "@/lib/research/studio/studioSlate";
@@ -47,12 +48,15 @@ export function StudioGamesScreen({
       {/* No top padding: the board's sticky header would stop short of the edge by that much. */}
       <div ref={scroller} data-page-scroller className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6">
         <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-3">
-          <h1 className={pageTitle}>
-            {date?.live ? "Tonight's slate" : date ? formatWeekdayDate(date.date) : "Slate"}
-            <span className="text-fg-muted">
-              {" "}· {slate.length} {slate.length === 1 ? "game" : "games"}
-            </span>
-          </h1>
+          <div>
+            <h1 className={pageTitle}>
+              {date?.live ? "Tonight's slate" : date ? formatWeekdayDate(date.date) : "Slate"}
+              <span className="text-fg-muted">
+                {" "}· {slate.length} {slate.length === 1 ? "game" : "games"}
+              </span>
+            </h1>
+            <DataAge kind="odds" games={slate.map((card) => card.game)} />
+          </div>
           <SegmentedControl label="Show games" options={FILTER_OPTIONS} value={filter} onChange={setFilter} font="sans" />
         </div>
         <StudioSlateHeader className="sticky top-0 z-10 hidden bg-canvas py-2 sm:block" />

@@ -117,6 +117,7 @@ export function StudioPlayersScreen({
       today={today}
       rows={rows}
       board={board}
+      games={games}
       page={page}
       detail={detail}
       onSelectDate={pick.selectDate}

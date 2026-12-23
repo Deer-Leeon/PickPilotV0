@@ -5,10 +5,11 @@ import { REVISION_COOKIE } from "@/lib/revisionWatch";
 import { fromPlayerFile, playerFileNames, type PlayerFile, type PlayerNightFile } from "@/lib/research/broadcast/playerFile";
 import { ensureSavedNba, savedNbaRevision } from "../savedNba";
 import { phoneSavedFiles, readSupabaseEnv } from "../supabaseEnv";
+import type { DataChecks } from "../dataChecks";
 import type { PlayerResearch } from "../types";
 import type { BuiltNight } from "./build";
 import type { NightFiles, NightKind, SharedFiles, SharedKey, StudioFileKey, StudioManifest } from "./format";
-import { currentManifest, packedManifest, readStudioFile } from "./source";
+import { checksFor, currentManifest, packedManifest, readStudioFile } from "./source";
 
 /** The name a night has when it was worked out here instead of read from a file. */
 export const COMPUTED_VERSION = "saved";
@@ -27,6 +28,12 @@ export const studioManifest = cache(async (): Promise<StudioManifest | null> => 
   const seen = Number((await cookies()).get(REVISION_COOKIE)?.value);
   return currentManifest(Number.isFinite(seen) ? seen : 0);
 });
+
+/** The save this request reads, with when its prices were last confirmed. */
+export async function studioRevision(): Promise<{ revision: number; checked: DataChecks | null }> {
+  const manifest = await studioManifest();
+  return manifest ? { revision: manifest.revision, checked: checksFor(manifest) } : { revision: 0, checked: null };
+}
 
 /** This key's file now, then the copy this deploy carries. */
 async function fileNames(key: StudioFileKey): Promise<string[]> {

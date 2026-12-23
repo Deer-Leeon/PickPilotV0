@@ -2,15 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import type { DataPulse } from "@/data/dataChecks";
 import { revisionCookie, watchRevision, type RevisionWatch } from "@/lib/revisionWatch";
 import { dataRoutes } from "@/lib/routes";
+import { useHearPulse } from "../shared/DataPulseProvider";
 
-async function readRevision(league: string): Promise<number | null> {
+async function readPulse(league: string): Promise<DataPulse | null> {
   try {
     const response = await fetch(dataRoutes.revision(league), { cache: "no-store" });
     if (!response.ok) return null;
-    const body = (await response.json()) as { revision?: unknown };
-    return typeof body.revision === "number" ? body.revision : null;
+    const body = (await response.json()) as Partial<DataPulse>;
+    return typeof body.revision === "number" && typeof body.now === "number" ? { revision: body.revision, checked: body.checked ?? null, now: body.now } : null;
   } catch {
     return null;
   }
@@ -19,10 +21,11 @@ async function readRevision(league: string): Promise<number | null> {
 /**
  * Refreshes the open page when newer data is published. The page asks for the
  * revision itself, so this works while the database is down. A database event
- * only makes it ask sooner.
+ * only makes it ask sooner. Each answer also says when the prices were last confirmed.
  */
 export function DataRevisionListener({ league, url, anonKey, revision }: { league: string; url: string; anonKey: string; revision: number }) {
   const router = useRouter();
+  const hear = useHearPulse();
   const loaded = useRef(revision);
   const newest = useRef(0);
   const watch = useRef<RevisionWatch | null>(null);
@@ -38,7 +41,13 @@ export function DataRevisionListener({ league, url, anonKey, revision }: { leagu
 
   useEffect(() => {
     const started = watchRevision({
-      read: () => readRevision(league),
+      read: async () => {
+        const pulse = await readPulse(league);
+        if (!pulse) return null;
+        // Times for a newer save arrive with the refresh, so an old price never looks freshly checked.
+        hear(pulse.revision > loaded.current ? { ...pulse, checked: null } : pulse);
+        return pulse.revision;
+      },
       loaded: () => loaded.current,
       visible: () => document.visibilityState === "visible",
       refresh: (published) => {
@@ -55,7 +64,7 @@ export function DataRevisionListener({ league, url, anonKey, revision }: { leagu
       window.removeEventListener("focus", ask);
       started.stop();
     };
-  }, [league, router]);
+  }, [hear, league, router]);
 
   useEffect(() => {
     let closed = false;

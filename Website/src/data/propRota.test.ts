@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SavedGameId } from "./fixtures/nba/realGoat";
-import { nextPropGame, oldestTonight, propChecks, type PropCheck } from "./propRota";
+import { nextPropGame, propChecks, type PropCheck } from "./propRota";
 
 const MINUTE = 60_000;
 const today = "2026-12-23";
@@ -51,7 +51,7 @@ describe("nextPropGame", () => {
       const at = now + turn * 30_000;
       const next = nextPropGame(games, { today, now: at, checks, opened: new Set(), turn });
       if (next) checks.set(next.vendorId, { at, empty: false });
-      oldest = Math.max(oldest, oldestTonight(games, { today, now: at, checks }) ?? 0);
+      if (turn >= 30) oldest = Math.max(oldest, ...games.slice(0, 15).map((entry) => at - checks.get(entry.vendorId)!.at));
     }
     expect(oldest).toBeGreaterThan(0);
     expect(oldest).toBeLessThanOrEqual(10 * MINUTE);
@@ -63,14 +63,5 @@ describe("propChecks", () => {
     expect(propChecks(5, 1)).toBe(2);
     expect(propChecks(5, 3)).toBe(1);
     expect(propChecks(600, 3)).toBe(10);
-  });
-});
-
-describe("oldestTonight", () => {
-  it("says nothing until every game tonight was checked", () => {
-    const games = [game(1), game(2)];
-    expect(oldestTonight(games, { today, now, checks: new Map([[1, ago(3)]]) })).toBeNull();
-    expect(oldestTonight(games, { today, now, checks: new Map([[1, ago(3)], [2, ago(7)]]) })).toBe(7 * MINUTE);
-    expect(oldestTonight([game(1, today, "final")], { today, now, checks: new Map() })).toBeNull();
   });
 });

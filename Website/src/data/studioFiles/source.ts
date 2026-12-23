@@ -1,11 +1,13 @@
 import { resolve } from "node:path";
 import { cacheLife } from "next/cache";
+import type { DataChecks } from "../dataChecks";
 import { withTimeout } from "../nbaLoadPolicy";
 import { supabaseReader } from "../supabaseClient";
-import { decodeStudioFile, newerManifest, type StudioManifest } from "./format";
+import { decodeStudioFile, newerManifest, type StudioManifest, type StudioRevision } from "./format";
+import { lookForManifest } from "./lookForManifest";
 import { manifestDue } from "./manifestDue";
 import { openStudioPack, STUDIO_PACK_DIR, type StudioPack } from "./pack";
-import { downloadManifest, downloadStudioFile } from "./storage";
+import { downloadManifest, downloadRevision, downloadStudioFile } from "./storage";
 
 /** How long a manifest is used before Storage is asked again. */
 const MANIFEST_FRESH_MS = 3_000;
@@ -23,6 +25,8 @@ const MEMORY_LIMIT = 60;
 
 let pack: StudioPack | null | undefined;
 let stored: StudioManifest | null = null;
+/** The last small file read, for its check times. */
+let latest: StudioRevision | null = null;
 /** Until when the held manifest is used without asking. */
 let freshUntil = 0;
 /** Until when Storage is left alone after it did not answer. */
@@ -40,13 +44,17 @@ function heldManifest(): StudioManifest | null {
   return newerManifest(studioPack()?.manifest ?? null, stored);
 }
 
-function checkManifest(): Promise<void> {
+/** Ask Storage what is current. `behind` is true when a reader has seen newer data than this server holds. */
+function checkManifest(behind: boolean): Promise<void> {
   checking ??= (async () => {
     const client = supabaseReader();
     if (!client) return;
     askedAt = Date.now();
     try {
-      stored = newerManifest(stored, await downloadManifest(client, AbortSignal.timeout(MANIFEST_LIMIT_MS)));
+      const signal = AbortSignal.timeout(MANIFEST_LIMIT_MS);
+      const found = await lookForManifest({ held: heldManifest()?.revision ?? 0, behind, revision: () => downloadRevision(client, signal), manifest: () => downloadManifest(client, signal) });
+      stored = newerManifest(stored, found.manifest);
+      latest = found.revision ?? latest;
       freshUntil = Date.now() + MANIFEST_FRESH_MS;
       downUntil = 0;
     } catch {
@@ -71,7 +79,7 @@ export async function currentManifest(seen = 0): Promise<StudioManifest | null> 
     const held = heldManifest()?.revision ?? 0;
     if (!manifestDue({ now: Date.now(), arrived, freshUntil, downUntil, askedAt, held, seen })) break;
     // A reader who is ahead of this server has a page on screen already, so the wait can be longer.
-    const answered = await withTimeout(checkManifest().then(() => true), held < seen ? BEHIND_WAIT_MS : MANIFEST_WAIT_MS);
+    const answered = await withTimeout(checkManifest(held < seen).then(() => true), held < seen ? BEHIND_WAIT_MS : MANIFEST_WAIT_MS);
     if (!answered) {
       // It ran past its wait. It carries on, and the next pages do not wait for it.
       downUntil = Date.now() + STORAGE_DOWN_MS;
@@ -79,6 +87,11 @@ export async function currentManifest(seen = 0): Promise<StudioManifest | null> 
     }
   }
   return heldManifest();
+}
+
+/** When the prices in this manifest were last confirmed, or null when that is not known. Times for a later save say nothing about this one. */
+export function checksFor(manifest: StudioManifest): DataChecks | null {
+  return latest && latest.revision <= manifest.revision ? latest.checked : null;
 }
 
 /** This deploy's own files. Every one of them can be read without Storage. */

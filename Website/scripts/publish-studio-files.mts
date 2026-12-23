@@ -5,22 +5,25 @@
  *
  *   node --experimental-strip-types --import ./scripts/node-ts.mjs scripts/publish-studio-files.mts
  *   … publish-studio-files.mts --full    every night, then clear out unused files
+ *   … publish-studio-files.mts --checked send only when the prices were last confirmed
  *   … publish-studio-files.mts --daily   the same, when the last one was over 20 hours ago
  *
  * Run --full once after deploying a change to a calculation.
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { readChecks, type DataChecks } from "../src/data/dataChecks.ts";
 import { ensureBucket, writeNbaSnapshot } from "../src/data/nbaSnapshot.ts";
 import { ensureSavedNbaFromFiles } from "../src/data/savedNba.ts";
 import { studioNights } from "../src/data/studioFiles/build.ts";
 import { collectNight, collectShared } from "../src/data/studioFiles/collect.ts";
 import { STUDIO_FILES_FORMAT, type EncodedFile, type StudioManifest } from "../src/data/studioFiles/format.ts";
 import { changedNights, expiredFiles, fullPassDue, mergeFiles, NEW_STATE, nextRevision, parsePublishState, publishInputs, snapshotDue, type PublishState } from "../src/data/studioFiles/publish.ts";
-import { listStudioFiles, removeStudioFiles, uploadManifest, uploadStudioFile } from "../src/data/studioFiles/storage.ts";
+import { listStudioFiles, removeStudioFiles, uploadManifest, uploadRevision, uploadStudioFile } from "../src/data/studioFiles/storage.ts";
 import { setDataRevision, supabaseWriter } from "../src/data/supabaseClient.ts";
 
 const stateFile = resolve(import.meta.dirname, "../../vendor-samples/balldontlie/studio-publish.json");
+const checksFile = resolve(import.meta.dirname, "../../vendor-samples/balldontlie/checked.json");
 /** Every upload also writes a row in the database, so a large backfill goes gently. */
 const UPLOADS_AT_ONCE = 6;
 const TRIES = 3;
@@ -30,6 +33,15 @@ function readState(): PublishState {
     return parsePublishState(readFileSync(stateFile, "utf8"));
   } catch {
     return NEW_STATE;
+  }
+}
+
+/** When keep-current last confirmed each price. Null when it has not run here. */
+function readChecked(): DataChecks | null {
+  try {
+    return readChecks(JSON.parse(readFileSync(checksFile, "utf8")));
+  } catch {
+    return null;
   }
 }
 
@@ -68,8 +80,16 @@ if (!client) process.exit(0);
 const started = Date.now();
 const state = readState();
 if (process.argv.includes("--daily") && !fullPassDue(state, started)) process.exit(0);
+if (process.argv.includes("--checked")) {
+  if (!state.manifest) process.exit(0);
+  const { revision } = state.manifest;
+  await retry(15_000, () => uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked: readChecked() }));
+  process.exit(0);
+}
 const full = process.argv.includes("--full") || process.argv.includes("--daily");
 
+// Read before the prices, so a time is never newer than the price it is about.
+const checked = readChecked();
 const saved = ensureSavedNbaFromFiles();
 const inputs = publishInputs(saved);
 const nights = studioNights();
@@ -87,7 +107,9 @@ const built: Record<string, string> = Object.assign(collectShared(sink), ...due.
 const files = mergeFiles(state.manifest?.files ?? {}, built, nights);
 const builtIn = Date.now() - started;
 
-const keep = (more: Partial<PublishState>) => saveState({ ...state, uploaded: [...uploaded], ...more });
+/** What this run has finished, kept even when a later part fails. */
+let done: Partial<PublishState> = {};
+const keep = () => saveState({ ...state, uploaded: [...uploaded], ...done });
 
 try {
   if (waiting.size > 0 && uploaded.size === 0) await retry(15_000, () => ensureBucket(client));
@@ -104,7 +126,7 @@ try {
           throw error;
         }
         uploaded.add(next.hash);
-        if (uploaded.size % 500 === 0) keep({});
+        if (uploaded.size % 500 === 0) keep();
       }
     }),
   );
@@ -117,15 +139,20 @@ try {
     await retry(15_000, () => uploadManifest(client, next));
     manifest = next;
   }
-  let done: Partial<PublishState> = { inputs, manifest };
-  keep(done);
+  done = { inputs, manifest };
+  keep();
+  const { revision } = manifest;
+  await retry(15_000, () => uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }));
   console.log(`Published revision ${manifest.revision}: ${due.length} nights, ${count} new files${same ? ", nothing changed" : ""}. Built in ${(builtIn / 1000).toFixed(1)}s, ${((Date.now() - started) / 1000).toFixed(1)}s in all.`);
 
   // The site is up to date from here. What follows can fail without holding it back.
   if (!same) await within(5_000, setDataRevision(client, manifest.revision)).catch((error: Error) => console.log(`data_revision not written: ${error.message}`));
   if (snapshotDue(state, started)) {
     await within(120_000, writeNbaSnapshot(client, { ...saved, revision: manifest.revision }))
-      .then(() => keep((done = { ...done, snapshotAt: started })))
+      .then(() => {
+        done = { ...done, snapshotAt: started };
+        keep();
+      })
       .catch((error: Error) => console.log(`Fallback save not written: ${error.message}`));
   }
   if (full) {
@@ -135,12 +162,13 @@ try {
     const expired = rested ? expiredFiles(state.unused, unused) : [];
     if (expired.length > 0) await removeStudioFiles(client, expired);
     for (const hash of expired) uploaded.delete(hash);
-    keep({ ...done, unused: rested ? unused : state.unused, fullAt: started });
+    done = { ...done, unused: rested ? unused : state.unused, fullAt: started };
+    keep();
     if (expired.length > 0) console.log(`Removed ${expired.length} unused files.`);
   }
   process.exit(0);
 } catch (error) {
-  keep({});
+  keep();
   console.log(`Publish stopped: ${(error as Error).message}. ${waiting.size} files were waiting.`);
   process.exit(1);
 }

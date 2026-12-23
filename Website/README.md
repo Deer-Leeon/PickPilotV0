@@ -177,7 +177,7 @@ By page:
 
 #### Prices
 
-Studio's Games page is an odds board. Original and Harbor in the top bar switch the whole page, including the header, rail and Stand Outs, between those two colors. Original is the near-black field with cool text, and a chosen control is white. Harbor shifts that ladder blue, and a chosen control takes the steel accent. The same choice covers Matchup, Players, Leaders, the map, the rail, Stand Outs and any sheet. One sticky header carries the Spread, Moneyline and Total labels, and every game card uses the same column template (`StudioSlateGrid.tsx`): the three price columns have a fixed width, so they line up down the whole slate. Below a 768px card the slate stacks, each team over its three prices. A team's name has its line to itself, with the record under it. One ruled-out player is named, the one with the most minutes, and a count opens the rest, so a long list never makes one game taller than the others. The Matchup page's Odds card uses the same stacked grid on a narrow card. From a 48rem Odds card each club keeps its own spread, moneyline, and total. Each club's row adds its conference rank, home, and road from finals before this matchup. When the opening line and the latest save share a book, each price carries its open under the button. When only one save exists, one line under the prices says Opening line, or Only the latest line was saved. On a narrow card, under the prices, the Win predictor and Health sit side by side once the card's footer is 672px wide, one over the other on a phone. The Win predictor is a ring between the two clubs that reads the moneyline with the vig taken out and speaks for the favourite. Health gives each club's days off, a battery and its last eight days from the saved schedule (`shared/win/WinPredictorPair.tsx` and `shared/health/RestPair.tsx`, which the gallery's Win predictor and Health tabs also draw). The preview above the card quotes that rest. Last five sits in the same card under both: each club's five finished games before this matchup, with the opponent, the score, and whether they covered. Its title sits above the card, and Spread, Moneyline and Total label the price columns. Each price sits in its own darker well, so the six boxes read apart from the card.
+Studio's Games page is an odds board. Original and Harbor in the top bar switch the whole page, including the header, rail and Stand Outs, between those two colors. Original is the near-black field with cool text, and a chosen control is white. Harbor shifts that ladder blue, and a chosen control takes the steel accent. The same choice covers Matchup, Players, Leaders, the map, the rail, Stand Outs and any sheet. One sticky header carries the Spread, Moneyline and Total labels, and every game card uses the same column template (`StudioSlateGrid.tsx`): the three price columns have a fixed width, so they line up down the whole slate. Below a 768px card the slate stacks, each team over its three prices. A team's name has its line to itself, with the record under it. One ruled-out player is named, the one with the most minutes, and a count opens the rest, so a long list never makes one game taller than the others. The Matchup page's Odds card uses the same stacked grid on a narrow card. From a 48rem Odds card each club keeps its own spread, moneyline, and total. Each club's row adds its conference rank, home, and road from finals before this matchup. When the opening line and the latest save share a book, each price carries its open under the button. When only one save exists, one line under the prices says Latest line, Last line before tip once the game has started, or Saved line when it is not known to be a current price. On a narrow card, under the prices, the Win predictor and Health sit side by side once the card's footer is 672px wide, one over the other on a phone. The Win predictor is a ring between the two clubs that reads the moneyline with the vig taken out and speaks for the favourite. Health gives each club's days off, a battery and its last eight days from the saved schedule (`shared/win/WinPredictorPair.tsx` and `shared/health/RestPair.tsx`, which the gallery's Win predictor and Health tabs also draw). The preview above the card quotes that rest. Last five sits in the same card under both: each club's five finished games before this matchup, with the opponent, the score, and whether they covered. Its title sits above the card, and Spread, Moneyline and Total label the price columns. Each price sits in its own darker well, so the six boxes read apart from the card.
 
 - A Studio price is the line over the odds (`o224.5` over `-110`, or just the moneyline), centered in one tile (`SlateOddsCell` with `plain`). It does not show the book or a Best tag.
 - A price saves to the slip. Clicking anywhere else on the card opens the matchup, and so does the **Research matchup** pill on the card's top line: words in the action colour with no fill at rest, so it never looks like a price.
@@ -391,10 +391,11 @@ src/
                           paragraph sits above that list),
                           StudioSkeletons, StudioPending (the page a tap is opening, and the
                           line under the top bar while it loads), DataRevisionListener
-                          (asks for the published revision every 15 seconds while the page is
+                          (asks for the published revision and check times every 15 seconds while the page is
                           visible, and refreshes the page when it is higher, without blanking
                           the player already on screen)
       shared/             What the screens share: styles.ts (title, card and label classes),
+                          DataAge (how old the prices are), DataPulseProvider (its times and clock),
                           OddsButton (Studio's size of the shared PriceButton, and
                           studioOddsLook for the shared SlateOddsCell),
                           StudioSlateGrid (the slate's columns and the board header),
@@ -570,6 +571,7 @@ src/
                           browser bar; appColors.test.ts keeps them equal to globals.css
     appIcon.tsx           The home-screen icon, drawn as a PNG with next/og
     slateDate.ts          Which slate date a page opens on
+    dataAge.ts            "Checked 4 min ago", and when that becomes a warning
     slateGroups.ts        The date menu's phases, and the months inside each one
     slateTeams.ts         Which nights the date menu's chosen clubs play, and their record order
     realSlate.ts          The saved schedule's pinned night, and the night Games opens on
@@ -583,7 +585,8 @@ src/
     studioFiles/          The small files every NBA page reads: format (shapes, names, the
                           manifest), build (works each one out), collect, pack (the copy in a
                           deploy), storage (the bucket), source (memory, deploy, Storage),
-                          manifestDue (when to look for a newer manifest), read
+                          manifestDue (when to look for a newer manifest), lookForManifest
+                          (the small revision file first, the manifest only when needed), read
                           (what repository.ts calls), publish (which nights to build again)
     savedNba.ts           The whole save: from the JSON files, or the fallback copy in Storage
                           when a small file is missing everywhere
@@ -595,6 +598,9 @@ src/
     tableChanges.ts       Which rows differ from the last copy written to the tables
     syncWait.ts           How far apart table syncs run
     propRota.ts           Which game's props keep-current asks for next: tonight first
+    checkRota.ts          When tonight's odds, injuries and the next night's odds are due, and
+                          which games are still open for a new price
+    dataChecks.ts         When each price and the injury list were last confirmed
     syncNba.ts            Upserts those rows, records a price move, and writes a closing line when a game is final
     fixtures/nba/         The 30 teams, the book colours, the checked headshot names, and the saved schedule, Odds API lines, BallDontLie lines, lineups, box scores, injuries, team averages, pace, props, shot zones, standings, mockup plays and the headshot map. There is no second, made-up slate
     fixtures/cbb/         The saved 2026-27 college slice the College mockups read: clubs, teams, games, box scores, standings, AP polls, odds, and plays
@@ -653,10 +659,12 @@ docs/
 ### How data reaches a page
 
 1. `scripts/keep-current.mts` (repo root) writes the saved JSON, then runs `scripts/publish-studio-files.mts`. That builds only the nights that changed: a price, prop or lineup changes its own night; a result changes its night through the coming week; an injury, an average or the standings change today through the coming week. The league-wide files are built every time.
-2. Each file is named by its content and never changes. New ones are uploaded first and `studio/manifest.json`, which names the current file for every night, goes last. A stopped run leaves the site on the previous save, and the next run carries on.
-3. A page reads the manifest (kept for 3 seconds), then only the files it needs: from memory, from the copy in the deploy, then from Storage through a cache every server shares. The newer of the Storage manifest and the deploy's own is used. When Storage does not answer in 0.8 seconds the page opens on the last manifest, and Storage is left alone for 15 seconds.
+2. Each file is named by its content and never changes. New ones are uploaded first then `studio/manifest.json`, which names the current file for every night, and last `studio/revision.json`: the revision and when each price and the injury list were last confirmed. When nothing else changed, only that last file goes up, about once a minute. It never goes up while a change is waiting, or an old price could look freshly checked. A stopped run leaves the site on the previous save, and the next run carries on.
+3. A server reads the small `revision.json` (kept for 3 seconds), and the manifest only when that names a newer save or cannot be read (`studioFiles/lookForManifest.ts`). A reader whose cookie is ahead gets both at once. The page then reads only the files it needs: from memory, from the copy in the deploy, then from Storage through a cache every server shares. The newer of the Storage manifest and the deploy's own is used. When Storage does not answer in 0.8 seconds the page opens on the last manifest, and Storage is left alone for 15 seconds.
 4. An open page asks `/api/nba/revision` every 15 seconds while it is visible, and when it comes back into view, and refreshes once when the number is higher. The `data_revision` row in the database is an extra signal and not needed. The page also keeps the revision it shows in a short-lived `pp-revision` cookie. Each server holds its own manifest for a few seconds, so one that is behind that cookie looks again before it answers. If Storage does not answer, it can still give the older data until the next check.
-5. `keep-current` asks for props one game at a time, in the order `data/propRota.ts` gives. Tonight's games go round first (at most about 10 minutes old on a full night), and one check in six goes to later nights.
+5. Each round, `keep-current` asks for scores and tonight's props, then what `data/checkRota.ts` says is due: tonight's odds (every 4 minutes on 5 requests a minute, every minute on a paid limit), injuries (9 or 4), and the next night's odds (30). Later nights, standings and projected lineups take what is left. It publishes at most every 45 seconds. An answer that failed or stopped half way changes nothing and does not count as a check, and a game past its start time keeps its last price.
+6. A page shows how old its data is. `lib/dataAge.ts` works it out on the server's clock and `features/studio/shared/DataAge.tsx` draws it: "Checked 4 min ago", or a warning after 15 minutes for tonight's prices, 90 for the next night's and 30 for injuries. A time that is missing reads "Check time not known". Started games show no age. `DataPulseProvider` holds the times and keeps counting when the connection drops.
+7. `keep-current` asks for props one game at a time, in the order `data/propRota.ts` gives. Tonight's games go round first (at most about 10 minutes old on a full night), and one check in six goes to later nights.
 
 `publish-studio-files.mts --full` builds every night again. Run it once after deploying a change to a calculation, or Storage keeps the old numbers for nights that did not change; `keep-current` also does it once a day in quiet hours. A full pass removes files that nothing named on two passes at least 20 hours apart. Raise `STUDIO_FILES_FORMAT` in `studioFiles/format.ts` when a file's shape changes: the site then ignores older files and uses the deploy's until the next publish.
 

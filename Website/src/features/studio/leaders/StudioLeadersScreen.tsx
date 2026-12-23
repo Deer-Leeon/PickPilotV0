@@ -14,6 +14,7 @@ import { filterStudioLeaders, rankStudioLeaders } from "@/lib/research/studio/st
 import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { card, fieldLabel, pageTitle } from "../shared/styles";
 import { useMatchupHref } from "../shared/useMatchupHref";
+import { DataAge } from "../shared/DataAge";
 import { useStampStudio, useStudioLeaders, useStudioLeadersView } from "../studioParams";
 import { LeaderRowView } from "./LeaderRowView";
 import { LeadersControls } from "./LeadersControls";
@@ -80,6 +81,7 @@ export function StudioLeadersScreen({
             <p className={cn(fieldLabel, "mt-1")}>
               Ranked by <Term {...explain("HIT_RATE")}>hit rate</Term> over the <Term {...explain("SAMPLE")} after=",">sample</Term> then by <Term {...explain("GRADE")}>grade</Term>
             </p>
+            <DataAge kind="props" games={night.filter((game) => ranked.some((row) => row.gameId === game.id))} />
           </div>
           <LeadersControls
             window={window}

@@ -10,6 +10,7 @@ import type { BroadcastPropGame, BroadcastPropPlayer } from "@/lib/research/broa
 import type { BoardRow } from "@/lib/research/broadcast/playerBoard";
 import type { PropCategory, PropSort } from "@/lib/research/broadcast/propQueue";
 import { routes } from "@/lib/routes";
+import { DataAge } from "../shared/DataAge";
 import { STUDIO_PRICE_LOOK } from "../shared/OddsButton";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { PlayerBoard } from "./PlayerBoard";
@@ -24,6 +25,7 @@ export function PlayersNightPaint({
   today,
   rows,
   board,
+  games,
   page,
   detail,
   onSelectDate,
@@ -61,6 +63,7 @@ export function PlayersNightPaint({
   today: string;
   rows: readonly BoardRow[];
   board: readonly BroadcastPropGame[];
+  games: readonly Game[];
   page: RefObject<HTMLDivElement | null>;
   detail: RefObject<HTMLDivElement | null>;
   onSelectDate: (date: string) => void;
@@ -127,6 +130,7 @@ export function PlayersNightPaint({
         ) : onBoard ? (
           <PlayerBoard
             rows={rows}
+            age={<DataAge kind="props" subject="Props" games={games.filter((entry) => rows.some((row) => row.gameId === entry.id && row.overPrice !== null))} className="px-3 pb-1" />}
             query={query}
             category={category}
             sort={sort}
@@ -152,6 +156,7 @@ export function PlayersNightPaint({
           <div className="flex flex-1 flex-col @3xl:min-h-0 @3xl:flex-row">
             <PropRoster {...roster} />
             <div ref={detail} data-page-scroller className="@container min-w-0 flex-1 p-4 @3xl:overflow-y-auto sm:p-5">
+              <DataAge kind="props" subject="Props" games={selected.prop ? games.filter((entry) => entry.id === playerGame?.id) : []} className="mb-2" />
               <PropDetail
                 league={leagueId}
                 player={selected}

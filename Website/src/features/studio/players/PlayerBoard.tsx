@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { PropRosterControls } from "@/components/research/players/PropRosterBody";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SideScroller } from "@/components/ui/SideScroller";
@@ -18,6 +18,7 @@ const FIRST_ROWS = 40;
 /** Tonight's board: the best hit rates, then one row per player on the stat the chip names. */
 export function PlayerBoard({
   rows,
+  age,
   query,
   category,
   sort,
@@ -29,6 +30,8 @@ export function PlayerBoard({
   hrefFor,
 }: {
   rows: readonly BoardRow[];
+  /** How long ago the lines were confirmed. */
+  age: ReactNode;
   query: string;
   category: PropCategory;
   sort: PropSort;
@@ -59,6 +62,7 @@ export function PlayerBoard({
         onSide={() => undefined}
         brief
       />
+      {age}
       {performers.length > 0 ? (
         // From 1280px the side card lists the top performers.
         <section aria-label="Top performers" className="xl:hidden">

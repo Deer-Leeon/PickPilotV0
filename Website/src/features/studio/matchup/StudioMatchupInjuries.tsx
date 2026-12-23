@@ -3,6 +3,7 @@
 import type { Game } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { seasonOfDate } from "@/lib/season";
+import { DataAge } from "../shared/DataAge";
 import { InjuryReports } from "../shared/injuries/InjuryReports";
 import { nested } from "../shared/styles";
 import { MatchupSection } from "./MatchupSection";
@@ -12,7 +13,7 @@ import { injuryReportShown, rotationNames, type StudioMatchupBundle } from "./st
 export function StudioMatchupInjuries({ league, game, bundle, date }: { league: string; game: Game; bundle: StudioMatchupBundle; date?: string }) {
   const saved = injuryReportShown(game, bundle);
   return (
-    <MatchupSection section="injuries">
+    <MatchupSection section="injuries" controls={<DataAge kind="injuries" games={[game]} />}>
       {saved ? (
         <div className={cn(nested, "@container p-5")}>
           <InjuryReports

@@ -17,6 +17,8 @@ export interface SavedGameLine {
   spread: { away: SavedLineSide; home: SavedLineSide };
   moneyline: { away: SavedLineSide; home: SavedLineSide };
   total: { over: SavedLineSide; under: SavedLineSide };
+  /** True when the current feed gave it. Absent for an opening line, and for a row saved before this was kept. */
+  live?: true;
 }
 
 /** The fields the matcher reads from one Odds API event. */
