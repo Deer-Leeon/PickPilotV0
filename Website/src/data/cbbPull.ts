@@ -28,7 +28,8 @@ import { writeSavedCbbFiles } from "./savedCbbFiles";
 import { readSecret } from "./dataPaths";
 
 const BDL = "https://api.balldontlie.io/ncaab/v1";
-const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball";
+/** Railway is refused by site.api.espn.com. The web host serves the same college pages. */
+const ESPN = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball";
 const ESPN_CORE = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/2027/types/2";
 const ESPN_GAP_MS = 1_000;
 
