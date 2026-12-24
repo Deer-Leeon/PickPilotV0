@@ -590,18 +590,26 @@ src/
                           (what repository.ts calls), publish (which nights to build again)
     savedNba.ts           The whole save: from the JSON files, or the fallback copy in Storage
                           when a small file is missing everywhere
+    dataPaths.ts          Where those files and the updater's own files live, and a secret
+                          from the environment or `.env`
+    updaterLock.ts        The one-row lock only the active updater may hold
+    savedFiles.ts         Writes a whole save back out as the JSON files
+    livePages.ts          Which fetched pages the updater keeps
     nbaLoadPolicy.ts      When that save is reused, and how long a read may take
     nbaSnapshot.ts        Packs and reads the fallback copy of the save
     supabaseEnv.ts        Reads the Supabase keys. The service role stays on the server
     supabaseClient.ts     The server `@supabase/supabase-js` client
     publishNba.ts         Seeds the tables from the JSON files
     tableChanges.ts       Which rows differ from the last copy written to the tables
+    tableNeeds.ts         Which nights, vendor ids and priced games those rows name, so a copy looks up only those
     syncWait.ts           How far apart table syncs run
     propRota.ts           Which game's props keep-current asks for next: tonight first
     checkRota.ts          When tonight's odds, injuries and the next night's odds are due, and
-                          which games are still open for a new price
+                          which games are still open for a new price, and which past nights still
+                          have a game to finish
+    closingPrices.ts      Keeps a started game's last price before tip, and dates a price move
     dataChecks.ts         When each price and the injury list were last confirmed
-    syncNba.ts            Upserts those rows, records a price move, and writes a closing line when a game is final
+    syncNba.ts            Upserts those rows, records a price move, and writes the closing prices when a game is final
     fixtures/nba/         The 30 teams, the book colours, the checked headshot names, and the saved schedule, Odds API lines, BallDontLie lines, lineups, box scores, injuries, team averages, pace, props, shot zones, standings, mockup plays and the headshot map. There is no second, made-up slate
     fixtures/cbb/         The saved 2026-27 college slice the College mockups read: clubs, teams, games, box scores, standings, AP polls, odds, and plays
 
@@ -658,13 +666,14 @@ docs/
 
 ### How data reaches a page
 
-1. `scripts/keep-current.mts` (repo root) writes the saved JSON, then runs `scripts/publish-studio-files.mts`. That builds only the nights that changed: a price, prop or lineup changes its own night; a result changes its night through the coming week; an injury, an average or the standings change today through the coming week. The league-wide files are built every time.
+1. `scripts/keep-current.mts` (repo root) writes the saved JSON, then runs `scripts/publish-studio-files.mts`. It reads `PICKPILOT_DATA` when that folder is set, renews the Supabase lock every round, and does not publish without it. That builds only the nights that changed: a price, prop or lineup changes its own night; a result changes its night through the coming week; an injury, an average or the standings change today through the coming week. The league-wide files are built every time.
 2. Each file is named by its content and never changes. New ones are uploaded first then `studio/manifest.json`, which names the current file for every night, and last `studio/revision.json`: the revision and when each price and the injury list were last confirmed. When nothing else changed, only that last file goes up, about once a minute. It never goes up while a change is waiting, or an old price could look freshly checked. A stopped run leaves the site on the previous save, and the next run carries on.
 3. A server reads the small `revision.json` (kept for 3 seconds), and the manifest only when that names a newer save or cannot be read (`studioFiles/lookForManifest.ts`). A reader whose cookie is ahead gets both at once. The page then reads only the files it needs: from memory, from the copy in the deploy, then from Storage through a cache every server shares. The newer of the Storage manifest and the deploy's own is used. When Storage does not answer in 0.8 seconds the page opens on the last manifest, and Storage is left alone for 15 seconds.
 4. An open page asks `/api/nba/revision` every 15 seconds while it is visible, and when it comes back into view, and refreshes once when the number is higher. The `data_revision` row in the database is an extra signal and not needed. The page also keeps the revision it shows in a short-lived `pp-revision` cookie. Each server holds its own manifest for a few seconds, so one that is behind that cookie looks again before it answers. If Storage does not answer, it can still give the older data until the next check.
 5. Each round, `keep-current` asks for scores and tonight's props, then what `data/checkRota.ts` says is due: tonight's odds (every 4 minutes on 5 requests a minute, every minute on a paid limit), injuries (9 or 4), and the next night's odds (30). Later nights, standings and projected lineups take what is left. It publishes at most every 45 seconds. An answer that failed or stopped half way changes nothing and does not count as a check, and a game past its start time keeps its last price.
 6. A page shows how old its data is. `lib/dataAge.ts` works it out on the server's clock and `features/studio/shared/DataAge.tsx` draws it: "Checked 4 min ago", or a warning after 15 minutes for tonight's prices, 90 for the next night's and 30 for injuries. A time that is missing reads "Check time not known". Started games show no age. `DataPulseProvider` holds the times and keeps counting when the connection drops.
-7. `keep-current` asks for props one game at a time, in the order `data/propRota.ts` gives. Tonight's games go round first (at most about 10 minutes old on a full night), and one check in six goes to later nights.
+7. `keep-current` asks for props one game at a time, in the order `data/propRota.ts` gives. Tonight's games go round first (at most about 10 minutes old on a full night), and one check in six goes to later nights. Prices saved before tip carry `live: true`, and once a game starts nothing replaces them (`data/closingPrices.ts`). An answer that arrives after the scheduled tip is dropped, and the opening props are asked for only when a started game has no price from before tip.
+8. A past night of the last week with a game not saved as over is asked for again, scores and then box scores: every round for last night's game that ran past midnight Eastern, every 10 minutes for any other.
 
 `publish-studio-files.mts --full` builds every night again. Run it once after deploying a change to a calculation, or Storage keeps the old numbers for nights that did not change; `keep-current` also does it once a day in quiet hours. A full pass removes files that nothing named on two passes at least 20 hours apart. Raise `STUDIO_FILES_FORMAT` in `studioFiles/format.ts` when a file's shape changes: the site then ignores older files and uses the deploy's until the next publish.
 
@@ -813,7 +822,7 @@ The NBA pages already read Supabase when the keys are set. `src/data/repository.
 1. Put `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_DB_PASSWORD` in the repo-root `.env`.
 2. Apply `supabase/migrations/0001_nba.sql` with `node --experimental-strip-types scripts/apply-supabase.mts` from the repo root.
 3. Seed with `node --experimental-strip-types scripts/seed-supabase.mts` from the repo root.
-4. Leave `scripts/keep-current.mts` running so scores, lines, props and injuries keep writing. It publishes the changed small files to `nba-read/studio/`, with the manifest last, and copies changed rows into the tables separately, so a slow table never holds up a page.
+4. Leave `scripts/keep-current.mts` running so scores, lines, props and injuries keep writing. After a night is final it also fetches that night's pace, usage and shot zones. It publishes the changed small files to `nba-read/studio/`, with the manifest last, and copies changed rows into the tables separately, so a slow table never holds up a page.
 5. College mockups still read `src/data/fixtures/cbb/`. Headshots still use `src/components/media/imageUrls.ts`.
 
 `docs/DATABASE.md` lists which tables each repository function reads.

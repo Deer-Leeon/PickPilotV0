@@ -55,6 +55,8 @@ export interface SavedProp {
   line: number;
   over: number;
   under: number;
+  /** True when the current feed gave it before tip. Absent for an opening price, and for a row saved before this was kept. */
+  live?: true;
 }
 
 export interface SavedShotZone {
@@ -270,12 +272,13 @@ function propStat(value: unknown): PropStat | null {
   return typeof value === "string" ? (PROP_STATS[value] ?? null) : null;
 }
 
-/** FanDuel over/under props. Milestone and partial-game props are left out. */
+/** FanDuel over/under props. Milestone and partial-game props are left out. A current price replaces the opening one. */
 export function fanduelProps(pages: readonly GoatPage[], games: readonly SavedGameId[]): SavedProp[] {
   const byVendor = new Map(games.map((game) => [game.vendorId, game]));
   const props = new Map<string, SavedProp>();
   for (const page of pages) {
     if (page.kind !== "props") continue;
+    const live = page.key.includes(":live:");
     for (const item of list(page.body)) {
       const row = record(item);
       const market = record(row?.market);
@@ -287,9 +290,10 @@ export function fanduelProps(pages: readonly GoatPage[], games: readonly SavedGa
       const under = finite(market?.under_odds);
       if (!row || row.vendor !== "fanduel" || market?.type !== "over_under" || !game || !stat || playerId === null || line === null || over === null || under === null) continue;
       const key = `${game.vendorId}|${playerId}|${stat}`;
-      const next = { vendorGameId: game.vendorId, date: game.date, away: game.away, home: game.home, playerId, stat, line, over, under };
+      const next: SavedProp = { vendorGameId: game.vendorId, date: game.date, away: game.away, home: game.home, playerId, stat, line, over, under, ...(live ? { live } : {}) };
       const current = props.get(key);
-      if (current && juice(current.over, current.under) <= juice(over, under)) continue;
+      if (current?.live && !live) continue;
+      if (current && Boolean(current.live) === live && juice(current.over, current.under) <= juice(over, under)) continue;
       props.set(key, next);
     }
   }

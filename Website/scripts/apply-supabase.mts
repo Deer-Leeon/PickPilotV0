@@ -6,4 +6,4 @@
 import { applyNbaSchema } from "../src/data/applyNbaSchema.ts";
 
 await applyNbaSchema();
-console.log("Applied supabase/migrations/0001_nba.sql");
+console.log("Applied the NBA migrations.");

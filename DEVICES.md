@@ -72,15 +72,41 @@ node --experimental-strip-types scripts/seed-supabase.mts
 
 ## Keeping the scores current
 
-`scripts/keep-current.mts` is the always-on pull. It reads the rate limit from each Ball Don't Lie response and uses the full allowance. It still writes the local JSON files. When the Supabase keys are in `.env`, it then publishes the changed small files the pages read, which is what lets an open page refresh without a redeploy, and separately copies changed rows into the tables. What it already published and synced is kept in `vendor-samples/balldontlie/` (`studio-publish.json`, `table-sync.json.gz`), and when each price was last confirmed is in `checked.json` there, which fills again by itself. Without the first two files the next run publishes everything again, so only one machine should run this. Scores and tonight's props are asked for first, then tonight's odds, injuries and the next night's odds as they fall due, then everything else. On 5 requests a minute tonight's odds are at most about 5 minutes old, injuries 10 and props 12; the log's `Oldest tonight` says how old. Load it once on the machine that stays on with this disk mounted:
+`scripts/keep-current.mts` is the always-on pull. It reads the rate limit from each Ball Don't Lie response and uses the full allowance. It writes the saved JSON, then publishes the changed small files the pages read, and separately copies changed rows into the tables. What it already published and synced is kept beside those files (`studio-publish.json`, `table-sync.json.gz`), and when each price was last confirmed is in `checked.json`, which fills again by itself.
+
+Only the holder of the `updater_lock` row in Supabase may publish or copy tables. The holder renews that row every round. A second copy exits. After three minutes without a renewal, another copy may take the lock.
+
+`PICKPILOT_DATA` names the folder that holds `nba/` and `balldontlie/`. Without it, the saved files stay in `Website/src/data/fixtures/nba` and the updater's own files in `vendor-samples/balldontlie`. The process lock file is in the temporary folder, not in that data folder, so a restart is not blocked by an old process number. If the updater makes no successful request and finishes no round for 10 minutes, it exits and the service starts it again. An empty data folder is filled from the full save in Supabase.
+
+The BallDontLie key is read from the environment first, then from `.env`.
+
+While this Mac still runs the updater, load it once with the disk mounted:
 
 ```bash
 node --experimental-strip-types scripts/install-keep-current.mts
 ```
 
-The launch agent restarts it after a reboot, and again if it crashes. A clean stop stays stopped. Logs go to `~/Library/Logs/pickpilot-keep-current.log`. The first line is `start`, then `Keeping the files current`. Stop it with `launchctl bootout gui/$UID/com.pickpilot.keep-current`.
+The launch agent restarts it after a reboot, and again if it crashes. A clean stop stays stopped. Logs go to `~/Library/Logs/pickpilot-keep-current.log`. Stop it with `launchctl bootout gui/$UID/com.pickpilot.keep-current`, and remove `~/Library/LaunchAgents/com.pickpilot.keep-current.plist` or the next login starts it again.
 
 macOS will not let that login job read this external disk until the node binary is allowed to. If the log says so, open System Settings → Privacy & Security → Full Disk Access, add the node binary printed in the log, and run the installer again. Until that is allowed, start the same script from Terminal so the scores still move.
+
+After the updater runs on Railway, this Mac copies the current save, and the gallery's play-by-play, with:
+
+```bash
+node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/download-current.mts
+```
+
+College stays a manual pull: `node --experimental-strip-types scripts/pull-cbb.mts`.
+
+## Railway
+
+The updater service is the only thing on Railway. The site stays on Vercel and the data stays in Supabase. The service builds from the `Dockerfile` at the repo root, runs one copy in US East, and restarts whenever it stops. A volume mounted at `/data` holds the save. Railway's daily backup of that volume is enough; the full save in Supabase is the other copy.
+
+Set these on the service, and nowhere in git: `BALLDONTLIE_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. The database password is not needed. `PICKPILOT_DATA` is `/data`. `PICKPILOT_PUBLISH=0` lets a rehearsal fetch and save without publishing; leave it unset when the service is the one updater.
+
+Redeploy only when `Dockerfile`, `scripts/`, `Website/src/data/`, `Website/scripts/publish-studio-files.mts`, `Website/scripts/sync-supabase.mts`, `Website/package.json` or `supabase/` change. After a new version, the updater rebuilds every night's files.
+
+Install the command-line tool with `brew install railway`. `railway login` opens the browser.
 
 ## Keep this file current
 

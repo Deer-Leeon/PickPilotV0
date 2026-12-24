@@ -11,14 +11,23 @@
  *
  *   node --experimental-strip-types scripts/keep-current.mts
  */
+import { randomUUID } from "node:crypto";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { readFileSync, renameSync, writeFileSync, writeSync, mkdirSync, unlinkSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync, writeSync, mkdirSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fanduelLines, fanduelProps, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
-import { nextCursor, reduceGoat, scheduleGames, type GoatPage, type SavedGameId, type SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
+import { balldontlieDir, nbaDir, readSecret } from "../Website/src/data/dataPaths.ts";
+import { keepLivePage, LIVE_KEEP_DAYS } from "../Website/src/data/livePages.ts";
+import { readNbaSnapshot } from "../Website/src/data/nbaSnapshot.ts";
+import { writeSavedNbaFiles } from "../Website/src/data/savedFiles.ts";
+import { supabaseWriter } from "../Website/src/data/supabaseClient.ts";
+import { holdUpdaterLock, releaseUpdaterLock } from "../Website/src/data/updaterLock.ts";
+import { advancedRows, fanduelLines, fanduelProps, shotZones, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
+import { nextCursor, reduceGoat, scheduleGames, vendorTeamIds, type GoatPage, type SavedGameId, type SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
-import { checkKey, dueChecks, fitChecks, openGameIds, PUBLISH_EVERY_MS, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
+import { checkKey, dueChecks, fitChecks, openGameIds, PUBLISH_EVERY_MS, unfinishedNights, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
+import { mergePrices, pricedGame, propGame, startedGames } from "../Website/src/data/closingPrices.ts";
 import { confirmGames, keepNights, NO_CHECKS, oldestCheck, readChecks, type DataChecks } from "../Website/src/data/dataChecks.ts";
 import { nextPropGame, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
 import { publishWait } from "../Website/src/data/studioFiles/publishWait.ts";
@@ -30,11 +39,17 @@ console.log = (...parts: unknown[]) => {
 };
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const fixtureDir = resolve(root, "Website/src/data/fixtures/nba");
-const liveFile = resolve(root, "vendor-samples/balldontlie/live.jsonl");
+const fixtureDir = nbaDir();
+const liveFile = resolve(balldontlieDir(), "live.jsonl");
 /** When each price and the injury list were last confirmed. The publisher sends it with the revision. */
-const checksFile = resolve(root, "vendor-samples/balldontlie/checked.json");
-const lockFile = resolve(root, "vendor-samples/balldontlie/keep-current.pid");
+const checksFile = resolve(balldontlieDir(), "checked.json");
+/** Off the data folder, so a restart on a new machine is not blocked by the old process number. */
+const lockFile = resolve(tmpdir(), "pickpilot-keep-current.pid");
+/** This process. Publishing and the table copy refuse to run unless the lock names it. */
+const holder = randomUUID();
+/** False while rehearsing: fetch and save, and publish nothing. */
+const publishing = process.env.PICKPILOT_PUBLISH !== "0";
+const STALL_MS = 10 * 60_000;
 const SEASON = 2026;
 const HORIZON_DAYS = 7;
 
@@ -47,10 +62,8 @@ const averageFeeds: readonly (readonly [string, string])[] = [
 ];
 
 function readKey(): string {
-  const text = readFileSync(resolve(root, ".env"), "utf8");
-  const line = text.split("\n").find((entry) => entry.startsWith("BALLDONTLIE_API_KEY="));
-  const key = line?.slice("BALLDONTLIE_API_KEY=".length).trim();
-  if (!key) throw new Error("BALLDONTLIE_API_KEY is missing from .env");
+  const key = readSecret("BALLDONTLIE_API_KEY");
+  if (!key) throw new Error("BALLDONTLIE_API_KEY is missing");
   return key;
 }
 
@@ -60,6 +73,8 @@ const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolve
 let remaining = 1;
 let resetAt = 0;
 let limit = 5;
+/** Last successful request or finished round. Ten minutes without one stops the process. */
+let progressedAt = Date.now();
 
 function noteLimit(response: Response): void {
   const cap = Number(response.headers.get("x-ratelimit-limit"));
@@ -85,6 +100,7 @@ async function call(url: string): Promise<unknown | null> {
       console.log(`${response.status} ${new URL(url).pathname}`);
       return null;
     }
+    progressedAt = Date.now();
     return response.json();
   }
   return null;
@@ -133,10 +149,10 @@ let syncedAt = 0;
 
 /** Copy the changed rows into the tables. One run at a time, and further apart each time one fails. */
 function startTableSync(): void {
-  if (!tablesBehind || tableSync || Date.now() - syncedAt < syncWait(syncFailures)) return;
+  if (!publishing || !tablesBehind || tableSync || Date.now() - syncedAt < syncWait(syncFailures)) return;
   tablesBehind = false;
   syncedAt = Date.now();
-  tableSync = spawn(process.execPath, [...scriptArgs, "./scripts/sync-supabase.mts"], { cwd: websiteDir, stdio: "inherit", timeout: 9 * 60_000 });
+  tableSync = spawn(process.execPath, [...scriptArgs, "./scripts/sync-supabase.mts"], { cwd: websiteDir, stdio: "inherit", timeout: 9 * 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
   tableSync.on("exit", (code) => {
     tableSync = null;
     // 3 means it worked and has older nights left to write.
@@ -187,7 +203,7 @@ let publishedAt = 0;
 
 function runPublish(extra: string[], timeout: number): boolean {
   publishedAt = Date.now();
-  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-studio-files.mts", ...extra], { cwd: websiteDir, stdio: "inherit", timeout });
+  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-studio-files.mts", ...extra], { cwd: websiteDir, stdio: "inherit", timeout, env: { ...process.env, PICKPILOT_HOLDER: holder } });
   publishFailures = result.status === 0 ? 0 : publishFailures + 1;
   if (publishFailures > 0) console.log(`Publish exited ${result.status ?? "missing"}. Next try in ${publishWait(publishFailures) / 1000} seconds.`);
   return result.status === 0;
@@ -195,7 +211,7 @@ function runPublish(extra: string[], timeout: number): boolean {
 
 /** Publish what changed. A failed run keeps its place, and the files stay marked as changed. */
 function publishNba(): void {
-  if (!nbaDirty || Date.now() - publishedAt < Math.max(PUBLISH_EVERY_MS, publishWait(publishFailures))) return;
+  if (!publishing || !nbaDirty || Date.now() - publishedAt < Math.max(PUBLISH_EVERY_MS, publishWait(publishFailures))) return;
   nbaDirty = !runPublish([], 5 * 60_000);
   checksSent = checks;
   checksSentAt = Date.now();
@@ -206,7 +222,7 @@ function publishNba(): void {
  * while a change waits to be published: the pages still show the old price then.
  */
 function publishChecks(): void {
-  if (nbaDirty || checks === checksSent || Date.now() - checksSentAt < 55_000) return;
+  if (!publishing || nbaDirty || checks === checksSent || Date.now() - checksSentAt < 55_000) return;
   checksSentAt = Date.now();
   const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-studio-files.mts", "--checked"], { cwd: websiteDir, stdio: "inherit", timeout: 60_000 });
   if (result.status === 0) checksSent = checks;
@@ -217,7 +233,7 @@ let dailyAt = 0;
 
 /** Build every night again, once a day. The publisher knows when the last one was. */
 function publishDaily(): void {
-  if (Date.now() - dailyAt < 60 * 60_000) return;
+  if (!publishing || Date.now() - dailyAt < 60 * 60_000) return;
   dailyAt = Date.now();
   runPublish(["--daily"], 20 * 60_000);
 }
@@ -238,13 +254,29 @@ function loadLive(): void {
 }
 
 function saveLive(): void {
+  mkdirSync(dirname(liveFile), { recursive: true });
   const lines = [...live.values()].map((page) => JSON.stringify(page));
-  writeFileSync(liveFile, lines.length > 0 ? `${lines.join("\n")}\n` : "");
+  writeFileSync(`${liveFile}.part`, lines.length > 0 ? `${lines.join("\n")}\n` : "");
+  renameSync(`${liveFile}.part`, liveFile);
 }
+
+let liveDirty = false;
 
 function remember(page: GoatPage): void {
   live.set(page.key, page);
+  liveDirty = true;
+}
+
+/** Drop pages older than the window, then write the file once. */
+function flushLive(): void {
+  if (!liveDirty) return;
+  const oldest = easternDay(-LIVE_KEEP_DAYS);
+  const dates = new Map(readJson<SavedGameId[]>("real-game-ids.json").map((game) => [game.vendorId, game.date]));
+  for (const key of [...live.keys()]) {
+    if (!keepLivePage(key, oldest, (id) => dates.get(id) ?? null, (id) => !preTip.has(id))) live.delete(key);
+  }
   saveLive();
+  liveDirty = false;
 }
 
 interface Walked {
@@ -417,18 +449,27 @@ function applyLines(date: string, pages: readonly GoatPage[], ids: readonly Save
   return fresh.map((row) => row.id);
 }
 
+/** True once the game is under way, over, or past its tip time. */
+function hasStarted(game: SavedGameId): boolean {
+  return startedGames(readJson<ScheduleRow[]>("real-schedule.json"), Date.now()).has(pricedGame(game.date, game.away, game.home));
+}
+
+/** Saves a game's props. A started game keeps its last prices before tip. */
 function applyProps(pages: readonly GoatPage[], ids: readonly SavedGameId[]): number {
   const fresh = fanduelProps(pages, ids);
   if (fresh.length === 0) return 0;
-  const games = new Set(fresh.map((row) => row.vendorGameId));
-  const existing = readJson<SavedProp[]>("real-props.json");
-  writeIfChanged("real-props.json", [...existing.filter((row) => !games.has(row.vendorGameId)), ...fresh]);
+  const started = startedGames(readJson<ScheduleRow[]>("real-schedule.json"), Date.now());
+  writeIfChanged("real-props.json", mergePrices(readJson<SavedProp[]>("real-props.json"), fresh, propGame, started));
   return fresh.length;
 }
 
 let oddsCursor = 0;
 let propTurn = 0;
 const propsChecked = new Map<number, PropCheck>();
+/** Games with a price from before tip saved. Their opening line is not needed. */
+const preTip = new Set(readJson<SavedProp[]>("real-props.json").flatMap((prop) => (prop.live ? [prop.vendorGameId] : [])));
+/** The last try at each past night with a game not saved as over. */
+const nightTries = new Map<string, number>();
 let tailCursor = 0;
 /** The last try at tonight's odds, the next night's and the injury list. */
 const tries = new Map<string, CheckTry>();
@@ -483,6 +524,13 @@ async function refreshBox(date: string): Promise<void> {
   applyBox(date, [...games, page]);
 }
 
+/** Scores, then box scores, so the box of a game that just ended is read after it ended. */
+async function refreshNight(date: string): Promise<void> {
+  nightTries.set(date, Date.now());
+  await refreshGames(date);
+  await refreshBox(date);
+}
+
 async function refreshLineups(game: SavedGameId): Promise<void> {
   const { pages } = await walk("lineups", (cursor) => lineupsUrl(game.vendorId, cursor), (cursor) => `lineups:refresh:${game.vendorId}:${cursor ?? 0}`);
   const games = [...live.values()].filter((entry) => entry.kind === "games" && entry.key.includes(game.date));
@@ -510,24 +558,26 @@ async function runCheck(check: Check): Promise<void> {
 async function refreshNextProp(): Promise<void> {
   const games = upcomingProps();
   const today = easternDay(0);
-  const opened = new Set(games.filter((game) => live.has(`props:opening:${game.vendorId}`)).map((game) => game.vendorId));
+  const opened = new Set(games.filter((game) => preTip.has(game.vendorId) || live.has(`props:opening:${game.vendorId}`)).map((game) => game.vendorId));
   const game = nextPropGame(games, { today, now: Date.now(), checks: propsChecked, opened, turn: propTurn });
   if (!game) return;
   propTurn += 1;
   const found = await refreshProp(game);
-  if (found && game.state === "scheduled") confirmPrices(game.date, [`${game.away}-${game.home}`.toLowerCase()], "props");
+  if (found && game.state === "scheduled" && !hasStarted(game)) confirmPrices(game.date, [`${game.away}-${game.home}`.toLowerCase()], "props");
   propsChecked.set(game.vendorId, { at: Date.now(), empty: found === 0 });
   console.log(`Props ${game.date} ${game.away}@${game.home} ${found ?? "no answer"}.${oldestNote("props")}`);
 }
 
-/** How many props the game has. Null when the provider did not answer. */
+/** How many props the game has. Null when the provider did not answer, or answered after tip with what is by then an in-play price. */
 async function refreshProp(game: SavedGameId): Promise<number | null> {
   const opening = game.state === "final" || game.state === "in_progress";
   const body = await call(propsUrl(game.vendorId, opening));
-  if (body === null) return null;
+  if (body === null || (!opening && hasStarted(game))) return null;
   const page: GoatPage = { key: `props:${opening ? "opening" : "live"}:${game.vendorId}`, kind: "props", body };
   remember(page);
-  return applyProps([page], readJson<SavedGameId[]>("real-game-ids.json"));
+  const found = applyProps([page], readJson<SavedGameId[]>("real-game-ids.json"));
+  if (!opening && found > 0) preTip.add(game.vendorId);
+  return found;
 }
 
 /** A list that stopped half way is not saved: the players missing from it would look fit. */
@@ -596,6 +646,81 @@ async function refreshStandings(): Promise<void> {
   console.log(`Standings ${rows.length}.`);
 }
 
+function advancedUrl(cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/stats/advanced");
+  url.searchParams.append("seasons[]", String(SEASON));
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function shotsUrl(teamId: number, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/shot_charts");
+  url.searchParams.append("seasons[]", String(SEASON));
+  url.searchParams.append("team_ids[]", String(teamId));
+  url.searchParams.set("season_type", "regular");
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+/** The latest night whose games are all over and whose pace, usage or shot zones are not saved yet. */
+function statsNight(): string | null {
+  const rows = readJson<ScheduleRow[]>("real-schedule.json").filter((row) => (row.season ?? SEASON) === SEASON && row.date <= easternDay(0));
+  const open = new Set(rows.filter((row) => row.status === "scheduled" || row.status === "live").map((row) => row.date));
+  const done = [...new Set(rows.filter((row) => row.status === "final" && !open.has(row.date)).map((row) => row.date))].sort();
+  const night = done.at(-1);
+  if (!night) return null;
+  const zones = readJson<{ date: string }[]>("real-shot-zones.json");
+  const advanced = readJson<{ date: string }[]>("real-advanced.json");
+  const have = zones.some((row) => row.date === night) && advanced.some((row) => row.date === night);
+  return have ? null : night;
+}
+
+/**
+ * Pace, usage and shot zones for a night that has finished. False when a page
+ * did not arrive, so the night is tried again. A short answer changes nothing.
+ */
+async function refreshNightStats(): Promise<boolean> {
+  const night = statsNight();
+  if (!night) return true;
+  const ids = readJson<SavedGameId[]>("real-game-ids.json");
+  const advancedPages: GoatPage[] = [];
+  for (let cursor: number | undefined, guard = 0; ; guard += 1) {
+    if (guard >= 200) return false;
+    const body = await call(advancedUrl(cursor));
+    if (body === null) return false;
+    advancedPages.push({ key: `advanced:${cursor ?? 0}`, kind: "advanced", body });
+    const next = nextCursor(body);
+    if (!next) break;
+    cursor = next;
+  }
+  const advanced = advancedRows(advancedPages).filter((row) => row.season === SEASON);
+  if (!advanced.some((row) => row.date === night)) return false;
+
+  const shotPages: GoatPage[] = [];
+  const teams = vendorTeamIds([...live.values()]);
+  if (teams.length === 0) return false;
+  for (const teamId of teams) {
+    for (let cursor: number | undefined, guard = 0; ; guard += 1) {
+      if (guard >= 200) return false;
+      const body = await call(shotsUrl(teamId, cursor));
+      if (body === null) return false;
+      shotPages.push({ key: `shots:${SEASON}:${teamId}:${cursor ?? 0}`, kind: "shots", body });
+      const next = nextCursor(body);
+      if (!next) break;
+      cursor = next;
+    }
+  }
+  const zones = shotZones([...live.values(), ...shotPages], ids).filter((row) => row.season === SEASON);
+  if (!zones.some((row) => row.date === night)) return false;
+
+  writeIfChanged("real-advanced.json", [...readJson<{ season: number; date: string }[]>("real-advanced.json").filter((row) => row.season !== SEASON), ...advanced]);
+  writeIfChanged("real-shot-zones.json", [...readJson<{ season: number; date: string }[]>("real-shot-zones.json").filter((row) => row.season !== SEASON), ...zones]);
+  console.log(`Night stats ${night}: ${advanced.length} pace rows, ${zones.length} shot zones.`);
+  return true;
+}
+
 async function refreshAverages(): Promise<void> {
   const pages: GoatPage[] = [];
   for (const [category, type] of averageFeeds) {
@@ -613,11 +738,13 @@ async function refreshAverages(): Promise<void> {
   console.log(`Team averages ${fresh.length}.`);
 }
 
+/** The week's games with props to ask for. One past its tip time waits until it is saved as started. */
 function upcomingProps(): SavedGameId[] {
   const today = easternDay(0);
+  const started = startedGames(readJson<ScheduleRow[]>("real-schedule.json"), Date.now());
   const end = easternDay(HORIZON_DAYS);
   return readJson<SavedGameId[]>("real-game-ids.json")
-    .filter((game) => game.season === SEASON && game.date >= today && game.date <= end && (game.state === "scheduled" || game.state === "in_progress" || game.state === "final"))
+    .filter((game) => game.season === SEASON && game.date >= today && game.date <= end && ((game.state === "scheduled" && !started.has(pricedGame(game.date, game.away, game.home))) || game.state === "in_progress" || game.state === "final"))
     .sort((a, b) => a.date.localeCompare(b.date) || a.vendorId - b.vendorId);
 }
 
@@ -740,22 +867,55 @@ function takeLock(): void {
     }
   };
   process.on("exit", release);
-  process.on("SIGINT", () => process.exit(0));
-  process.on("SIGTERM", () => process.exit(0));
+  const stop = () => {
+    const client = publishing ? supabaseWriter() : null;
+    const done = client ? releaseUpdaterLock(client, holder) : Promise.resolve();
+    void done.finally(() => process.exit(0));
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
 }
 
+async function recoverSave(): Promise<void> {
+  if (existsSync(resolve(fixtureDir, "real-schedule.json"))) return;
+  const client = supabaseWriter();
+  const saved = client ? await readNbaSnapshot(client) : null;
+  if (!saved) throw new Error("The data folder is empty and the full save could not be read.");
+  writeSavedNbaFiles(saved);
+  console.log("Restored the saved files from the full save.");
+}
+
+setInterval(() => {
+  if (Date.now() - progressedAt > STALL_MS) {
+    console.log("No progress for 10 minutes. Stopping so the service can restart.");
+    process.exit(1);
+  }
+}, 30_000).unref();
+
 takeLock();
+await recoverSave();
 loadLive();
+if (publishing) {
+  const client = supabaseWriter();
+  if (!client || !(await holdUpdaterLock(client, holder))) {
+    console.log("Another updater holds the lock.");
+    process.exit(1);
+  }
+}
 console.log(`Keeping the files current. Allowance starts at ${limit} requests a minute.`);
-const readyFile = resolve(process.env.HOME ?? "", "Library/Application Support/PickPilot/keep-current.ready");
-mkdirSync(dirname(readyFile), { recursive: true });
-writeFileSync(readyFile, `${process.pid}\n`);
+if (!process.env.PICKPILOT_DATA) {
+  const readyFile = resolve(process.env.HOME ?? "", "Library/Application Support/PickPilot/keep-current.ready");
+  mkdirSync(dirname(readyFile), { recursive: true });
+  writeFileSync(readyFile, `${process.pid}\n`);
+}
 
 while (true) {
   const today = easternDay(0);
   const head: Array<() => Promise<void>> = [() => refreshGames(today)];
+  const unfinished = unfinishedNights(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now(), nightTries);
+  for (const date of unfinished) head.push(() => refreshNight(date));
   if (started(today)) head.push(() => refreshBox(today));
-  else if (easternHour() < 10) head.push(() => refreshGames(easternDay(-1)));
+  else if (easternHour() < 10 && !unfinished.includes(easternDay(-1))) head.push(() => refreshGames(easternDay(-1)));
   const liveGames = inProgress(today);
   const lineup = liveGames[Math.floor(Date.now() / 60_000) % Math.max(1, liveGames.length)];
   if (lineup) head.push(() => refreshLineups(lineup));
@@ -803,14 +963,26 @@ while (true) {
 
   if (quiet()) {
     if (averagesFor !== today && finalsToday() > 0) await refreshAverages();
-    if (Date.now() - collegeAt > 30 * 60_000) refreshCollege();
-    refreshPlays();
+    if (statsNight()) await refreshNightStats();
+    if (!process.env.PICKPILOT_DATA) {
+      if (Date.now() - collegeAt > 30 * 60_000) refreshCollege();
+      refreshPlays();
+    }
     publishDaily();
   }
 
+  if (publishing) {
+    const client = supabaseWriter();
+    if (client && !(await holdUpdaterLock(client, holder))) {
+      console.log("Another updater holds the lock.");
+      process.exit(1);
+    }
+  }
   publishNba();
   publishChecks();
   startTableSync();
+  flushLive();
+  progressedAt = Date.now();
 
   const wait = remaining <= 0 ? Math.max(250, resetAt - Date.now() + 250) : limit >= 60 ? 1_000 : 5_000;
   await sleep(wait);

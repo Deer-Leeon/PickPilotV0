@@ -12,6 +12,7 @@
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { balldontlieDir } from "../src/data/dataPaths.ts";
 import { readChecks, type DataChecks } from "../src/data/dataChecks.ts";
 import { ensureBucket, writeNbaSnapshot } from "../src/data/nbaSnapshot.ts";
 import { ensureSavedNbaFromFiles } from "../src/data/savedNba.ts";
@@ -21,9 +22,10 @@ import { STUDIO_FILES_FORMAT, type EncodedFile, type StudioManifest } from "../s
 import { changedNights, expiredFiles, fullPassDue, mergeFiles, NEW_STATE, nextRevision, parsePublishState, publishInputs, snapshotDue, type PublishState } from "../src/data/studioFiles/publish.ts";
 import { listStudioFiles, removeStudioFiles, uploadManifest, uploadRevision, uploadStudioFile } from "../src/data/studioFiles/storage.ts";
 import { setDataRevision, supabaseWriter } from "../src/data/supabaseClient.ts";
+import { updaterHoldsLock } from "../src/data/updaterLock.ts";
 
-const stateFile = resolve(import.meta.dirname, "../../vendor-samples/balldontlie/studio-publish.json");
-const checksFile = resolve(import.meta.dirname, "../../vendor-samples/balldontlie/checked.json");
+const stateFile = resolve(balldontlieDir(), "studio-publish.json");
+const checksFile = resolve(balldontlieDir(), "checked.json");
 /** Every upload also writes a row in the database, so a large backfill goes gently. */
 const UPLOADS_AT_ONCE = 6;
 const TRIES = 3;
@@ -76,6 +78,10 @@ async function retry<T>(ms: number, work: () => Promise<T>): Promise<T> {
 
 const client = supabaseWriter();
 if (!client) process.exit(0);
+if (!(await updaterHoldsLock(client, process.env.PICKPILOT_HOLDER ?? ""))) {
+  console.log("This copy does not hold the updater lock.");
+  process.exit(1);
+}
 
 const started = Date.now();
 const state = readState();

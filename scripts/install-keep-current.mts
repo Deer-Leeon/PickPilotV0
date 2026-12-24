@@ -27,7 +27,7 @@ writeFileSync(
   `#!/bin/zsh
 echo "start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 cd ${JSON.stringify(home)} || exit 1
-${JSON.stringify(node)} --experimental-strip-types ${JSON.stringify(resolve(root, "scripts/keep-current.mts"))} &
+${JSON.stringify(node)} --experimental-strip-types --import ${JSON.stringify(resolve(root, "Website/scripts/node-ts.mjs"))} ${JSON.stringify(resolve(root, "scripts/keep-current.mts"))} &
 child=$!
 trap 'kill -TERM $child 2>/dev/null; exit 0' TERM INT
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkKey, dueChecks, fitChecks, openGameIds, type CheckTry } from "./checkRota";
+import { checkKey, dueChecks, fitChecks, openGameIds, unfinishedNights, type CheckTry } from "./checkRota";
 import type { SavedGameId } from "./fixtures/nba/realGoat";
 import { nextPropGame, propChecks, type PropCheck } from "./propRota";
 
@@ -43,6 +43,23 @@ describe("openGameIds", () => {
     const row = (away: string, minutes: number, status = "scheduled", date = tonight) => ({ date, away, home: "NYK", status, startsAt: new Date(now + minutes * MINUTE).toISOString() });
     const rows = [row("BOS", 5), row("CHI", -1), row("DET", 5, "live"), row("LAL", 5, "final"), row("MIA", 5, "postponed"), row("ORL", 5, "scheduled", nextNight)];
     expect([...openGameIds(rows, tonight, now)]).toEqual(["bos-nyk"]);
+  });
+});
+
+describe("unfinishedNights", () => {
+  const today = "2026-12-23";
+  const row = (date: string, status: string) => ({ date, away: "BOS", home: "NYK", status, startsAt: `${date}T00:00:00Z` });
+
+  it("finds past nights of the last week with a game not saved as over", () => {
+    const rows = [row("2026-12-15", "live"), row("2026-12-16", "scheduled"), row("2026-12-20", "final"), row("2026-12-21", "live"), row("2026-12-21", "scheduled"), row("2026-12-22", "postponed"), row(today, "live")];
+    expect(unfinishedNights(rows, today, now, new Map())).toEqual(["2026-12-16", "2026-12-21"]);
+  });
+
+  it("asks every round for a game still being played after midnight, and every ten minutes for the rest", () => {
+    const rows = [row("2026-12-21", "live"), row("2026-12-22", "live")];
+    const tried = (minutes: number) => new Map(rows.map((entry) => [entry.date, now - minutes * MINUTE]));
+    expect(unfinishedNights(rows, today, now, tried(1))).toEqual(["2026-12-22"]);
+    expect(unfinishedNights(rows, today, now, tried(10))).toEqual(["2026-12-21", "2026-12-22"]);
   });
 });
 

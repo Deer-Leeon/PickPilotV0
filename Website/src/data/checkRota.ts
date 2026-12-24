@@ -53,7 +53,7 @@ export function fitChecks(due: readonly Check[], room: number): { take: Check[];
   return { take, left: take.length > 0 ? Math.max(0, room - take.length * CHECK_COST) : Math.max(1, room) };
 }
 
-interface NightGame {
+export interface NightGame {
   date: string;
   startsAt: string;
   status?: string;
@@ -66,4 +66,20 @@ export function openGameIds(rows: readonly NightGame[], date: string, now: numbe
   return new Set(
     rows.filter((row) => row.date === date && row.status === "scheduled" && Date.parse(row.startsAt) > now).map((row) => `${row.away}-${row.home}`.toLowerCase()),
   );
+}
+
+const DAY = 24 * 60 * MINUTE;
+const UNFINISHED_DAYS = 7;
+const UNFINISHED_EVERY = 10 * MINUTE;
+
+/**
+ * Past nights of the last week with a game not saved as over, oldest first.
+ * Last night's game still being played is due every round, because it ran past
+ * midnight. Any other is due every ten minutes. `tries` holds each night's last try.
+ */
+export function unfinishedNights(rows: readonly NightGame[], today: string, now: number, tries: ReadonlyMap<string, number>): string[] {
+  const back = (days: number) => new Date(Date.parse(today) - days * DAY).toISOString().slice(0, 10);
+  const open = rows.filter((row) => row.date < today && row.date >= back(UNFINISHED_DAYS) && (row.status === "live" || row.status === "scheduled"));
+  const playing = new Set(open.filter((row) => row.status === "live" && row.date === back(1)).map((row) => row.date));
+  return [...new Set(open.map((row) => row.date))].sort().filter((date) => playing.has(date) || now - (tries.get(date) ?? -Infinity) >= UNFINISHED_EVERY);
 }

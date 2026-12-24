@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { nbaDir } from "./dataPaths";
 import type { SavedAdvanced, SavedProp, SavedShotZone, SavedTeamAverage } from "./fixtures/nba/realGoatFeeds";
 import type { SavedGameId, SavedInjuryReport, SavedLineup, SavedPlayerGame } from "./fixtures/nba/realGoat";
 import type { SavedGameLine } from "./fixtures/nba/realLines";
@@ -33,7 +33,7 @@ let loading: Promise<SavedNba> | null = null;
 let lastCheckedAt = 0;
 
 function fixturePath(name: string): string {
-  return resolve(dirname(fileURLToPath(import.meta.url)), "fixtures/nba", name);
+  return resolve(nbaDir(), name);
 }
 
 function readJson<T>(name: string): T {

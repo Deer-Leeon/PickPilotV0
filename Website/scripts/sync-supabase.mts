@@ -10,14 +10,16 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { applyNbaSchema } from "../src/data/applyNbaSchema.ts";
+import { balldontlieDir } from "../src/data/dataPaths.ts";
 import { packNbaSnapshot, unpackNbaSnapshot } from "../src/data/nbaSnapshot.ts";
 import { readSavedNbaFromFiles } from "../src/data/savedNba.ts";
 import { syncSavedNba } from "../src/data/syncNba.ts";
 import { tableChanges } from "../src/data/tableChanges.ts";
 import { supabaseWriter } from "../src/data/supabaseClient.ts";
 import { readDatabaseUrl } from "../src/data/supabaseEnv.ts";
+import { updaterHoldsLock } from "../src/data/updaterLock.ts";
 
-const copyFile = resolve(import.meta.dirname, "../../vendor-samples/balldontlie/table-sync.json.gz");
+const copyFile = resolve(balldontlieDir(), "table-sync.json.gz");
 
 function lastCopy() {
   try {
@@ -34,6 +36,10 @@ function tableMissing(error: { code?: string }): boolean {
 
 const client = supabaseWriter();
 if (!client) process.exit(0);
+if (!(await updaterHoldsLock(client, process.env.PICKPILOT_HOLDER ?? ""))) {
+  console.log("This copy does not hold the updater lock.");
+  process.exit(1);
+}
 const saved = readSavedNbaFromFiles();
 const changes = tableChanges(lastCopy(), saved);
 if (!changes) {

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { lineMarkets, moveTime, propSides, type PricedSide } from "./closingPrices";
 import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
 import { NBA_TEAMS } from "./fixtures/nba/teams";
 import type { SavedGameLine } from "./fixtures/nba/realLines";
@@ -310,7 +311,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
 
   async function writeLines(lines: readonly SavedGameLine[], feed: "odds" | "bdl") {
     const marketRows: Record<string, unknown>[] = [];
-    const quotes: { key: string; book: number; sides: { side: string; line: number; price: number }[]; closing: boolean }[] = [];
+    const quotes: { key: string; book: number; sides: PricedSide[]; closing: boolean; movedAt: string | null }[] = [];
     for (const line of lines) {
       const [awaySlug, homeSlug] = line.id.split("-");
       const away = (awaySlug ?? "").toUpperCase();
@@ -319,14 +320,12 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
       const fixture = fixtureId.get(gameKey(season, line.date, away, home));
       const book = BOOK_ID[line.book];
       if (!fixture || !book) continue;
-      const closing = fixtureStatus.get(fixture) === "final";
-      for (const market of [
-        { type: "spread", sides: [{ side: "away", line: line.spread.away.line ?? 0, price: line.spread.away.price }, { side: "home", line: line.spread.home.line ?? 0, price: line.spread.home.price }] },
-        { type: "moneyline", sides: [{ side: "away", line: 0, price: line.moneyline.away.price }, { side: "home", line: 0, price: line.moneyline.home.price }] },
-        { type: "total", sides: [{ side: "over", line: line.total.over.line ?? 0, price: line.total.over.price }, { side: "under", line: line.total.under.line ?? 0, price: line.total.under.price }] },
-      ]) {
+      const closing = line.live === true && fixtureStatus.get(fixture) === "final";
+      const game = scheduleByKey.get(gameKey(season, line.date, away, home));
+      const movedAt = game ? moveTime(line.live === true, game, Date.now()) : null;
+      for (const market of lineMarkets(line)) {
         marketRows.push({ fixture_id: fixture, market_type: market.type, line_feed: feed });
-        quotes.push({ key: `${fixture}|${market.type}|${feed}`, book, sides: market.sides, closing });
+        quotes.push({ key: `${fixture}|${market.type}|${feed}`, book, sides: market.sides, closing, movedAt });
       }
     }
     const created = await insertReturning<{ id: number; fixture_id: number; market_type: string; line_feed: string }>(client, "market", marketRows, "id,fixture_id,market_type,line_feed");
@@ -339,7 +338,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
       if (!id) continue;
       for (const side of quote.sides) {
         offers.push({ market_id: id, sportsbook_id: quote.book, side: side.side, line: side.line, price_american: side.price, is_primary: true });
-        changes.push({ market_id: id, sportsbook_id: quote.book, side: side.side, line: side.line, price_american: side.price });
+        if (quote.movedAt) changes.push({ market_id: id, sportsbook_id: quote.book, side: side.side, line: side.line, price_american: side.price, changed_at: quote.movedAt });
         if (quote.closing) closing.push({ market_id: id, sportsbook_id: quote.book, side: side.side, line: side.line, price_american: side.price });
       }
     }
@@ -378,17 +377,16 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     const player = playerId.get(prop.playerId);
     if (!fixture || !player) return [];
     const id = propMarketId.get(`${fixture}|${player}|${prop.stat}`);
-    if (!id) return [];
-    return [
-      { market_id: id, sportsbook_id: 1, side: "over", line: prop.line, price_american: prop.over },
-      { market_id: id, sportsbook_id: 1, side: "under", line: prop.line, price_american: prop.under },
-    ];
+    const game = scheduleByKey.get(gameKey(season, prop.date, prop.away, prop.home));
+    const movedAt = game ? moveTime(prop.live === true, game, Date.now()) : null;
+    if (!id || !movedAt) return [];
+    return propSides(prop).map((side) => ({ market_id: id, sportsbook_id: 1, side: side.side, line: side.line, price_american: side.price, changed_at: movedAt }));
   }));
   await insertChunks(client, "closing_line", saved.props.flatMap((prop) => {
     const season = seasonByVendor.get(prop.vendorGameId) ?? 2026;
     const fixture = fixtureId.get(gameKey(season, prop.date, prop.away, prop.home));
     const player = playerId.get(prop.playerId);
-    if (!fixture || !player || fixtureStatus.get(fixture) !== "final") return [];
+    if (!fixture || !player || !prop.live || fixtureStatus.get(fixture) !== "final") return [];
     const id = propMarketId.get(`${fixture}|${player}|${prop.stat}`);
     if (!id) return [];
     return [

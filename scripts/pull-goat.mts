@@ -12,7 +12,9 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { reduceFeeds } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
+import { lineGame, mergePrices, propGame, startedGames } from "../Website/src/data/closingPrices.ts";
+import { reduceFeeds, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
+import type { SavedGameLine } from "../Website/src/data/fixtures/nba/realLines.ts";
 import {
   boxDates,
   chunk,
@@ -141,15 +143,29 @@ function publish(injuriesSavedAt: string | null = injuryStamp()): ReturnType<typ
   return snapshot;
 }
 
+/** A list as it is saved now, or an empty one before the first save. */
+function savedList<T>(name: string): T[] {
+  try {
+    return JSON.parse(readFileSync(resolve(fixtureDir, name), "utf8")) as T[];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return [];
+  }
+}
+
+/** Writes the feeds. A started game keeps its last prices before tip. */
 function publishFeeds(ids: ReturnType<typeof reduceGoat>["ids"]): void {
   const feeds = reduceFeeds([...saved.values()], ids);
+  const started = startedGames(savedList("real-schedule.json"), Date.now());
+  const lines = mergePrices(savedList<SavedGameLine>("real-bdl-lines.json"), feeds.lines, lineGame, started);
+  const props = mergePrices(savedList<SavedProp>("real-props.json"), feeds.props, propGame, started);
   writeFileSync(resolve(fixtureDir, "real-team-averages.json"), `${JSON.stringify(feeds.averages)}\n`);
   writeFileSync(resolve(fixtureDir, "real-advanced.json"), `${JSON.stringify(feeds.advanced)}\n`);
-  writeFileSync(resolve(fixtureDir, "real-bdl-lines.json"), `${JSON.stringify(feeds.lines)}\n`);
-  writeFileSync(resolve(fixtureDir, "real-props.json"), `${JSON.stringify(feeds.props)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-bdl-lines.json"), `${JSON.stringify(lines)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-props.json"), `${JSON.stringify(props)}\n`);
   writeFileSync(resolve(fixtureDir, "real-shot-zones.json"), `${JSON.stringify(feeds.zones)}\n`);
   console.log(
-    `Feeds: ${feeds.averages.length} team averages, ${feeds.advanced.length} advanced rows, ${feeds.lines.length} lines, ${feeds.props.length} props, ${feeds.zones.length} shot zones.`,
+    `Feeds: ${feeds.averages.length} team averages, ${feeds.advanced.length} advanced rows, ${lines.length} lines, ${props.length} props, ${feeds.zones.length} shot zones.`,
   );
 }
 

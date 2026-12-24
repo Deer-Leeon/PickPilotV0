@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
@@ -21,12 +21,13 @@ async function connectNbaDatabase(): Promise<postgres.Sql> {
   throw last instanceof Error ? last : new Error("Could not reach the NBA database.");
 }
 
-/** Apply the NBA migration on the first database URL that accepts a connection. */
+/** Apply every NBA migration, in name order, on the first database URL that accepts a connection. */
 export async function applyNbaSchema(): Promise<void> {
-  const sqlText = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../../supabase/migrations/0001_nba.sql"), "utf8");
+  const dir = resolve(dirname(fileURLToPath(import.meta.url)), "../../../supabase/migrations");
+  const files = readdirSync(dir).filter((name) => name.endsWith(".sql")).sort();
   const sql = await connectNbaDatabase();
   try {
-    await sql.unsafe(sqlText);
+    for (const name of files) await sql.unsafe(readFileSync(resolve(dir, name), "utf8"));
   } finally {
     await sql.end();
   }

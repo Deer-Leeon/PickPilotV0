@@ -76,7 +76,7 @@ export async function readAllRows<T>(client: SupabaseClient, table: string, colu
 const IN_CHUNK = 100;
 
 /** The rows whose `column` is one of these values. Sorted by every column read, so a row never falls between two pages. */
-export async function readRowsIn<T>(client: SupabaseClient, table: string, columns: string, column: string, values: readonly number[]): Promise<T[]> {
+export async function readRowsIn<T>(client: SupabaseClient, table: string, columns: string, column: string, values: readonly (number | string)[]): Promise<T[]> {
   const rows: T[] = [];
   const order = [column, ...columns.split(",").filter((name) => name !== column)];
   for (let index = 0; index < values.length; index += IN_CHUNK) {

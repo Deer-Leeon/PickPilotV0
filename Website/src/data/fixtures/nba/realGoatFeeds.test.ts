@@ -115,6 +115,9 @@ describe("reduceFeeds", () => {
       { ...over, line_value: "27.5", market: { type: "over_under", over_odds: -108, under_odds: -112 } },
     ]);
     expect(fanduelProps([alt], [FINAL])[0]).toMatchObject({ line: 27.5, over: -108 });
+    expect(fanduelProps([alt], [FINAL])[0]).not.toHaveProperty("live");
+    const current = page("props:live:10", "props", [over]);
+    for (const pages of [[alt, current], [current, alt]]) expect(fanduelProps(pages, [FINAL])).toMatchObject([{ line: 26.5, over: -115, live: true }]);
   });
 
   it("adds the restricted area to the paint and counts a miss", () => {
