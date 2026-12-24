@@ -100,7 +100,7 @@ College stays a manual pull: `node --experimental-strip-types scripts/pull-cbb.m
 
 ## Railway
 
-The updater service is the only thing on Railway. The site stays on Vercel and the data stays in Supabase. The service builds from the `Dockerfile` at the repo root, runs one copy in US East, and restarts whenever it stops. A volume mounted at `/data` holds the save. Railway's daily backup of that volume is enough; the full save in Supabase is the other copy.
+The updater service is the only thing on Railway, in the project `bountiful-charisma`. The site stays on Vercel and the data stays in Supabase. `.railway/railway.ts` is the service: one copy in US East, restarted whenever it stops, built from the `Dockerfile` at the repo root with Node 26.12.0. A 10 GB volume mounted at `/data` holds the save, with a daily backup. The full save in Supabase is the other copy. A new deploy starts only when the Dockerfile, `scripts/`, `supabase/`, the website scripts, `Website/src/data/**/*.ts`, or the website package files change.
 
 Set these on the service, and nowhere in git: `BALLDONTLIE_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. The database password is not needed. `PICKPILOT_DATA` is `/data`. `PICKPILOT_PUBLISH=0` lets a rehearsal fetch and save without publishing; leave it unset when the service is the one updater.
 

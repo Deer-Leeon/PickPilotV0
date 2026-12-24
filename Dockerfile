@@ -1,5 +1,5 @@
-# The updater. Node matches the Mac that ran it. The site itself stays on Vercel.
-FROM node:26-bookworm-slim
+# The updater. Node 26.12.0 matches the Mac that ran it. The site itself stays on Vercel.
+FROM node:26.12.0-bookworm-slim
 
 WORKDIR /app
 COPY Website/package.json Website/package-lock.json ./Website/
