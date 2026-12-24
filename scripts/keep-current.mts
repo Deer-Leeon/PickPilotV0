@@ -224,7 +224,7 @@ function publishNba(): void {
 function publishChecks(): void {
   if (!publishing || nbaDirty || checks === checksSent || Date.now() - checksSentAt < 55_000) return;
   checksSentAt = Date.now();
-  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-studio-files.mts", "--checked"], { cwd: websiteDir, stdio: "inherit", timeout: 60_000 });
+  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-studio-files.mts", "--checked"], { cwd: websiteDir, stdio: "inherit", timeout: 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
   if (result.status === 0) checksSent = checks;
   else console.log(`Check times not sent (${result.status ?? "missing"}).`);
 }
