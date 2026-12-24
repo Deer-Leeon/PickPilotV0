@@ -52,7 +52,7 @@ The site is Studio with its map. The Classic and the first Broadcast designs are
 | URL | Screen | Prototype screen |
 | --- | --- | --- |
 | `/nba/studio` | Studio **Games**: an odds board, one card per game with spread, moneyline and total in shared columns. Each price is the line over the odds. Colors switches Original and Harbor. Leaving the palette off keeps Original | none |
-| `/cbb/studio` | Studio **Games** for college basketball. The same frame as the NBA, on the saved college nights. Games are the existing face-off cards. AP rank, Neutral, and college filters come later | none |
+| `/cbb/studio` | Studio **Games** for college basketball. The same odds board as the NBA, on the saved college nights. A ranked club shows its AP rank before the name. A saved neutral site says Neutral. A game with no line says so. Filters: Top 25, Has a line, Close and National TV when that night has the data, and Conference | none |
 | `/nba/studio/map` | **Broadcast**: the night on a map. A thin, scrollable list of the games sits on the left, each with its odds and **Research matchup**. Clicking a row, a city, or a flight chooses that game; its card stays at the bottom center of the map. On a phone the list is the page, and **List | Map** under the header switches to the map (`?view=map`), with the chosen game's card under it. Research matchup opens Studio Matchup. The page does not scroll as a whole. Original and Harbor are Studio's | none |
 | `/nba/studio/matchup` | Studio **Matchup**, reached from a game: a game header that stays on screen, the night's games as logo pairs, then Odds, Court, Lineups, Players, Scoring share, Bench and Injuries down one page, each section its own card. The side card opens on Stand Outs, and the conference standings stay one tap away | none |
 | `/nba/studio/players` | Studio **Players**: tonight when it has a saved roster, else the next night that does, else the latest one before it; then a roster column (a "Change player" sheet below a 48rem page) beside one player's chart, then Shot zones or the game log. A night with no roster opens the same default night. A named game with no date opens that game's night | none |
@@ -78,6 +78,8 @@ The prototype's "VIEW" dropdown is gone. What it switched between is now a URL, 
 | `?palette=harbor` | Every Studio page and the map | Harbor colors. Original is left out |
 | `?season=2025` | Every Studio page and the map | Ignored. The page opens on 2026-27 |
 | `?date=2026-11-13` | Studio games | A slate date. Tonight is left out, and a night with no games is left out. Choosing a night loads that night |
+| `?show=top25` | College Studio games | `top25`, `lined`, `close`, `national`, or a comma list of those. All is left out. Close and National TV apply only when that night has a posted spread or a saved national network |
+| `?conf=Atlantic Coast` | College Studio games | A saved conference that plays that night. Either club matching keeps the game. No conference is left out |
 | `?game=nyk-bos` | Studio matchup | The game in front. That date's first game is left out |
 | `?window=l5` | Studio matchup | `h2h`, `l5`, `l10`, `l20`, `season` (omitted), `prior`: Lineups, and the form Stand Outs. Hidden on Court. L5, L10, L20 and season stay inside 2026-27. H2H counts both seasons. `prior` is 2025-26 |
 | `?players=l10` | Studio matchup | The same values: the Players section, on its own. This season is left out |
@@ -441,7 +443,9 @@ src/
                           the shared figure, bar, figure row. Below 384px of the card a
                           row's label sits over the figures and the bar),
                           useMatchupHref (adds the remembered matchup view)
-      games/              StudioGamesScreen and StudioFaceOffCard (one game on the board)
+      games/              StudioGamesScreen and StudioFaceOffCard (one game on the board).
+                          College adds StudioCollegeGamesFilters: Top 25, Has a line,
+                          Close and National TV when that night has them, and Conference
       map/                StudioMapScreen and StudioMapList: the full-page map at
                           `/studio/map`, with the night's games and odds on the left;
                           on a phone the list or the map, and StudioMapSheet (the chosen
@@ -614,7 +618,7 @@ src/
     fixtures/nba/         The 30 teams, the book colours, the checked headshot names, and the saved schedule, Odds API lines, BallDontLie lines, lineups, box scores, injuries, team averages, pace, props, shot zones, standings, mockup plays and the headshot map. There is no second, made-up slate
     fixtures/cbb/         The college league, the GOAT reducers, and the saved 2026-27 college seed the College mockups read: clubs, teams, games, box scores, standings, AP polls, odds, and plays
     savedCbbLoad.ts       Loads the college save: the published `cbb-read` snapshot when keys are set, the saved JSON in tests
-    cbbSchedule.ts        Turns the saved college teams, games and odds into Studio teams and games
+    cbbSchedule.ts        Turns the saved college teams, games, polls and odds into Studio teams and games, with conference, AP rank before tip, and Neutral
     cbbStudioFiles/       College `shell`, `search` and `season` files, read from `cbb-read` or worked out from the save
     cbbSnapshot.ts        Packs and reads the private `cbb-read` snapshot
     cbbPull.ts            Full D-I pull from NCAAB GOAT, with ESPN for the neutral flag and poll times

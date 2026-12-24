@@ -41,15 +41,19 @@ export function StudioFaceOffCard({
   const href = matchupHref(game, date, anchorId);
 
   return (
-    <article className={cn(cardSurface, "@container relative overflow-hidden")} aria-label={`${game.away.team.fullName} at ${game.home.team.fullName}`}>
+    <article
+      className={cn(cardSurface, "@container relative overflow-hidden")}
+      aria-label={`${game.away.rank != null ? `${game.away.rank} ` : ""}${game.away.team.fullName} at ${game.home.rank != null ? `${game.home.rank} ` : ""}${game.home.team.fullName}${game.neutral === true ? ", Neutral" : ""}`}
+    >
       {/* For the pointer only: Research matchup is the same link for the keyboard and screen readers. */}
       <Link href={href} aria-hidden="true" tabIndex={-1} className="absolute inset-0 z-0 rounded-xl" />
       <div className="pointer-events-none relative z-10 flex items-center justify-between gap-3 pt-3 pr-3 pl-4 @3xl:pl-5">
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
           {nextSlate ? <SourceMark /> : null}
           <StudioTipMark startsAt={game.startsAt} network={game.network} status={game.status} />
+          {game.neutral === true ? <span className="shrink-0 rounded-full bg-tint px-2 py-0.5 text-caption font-semibold text-fg-muted">Neutral</span> : null}
         </span>
-        <span className="pointer-events-auto">
+        <span className="pointer-events-auto shrink-0">
           <ResearchMatchupLink href={href} />
         </span>
       </div>

@@ -1,13 +1,15 @@
 import { withRecordsBefore } from "@/lib/research/recordsBeforeTip";
-import { uniqueSavedCbbGames, type SavedCbbGame, type SavedCbbOdds, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
-import type { Game, Team } from "./types";
+import { apRankBefore } from "@/lib/research/studio/mockupTop25";
+import { uniqueSavedCbbGames, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPoll, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
+import type { Game, GameTeam, Team } from "./types";
 
-/** The saved college rows a Studio schedule is built from. Plays stay out. */
+/** The saved college rows a Studio schedule is built from. Plays stay out. Polls are optional so a gallery load can skip ranks. */
 export interface CbbScheduleSave {
   teams: readonly SavedCbbTeam[];
   games: readonly SavedCbbGame[];
   odds: readonly SavedCbbOdds[];
   openingOdds: readonly SavedCbbOdds[];
+  polls?: readonly SavedCbbPoll[];
 }
 
 /** A saved ESPN team, as Studio names it. */
@@ -22,6 +24,7 @@ export function cbbTeam(row: SavedCbbTeam): Team {
     color: row.color,
     logoKey: `cbb:${row.id}`,
     venue: null,
+    ...(row.conference ? { conference: row.conference } : {}),
   };
 }
 
@@ -76,10 +79,21 @@ export function cbbGameId(game: SavedCbbGame, teams: ReadonlyMap<string, Team>):
  * left out. Each club's record counts its saved finals from earlier nights.
  * A missing line stays null.
  */
+function rankedSide(team: Team, savedId: string, game: SavedCbbGame, score: number | null, polls: readonly SavedCbbPoll[]): GameTeam {
+  const rank = polls.length > 0 ? apRankBefore(polls, savedId, game.startsAt) : null;
+  return {
+    team,
+    record: { wins: 0, losses: 0 },
+    score,
+    ...(rank !== null ? { rank } : {}),
+  };
+}
+
 export function cbbGames(saved: CbbScheduleSave): Game[] {
   const teams = new Map(saved.teams.map((row) => [row.id, cbbTeam(row)]));
   const latest = new Map(saved.odds.map((row) => [row.gameId, row]));
   const opening = new Map(saved.openingOdds.map((row) => [row.gameId, row]));
+  const polls = saved.polls ?? [];
   const games = uniqueSavedCbbGames(saved.games).flatMap((row): Game[] => {
     const away = teams.get(row.away);
     const home = teams.get(row.home);
@@ -95,10 +109,11 @@ export function cbbGames(saved: CbbScheduleSave): Game[] {
         status: row.status,
         network: "",
         venue: { name: home.city, city: home.city },
-        away: { team: away, record: { wins: 0, losses: 0 }, score: shownScore(row, "away") },
-        home: { team: home, record: { wins: 0, losses: 0 }, score: shownScore(row, "home") },
+        away: rankedSide(away, row.away, row, shownScore(row, "away"), polls),
+        home: rankedSide(home, row.home, row, shownScore(row, "home"), polls),
         markets: latestRow ? marketsFromOdds(latestRow) : null,
         openMarkets: openRow ? marketsFromOdds(openRow) : null,
+        ...(row.neutral === true ? { neutral: true as const } : {}),
       },
     ];
   });

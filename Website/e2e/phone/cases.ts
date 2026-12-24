@@ -92,6 +92,8 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "College Games", path: "/cbb/studio" },
   { name: "College Search", path: "/cbb/studio", click: 'header button[aria-label="Search"]' },
   { name: "College Games date menu", path: "/cbb/studio", click: 'nav[aria-label="Context"] button' },
+  { name: "College Games Top 25", path: "/cbb/studio?date=2026-11-02&show=top25" },
+  { name: "College Games conference sheet", path: "/cbb/studio?date=2026-11-02", open: "Conference" },
   { name: "College Players", path: "/cbb/studio/players" },
   { name: "College Leaders", path: "/cbb/studio/leaders" },
   { name: "College Map", path: "/cbb/studio/map" },

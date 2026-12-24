@@ -18,7 +18,7 @@ export function StudioTipMark({
   const label = status && status !== "scheduled" ? STATUS_LABEL[status] : null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      <p className="text-body font-semibold text-fg tabular-nums">
+      <p className="text-body font-semibold whitespace-nowrap text-fg tabular-nums">
         {easternClock(startsAt)} <span className="font-medium text-fg-muted">ET</span>
       </p>
       {label ? <p className="text-caption font-semibold text-fg-muted">{label}</p> : null}

@@ -43,6 +43,8 @@ export interface Team {
   /** Key the media layer turns into a logo URL. */
   logoKey: string | null;
   venue: Venue | null;
+  /** Saved conference name. Absent when the feed left it blank. */
+  conference?: string;
 }
 
 export type Position = "PG" | "SG" | "SF" | "PF" | "C" | "G" | "F";
@@ -96,6 +98,11 @@ export interface GameTeam {
    * 0–0 from a feed is not a score.
    */
   score?: number | null;
+  /**
+   * AP rank from the last poll published before tip. Absent when the club
+   * was unranked or no earlier poll was saved.
+   */
+  rank?: number;
 }
 
 /** One side of a market at its best available price. American odds. */
@@ -137,6 +144,8 @@ export interface Game {
   lineFeed?: "odds" | "bdl";
   /** True when the saved BallDontLie line came from its current feed, so it is not the opening one. */
   lineLive?: true;
+  /** True when the saved college flag says the game is at a neutral site. Absent otherwise. */
+  neutral?: true;
 }
 
 /** The rail and the slip only need who plays, and when. Scores and prices stay on the page. */

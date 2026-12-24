@@ -14,7 +14,7 @@ import type { ClubBenchDepth, InjuryReportEntry, LeaderRow, RealMatchupSource, T
  * Raise this when a file's shape changes. A manifest in another format is
  * ignored, so a deploy never reads files an older publisher wrote.
  */
-export const STUDIO_FILES_FORMAT = 1;
+export const STUDIO_FILES_FORMAT = 2;
 
 /** The frame every page draws: nights, clubs, records, and the nights that have a roster or a prop. */
 export interface ShellFile {

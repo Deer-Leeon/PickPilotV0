@@ -10,7 +10,8 @@ import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
 import { SHARE_STATS } from "@/lib/research/studio/scoringShare";
 import { COMPARISON_VIEWS } from "@/lib/research/studio/teamLines";
 import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
-import { STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
+import { formatCollegeShows, parseCollegeShows, type CollegeShow } from "@/lib/research/studio/studioSlate";
+import { STUDIO_GAMES_DEFAULTS, STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
 import { useHydrated } from "@/hooks/useHydrated";
 import { defaultSlateDate } from "@/lib/slateDate";
 
@@ -78,6 +79,31 @@ export function withStudioPalette(href: string, palette: StudioPalette): string 
 export function useStampStudio(): (href: string) => string {
   const { palette } = useStudioPalette();
   return (href: string) => withStudioSeason(withStudioPalette(href, palette));
+}
+
+const gamesShowParser = parseAsString.withOptions({ history: "replace" });
+const gamesConfParser = parseAsString.withOptions({ history: "replace" });
+
+/**
+ * College Games filters. All and no conference stay out of the URL.
+ * `show` is a comma list of top25, lined, close and national.
+ */
+export function useStudioCollegeGamesFilters() {
+  const [show, setShow] = useQueryState("show", gamesShowParser);
+  const [conf, setConf] = useQueryState("conf", gamesConfParser);
+  const shows = parseCollegeShows(show);
+  const conference = conf && conf !== STUDIO_GAMES_DEFAULTS.conf ? conf : null;
+  const selectShows = (next: readonly CollegeShow[]) => {
+    void setShow(formatCollegeShows(next));
+  };
+  const selectConference = (next: string | null) => {
+    void setConf(next);
+  };
+  const clearFilters = () => {
+    void setShow(null);
+    void setConf(null);
+  };
+  return { shows, conference, selectShows, selectConference, clearFilters };
 }
 
 /** The studio slate date. Tonight is the default and is left out of the URL. */

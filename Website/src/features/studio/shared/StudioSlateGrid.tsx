@@ -12,6 +12,7 @@ import type { LinePath } from "@/lib/research/linePath";
 import { SlateOddsCell } from "@/components/research/SlateOddsCell";
 import { LinePathCaptionRow, LinePathNote } from "./LinePathMark";
 import { studioCardOddsLook, studioOddsLook } from "./OddsButton";
+import { RankedName } from "./RankedName";
 import { fieldLabel, sectionTitle, teamName } from "./styles";
 
 /**
@@ -217,7 +218,9 @@ function TeamLine({ team, injuries, note }: { team: GameTeam; injuries: readonly
       <TeamLogo team={team.team} className="size-9!" />
       {/* The name has its line to itself, so a long one never pushes the record down on only some rows. */}
       <div className="min-w-0">
-        <p className={cn(teamName, "text-fg")}>{team.team.fullName}</p>
+        <p className={cn(teamName, "text-fg")}>
+          {team.rank != null ? <RankedName rank={team.rank} name={team.team.fullName} /> : team.team.fullName}
+        </p>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-label text-fg-muted tabular-nums">{formatRecord(team.record)}</span>
           {typeof team.score === "number" ? <span className="text-label font-semibold text-fg tabular-nums">{team.score}</span> : null}

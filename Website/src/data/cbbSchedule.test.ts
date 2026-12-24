@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cbbGames, cbbTeam } from "./cbbSchedule";
-import type { SavedCbbGame, SavedCbbOdds, SavedCbbTeam } from "./fixtures/cbb/savedCbb";
+import type { SavedCbbGame, SavedCbbOdds, SavedCbbPoll, SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 
 const duke: SavedCbbTeam = {
   id: "150",
@@ -48,7 +48,11 @@ function line(gameId: string, date: string): SavedCbbOdds {
 
 describe("college schedule", () => {
   it("names a club with a cbb id and logo key", () => {
-    expect(cbbTeam(duke)).toMatchObject({ id: "cbb-150", leagueId: "cbb", logoKey: "cbb:150", venue: null });
+    expect(cbbTeam(duke)).toMatchObject({ id: "cbb-150", leagueId: "cbb", logoKey: "cbb:150", venue: null, conference: "Atlantic Coast" });
+  });
+
+  it("leaves a club with no saved conference without one", () => {
+    expect(cbbTeam({ ...duke, conference: null }).conference).toBeUndefined();
   });
 
   it("drops a game whose club is missing, and leaves a missing line null", () => {
@@ -99,5 +103,46 @@ describe("college schedule", () => {
     });
     expect(games).toHaveLength(2);
     expect(games[1]?.away.record).toEqual({ wins: 1, losses: 0 });
+  });
+
+  it("puts the AP rank from the last poll before tip on the game side", () => {
+    const polls: SavedCbbPoll[] = [
+      { week: 1, publishedAt: "2026-11-09T12:00:00Z", ranks: [{ team: "150", rank: 4, abbr: "DUKE", name: "Duke" }] },
+      { week: 2, publishedAt: "2026-11-10T12:00:00Z", ranks: [{ team: "150", rank: 2, abbr: "DUKE", name: "Duke" }] },
+    ];
+    const games = cbbGames({
+      teams: [duke, unc],
+      games: [
+        game({ id: "1", date: "2026-11-08", startsAt: "2026-11-08T23:00:00Z", away: "150", home: "153" }),
+        game({ id: "2", date: "2026-11-10", startsAt: "2026-11-10T00:00:00Z", away: "150", home: "153" }),
+        game({ id: "3", date: "2026-11-11", startsAt: "2026-11-11T00:00:00Z", away: "150", home: "153" }),
+      ],
+      odds: [],
+      openingOdds: [],
+      polls,
+    });
+    expect(games[0]?.away.rank).toBeUndefined();
+    expect(games[1]?.away.rank).toBe(4);
+    expect(games[1]?.home.rank).toBeUndefined();
+    expect(games[2]?.away.rank).toBe(2);
+  });
+
+  it("copies Neutral only when the saved flag is true, and leaves a missing line null", () => {
+    const games = cbbGames({
+      teams: [duke, unc],
+      games: [
+        game({ id: "1", date: "2026-11-10", away: "150", home: "153", neutral: true }),
+        game({ id: "2", date: "2026-11-11", away: "150", home: "153", neutral: false }),
+        game({ id: "3", date: "2026-11-12", away: "150", home: "153", neutral: null }),
+      ],
+      odds: [line("1", "2026-11-10")],
+      openingOdds: [],
+    });
+    expect(games[0]?.neutral).toBe(true);
+    expect(games[0]?.markets?.spread.away.line).toBe(-3.5);
+    expect(games[1]?.neutral).toBeUndefined();
+    expect(games[2]?.neutral).toBeUndefined();
+    expect(games[1]?.markets).toBeNull();
+    expect(games[2]?.markets).toBeNull();
   });
 });

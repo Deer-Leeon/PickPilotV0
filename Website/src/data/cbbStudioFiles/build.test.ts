@@ -25,6 +25,12 @@ describe("college Studio files", () => {
 
     const season = buildCbbSharedFile(saved, "season");
     expect(season.games.length).toBe(saved.games.length);
+    expect(season.teams.some((team) => team.id === "cbb-150" && team.conference === "Atlantic Coast")).toBe(true);
+    expect(season.games.some((game) => game.away.rank != null || game.home.rank != null)).toBe(true);
+    expect(season.games.some((game) => game.neutral === true)).toBe(true);
+    expect(season.games.some((game) => game.markets !== null)).toBe(true);
+    expect(season.games.some((game) => game.markets === null)).toBe(true);
+    expect(season.games.every((game) => game.network === "")).toBe(true);
   });
 
   it("names each shared file once", () => {

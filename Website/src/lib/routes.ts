@@ -146,8 +146,18 @@ export interface StudioTeamView {
 
 export const STUDIO_TEAM_DEFAULTS: StudioTeamView = { market: TEAM_RESULT_DEFAULT_MARKET, window: "season", ranks: "season" };
 
+/** College Games filters. All and no conference stay out of the URL. */
+export const STUDIO_GAMES_DEFAULTS = { show: null, conf: null } as const;
+
 export const routes = {
-  studioGames: (league: string, date?: string) => (date ? `/${league}/studio?date=${date}` : `/${league}/studio`),
+  studioGames: (league: string, date?: string, view?: { show?: string | null; conf?: string | null }) => {
+    const params = new URLSearchParams();
+    if (date) params.set("date", date);
+    if (view?.show && view.show !== STUDIO_GAMES_DEFAULTS.show) params.set("show", view.show);
+    if (view?.conf && view.conf !== STUDIO_GAMES_DEFAULTS.conf) params.set("conf", view.conf);
+    const query = params.toString();
+    return query ? `/${league}/studio?${query}` : `/${league}/studio`;
+  },
   /** The full-page map. Tonight and that date's first game are left out by the page, not here. */
   studioMap: (league: string, date?: string, gameId?: string) => withQuery(`/${league}/studio/map`, { date, game: gameId }),
   studioMatchup: (league: string, gameId?: string, date?: string, view?: Partial<StudioMatchupView>) => {
