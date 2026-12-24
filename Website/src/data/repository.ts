@@ -27,6 +27,7 @@ import { packLeaderBoard, type PackedLeaderBoard } from "@/lib/research/studio/l
 import { defaultSlateDate, easternSlateDay, nightForGameId, playerNightRequest, playerSlate } from "@/lib/slateDate";
 import type { ClubRecord } from "@/lib/slateTeams";
 import type { DataPulse } from "./dataChecks";
+import { CBB } from "./fixtures/cbb/league";
 import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
 import { realSlateDates } from "./fixtures/nba/realSchedule";
 import { sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
@@ -53,12 +54,14 @@ import type {
  */
 
 export async function getLeague(leagueId: string): Promise<League | null> {
-  return leagueId === NBA.id ? NBA : null;
+  if (leagueId === NBA.id) return NBA;
+  if (leagueId === CBB.id) return CBB;
+  return null;
 }
 
 /** Every league the app covers, in menu order. The league menu lists them. */
 export async function getLeagues(): Promise<League[]> {
-  return [NBA];
+  return [NBA, CBB];
 }
 
 /** The books whose prices the board compares, in display order. */
@@ -227,8 +230,11 @@ export async function getNightCards(leagueId: string, date: string): Promise<Sea
 
 export type { PlayerNightRead };
 
-/** One night's board and the named player's research, with each club and roster named once. */
-export async function getPlayerNightView(date: string, playerId: string | null): Promise<PlayerNightRead> {
+const EMPTY_PLAYER_NIGHT: PlayerNightRead = { games: [], matchups: [], rows: [], version: COMPUTED_VERSION, research: [] };
+
+/** One night's board and the named player's research, with each club and roster named once. Any league other than the NBA is empty. */
+export async function getPlayerNightView(leagueId: string, date: string, playerId: string | null): Promise<PlayerNightRead> {
+  if (leagueId !== "nba") return EMPTY_PLAYER_NIGHT;
   return sharePlayerNight(await readPlayerNight(date, playerId));
 }
 

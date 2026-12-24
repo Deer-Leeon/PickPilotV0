@@ -30,10 +30,10 @@ const counts = await withNbaDatabase(async (sql) => {
     bytes: number;
   }[]>`
     select
-      (select count(*)::int from fixture) as fixtures,
-      (select count(*)::int from player_game) as player_games,
-      (select count(*)::int from market where market_type = 'player_prop') as props,
-      (select count(*)::int from player_availability_current) as injuries,
+      (select count(*)::int from fixture where league_id = 1) as fixtures,
+      (select count(*)::int from player_game where fixture_id in (select id from fixture where league_id = 1)) as player_games,
+      (select count(*)::int from market where market_type = 'player_prop' and fixture_id in (select id from fixture where league_id = 1)) as props,
+      (select count(*)::int from player_availability_current where player_id in (select id from player where league_id = 1)) as injuries,
       pg_database_size(current_database())::bigint as bytes
   `;
   return row;

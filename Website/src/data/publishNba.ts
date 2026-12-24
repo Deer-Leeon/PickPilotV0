@@ -77,12 +77,28 @@ async function insertReturning<T>(client: SupabaseClient, table: string, rows: R
 export async function truncateNbaTables(): Promise<void> {
   await withNbaDatabase(async (sql) => {
     await sql.unsafe(`
-      truncate
-        player_shot_zone_split, player_shot_zone, closing_line, offer_change, offer_current, market,
-        player_advanced, team_season_average, team_rank_snapshot, player_availability_current, availability_event,
-        lineup_slot, lineup_version, participation, player_game, team_game, team_standing, fixture,
-        roster_membership, provider_entity_map, player, team, venue
-      restart identity cascade
+      delete from player_shot_zone_split where player_id in (select id from player where league_id = 1);
+      delete from player_shot_zone where fixture_id in (select id from fixture where league_id = 1);
+      delete from closing_line where market_id in (select id from market where fixture_id in (select id from fixture where league_id = 1));
+      delete from offer_change where market_id in (select id from market where fixture_id in (select id from fixture where league_id = 1));
+      delete from offer_current where market_id in (select id from market where fixture_id in (select id from fixture where league_id = 1));
+      delete from market where fixture_id in (select id from fixture where league_id = 1);
+      delete from player_advanced where fixture_id in (select id from fixture where league_id = 1);
+      delete from team_season_average where team_id in (select id from team where league_id = 1);
+      delete from team_rank_snapshot where team_id in (select id from team where league_id = 1);
+      delete from player_availability_current where player_id in (select id from player where league_id = 1);
+      delete from availability_event where league_id = 1;
+      delete from lineup_slot where lineup_version_id in (select id from lineup_version where fixture_id in (select id from fixture where league_id = 1));
+      delete from lineup_version where fixture_id in (select id from fixture where league_id = 1);
+      delete from participation where fixture_id in (select id from fixture where league_id = 1);
+      delete from player_game where fixture_id in (select id from fixture where league_id = 1);
+      delete from team_game where fixture_id in (select id from fixture where league_id = 1);
+      delete from team_standing where team_id in (select id from team where league_id = 1);
+      delete from fixture where league_id = 1;
+      delete from roster_membership where player_id in (select id from player where league_id = 1);
+      delete from provider_entity_map where provider_id = 1;
+      delete from player where league_id = 1;
+      delete from team where league_id = 1;
     `);
   });
 }
@@ -136,7 +152,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     conference: saved.standings.find((row) => row.abbr === team.abbr)?.conference ?? null,
     is_active: true,
   })));
-  const teams = await readAllRows<{ id: number; abbr: string }>(client, "team", "id,abbr");
+  const teams = await readAllRows<{ id: number; abbr: string }>(client, "team", "id,abbr", ["league_id", 1]);
   const teamId = new Map((teams ?? []).map((team) => [team.abbr as string, team.id as number]));
   const abbrById = new Map((teams ?? []).map((team) => [team.id as number, team.abbr as string]));
 
@@ -186,7 +202,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
       is_active: true,
     };
   }));
-  const players = await readAllRows<{ id: number; slug: string }>(client, "player", "id,slug");
+  const players = await readAllRows<{ id: number; slug: string }>(client, "player", "id,slug", ["league_id", 1]);
   const playerIdBySlug = new Map((players ?? []).map((player) => [player.slug as string, player.id as number]));
   const playerId = new Map<number, number>();
   for (const [vendorId, slug] of slugOf) {
@@ -228,7 +244,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     away_team_id: number;
     home_team_id: number;
     status: string;
-  }>(client, "fixture", "id,season_id,slate_date,away_team_id,home_team_id,status");
+  }>(client, "fixture", "id,season_id,slate_date,away_team_id,home_team_id,status", ["league_id", 1]);
   const fixtureId = new Map<string, number>();
   const fixtureStatus = new Map<number, string>();
   for (const fixture of fixtures ?? []) {

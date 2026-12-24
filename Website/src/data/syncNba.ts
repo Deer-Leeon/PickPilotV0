@@ -44,8 +44,8 @@ interface Maps {
 /** The teams, and the ids of the players and games the changed rows name. The games themselves come from `loadFixtures`. */
 async function loadIds(client: SupabaseClient, needs: TableNeeds): Promise<Maps> {
   const [teams, ids] = await Promise.all([
-    readAllRows<{ id: number; abbr: string }>(client, "team", "id,abbr"),
-    readRowsIn<{ entity_type: string; provider_key: string; entity_id: number }>(client, "provider_entity_map", "entity_type,provider_key,entity_id", "provider_key", needs.vendorIds),
+    readAllRows<{ id: number; abbr: string }>(client, "team", "id,abbr", ["league_id", 1]),
+    readRowsIn<{ entity_type: string; provider_key: string; entity_id: number }>(client, "provider_entity_map", "entity_type,provider_key,entity_id", "provider_key", needs.vendorIds, ["provider_id", 1]),
   ]);
   const playerId = new Map<number, number>();
   const mappedGames = new Set<string>();
@@ -65,6 +65,7 @@ async function loadFixtures(client: SupabaseClient, needs: TableNeeds, maps: Map
     "id,season_id,slate_date,away_team_id,home_team_id,status,starts_at",
     "slate_date",
     needs.nights,
+    ["league_id", 1],
   );
   const abbrById = new Map([...maps.teamId].map(([abbr, id]) => [id, abbr]));
   for (const fixture of fixtures) {
@@ -116,7 +117,7 @@ async function ensurePlayers(client: SupabaseClient, saved: SavedNba, maps: Maps
   const missing = [...people.entries()].filter(([vendorId]) => !maps.playerId.has(vendorId));
   if (missing.length === 0) return;
 
-  const existing = await readAllRows<{ slug: string }>(client, "player", "slug");
+  const existing = await readAllRows<{ slug: string }>(client, "player", "slug", ["league_id", 1]);
   const taken = new Set(existing.map((row) => row.slug));
   const rows = missing.map(([vendorId, person]) => {
     const names = namesOf(person.name);
@@ -621,7 +622,7 @@ async function syncAdvancedAndZones(client: SupabaseClient, changed: SavedNba, s
  * run costs what changed and not the size of the tables.
  */
 export async function syncSavedNba(client: SupabaseClient, saved: SavedNba, changed: SavedNba): Promise<{ seeded: boolean }> {
-  const fixtures = await client.from("fixture").select("id").limit(1);
+  const fixtures = await client.from("fixture").select("id").eq("league_id", 1).limit(1);
   if (fixtures.error) throw new Error(fixtures.error.message);
   if (fixtures.data.length === 0) {
     await seedNbaDatabase(client, saved);

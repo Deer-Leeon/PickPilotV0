@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/lib/color";
+import { CBB } from "./fixtures/cbb/league";
 import { BOOKS, NBA } from "./fixtures/nba/league";
-import { getLeague, getLeagues, getSportsbooks } from "./repository";
+import { getLeague, getLeagues, getPlayerNightView, getSportsbooks } from "./repository";
 
 describe("league", () => {
-  it("lists the NBA once, and looks it up by id", async () => {
+  it("lists the NBA and college basketball, and looks each up by id", async () => {
     const leagues = await getLeagues();
-    expect(leagues).toEqual([NBA]);
+    expect(leagues).toEqual([NBA, CBB]);
     expect(await getLeague("nba")).toEqual(NBA);
+    expect(await getLeague("cbb")).toEqual(CBB);
     expect(await getLeague("nfl")).toBeNull();
+  });
+
+  it("leaves a college Players night empty", async () => {
+    expect(await getPlayerNightView("cbb", "", null)).toEqual({ games: [], matchups: [], rows: [], version: "saved", research: [] });
   });
 
   it("names every book once, with a readable tile", async () => {

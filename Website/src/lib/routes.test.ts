@@ -9,6 +9,8 @@ describe("switchLeagueHref", () => {
     expect(switchLeagueHref("/nba/studio/leaders", "", "nfl")).toBe("/nfl/studio/leaders");
     expect(switchLeagueHref("/nba/studio/map", "game=lal-mem", "nfl")).toBe("/nfl/studio/map");
     expect(switchLeagueHref("/nba/studio/team", "team=bkn&date=2026-11-14", "nfl")).toBe("/nfl/studio/team");
+    expect(switchLeagueHref("/nba/studio", "palette=harbor", "cbb")).toBe("/cbb/studio?palette=harbor");
+    expect(switchLeagueHref("/cbb/studio/players", "player=cbb-1", "nba")).toBe("/nba/studio/players");
   });
 
   it("opens Games from Games and from anywhere it does not know", () => {

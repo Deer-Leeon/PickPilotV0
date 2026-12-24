@@ -12,7 +12,7 @@ import { routes } from "@/lib/routes";
 import { STUDIO_PALETTE_LABELS, STUDIO_PALETTES, useStampStudio, useStudioPalette, type StudioPalette } from "../studioParams";
 import { StudioLeagueMenu, StudioLeagueMenuFallback } from "./StudioLeagueMenu";
 import { StudioNavProgress } from "./StudioPending";
-import { StudioSports } from "./StudioSports";
+import { StudioSports, StudioSportsFallback } from "./StudioSports";
 
 /** One pair of choices. The selected one is filled, and the group has no name beside it. */
 function HeaderToggle<T extends string>({
@@ -73,7 +73,7 @@ function MockupsLink({ href }: { href: string }) {
 
 /**
  * The top bar, the same on every Studio page and on the map. From 640px the
- * wordmark and the sports sit at the left. The NBA is the filled chip; the
+ * wordmark and the sports sit at the left. NBA and CBB switch leagues; the
  * other sports are shown and do not open a page. On a phone that row is the
  * banner of the mark's menu, because the bar is already full at 360px.
  * Original and Harbor, then Studio and Broadcast, sit at the right edge,
@@ -112,7 +112,9 @@ export function StudioHeader({
       </div>
       <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
         <PreviewWordmark href={stamp(routes.studioGames(league.id))} className="text-fg" />
-        <StudioSports activeId={league.id} className="flex-1" />
+        <Suspense fallback={<StudioSportsFallback activeId={league.id} className="flex-1" />}>
+          <StudioSports activeId={league.id} leagueIds={leagues.map((entry) => entry.id)} className="flex-1" />
+        </Suspense>
       </div>
       <div className="ml-auto flex min-w-0 items-center gap-0.5 sm:shrink-0 sm:gap-2">
         {search}

@@ -38,7 +38,7 @@ export const viewport: Viewport = { themeColor: STUDIO_CHROME };
 
 /** Leagues built ahead of time. The original app and the broadcast declare the same list. */
 export function generateStaticParams() {
-  return [{ league: DEFAULT_LEAGUE }];
+  return [{ league: DEFAULT_LEAGUE }, { league: "cbb" }];
 }
 
 /** The frame reads today's slate and the host on each request, so this layout is allowed to block. */
@@ -94,12 +94,12 @@ async function StudioFrame({ params, standOuts, rail, children }: { params: Para
     getNbaPulse(),
     getNightVersions(league.id),
   ]);
-  const mockupsHref = localWorkbench(host) ? routes.studioMockups(league.id) : null;
+  const mockupsHref = localWorkbench(host) && league.id === "nba" ? routes.studioMockups(league.id) : null;
   const live = readPublicSupabaseEnv();
   return (
     <DataPulseProvider initial={pulse}>
       <NightVersions versions={versions} />
-      {live ? <DataRevisionListener league={league.id} url={live.url} anonKey={live.anonKey} revision={pulse.revision} /> : null}
+      {live && league.id === "nba" ? <DataRevisionListener league={league.id} url={live.url} anonKey={live.anonKey} revision={pulse.revision} /> : null}
       <StudioShell
         league={league}
         leagues={leagues}

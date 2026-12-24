@@ -21,7 +21,7 @@ export default async function StudioPlayersPage({ params, searchParams }: Props)
   const { dates, date, today, requestedDate } = await getPlayersSlate(league.id, query, season);
   if (requestedDate && requestedDate !== date) redirect(routes.studioPlayersOn(league.id, query, date === today ? undefined : date));
   const playerId = typeof query.player === "string" ? query.player : null;
-  const night = await getPlayerNightView(date, playerId);
+  const night = await getPlayerNightView(league.id, date, playerId);
   const { version, games, matchups, rows } = night;
 
   return (

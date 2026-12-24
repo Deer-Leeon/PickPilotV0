@@ -41,19 +41,23 @@ export async function setDataRevision(client: SupabaseClient, revision: number):
 const PAGE = 1000;
 const PAGE_CONCURRENCY = 8;
 
-async function readPage<T>(client: SupabaseClient, table: string, columns: string, from: number): Promise<T[]> {
-  const { data, error } = await client.from(table).select(columns).range(from, from + PAGE - 1);
+async function readPage<T>(client: SupabaseClient, table: string, columns: string, from: number, eq?: readonly [string, string | number]): Promise<T[]> {
+  let query = client.from(table).select(columns);
+  if (eq) query = query.eq(eq[0], eq[1]);
+  const { data, error } = await query.range(from, from + PAGE - 1);
   if (error) throw error;
   return (data ?? []) as T[];
 }
 
 /** Every row of a table, in pages of 1000. Known counts are fetched several pages at a time. */
-export async function readAllRows<T>(client: SupabaseClient, table: string, columns = "*"): Promise<T[]> {
-  const counted = await client.from(table).select(columns, { count: "exact", head: true });
+export async function readAllRows<T>(client: SupabaseClient, table: string, columns = "*", eq?: readonly [string, string | number]): Promise<T[]> {
+  let countedQuery = client.from(table).select(columns, { count: "exact", head: true });
+  if (eq) countedQuery = countedQuery.eq(eq[0], eq[1]);
+  const counted = await countedQuery;
   if (counted.error || counted.count === null) {
     const rows: T[] = [];
     for (let from = 0; ; from += PAGE) {
-      const page = await readPage<T>(client, table, columns, from);
+      const page = await readPage<T>(client, table, columns, from, eq);
       rows.push(...page);
       if (page.length < PAGE) break;
     }
@@ -64,7 +68,7 @@ export async function readAllRows<T>(client: SupabaseClient, table: string, colu
   for (let start = 0; start < pages; start += PAGE_CONCURRENCY) {
     const batch = await Promise.all(
       Array.from({ length: Math.min(PAGE_CONCURRENCY, pages - start) }, (_, index) =>
-        readPage<T>(client, table, columns, (start + index) * PAGE),
+        readPage<T>(client, table, columns, (start + index) * PAGE, eq),
       ),
     );
     for (const page of batch) rows.push(...page);
@@ -76,13 +80,14 @@ export async function readAllRows<T>(client: SupabaseClient, table: string, colu
 const IN_CHUNK = 100;
 
 /** The rows whose `column` is one of these values. Sorted by every column read, so a row never falls between two pages. */
-export async function readRowsIn<T>(client: SupabaseClient, table: string, columns: string, column: string, values: readonly (number | string)[]): Promise<T[]> {
+export async function readRowsIn<T>(client: SupabaseClient, table: string, columns: string, column: string, values: readonly (number | string)[], eq?: readonly [string, string | number]): Promise<T[]> {
   const rows: T[] = [];
   const order = [column, ...columns.split(",").filter((name) => name !== column)];
   for (let index = 0; index < values.length; index += IN_CHUNK) {
     const chunk = values.slice(index, index + IN_CHUNK);
     for (let from = 0; ; from += PAGE) {
-      const query = client.from(table).select(columns).in(column, chunk);
+      let query = client.from(table).select(columns).in(column, chunk);
+      if (eq) query = query.eq(eq[0], eq[1]);
       for (const name of order) query.order(name);
       const { data, error } = await query.range(from, from + PAGE - 1);
       if (error) throw error;

@@ -1,0 +1,31 @@
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { cbbDir } from "./dataPaths";
+import type { SavedCbb } from "./savedCbbLoad";
+
+const FILES: readonly [keyof SavedCbb, string][] = [
+  ["clubs", "clubs.json"],
+  ["teams", "teams.json"],
+  ["games", "games.json"],
+  ["logs", "player-games.json"],
+  ["standings", "standings.json"],
+  ["polls", "polls.json"],
+  ["odds", "odds.json"],
+  ["openingOdds", "opening-odds.json"],
+  ["plays", "plays.json"],
+  ["teamIds", "team-ids.json"],
+  ["gameIds", "game-ids.json"],
+  ["playerIds", "player-ids.json"],
+];
+
+/** Write a whole college save as the JSON files the updater and the pages read. */
+export function writeSavedCbbFiles(saved: SavedCbb, dir = cbbDir()): void {
+  mkdirSync(dir, { recursive: true });
+  for (const [key, name] of FILES) {
+    const path = resolve(dir, name);
+    writeFileSync(`${path}.part`, `${JSON.stringify(saved[key])}\n`);
+    renameSync(`${path}.part`, path);
+  }
+}
+
+export const CBB_SAVE_FILES = FILES.map(([, name]) => name);

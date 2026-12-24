@@ -6,4 +6,4 @@
 import { applyNbaSchema } from "../src/data/applyNbaSchema.ts";
 
 await applyNbaSchema();
-console.log("Applied the NBA migrations.");
+console.log("Applied the NBA and college migrations.");

@@ -89,6 +89,12 @@ export const PHONE_CASES: readonly PhoneCase[] = [
 
   { name: "League menu", path: "/nba/studio", click: '[aria-label="PickPilot menu"]' },
 
+  { name: "College Games", path: "/cbb/studio" },
+  { name: "College Players", path: "/cbb/studio/players" },
+  { name: "College Leaders", path: "/cbb/studio/leaders" },
+  { name: "College Map", path: "/cbb/studio/map" },
+  { name: "College league menu", path: "/cbb/studio", click: '[aria-label="PickPilot menu"]' },
+
   { name: "Map", path: "/nba/studio/map" },
   { name: "Map other game", path: "/nba/studio/map?date=2026-12-10&game=uta-lal" },
   { name: "Map view", path: "/nba/studio/map?view=map" },

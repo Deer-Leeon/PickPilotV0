@@ -76,7 +76,7 @@ node --experimental-strip-types scripts/seed-supabase.mts
 
 Only the holder of the `updater_lock` row in Supabase may publish or copy tables. The holder renews that row every round. A second copy exits. After three minutes without a renewal, another copy may take the lock.
 
-`PICKPILOT_DATA` names the folder that holds `nba/` and `balldontlie/`. Without it, the saved files stay in `Website/src/data/fixtures/nba` and the updater's own files in `vendor-samples/balldontlie`. The process lock file is in the temporary folder, not in that data folder, so a restart is not blocked by an old process number. If the updater makes no successful request and finishes no round for 10 minutes, it exits and the service starts it again. An empty data folder is filled from the full save in Supabase.
+`PICKPILOT_DATA` names the folder that holds `nba/`, `cbb/`, `balldontlie/` and `cbb-vendor/`. Without it, the saved files stay in `Website/src/data/fixtures/nba` and `Website/src/data/fixtures/cbb`, and the updater's own files in `vendor-samples`. The process lock file is in the temporary folder, not in that data folder, so a restart is not blocked by an old process number. If the updater makes no successful request and finishes no round for 10 minutes, it exits and the service starts it again. An empty data folder is filled from the full save in Supabase.
 
 The BallDontLie key is read from the environment first, then from `.env`.
 
@@ -90,13 +90,13 @@ The launch agent restarts it after a reboot, and again if it crashes. A clean st
 
 macOS will not let that login job read this external disk until the node binary is allowed to. If the log says so, open System Settings → Privacy & Security → Full Disk Access, add the node binary printed in the log, and run the installer again. Until that is allowed, start the same script from Terminal so the scores still move.
 
-After the updater runs on Railway, this Mac copies the current save, and the gallery's play-by-play, with:
+After the updater runs on Railway, this Mac copies the current NBA save, and the gallery's play-by-play, with:
 
 ```bash
 node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/download-current.mts
 ```
 
-College stays a manual pull: `node --experimental-strip-types scripts/pull-cbb.mts`.
+That command also reads the college snapshot. It writes college files only when `PICKPILOT_DATA` is set, so the repo seed stays put. College is kept current on Railway and saved in Supabase. The Mac does not pull BallDontLie or ESPN for college.
 
 ## Railway
 
@@ -104,7 +104,7 @@ The updater service is the only thing on Railway, in the project `bountiful-char
 
 Set these on the service, and nowhere in git: `BALLDONTLIE_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. The database password is not needed. `PICKPILOT_DATA` is `/data`. `PICKPILOT_PUBLISH=0` lets a rehearsal fetch and save without publishing; leave it unset when the service is the one updater.
 
-Redeploy only when `Dockerfile`, `scripts/`, `Website/src/data/`, `Website/scripts/publish-studio-files.mts`, `Website/scripts/sync-supabase.mts`, `Website/package.json` or `supabase/` change. After a new version, the updater rebuilds every night's files.
+Redeploy only when `Dockerfile`, `scripts/`, `Website/src/data/`, `Website/scripts/publish-studio-files.mts`, `Website/scripts/publish-cbb.mts`, `Website/scripts/sync-supabase.mts`, `Website/package.json` or `supabase/` change. After a new version, the updater rebuilds every night's files. After the college save is on `main`, the updater fills `/data/cbb` and publishes `cbb-read`.
 
 Install the command-line tool with `brew install railway`. `railway login` opens the browser.
 

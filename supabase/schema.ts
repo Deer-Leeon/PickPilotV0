@@ -114,6 +114,9 @@ export const fixture = pgTable("fixture", {
   homeTeamId: integer("home_team_id").notNull(),
   awayScore: smallint("away_score"),
   homeScore: smallint("home_score"),
+  isNeutralSite: boolean("is_neutral_site"),
+  awayHalves: jsonb("away_halves"),
+  homeHalves: jsonb("home_halves"),
 });
 
 export const teamGame = pgTable(

@@ -7,8 +7,9 @@ const root = resolve(website, "..");
 
 /**
  * Where the updater keeps what it writes. `PICKPILOT_DATA` names a folder that
- * holds `nba/` and `balldontlie/`, as on Railway. Without it, the saved NBA
- * files stay in the repo and the updater's own files in `vendor-samples`.
+ * holds `nba/`, `cbb/`, `balldontlie/` and `cbb-vendor/`, as on Railway. Without
+ * it, the saved files stay in the repo and the updater's own files in
+ * `vendor-samples`.
  */
 function dataRoot(): string | null {
   const named = process.env.PICKPILOT_DATA?.trim();
@@ -20,9 +21,19 @@ export function nbaDir(): string {
   return data ? resolve(data, "nba") : resolve(website, "src/data/fixtures/nba");
 }
 
+export function cbbDir(): string {
+  const data = dataRoot();
+  return data ? resolve(data, "cbb") : resolve(website, "src/data/fixtures/cbb");
+}
+
 export function balldontlieDir(): string {
   const data = dataRoot();
   return data ? resolve(data, "balldontlie") : resolve(root, "vendor-samples/balldontlie");
+}
+
+export function cbbVendorDir(): string {
+  const data = dataRoot();
+  return data ? resolve(data, "cbb-vendor") : resolve(root, "vendor-samples/cbb");
 }
 
 /** A secret from the environment, then from `.env` at the repo root. */

@@ -26,7 +26,7 @@ export default async function StudioPlayersStandOutsSlot({ params, searchParams 
   const season = seasonFromQuery(query.season);
   const { date, today } = await getPlayersSlate(league, query, season);
   const named = typeof query.player === "string" ? query.player : null;
-  const night = await getPlayerNightView(date, named);
+  const night = await getPlayerNightView(league, date, named);
   const researchById = new Map(night.research.map((item) => [item.player.id, item]));
   const board = playerBoardStandOuts(unpackBoardRows(night.rows), studioLinks(league, date === today ? undefined : date));
   if (!named) return <PropsStandOuts board={board} lists={{}} defaultStat="PTS" />;

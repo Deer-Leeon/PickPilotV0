@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
       // The site opens on Studio. Keep in step with DEFAULT_LEAGUE in src/lib/routes.ts.
       { source: "/", destination: "/nba/studio", permanent: false },
       { source: "/nba", destination: "/nba/studio", permanent: false },
+      { source: "/cbb", destination: "/cbb/studio", permanent: false },
       // Addresses of the retired Classic and Broadcast designs open the matching Studio page.
       { source: "/:league/games", destination: "/:league/studio", permanent: false },
       { source: "/:league/games/concepts/broadcast", destination: "/:league/studio/map", permanent: false },

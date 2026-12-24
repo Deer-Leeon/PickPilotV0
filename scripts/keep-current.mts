@@ -17,7 +17,10 @@ import { existsSync, readFileSync, renameSync, writeFileSync, writeSync, mkdirSy
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { balldontlieDir, nbaDir, readSecret } from "../Website/src/data/dataPaths.ts";
+import { balldontlieDir, cbbDir, nbaDir, readSecret } from "../Website/src/data/dataPaths.ts";
+import { cbbFilesReady } from "../Website/src/data/cbbPull.ts";
+import { readCbbSnapshot } from "../Website/src/data/cbbSnapshot.ts";
+import { CBB_SAVE_FILES, writeSavedCbbFiles } from "../Website/src/data/savedCbbFiles.ts";
 import { keepLivePage, LIVE_KEEP_DAYS } from "../Website/src/data/livePages.ts";
 import { readNbaSnapshot } from "../Website/src/data/nbaSnapshot.ts";
 import { writeSavedNbaFiles } from "../Website/src/data/savedFiles.ts";
@@ -152,7 +155,7 @@ function startTableSync(): void {
   if (!publishing || !tablesBehind || tableSync || Date.now() - syncedAt < syncWait(syncFailures)) return;
   tablesBehind = false;
   syncedAt = Date.now();
-  tableSync = spawn(process.execPath, [...scriptArgs, "./scripts/sync-supabase.mts"], { cwd: websiteDir, stdio: "inherit", timeout: 9 * 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
+  tableSync = spawn(process.execPath, [...scriptArgs, "./scripts/sync-supabase.mts"], { cwd: websiteDir, stdio: "inherit", timeout: 25 * 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
   tableSync.on("exit", (code) => {
     tableSync = null;
     // 3 means it worked and has older nights left to write.
@@ -817,30 +820,31 @@ function refreshPlays(): void {
   runScript("pull-plays.mts");
 }
 
-function refreshCollege(): void {
-  const games = JSON.parse(readFileSync(resolve(root, "Website/src/data/fixtures/cbb/games.json"), "utf8")) as { id: string; date: string; status: string; startsAt: string }[];
-  const from = easternDay(-1);
-  const due = games.some((game) => game.date >= from && game.date <= easternDay(0) && game.status !== "final" && Date.parse(game.startsAt) < Date.now());
-  if (!due) return;
-  const checkpoint = resolve(root, "vendor-samples/cbb/pages.jsonl");
-  const stale = new Set(games.filter((game) => game.date >= from).map((game) => game.id));
-  const kept: unknown[] = [];
-  try {
-    for (const line of readFileSync(checkpoint, "utf8").split("\n")) {
-      if (!line) continue;
-      const page = JSON.parse(line) as { key: string };
-      const summary = page.key.startsWith("espn|summary|") ? page.key.slice("espn|summary|".length) : null;
-      if (page.key.startsWith("espn|schedule|") || page.key === "espn|standings" || page.key === "espn|rankings" || (summary !== null && stale.has(summary))) continue;
-      kept.push(page);
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    return;
-  }
-  writeFileSync(checkpoint, kept.map((page) => JSON.stringify(page)).join("\n") + "\n");
-  console.log("Updating college games.");
-  runScript("pull-cbb.mts");
-  collegeAt = Date.now();
+let collegePull: ChildProcess | null = null;
+
+/** College uses the NCAAB allowance in its own process, so NBA scores keep their turn. */
+function startCollegePull(full: boolean): void {
+  if (!process.env.PICKPILOT_DATA || collegePull) return;
+  const dates = [easternDay(-1), easternDay(0), easternDay(1)];
+  const args = full ? [] : ["--dates", dates.join(",")];
+  console.log(full ? "Filling the college save." : `Refreshing college ${dates.join(", ")}.`);
+  collegePull = spawn(process.execPath, ["--experimental-strip-types", resolve(root, "scripts/pull-cbb.mts"), ...args], {
+    cwd: root,
+    stdio: "inherit",
+    timeout: full ? 90 * 60_000 : 25 * 60_000,
+    env: process.env,
+  });
+  collegePull.on("exit", (code) => {
+    collegePull = null;
+    collegeAt = Date.now();
+    if (code !== 0) console.log(`College pull exited ${code ?? "missing"}.`);
+  });
+}
+
+function publishCbb(): void {
+  if (!publishing || collegePull || !cbbFilesReady()) return;
+  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-cbb.mts"], { cwd: websiteDir, stdio: "inherit", timeout: 10 * 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
+  if (result.status !== 0) console.log(`College publish exited ${result.status ?? "missing"}.`);
 }
 
 function takeLock(): void {
@@ -904,6 +908,17 @@ async function recoverSave(): Promise<void> {
   console.log("Restored the saved files from the full save.");
 }
 
+async function recoverCbbSave(): Promise<void> {
+  if (!process.env.PICKPILOT_DATA) return;
+  mkdirSync(cbbDir(), { recursive: true });
+  if (CBB_SAVE_FILES.every((name) => existsSync(resolve(cbbDir(), name))) && cbbFilesReady()) return;
+  const client = supabaseWriter();
+  const saved = client ? await readCbbSnapshot(client) : null;
+  if (!saved) return;
+  writeSavedCbbFiles(saved);
+  console.log("Restored the college save from the full save.");
+}
+
 setInterval(() => {
   if (Date.now() - progressedAt > STALL_MS) {
     console.log("No progress for 10 minutes. Stopping so the service can restart.");
@@ -913,6 +928,7 @@ setInterval(() => {
 
 takeLock();
 await recoverSave();
+await recoverCbbSave();
 loadPreTip();
 loadLive();
 if (publishing) {
@@ -984,11 +1000,13 @@ while (true) {
   if (quiet()) {
     if (averagesFor !== today && finalsToday() > 0) await refreshAverages();
     if (statsNight()) await refreshNightStats();
-    if (!process.env.PICKPILOT_DATA) {
-      if (Date.now() - collegeAt > 30 * 60_000) refreshCollege();
-      refreshPlays();
-    }
+    if (!process.env.PICKPILOT_DATA) refreshPlays();
     publishDaily();
+  }
+
+  if (process.env.PICKPILOT_DATA) {
+    if (!cbbFilesReady()) startCollegePull(true);
+    else if (!collegePull && Date.now() - collegeAt > (quiet() ? 5 * 60_000 : 60_000)) startCollegePull(false);
   }
 
   if (publishing) {
@@ -1000,6 +1018,7 @@ while (true) {
   }
   publishNba();
   publishChecks();
+  publishCbb();
   startTableSync();
   flushLive();
   progressedAt = Date.now();
