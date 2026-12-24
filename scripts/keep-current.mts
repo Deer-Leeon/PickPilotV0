@@ -466,8 +466,12 @@ function applyProps(pages: readonly GoatPage[], ids: readonly SavedGameId[]): nu
 let oddsCursor = 0;
 let propTurn = 0;
 const propsChecked = new Map<number, PropCheck>();
-/** Games with a price from before tip saved. Their opening line is not needed. */
-const preTip = new Set(readJson<SavedProp[]>("real-props.json").flatMap((prop) => (prop.live ? [prop.vendorGameId] : [])));
+/** Games with a price from before tip saved. Their opening line is not needed. Filled after the save is on disk. */
+let preTip = new Set<number>();
+
+function loadPreTip(): void {
+  preTip = new Set(readJson<SavedProp[]>("real-props.json").flatMap((prop) => (prop.live ? [prop.vendorGameId] : [])));
+}
 /** The last try at each past night with a game not saved as over. */
 const nightTries = new Map<string, number>();
 let tailCursor = 0;
@@ -876,8 +880,23 @@ function takeLock(): void {
   process.on("SIGTERM", stop);
 }
 
+const SAVE_FILES = [
+  "real-schedule.json",
+  "real-lines.json",
+  "real-bdl-lines.json",
+  "real-player-games.json",
+  "real-lineups.json",
+  "real-injuries.json",
+  "real-props.json",
+  "real-shot-zones.json",
+  "real-team-averages.json",
+  "real-advanced.json",
+  "real-standings.json",
+  "real-game-ids.json",
+];
+
 async function recoverSave(): Promise<void> {
-  if (existsSync(resolve(fixtureDir, "real-schedule.json"))) return;
+  if (SAVE_FILES.every((name) => existsSync(resolve(fixtureDir, name)))) return;
   const client = supabaseWriter();
   const saved = client ? await readNbaSnapshot(client) : null;
   if (!saved) throw new Error("The data folder is empty and the full save could not be read.");
@@ -894,6 +913,7 @@ setInterval(() => {
 
 takeLock();
 await recoverSave();
+loadPreTip();
 loadLive();
 if (publishing) {
   const client = supabaseWriter();
