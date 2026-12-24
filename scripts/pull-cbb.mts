@@ -2,8 +2,8 @@
  * Full 2026-27 men's D-I college save. Railway's updater runs this. The
  * website reads the saved files and does not call a vendor.
  *
- *   node --experimental-strip-types scripts/pull-cbb.mts
- *   node --experimental-strip-types scripts/pull-cbb.mts --dates 2026-12-23,2026-12-24
+ *   node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/pull-cbb.mts
+ *   node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/pull-cbb.mts --dates 2026-12-23,2026-12-24
  */
 import { pullCbbSave } from "../Website/src/data/cbbPull.ts";
 

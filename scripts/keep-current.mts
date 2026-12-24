@@ -828,7 +828,7 @@ function startCollegePull(full: boolean): void {
   const dates = [easternDay(-1), easternDay(0), easternDay(1)];
   const args = full ? [] : ["--dates", dates.join(",")];
   console.log(full ? "Filling the college save." : `Refreshing college ${dates.join(", ")}.`);
-  collegePull = spawn(process.execPath, ["--experimental-strip-types", resolve(root, "scripts/pull-cbb.mts"), ...args], {
+  collegePull = spawn(process.execPath, ["--no-warnings", "--experimental-strip-types", "--import", "./Website/scripts/node-ts.mjs", "scripts/pull-cbb.mts", ...args], {
     cwd: root,
     stdio: "inherit",
     timeout: full ? 90 * 60_000 : 25 * 60_000,
