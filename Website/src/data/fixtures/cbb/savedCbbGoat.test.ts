@@ -195,6 +195,10 @@ describe("NCAAB GOAT reducers", () => {
       x: null,
       y: null,
     });
+    expect(goatCbbPlay({ order: 2, type: "JumpShot", text: "Jamier Jones misses 11-foot jumper", home_score: 0, away_score: 0, period: 1, clock: "19:12", scoring_play: false, score_value: 0 })).toMatchObject({
+      shooting: true,
+      pointsAttempted: 2,
+    });
   });
 
   it("does not let a lower-division club take a D-I abbreviation", () => {

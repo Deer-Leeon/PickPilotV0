@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { parseAsString, parseAsStringLiteral, throttle, useQueryState, useQueryStates } from "nuqs";
+import { parseAsInteger, parseAsString, parseAsStringLiteral, throttle, useQueryState, useQueryStates } from "nuqs";
 import type { Game, SlateDate } from "@/data/types";
 import { BENCH_SAMPLES } from "@/lib/research/benchDepth";
 import { COMPARISON_WINDOWS } from "@/lib/research/matchup";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
+import { DIST_STATS } from "@/lib/research/studio/collegeDist";
 import { SHARE_STATS } from "@/lib/research/studio/scoringShare";
 import { COMPARISON_VIEWS } from "@/lib/research/studio/teamLines";
 import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
@@ -125,7 +126,8 @@ export function useStudioMatchup<T extends Pick<Game, "id" | "date" | "startsAt"
   const firstId = night[0]?.id ?? null;
   const gameId = game && night.some((entry) => entry.id === game) ? game : firstId;
   const selectGame = (next: string) => {
-    void setGame(next === firstId ? null : next);
+    // College Matchup loads only the opened game's boxes and tape, so the game has to be asked for again.
+    void setGame(next === firstId ? null : next, { shallow: false });
   };
   const chooseDate = (next: string) => {
     // That night's lineups are loaded with the page, so the date has to be asked for again.
@@ -162,7 +164,7 @@ const matchupViewParsers = {
   window: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.window),
   players: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.players),
   share: parseAsStringLiteral(MATCHUP_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.share),
-  dist: parseAsStringLiteral(SHARE_STATS).withDefault(STUDIO_MATCHUP_DEFAULTS.dist),
+  dist: parseAsStringLiteral([...SHARE_STATS, ...DIST_STATS.filter((stat) => !(SHARE_STATS as readonly string[]).includes(stat))]).withDefault(STUDIO_MATCHUP_DEFAULTS.dist),
   bench: parseAsStringLiteral(BENCH_SAMPLES).withDefault(STUDIO_MATCHUP_DEFAULTS.bench),
   team: parseAsStringLiteral(COMPARISON_WINDOWS).withDefault(STUDIO_MATCHUP_DEFAULTS.team),
   compare: parseAsStringLiteral(COMPARISON_VIEWS).withDefault(STUDIO_MATCHUP_DEFAULTS.compare),
@@ -199,6 +201,31 @@ export function useStudioMatchupView() {
     setAttack: (attack: typeof view.attack) => void setView({ attack }),
     setStat: (stat: typeof view.stat) => void setView({ stat }),
     setRotation: (rotation: typeof view.rotation) => void setView({ rotation }),
+  };
+}
+
+const playParser = parseAsInteger.withOptions({ history: "replace" });
+const shotsParser = parseAsStringLiteral(["him", "both", "makes"] as const)
+  .withDefault("him")
+  .withOptions({ history: "replace" });
+const boxParser = parseAsStringLiteral(["other"] as const).withOptions({ history: "replace" });
+const fiveParser = parseAsStringLiteral(["other"] as const).withOptions({ history: "replace" });
+
+/** Game replay's playhead, shot view and box club, and Lineups' five. Defaults stay out of the URL. */
+export function useStudioMatchupReplay() {
+  const [play, setPlay] = useQueryState("play", playParser);
+  const [shots, setShots] = useQueryState("shots", shotsParser);
+  const [box, setBox] = useQueryState("box", boxParser);
+  const [five, setFive] = useQueryState("five", fiveParser);
+  return {
+    play,
+    shots,
+    boxOther: box === "other",
+    fiveOther: five === "other",
+    setPlay: (order: number | null) => void setPlay(order),
+    setShots: (next: "him" | "both" | "makes") => void setShots(next === "him" ? null : next),
+    setBoxOther: (other: boolean) => void setBox(other ? "other" : null),
+    setFiveOther: (other: boolean) => void setFive(other ? "other" : null),
   };
 }
 

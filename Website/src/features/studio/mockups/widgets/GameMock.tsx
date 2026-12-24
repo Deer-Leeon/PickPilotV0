@@ -48,13 +48,70 @@ export interface LiveState {
   onBoxOther: (other: boolean) => void;
 }
 
+function SavedHalves({
+  game,
+  halves,
+}: {
+  game: NonNullable<MockupLive["game"]>;
+  halves: { away: number[] | null; home: number[] | null };
+}) {
+  const periods = Math.max(halves.away?.length ?? 0, halves.home?.length ?? 0);
+  if (periods === 0) return null;
+  return (
+    <div>
+      <p className="text-caption font-medium text-fg-subtle">Scoring summary</p>
+      <table className="mt-2 w-full border-separate border-spacing-y-1 text-label tabular-nums">
+        <thead>
+          <tr>
+            <th scope="col" className="px-2 text-left font-medium">
+              <span className="sr-only">Period</span>
+            </th>
+            <th scope="col" className="px-2 text-right font-medium">
+              {game.away.abbr}
+            </th>
+            <th scope="col" className="px-2 text-right font-medium">
+              {game.home.abbr}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: periods }, (_, index) => (
+            <tr key={index}>
+              <th scope="row" className="px-2 text-left font-medium text-fg">
+                {index < 2 ? `H${index + 1}` : index === 2 ? "OT" : `${index - 1}OT`}
+              </th>
+              <td className="px-2 text-right text-fg">{halves.away?.[index] ?? "—"}</td>
+              <td className="px-2 text-right text-fg">{halves.home?.[index] ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** One finished game. Every panel reads the tape as of the playhead. */
-export function GameMock({ row, state, headshotKey }: { row: MockupLive | undefined; state: LiveState; headshotKey: string | null }) {
+export function GameMock({
+  row,
+  state,
+  headshotKey,
+  halves,
+}: {
+  row: MockupLive | undefined;
+  state: LiveState;
+  headshotKey: string | null;
+  halves?: { away: number[] | null; home: number[] | null } | null;
+}) {
   if (!row || row.missing === "no-game" || !row.game) {
     return <p className="mt-5 text-body text-fg-muted">No finished game for this club.</p>;
   }
   if (row.missing === "no-plays" || !row.plays) {
-    return <p className="mt-5 text-body text-fg-muted">This game&apos;s plays were not saved.</p>;
+    return (
+      <div className="mt-5 flex flex-col gap-4">
+        {halves ? <SavedHalves game={row.game} halves={halves} /> : null}
+        <p className="text-body text-fg-muted">This game&apos;s plays were not saved.</p>
+      </div>
+    );
   }
   const { game, plays } = row;
   const head = playheadOrder(plays, state.play);
@@ -100,7 +157,7 @@ export function GameMock({ row, state, headshotKey }: { row: MockupLive | undefi
         onPick={pick}
       />
       <GameRuns runs={runs} playhead={head} kind={kind} onPick={pick} />
-      <GamePlayerStrip name={row.playerName} headshotKey={headshotKey} line={playerLine(plays, head, row.playerName, minutes)} />
+      {row.playerName ? <GamePlayerStrip name={row.playerName} headshotKey={headshotKey} line={playerLine(plays, head, row.playerName, minutes)} /> : null}
       <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-2">
         <GameShotChart
           shots={chart}

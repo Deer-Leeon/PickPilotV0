@@ -114,12 +114,18 @@ function Row({
             className="flex min-h-11 items-center gap-2 after:absolute after:inset-0"
           >
             <TeamLogo team={row.team} className="size-8!" />
-            <span>{row.team.abbr}</span>
+            <span>
+              {row.apRank != null ? `${row.apRank} ` : null}
+              {row.team.abbr}
+            </span>
           </Link>
         ) : (
           <span className="flex items-center gap-2">
             <TeamLogo team={row.team} className="size-8!" />
-            <span>{row.team.abbr}</span>
+            <span>
+              {row.apRank != null ? `${row.apRank} ` : null}
+              {row.team.abbr}
+            </span>
           </span>
         )}
       </th>

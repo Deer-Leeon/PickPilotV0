@@ -1,5 +1,6 @@
 import type { MatchupSample, Player, SampleLine, Team } from "@/data/types";
 import { matchupSamples } from "@/lib/research/matchupSamples";
+import { namesMatch } from "./mockupLive";
 
 /** Fewer saved games than this and a club's figure stays blank. */
 export const MIN_GAMES = 3;
@@ -59,10 +60,14 @@ export interface CollegeStarterGame {
   opponentAbbr: string;
 }
 
+export type StarterSource = "flag" | "tape" | "minutes";
+
 export interface CollegeLineupClub {
   team: Team;
   starters: CollegeStarter[];
   figures: CollegeClubFigures;
+  /** How the five were named. Absent when the gallery used flags only. */
+  startersFrom?: StarterSource | null;
 }
 
 /**
@@ -181,12 +186,60 @@ function positionOrder(position: string): number {
  * then by points. Ids carry the gallery's `cbb-` prefix.
  */
 export function startersOf(rows: readonly CollegeBoxRow[]): Omit<CollegeStarter, "samples">[] {
-  return rows
-    .filter((row) => row.starter === true)
+  return namedStarters(rows.filter((row) => row.starter === true));
+}
+
+function namedStarters(rows: readonly CollegeBoxRow[]): Omit<CollegeStarter, "samples">[] {
+  return [...rows]
     .sort((a, b) => positionOrder(a.position) - positionOrder(b.position) || (b.pts ?? -1) - (a.pts ?? -1) || a.name.localeCompare(b.name))
     .map((row) => ({
       player: { id: `cbb-${row.playerId}`, name: row.name, position: row.position, headshotKey: null },
     }));
+}
+
+function playedMinutes(row: CollegeBoxRow): boolean {
+  return row.min !== null && row.min > 0;
+}
+
+/**
+ * Names from the tape before the first substitution, when that names five.
+ * A tape that never names five leaves the floor unknown.
+ */
+export function openingFloor(plays: readonly { type: string; team: string | null; names: readonly string[] }[], teamAbbr: string): string[] | null {
+  const names: string[] = [];
+  for (const play of plays) {
+    if (play.type === "Substitution") break;
+    if (play.team !== teamAbbr) continue;
+    for (const name of play.names) {
+      if (name && !names.includes(name)) names.push(name);
+    }
+  }
+  return names.length === 5 ? names : null;
+}
+
+/**
+ * The five to draw. Flags first, then the tape's opening floor, then the five
+ * with the most minutes. A missing minute cannot enter that five. Null when
+ * none of those can name five.
+ */
+export function collegeStarters(
+  rows: readonly CollegeBoxRow[],
+  tapeNames: readonly string[] | null,
+): { starters: Omit<CollegeStarter, "samples">[]; from: StarterSource } | null {
+  if (rows.some((row) => row.starter === true)) {
+    const flagged = startersOf(rows);
+    return flagged.length > 0 ? { starters: flagged, from: "flag" } : null;
+  }
+  if (tapeNames && tapeNames.length === 5) {
+    const matched = tapeNames.flatMap((name) => {
+      const row = rows.find((entry) => namesMatch(entry.name, name));
+      return row ? [row] : [];
+    });
+    if (matched.length === 5) return { starters: namedStarters(matched), from: "tape" };
+  }
+  const byMinutes = rows.filter(playedMinutes).sort((a, b) => (b.min ?? -1) - (a.min ?? -1) || a.name.localeCompare(b.name));
+  if (byMinutes.length < 5) return null;
+  return { starters: namedStarters(byMinutes.slice(0, 5)), from: "minutes" };
 }
 
 /**

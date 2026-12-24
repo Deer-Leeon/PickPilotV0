@@ -31,7 +31,8 @@ import { CBB } from "./fixtures/cbb/league";
 import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
 import { realSlateDates } from "./fixtures/nba/realSchedule";
 import { sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
-import { cbbStudioRevision, readCbbShared } from "./cbbStudioFiles/read";
+import { cbbStudioRevision, readCbbClub, readCbbGameTape, readCbbShared } from "./cbbStudioFiles/read";
+import type { CbbClubFile, CbbGameTape, CbbPollsFile } from "./cbbStudioFiles/build";
 import type { MatchupFile } from "./studioFiles/format";
 import { COMPUTED_VERSION, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, studioManifest, studioRevision, type PlayerNightRead } from "./studioFiles/read";
 import { DEFAULT_SEASON, PRIOR_SEASON, type SeasonYear } from "@/lib/season";
@@ -211,6 +212,21 @@ export async function getRealMatchupSources(games: readonly Game[]): Promise<Rea
   return (await matchupPlaces(games)).flatMap(({ file, index }) => file.sources[index] ?? []);
 }
 
+/** Saved AP weeks, for Top 25 opponent rank as of each earlier tip. */
+export async function getCbbPolls(): Promise<CbbPollsFile["polls"]> {
+  return (await readCbbShared("polls")).polls;
+}
+
+/** One club's saved box rows. Null when that club has no saved box. */
+export async function getCbbClubBoxes(teamId: string): Promise<CbbClubFile | null> {
+  return readCbbClub(teamId);
+}
+
+/** One final's halves and plays. Null for a scheduled game or a final with neither. */
+export async function getCbbGameTape(date: string, gameId: string): Promise<CbbGameTape | null> {
+  return readCbbGameTape(date, gameId);
+}
+
 /** Both clubs' starters against bench before tip, for the last 10 and the season, per game in the same order. */
 export async function getBenchDepth(leagueId: string, games: readonly Game[]): Promise<{ away: ClubBenchDepth; home: ClubBenchDepth }[]> {
   if (leagueId !== "nba" || games.length === 0) return games.map(() => ({ away: EMPTY_BENCH, home: EMPTY_BENCH }));
@@ -220,7 +236,7 @@ export async function getBenchDepth(leagueId: string, games: readonly Game[]): P
 const EMPTY_BENCH: ClubBenchDepth = { l10: null, season: null };
 
 /** Each club's conference from the saved standings. Any other league is an empty map. */
-export async function getStandingConferences(leagueId: string): Promise<Record<string, "East" | "West">> {
+export async function getStandingConferences(leagueId: string): Promise<Record<string, string>> {
   if (leagueId !== "nba") return {};
   return (await readShared("clubs")).conferences;
 }

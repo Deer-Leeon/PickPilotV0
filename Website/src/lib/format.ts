@@ -89,7 +89,7 @@ export function formatAverage(value: number): string {
 export function formatMatchup(game: {
   away: { team: { abbr: string }; rank?: number | null };
   home: { team: { abbr: string }; rank?: number | null };
-  neutral?: true;
+  neutral?: boolean;
 }): string {
   const side = (entry: { team: { abbr: string }; rank?: number | null }) =>
     entry.rank != null ? `${entry.rank} ${entry.team.abbr}` : entry.team.abbr;

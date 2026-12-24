@@ -159,7 +159,7 @@ describe("college schedule", () => {
     expect(games[2]?.away.rank).toBe(2);
   });
 
-  it("copies Neutral only when the saved flag is true, and leaves a missing line null", () => {
+  it("copies the saved Neutral flag, and leaves a missing flag and a missing line blank", () => {
     const games = cbbGames({
       teams: [duke, unc],
       games: [
@@ -173,7 +173,7 @@ describe("college schedule", () => {
     expect(games[0]?.neutral).toBe(true);
     expect(games[0]?.markets?.spread.away.line).toBe(-3.5);
     expect(games[0]?.lineFeed).toBe("odds");
-    expect(games[1]?.neutral).toBeUndefined();
+    expect(games[1]?.neutral).toBe(false);
     expect(games[2]?.neutral).toBeUndefined();
     expect(games[1]?.markets).toBeNull();
     expect(games[1]?.lineFeed).toBeUndefined();

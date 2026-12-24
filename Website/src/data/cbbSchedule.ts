@@ -117,7 +117,7 @@ export function cbbGames(saved: CbbScheduleSave): Game[] {
         markets,
         openMarkets: openRow ? marketsFromOdds(openRow) : null,
         ...(markets ? { lineFeed: "odds" as const } : {}),
-        ...(row.neutral === true ? { neutral: true as const } : {}),
+        ...(row.neutral === true || row.neutral === false ? { neutral: row.neutral } : {}),
       },
     ];
   });

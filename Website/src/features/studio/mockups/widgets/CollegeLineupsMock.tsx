@@ -39,14 +39,14 @@ export function CollegeLineupsMock({
   seasonLabel: string;
   onSample: (sample: MatchupSample) => void;
 }) {
-  if (!row?.away || !row.home || !row.side || !row.gameDate) {
+  if (!row?.gameDate || (!row.away && !row.home)) {
     return <p className="mt-5 text-body text-fg-muted">No saved final for this club.</p>;
   }
   const away = row.away;
   const home = row.home;
-  const side = row.side;
+  const side = row.side ?? (away ? "away" : "home");
   const gameDate = row.gameDate;
-  const shown = state.other ? (side === "away" ? "home" : "away") : side;
+  const shown = away && home ? (state.other ? (side === "away" ? "home" : "away") : side) : away ? "away" : "home";
   const club = shown === "away" ? away : home;
   const window = sample === "prior" ? "season" : sample;
   return (
@@ -62,15 +62,26 @@ export function CollegeLineupsMock({
         />
       </div>
       <div className="mt-4 grid items-start gap-6 @3xl:grid-cols-2">
-        <SampleViews scope="lineups" samples={COLLEGE_LINEUP_SAMPLES}>
-          {(view) => (
-            <ClubFive club={club} away={away} home={home} shown={shown} mine={side} playerId={playerId} sample={view} onOther={state.onOther} />
-          )}
-        </SampleViews>
-        <CollegeCompare away={away} home={home} side={side} gameDate={gameDate} />
+        {club && away && home ? (
+          <SampleViews scope="lineups" samples={COLLEGE_LINEUP_SAMPLES}>
+            {(view) => (
+              <ClubFive club={club} away={away} home={home} shown={shown} mine={side} playerId={playerId} sample={view} onOther={state.onOther} />
+            )}
+          </SampleViews>
+        ) : club ? (
+          <SampleViews scope="lineups" samples={COLLEGE_LINEUP_SAMPLES}>
+            {(view) => <ClubFive club={club} shown={shown} playerId={playerId} sample={view} />}
+          </SampleViews>
+        ) : null}
+        {away && home ? (
+          <CollegeCompare away={away} home={home} side={side} gameDate={gameDate} />
+        ) : (
+          <p className="text-body text-fg-muted">No saved box for this club&apos;s latest final.</p>
+        )}
       </div>
       <p className="mt-4 text-caption text-fg-faint">
-        {away.team.abbr} @ {home.team.abbr} · {formatWeekdayDate(gameDate)}
+        {away && home ? `${away.team.abbr} @ ${home.team.abbr} · ` : ""}
+        {formatWeekdayDate(gameDate)}
       </p>
     </div>
   );
@@ -87,13 +98,13 @@ function ClubFive({
   onOther,
 }: {
   club: CollegeLineupClub;
-  away: CollegeLineupClub;
-  home: CollegeLineupClub;
+  away?: CollegeLineupClub;
+  home?: CollegeLineupClub;
   shown: "away" | "home";
-  mine: "away" | "home";
+  mine?: "away" | "home";
   playerId: string;
   sample: MatchupSample;
-  onOther: (other: boolean) => void;
+  onOther?: (other: boolean) => void;
 }) {
   return (
     <StarterList
@@ -104,17 +115,22 @@ function ClubFive({
       aside={
         <>
           {club.starters.length > 0 ? <LineupStatus status="confirmed" /> : null}
-          <SegmentedControl
-            label="Starting five club"
-            options={[
-              { value: "away", label: away.team.abbr },
-              { value: "home", label: home.team.abbr },
-            ]}
-            value={shown}
-            onChange={(side) => onOther(side !== mine)}
-            size="sm"
-            className="ml-auto"
-          />
+          {club.startersFrom === "flag" ? <span className="text-caption text-fg-muted">Starters from the saved flag</span> : null}
+          {club.startersFrom === "tape" ? <span className="text-caption text-fg-muted">Starters from the opening floor</span> : null}
+          {club.startersFrom === "minutes" ? <span className="text-caption text-fg-muted">Starters are the five with the most minutes</span> : null}
+          {away && home && mine && onOther ? (
+            <SegmentedControl
+              label="Starting five club"
+              options={[
+                { value: "away", label: away.team.abbr },
+                { value: "home", label: home.team.abbr },
+              ]}
+              value={shown}
+              onChange={(next) => onOther(next !== mine)}
+              size="sm"
+              className="ml-auto"
+            />
+          ) : null}
         </>
       }
     />

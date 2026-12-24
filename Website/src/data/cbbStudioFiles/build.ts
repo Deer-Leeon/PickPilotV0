@@ -1,20 +1,50 @@
 import type { SearchPlayer } from "@/lib/search/catalog";
 import { packGames, packShellSeason, type PackedGames } from "@/lib/shellSeason";
 import { clubRecords } from "@/lib/slateTeams";
-import { cbbGames } from "../cbbSchedule";
+import { cbbGameId, cbbGames, cbbTeam } from "../cbbSchedule";
 import type { SavedCbb } from "../savedCbbLoad";
+import type { SavedCbbPlayerGame, SavedCbbPlayGame, SavedCbbPoll } from "../fixtures/cbb/savedCbb";
 import type { SearchFile, ShellFile } from "../studioFiles/format";
+import { enrichCbbPlays } from "@/lib/research/studio/collegeTape";
 
 /** The college pack a deploy carries, beside the NBA `.studio-files`. */
 export const CBB_STUDIO_PACK_DIR = ".studio-files-cbb";
 
-export const CBB_SHARED_KEYS = ["shell", "search", "season"] as const;
+export const CBB_SHARED_KEYS = ["shell", "search", "season", "polls"] as const;
 export type CbbSharedKey = (typeof CBB_SHARED_KEYS)[number];
+
+export interface CbbPollsFile {
+  polls: SavedCbbPoll[];
+}
+
+/** One club's saved box rows. A club with no saved box is absent from the pack. */
+export interface CbbClubFile {
+  teamId: string;
+  logs: SavedCbbPlayerGame[];
+}
+
+/** One final's halves and plays. A scheduled game has no tape. */
+export interface CbbGameTape {
+  gameId: string;
+  date: string;
+  awayHalves: number[] | null;
+  homeHalves: number[] | null;
+  plays: SavedCbbPlayGame["plays"];
+}
 
 export interface CbbSharedFiles {
   shell: ShellFile;
   search: SearchFile;
   season: PackedGames;
+  polls: CbbPollsFile;
+}
+
+export function cbbClubKey(teamId: string): string {
+  return `club/${teamId}`;
+}
+
+export function cbbGameKey(date: string, gameId: string): string {
+  return `game/${date}/${gameId}`;
 }
 
 function gamesOf(saved: SavedCbb) {
@@ -58,6 +88,59 @@ export function buildCbbSharedFile<K extends CbbSharedKey>(saved: SavedCbb, key:
     }),
     search: () => ({ players: searchPlayers(saved), trends: [] }),
     season: () => packGames(games),
+    polls: () => ({ polls: saved.polls }),
   };
   return builders[key]();
+}
+
+/** Studio team ids that have at least one saved box row. */
+export function cbbClubIds(saved: SavedCbb): string[] {
+  const ids = new Set<string>();
+  for (const row of saved.logs) ids.add(`cbb-${row.team}`);
+  return [...ids].sort();
+}
+
+/** That club's box rows, or null when the save has none. */
+export function buildCbbClubFile(saved: SavedCbb, teamId: string): CbbClubFile | null {
+  const espn = teamId.replace(/^cbb-/, "");
+  const logs = saved.logs.filter((row) => row.team === espn);
+  if (logs.length === 0) return null;
+  return { teamId, logs };
+}
+
+function studioTeams(saved: SavedCbb) {
+  return new Map(saved.teams.map((row) => [row.id, cbbTeam(row)]));
+}
+
+/** Finals that saved halves or plays. A scheduled game is left out. */
+export function cbbGameTapeKeys(saved: SavedCbb): { date: string; gameId: string }[] {
+  const teams = studioTeams(saved);
+  const plays = new Map(saved.plays.map((row) => [row.gameId, row]));
+  const keys: { date: string; gameId: string }[] = [];
+  for (const game of saved.games) {
+    if (game.status !== "final") continue;
+    const tape = plays.get(game.id);
+    const hasHalves = (game.awayHalves?.length ?? 0) > 0 || (game.homeHalves?.length ?? 0) > 0;
+    if (!tape && !hasHalves) continue;
+    keys.push({ date: game.date, gameId: cbbGameId(game, teams) });
+  }
+  return keys;
+}
+
+/** One final's tape, or null when this game is not a packed final. */
+export function buildCbbGameTape(saved: SavedCbb, date: string, gameId: string): CbbGameTape | null {
+  const teams = studioTeams(saved);
+  const game = saved.games.find((row) => row.date === date && cbbGameId(row, teams) === gameId);
+  if (!game || game.status !== "final") return null;
+  const tape = saved.plays.find((row) => row.gameId === game.id);
+  const hasHalves = (game.awayHalves?.length ?? 0) > 0 || (game.homeHalves?.length ?? 0) > 0;
+  if (!tape && !hasHalves) return null;
+  const roster = saved.logs.filter((row) => row.gameId === game.id).map((row) => row.name);
+  return {
+    gameId,
+    date,
+    awayHalves: game.awayHalves,
+    homeHalves: game.homeHalves,
+    plays: enrichCbbPlays(tape?.plays ?? [], roster),
+  };
 }

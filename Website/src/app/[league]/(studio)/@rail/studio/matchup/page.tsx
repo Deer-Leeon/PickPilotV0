@@ -1,6 +1,8 @@
-import { getRealGames, getRealSlateDates, getStandingConferences } from "@/data/repository";
+import { getCbbPolls, getRealGames, getRealSlateDates, getStandingConferences } from "@/data/repository";
 import { StandingsRail } from "@/features/studio/matchup/StandingsRail";
 import { conferenceTables } from "@/lib/research/studio/conferenceTable";
+import { conferencesFromGames } from "@/lib/research/studio/mockupStandings";
+import { apRankBefore } from "@/lib/research/studio/mockupTop25";
 import { teamNextMatchupHref, type ClubGame } from "@/lib/search/destination";
 import { seasonFromQuery } from "@/lib/season";
 import { defaultSlateDate } from "@/lib/slateDate";
@@ -15,11 +17,13 @@ export default async function StudioMatchupRail({ params, searchParams }: Props)
   const { league } = await params;
   const query = await searchParams;
   const season = seasonFromQuery(query.season);
-  const [dates, games, conferences] = await Promise.all([
+  const [dates, games, nbaConferences, polls] = await Promise.all([
     getRealSlateDates(league, season),
     getRealGames(league, season),
     getStandingConferences(league),
+    league === "cbb" ? getCbbPolls() : Promise.resolve([]),
   ]);
+  const conferences = league === "cbb" ? conferencesFromGames(games) : nbaConferences;
   const today = defaultSlateDate(dates);
   const requested = typeof query.date === "string" ? query.date : today;
   const selected = dates.some((entry) => entry.date === requested) ? requested : today;
@@ -35,7 +39,13 @@ export default async function StudioMatchupRail({ params, searchParams }: Props)
     homeId: entry.home.team.id,
     status: entry.status,
   }));
-  const tables = conferenceTables(game, games, conferences);
+  const apRankByAbbr =
+    league === "cbb"
+      ? Object.fromEntries(
+          games.flatMap((entry) => [entry.away.team, entry.home.team]).map((team) => [team.abbr, apRankBefore(polls, team.id.replace(/^cbb-/, ""), game.startsAt)]),
+        )
+      : {};
+  const tables = conferenceTables(game, games, conferences, apRankByAbbr);
   const nextGames = Object.fromEntries(tables.flatMap((table) => table.rows.map((row) => [row.team.id, teamNextMatchupHref(league, row.team.id, dated, today)])));
   return <StandingsRail game={game} tables={tables} nextGames={nextGames} />;
 }

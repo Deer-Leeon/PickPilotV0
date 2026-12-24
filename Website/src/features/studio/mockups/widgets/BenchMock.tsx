@@ -7,14 +7,14 @@ import { fieldLabel } from "../../shared/styles";
 
 /** Both clubs' starters against the bench, then the bench names by minutes. */
 export function BenchMock({ row }: { row: MockupBench | undefined }) {
-  if (!row?.away || !row.home || !row.gameDate) {
+  if (!row?.gameDate || (!row.away && !row.home)) {
     return <p className="mt-5 text-body text-fg-muted">No saved box for this club&apos;s latest final.</p>;
   }
   return (
     <div className="mt-5">
       <div className="grid gap-4 @3xl:grid-cols-2">
-        <Club club={row.away} selected={row.side === "away"} />
-        <Club club={row.home} selected={row.side === "home"} />
+        {row.away ? <Club club={row.away} selected={row.side === "away"} /> : <p className="text-body text-fg-muted">No saved box for this club&apos;s latest final.</p>}
+        {row.home ? <Club club={row.home} selected={row.side === "home"} /> : <p className="text-body text-fg-muted">No saved box for this club&apos;s latest final.</p>}
       </div>
       <p className="mt-4 text-caption text-fg-faint">{formatWeekdayDate(row.gameDate)}</p>
     </div>
@@ -31,7 +31,11 @@ function Club({ club, selected }: { club: MockupBenchClub; selected: boolean }) 
         </p>
       </div>
       <p className="mt-2 text-caption text-fg-muted">
-        {club.startersFrom === "flag" ? "Starters from the saved flag" : "Starters are the five with the most minutes"}
+        {club.startersFrom === "flag"
+          ? "Starters from the saved flag"
+          : club.startersFrom === "tape"
+            ? "Starters from the opening floor"
+            : "Starters are the five with the most minutes"}
       </p>
       <ShareRow label="Starters" share={club.starters} />
       <ShareRow label="Bench" share={club.bench} />

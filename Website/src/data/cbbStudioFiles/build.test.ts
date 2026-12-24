@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { readSavedCbbFromFiles, savedCbbForStudio } from "../savedCbbLoad";
-import { buildCbbSharedFile } from "./build";
+import { buildCbbClubFile, buildCbbGameTape, buildCbbSharedFile, cbbClubIds, cbbGameTapeKeys } from "./build";
 import { collectCbbShared } from "./collect";
 
 describe("college Studio files", () => {
-  const saved = savedCbbForStudio(readSavedCbbFromFiles());
+  const full = readSavedCbbFromFiles();
+  const saved = savedCbbForStudio(full);
 
   it("drops plays before a page file is built", () => {
-    expect(readSavedCbbFromFiles().plays.length).toBeGreaterThan(0);
+    expect(full.plays.length).toBeGreaterThan(0);
     expect(saved.plays).toEqual([]);
   });
 
@@ -33,6 +34,7 @@ describe("college Studio files", () => {
     expect(season.games.filter((game) => game.markets !== null).every((game) => game.lineFeed === "odds")).toBe(true);
     expect(season.games.filter((game) => game.markets === null).every((game) => game.lineFeed === undefined)).toBe(true);
     expect(season.games.every((game) => game.network === "")).toBe(true);
+    expect(JSON.stringify(season)).not.toContain("plays");
   });
 
   it("packs a club conference from the standing when the team row left it blank", () => {
@@ -41,10 +43,43 @@ describe("college Studio files", () => {
     expect(season.teams.some((team) => team.id === "cbb-150" && team.conference === "Atlantic Coast")).toBe(true);
   });
 
-  it("names each shared file once", () => {
+  it("packs polls, a club box, and a game tape with halves", () => {
+    const polls = buildCbbSharedFile(full, "polls");
+    expect(polls.polls.length).toBeGreaterThan(0);
+    expect(polls.polls[0]?.ranks.length).toBeGreaterThan(0);
+
+    const clubId = cbbClubIds(full)[0];
+    expect(clubId).toBeDefined();
+    const club = buildCbbClubFile(full, clubId!);
+    expect(club?.logs.length).toBeGreaterThan(0);
+    expect(club?.logs.every((row) => `cbb-${row.team}` === clubId)).toBe(true);
+
+    const tapeKey = cbbGameTapeKeys(full).find((key) => (buildCbbGameTape(full, key.date, key.gameId)?.plays.length ?? 0) > 0);
+    expect(tapeKey).toBeDefined();
+    const tape = buildCbbGameTape(full, tapeKey!.date, tapeKey!.gameId);
+    expect(tape).not.toBeNull();
+    expect(tape?.plays.length).toBeGreaterThan(0);
+    expect(tape?.plays.some((play) => play.shooting)).toBe(true);
+    expect(tape?.plays.some((play) => play.names.length > 0)).toBe(true);
+    expect((tape?.awayHalves?.length ?? 0) + (tape?.homeHalves?.length ?? 0)).toBeGreaterThan(0);
+  });
+
+  it("leaves a club with no saved box absent, not an empty roster", () => {
+    const boxed = new Set(cbbClubIds(full));
+    const missing = full.teams.map((team) => `cbb-${team.id}`).find((id) => !boxed.has(id));
+    expect(missing).toBeDefined();
+    expect(buildCbbClubFile(full, missing!)).toBeNull();
+  });
+
+  it("names each shared file once, and packs club and game files from the full save", () => {
     const names: string[] = [];
-    const files = collectCbbShared(saved, (file) => names.push(file.hash));
-    expect(Object.keys(files).sort()).toEqual(["search", "season", "shell"]);
-    expect(new Set(names).size).toBe(3);
+    const files = collectCbbShared(full, (file) => names.push(file.hash));
+    expect(files.shell).toBeDefined();
+    expect(files.search).toBeDefined();
+    expect(files.season).toBeDefined();
+    expect(files.polls).toBeDefined();
+    expect(Object.keys(files).some((key) => key.startsWith("club/"))).toBe(true);
+    expect(Object.keys(files).some((key) => key.startsWith("game/"))).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
   });
 });

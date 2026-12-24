@@ -5,6 +5,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import type { Game, League, SlateDate } from "@/data/types";
 import { formatWeekdayDate } from "@/lib/format";
 import type { MatchupForm } from "@/lib/research/studio/matchupForm";
+import type { CollegeMatchupResearch } from "@/lib/research/studio/collegeMatchup";
+import { SHARE_STATS, type ShareStat } from "@/lib/research/studio/scoringShare";
 import { nightGames } from "@/lib/research/studio/mockupNight";
 import { routes } from "@/lib/routes";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
@@ -19,6 +21,7 @@ import { StudioMatchupLineups } from "./StudioMatchupLineups";
 import { StudioMatchupOdds } from "./StudioMatchupOdds";
 import { StudioMatchupPlayers } from "./StudioMatchupPlayers";
 import { StudioMatchupShare } from "./StudioMatchupShare";
+import { StudioCollegeMatchup } from "./StudioCollegeMatchup";
 import type { StudioMatchupBundle } from "./studioDuel";
 
 /**
@@ -33,6 +36,7 @@ export function StudioMatchupScreen({
   games,
   bundles,
   forms,
+  college,
 }: {
   league: League;
   dates: readonly SlateDate[];
@@ -41,6 +45,8 @@ export function StudioMatchupScreen({
   bundles: readonly StudioMatchupBundle[];
   /** Both clubs' form before each game, by game id. */
   forms: Readonly<Record<string, MatchupForm>>;
+  /** College research for the opened game. Absent on the NBA page. */
+  college?: CollegeMatchupResearch | null;
 }) {
   const { selectedDate, night, gameId, selectDate, selectGame } = useLoadedMatchup(dates, games);
   const matchupView = useStudioMatchupView();
@@ -121,56 +127,73 @@ export function StudioMatchupScreen({
         }
         tabs={
           game && bundle ? (
-            <StudioMatchupBar game={game} date={selectedDate} view={{ window: sample, players, share, dist, bench, team: teamWindow, compare, attack, stat, rotation }} container={scroller} />
+            <StudioMatchupBar league={league.id} game={game} date={selectedDate} view={{ window: sample, players, share, dist, bench, team: teamWindow, compare, attack, stat, rotation }} container={scroller} />
           ) : undefined
         }
       />
       <div ref={scroller} data-page-scroller className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-8 sm:px-8">
         {game && bundle && form && selectorGames ? (
-          <>
+          league.id === "cbb" ? (
+            college && college.gameId === game.id ? (
+              <StudioCollegeMatchup
+                league={league.id}
+                game={game}
+                bundle={bundle}
+                form={form}
+                research={college}
+                dist={dist}
+                onDist={setDist}
+                sample={sample}
+                seasonLabel={seasonLabel}
+                onSample={setSample}
+              />
+            ) : (
+              <p className="mt-5 text-body text-fg-muted">This game&apos;s research is opening.</p>
+            )
+          ) : (
             <div className="flex flex-col">
-                <StudioMatchupOdds league={league.id} game={game} bundle={bundle} {...form} />
-                <StudioMatchupCourt league={league.id} game={game} bundle={bundle} date={playerDate} />
-                <StudioMatchupLineups
-                  league={league.id}
-                  game={game}
-                  bundle={bundle}
-                  date={playerDate}
-                  sample={sample}
-                  seasonLabel={seasonLabel}
-                  onSample={setSample}
-                  teamWindow={teamWindow}
-                  onTeamWindow={setTeamWindow}
-                  compare={compare}
-                  onCompare={setCompare}
-                  attack={attack}
-                  onAttack={setAttack}
-                />
-                <StudioMatchupPlayers
-                  key={`${game.id}-${players}`}
-                  league={league.id}
-                  game={game}
-                  date={playerDate}
-                  sample={players}
-                  seasonLabel={seasonLabel}
-                  onSample={setPlayers}
-                  players={[...bundle.awayStarters, ...bundle.homeStarters, ...bundle.awayBench, ...bundle.homeBench]}
-                />
-                <StudioMatchupShare
-                  gameAway={game.away}
-                  gameHome={game.home}
-                  away={[...bundle.awayStarters, ...bundle.awayBench]}
-                  home={[...bundle.homeStarters, ...bundle.homeBench]}
-                  sample={share}
-                  seasonLabel={seasonLabel}
-                  onSample={setShare}
-                  stat={dist}
-                  onStat={setDist}
-                />
-                <StudioMatchupBench game={game} bundle={bundle} sample={bench} seasonLabel={seasonLabel} onSample={setBench} />
-                <StudioMatchupInjuries league={league.id} game={game} bundle={bundle} date={playerDate} />
+              <StudioMatchupOdds league={league.id} game={game} bundle={bundle} {...form} />
+              <StudioMatchupCourt league={league.id} game={game} bundle={bundle} date={playerDate} />
+              <StudioMatchupLineups
+                league={league.id}
+                game={game}
+                bundle={bundle}
+                date={playerDate}
+                sample={sample}
+                seasonLabel={seasonLabel}
+                onSample={setSample}
+                teamWindow={teamWindow}
+                onTeamWindow={setTeamWindow}
+                compare={compare}
+                onCompare={setCompare}
+                attack={attack}
+                onAttack={setAttack}
+              />
+              <StudioMatchupPlayers
+                key={`${game.id}-${players}`}
+                league={league.id}
+                game={game}
+                date={playerDate}
+                sample={players}
+                seasonLabel={seasonLabel}
+                onSample={setPlayers}
+                players={[...bundle.awayStarters, ...bundle.homeStarters, ...bundle.awayBench, ...bundle.homeBench]}
+              />
+              <StudioMatchupShare
+                gameAway={game.away}
+                gameHome={game.home}
+                away={[...bundle.awayStarters, ...bundle.awayBench]}
+                home={[...bundle.homeStarters, ...bundle.homeBench]}
+                sample={share}
+                seasonLabel={seasonLabel}
+                onSample={setShare}
+                stat={(SHARE_STATS as readonly string[]).includes(dist) ? (dist as ShareStat) : "pts"}
+                onStat={setDist}
+              />
+              <StudioMatchupBench game={game} bundle={bundle} sample={bench} seasonLabel={seasonLabel} onSample={setBench} />
+              <StudioMatchupInjuries league={league.id} game={game} bundle={bundle} date={playerDate} />
             </div>
-          </>
+          )
         ) : (
           <EmptyState className="mt-3 rounded-xl bg-card" title="No games posted" description="The matchup opens once a game is on the slate." />
         )}

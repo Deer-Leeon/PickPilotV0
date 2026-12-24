@@ -5,7 +5,8 @@ import { SectionNav } from "@/components/ui/SectionNav";
 import type { Game } from "@/data/types";
 import { formatRecord } from "@/lib/format";
 import type { StudioMatchupView } from "@/lib/routes";
-import { SECTION_ITEMS, sectionElementId } from "./matchupOptions";
+import { matchupSectionsFor } from "@/lib/routes";
+import { sectionElementId, sectionItems } from "./matchupOptions";
 import { useMatchupSections } from "./useMatchupSections";
 
 /**
@@ -17,14 +18,17 @@ export function StudioMatchupBar({
   date,
   view,
   container,
+  league,
 }: {
   game: Game;
   /** The slate date in view, tonight included. */
   date: string;
   view: Omit<StudioMatchupView, "section">;
   container: RefObject<HTMLElement | null>;
+  league: string;
 }) {
-  const { active, jump } = useMatchupSections({ container, gameId: game.id, date, view });
+  const sections = matchupSectionsFor(league, game.status === "final");
+  const { active, jump } = useMatchupSections({ container, gameId: game.id, date, view, sections });
 
   return (
     <div className="px-5 sm:px-8 sm:pt-1">
@@ -37,7 +41,7 @@ export function StudioMatchupBar({
       </h1>
       <SectionNav
         label="Matchup sections"
-        items={SECTION_ITEMS}
+        items={sectionItems(league, game.status === "final")}
         active={active}
         elementId={sectionElementId}
         onSelect={jump}

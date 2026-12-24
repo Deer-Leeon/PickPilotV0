@@ -14,10 +14,12 @@ export interface ConferenceRow {
   streak: Streak | null;
   /** One of the two clubs in the game. */
   inGame: boolean;
+  /** AP rank before tip. Null when the club was unranked or the rank is unknown. */
+  apRank?: number | null;
 }
 
 export interface ConferenceTable {
-  conference: "East" | "West";
+  conference: string;
   rows: ConferenceRow[];
 }
 
@@ -25,11 +27,13 @@ export interface ConferenceTable {
  * The whole conference for each club in the game, from finals that tipped
  * before it: away club's conference first, one table when both share it.
  * Ranked as `standingsBeforeMatchup` ranks, so the two always agree.
+ * A Neutral final counts in the record.
  */
 export function conferenceTables(
   game: Game,
   schedule: readonly Game[],
-  conferenceByAbbr: Readonly<Record<string, "East" | "West">>,
+  conferenceByAbbr: Readonly<Record<string, string>>,
+  apRankByAbbr: Readonly<Record<string, number | null>> = {},
 ): ConferenceTable[] {
   const teams = new Map<string, Team>();
   for (const row of schedule) {
@@ -46,7 +50,7 @@ export function conferenceTables(
 
   const inGame = new Set([game.away.team.abbr, game.home.team.abbr]);
   const conferences = [conferenceByAbbr[game.away.team.abbr], conferenceByAbbr[game.home.team.abbr]].filter(
-    (conference, index, list): conference is "East" | "West" => conference !== undefined && list.indexOf(conference) === index,
+    (conference, index, list): conference is string => conference !== undefined && list.indexOf(conference) === index,
   );
 
   return conferences.map((conference) => {
@@ -70,6 +74,7 @@ export function conferenceTables(
         gamesBehind: leader ? (leader.wins - club.wins + (club.losses - leader.losses)) / 2 : null,
         streak: streakOf(club.newestFirst),
         inGame: inGame.has(club.abbr),
+        ...(apRankByAbbr[club.abbr] != null ? { apRank: apRankByAbbr[club.abbr] } : {}),
       })),
       ...unplayed.map((club) => ({
         team: club.team,
@@ -80,6 +85,7 @@ export function conferenceTables(
         gamesBehind: null,
         streak: null,
         inGame: inGame.has(club.abbr),
+        ...(apRankByAbbr[club.abbr] != null ? { apRank: apRankByAbbr[club.abbr] } : {}),
       })),
     ];
     return { conference, rows };

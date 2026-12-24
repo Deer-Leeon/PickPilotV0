@@ -3,6 +3,7 @@ import { firstMockupWidget, type MockupGroup, type MockupWidgetId } from "@/feat
 import type { StudioTrend } from "@/lib/research/chart";
 import type { PropWindow } from "@/lib/research/propWindows";
 import type { EdgeStat } from "@/lib/research/studio/scoringEdge";
+import type { DistStat } from "@/lib/research/studio/collegeDist";
 import type { ShareStat } from "@/lib/research/studio/scoringShare";
 import type { ComparisonView } from "@/lib/research/studio/teamLines";
 import { TEAM_RESULT_DEFAULT_MARKET, type TeamResultMarket } from "@/lib/research/team/teamLog";
@@ -21,8 +22,14 @@ function withQuery(path: string, values: Record<string, string | undefined>): st
   return query ? `${path}?${query}` : path;
 }
 
-/** Studio Matchup's sections, in page order. */
-export const STUDIO_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "bench", "injuries"] as const;
+/** NBA Studio Matchup's sections, in page order. */
+export const NBA_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "bench", "injuries"] as const;
+
+/** College Studio Matchup's sections. Game is added only when the opened game is a final. */
+export const CBB_MATCHUP_SECTIONS = ["odds", "share", "top25", "splits", "bench", "lineups"] as const;
+
+/** Every Matchup section either league can draw. */
+export const STUDIO_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "top25", "splits", "bench", "injuries", "game"] as const;
 export type StudioMatchupSection = (typeof STUDIO_MATCHUP_SECTIONS)[number];
 
 export const STUDIO_MATCHUP_SECTION_LABELS: Record<StudioMatchupSection, string> = {
@@ -31,9 +38,18 @@ export const STUDIO_MATCHUP_SECTION_LABELS: Record<StudioMatchupSection, string>
   lineups: "Lineups",
   players: "Players",
   share: "Scoring share",
+  top25: "Top 25",
+  splits: "Venue splits",
   bench: "Bench",
   injuries: "Injuries",
+  game: "Game",
 };
+
+/** The sections this league's Matchup page draws, in page order. */
+export function matchupSectionsFor(leagueId: string, isFinal = false): readonly StudioMatchupSection[] {
+  if (leagueId === "cbb") return isFinal ? [...CBB_MATCHUP_SECTIONS, "game"] : CBB_MATCHUP_SECTIONS;
+  return NBA_MATCHUP_SECTIONS;
+}
 
 /** True for a section Studio Matchup still draws. */
 export function isStudioMatchupSection(value: string): value is StudioMatchupSection {
@@ -53,7 +69,7 @@ export interface StudioMatchupView {
   /** Scoring share, on its own. */
   share: MatchupSample;
   /** The stat Scoring share splits: points, rebounds or assists. */
-  dist: ShareStat;
+  dist: ShareStat | DistStat;
   /** Bench's sample: the last 10 games or the season. */
   bench: BenchSample;
   /** Team comparison's sample: the last 3, 5, 10 or 20 games, this season, or last season. */

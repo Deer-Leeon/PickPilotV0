@@ -1,12 +1,25 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getBenchDepth, getLeague, getRealMatchupSources, getRealSlateDates, getRealTeamProfiles, getRealGames, getStandingConferences } from "@/data/repository";
+import {
+  getBenchDepth,
+  getCbbClubBoxes,
+  getCbbGameTape,
+  getCbbPolls,
+  getLeague,
+  getRealMatchupSources,
+  getRealSlateDates,
+  getRealTeamProfiles,
+  getRealGames,
+  getStandingConferences,
+} from "@/data/repository";
 import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
 import { bundlesFor } from "@/features/studio/matchup/studioDuel";
+import { collegeMatchupResearch, type CollegeMatchupBox, type CollegeMatchupTape } from "@/lib/research/studio/collegeMatchup";
 import { matchupForm } from "@/lib/research/studio/matchupForm";
 import { conferencesFromGames } from "@/lib/research/studio/mockupStandings";
 import { seasonFromQuery } from "@/lib/season";
 import { defaultSlateDate } from "@/lib/slateDate";
+import type { Game } from "@/data/types";
 
 export const metadata: Metadata = { title: "Matchup" };
 
@@ -14,6 +27,24 @@ export const metadata: Metadata = { title: "Matchup" };
 export const instant = false;
 
 type Props = PageProps<"/[league]/studio/matchup">;
+
+function latestFinalBefore(teamId: string, schedule: readonly Game[], before: Game): Game | null {
+  const finals = schedule.filter(
+    (game) =>
+      game.status === "final" &&
+      typeof game.away.score === "number" &&
+      typeof game.home.score === "number" &&
+      game.away.score !== game.home.score &&
+      (game.date < before.date || (game.date === before.date && game.startsAt < before.startsAt)) &&
+      (game.away.team.id === teamId || game.home.team.id === teamId),
+  );
+  return [...finals].sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt)).at(-1) ?? null;
+}
+
+async function tapeOf(game: Game | null): Promise<CollegeMatchupTape | null> {
+  if (!game || game.status !== "final") return null;
+  return getCbbGameTape(game.date, game.id);
+}
 
 export default async function StudioMatchupPage({ params, searchParams }: Props) {
   const { league: leagueId } = await params;
@@ -41,6 +72,38 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
   const selected = dates.some((entry) => entry.date === requested) ? requested : today;
   // One night at a time. Sending every saved lineup made this page about 25MB and blocked the server.
   const night = games.filter((game) => game.date === selected);
+  const requestedGame = typeof query.game === "string" ? query.game : null;
+  const opened = night.find((game) => game.id === requestedGame) ?? night[0];
+
+  if (league.id === "cbb") {
+    const bundles = bundlesFor(night, []);
+    const forms = Object.fromEntries(night.map((game) => [game.id, matchupForm(game, games, conferences)]));
+    let college = null;
+    if (opened) {
+      const awayLatest = latestFinalBefore(opened.away.team.id, games, opened);
+      const homeLatest = latestFinalBefore(opened.home.team.id, games, opened);
+      const [awayFile, homeFile, tape, awayTape, homeTape, polls] = await Promise.all([
+        getCbbClubBoxes(opened.away.team.id),
+        getCbbClubBoxes(opened.home.team.id),
+        tapeOf(opened.status === "final" ? opened : null),
+        tapeOf(awayLatest),
+        tapeOf(homeLatest),
+        getCbbPolls(),
+      ]);
+      college = collegeMatchupResearch({
+        game: opened,
+        schedule: games,
+        awayLogs: (awayFile?.logs as CollegeMatchupBox[] | undefined) ?? null,
+        homeLogs: (homeFile?.logs as CollegeMatchupBox[] | undefined) ?? null,
+        tape,
+        awayTape,
+        homeTape,
+        polls,
+      });
+    }
+    return <StudioMatchupScreen league={league} dates={dates} games={night} bundles={bundles} forms={forms} college={college} />;
+  }
+
   const [profiles, sources, depth] = await Promise.all([getRealTeamProfiles(league.id), getRealMatchupSources(night), getBenchDepth(league.id, night)]);
   const bundles = bundlesFor(night, sources).map((bundle, index) => {
     const game = night.find((entry) => entry.id === bundle.gameId);

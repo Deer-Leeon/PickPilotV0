@@ -6,6 +6,7 @@
 
 import type { BookId } from "../../types";
 import { cbbSlateDate, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPlayerGame, type SavedCbbPoll, type SavedCbbPollRank, type SavedCbbStanding, type SavedCbbTeam } from "./savedCbb";
+import { isCbbFieldGoal } from "@/lib/research/studio/collegeTape";
 import type { SavedPlay } from "../nba/realPlays";
 
 export interface SavedCbbIdMap {
@@ -429,9 +430,16 @@ export function goatCbbPlay(value: unknown): SavedPlay | null {
     period,
     clock: text(row.clock),
     scoring: row.scoring_play === true,
-    shooting: row.shooting_play === true,
+    shooting: row.shooting_play === true || isCbbFieldGoal(type),
     scoreValue: counting(row.score_value),
-    pointsAttempted: row.shooting_play === true ? counting(row.score_value) : null,
+    pointsAttempted:
+      row.shooting_play === true || isCbbFieldGoal(type)
+        ? /\bthree\b/i.test(playText) || counting(row.score_value) === 3
+          ? 3
+          : 2
+        : /MadeFreeThrow|Free Throw/i.test(type)
+          ? 1
+          : null,
     team: text(record(row.team)?.abbreviation),
     x: null,
     y: null,

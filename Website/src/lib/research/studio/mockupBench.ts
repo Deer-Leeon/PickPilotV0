@@ -24,7 +24,7 @@ import type { Team } from "@/data/types";
 
 /** Starters against the bench for one club in one game. */
 export interface BenchSplit {
-  startersFrom: "flag" | "minutes";
+  startersFrom: "flag" | "minutes" | "tape";
   starters: BenchShare;
   bench: BenchShare;
   names: BenchName[];

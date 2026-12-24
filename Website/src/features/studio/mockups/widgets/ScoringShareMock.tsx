@@ -2,20 +2,11 @@ import type { ReactNode } from "react";
 import { formatWeekdayDate } from "@/lib/format";
 import type { MockupCastPlayer, MockupMate } from "@/lib/research/studio/mockupCast";
 import type { MockupUsage, MockupUsageClub } from "@/lib/research/studio/mockupUsage";
+import { DIST_STATS, type DistStat } from "@/lib/research/studio/collegeDist";
 import { NAMED_SHARES, shareBreakdown } from "@/lib/research/studio/scoringShare";
 import { ShareFigure } from "../../shared/share/ShareFigure";
 
-/** The counting stat on the donut. Points stays out of the URL. */
-export const DIST_STATS = ["pts", "reb", "ast", "fg3", "fga"] as const;
-export type DistStat = (typeof DIST_STATS)[number];
-
-export const DIST_OPTIONS: { value: DistStat; label: string }[] = [
-  { value: "pts", label: "Points" },
-  { value: "reb", label: "Rebounds" },
-  { value: "ast", label: "Assists" },
-  { value: "fg3", label: "3PM" },
-  { value: "fga", label: "FGA" },
-];
+export { DIST_OPTIONS, DIST_STATS, type DistStat } from "@/lib/research/studio/collegeDist";
 
 const STAT_HEAD: Record<DistStat, string> = { pts: "PTS", reb: "REB", ast: "AST", fg3: "3PM", fga: "FGA" };
 
@@ -43,8 +34,10 @@ function BothClubs({ usage, stat, selectedId, seasonLabel }: { usage: MockupUsag
   if (!usage.away || !usage.home || !usage.gameDate) return <Empty>No saved game for this club.</Empty>;
   const club = (row: MockupUsageClub) => (
     <div className="@container min-w-0">
-      {row.games === 0 ? (
+      {row.saved === false ? (
         <Empty>{row.team.abbr} has no saved box scores.</Empty>
+      ) : row.games === 0 ? (
+        <Empty>{row.team.abbr} has no games in this sample.</Empty>
       ) : (
         <StatShare
           mates={row.mates}

@@ -6,7 +6,17 @@ import { ensureSavedCbb, readSavedCbbFromFiles, savedCbbForStudio, type SavedCbb
 import { phoneSavedFiles, readSupabaseEnv } from "../supabaseEnv";
 import type { DataChecks } from "../dataChecks";
 import type { StudioManifest } from "../studioFiles/format";
-import { buildCbbSharedFile, type CbbSharedFiles, type CbbSharedKey } from "./build";
+import {
+  buildCbbClubFile,
+  buildCbbGameTape,
+  buildCbbSharedFile,
+  cbbClubKey,
+  cbbGameKey,
+  type CbbClubFile,
+  type CbbGameTape,
+  type CbbSharedFiles,
+  type CbbSharedKey,
+} from "./build";
 import { cbbChecksFor, currentCbbManifest, packedCbbManifest, readCbbStudioFile } from "./source";
 
 function liveReads(): boolean {
@@ -30,7 +40,7 @@ export async function cbbStudioRevision(): Promise<{ revision: number; checked: 
   return manifest ? { revision: manifest.revision, checked: cbbChecksFor(manifest) } : { revision: 0, checked: null };
 }
 
-async function fileNames(key: CbbSharedKey): Promise<string[]> {
+async function fileNames(key: string): Promise<string[]> {
   const manifest = await cbbStudioManifest();
   if (!manifest) return [];
   return [...new Set([manifest.files[key], packedCbbManifest()?.files[key]])].filter((name) => name !== undefined);
@@ -39,6 +49,7 @@ async function fileNames(key: CbbSharedKey): Promise<string[]> {
 let computed = new Map<string, unknown>();
 let computedRevision = -1;
 let studioSave: SavedCbb | null = null;
+let fullSave: SavedCbb | null = null;
 
 async function studioCbb(): Promise<SavedCbb> {
   if (!liveReads()) return savedCbbForStudio(readSavedCbbFromFiles());
@@ -46,18 +57,29 @@ async function studioCbb(): Promise<SavedCbb> {
   return studioSave;
 }
 
+/** The full college save, including plays. Club boxes, tapes and polls are built from this. */
+async function researchCbb(): Promise<SavedCbb> {
+  if (!liveReads()) return readSavedCbbFromFiles();
+  fullSave = await ensureSavedCbb();
+  return fullSave;
+}
+
+function remember(revision: number): void {
+  if (computedRevision !== revision) {
+    computed = new Map();
+    computedRevision = revision;
+  }
+}
+
 /** Work a file out from the college save. The last resort with keys, and the only path without them. */
 async function compute<K extends CbbSharedKey>(key: K): Promise<CbbSharedFiles[K]> {
-  const saved = await studioCbb();
-  if (computedRevision !== saved.revision) {
-    computed = new Map();
-    computedRevision = saved.revision;
-  }
+  const saved = key === "polls" ? await researchCbb() : await studioCbb();
+  remember(saved.revision);
   if (!computed.has(key)) computed.set(key, buildCbbSharedFile(saved, key));
   return computed.get(key) as CbbSharedFiles[K];
 }
 
-async function firstReadable<T>(key: CbbSharedKey, read: (name: string) => Promise<T>): Promise<T | null> {
+async function firstReadable<T>(key: string, read: (name: string) => Promise<T>): Promise<T | null> {
   for (const name of await fileNames(key)) {
     try {
       return await read(name);
@@ -70,4 +92,26 @@ async function firstReadable<T>(key: CbbSharedKey, read: (name: string) => Promi
 
 export async function readCbbShared<K extends CbbSharedKey>(key: K): Promise<CbbSharedFiles[K]> {
   return (await firstReadable(key, (name) => readCbbStudioFile<CbbSharedFiles[K]>(name))) ?? compute(key);
+}
+
+/** One club's box rows. Null when the save has none for that club. */
+export async function readCbbClub(teamId: string): Promise<CbbClubFile | null> {
+  const key = cbbClubKey(teamId);
+  const packed = await firstReadable(key, (name) => readCbbStudioFile<CbbClubFile>(name));
+  if (packed) return packed;
+  const saved = await researchCbb();
+  remember(saved.revision);
+  if (!computed.has(key)) computed.set(key, buildCbbClubFile(saved, teamId));
+  return (computed.get(key) as CbbClubFile | null) ?? null;
+}
+
+/** One final's halves and plays. Null for a scheduled game or a final with neither. */
+export async function readCbbGameTape(date: string, gameId: string): Promise<CbbGameTape | null> {
+  const key = cbbGameKey(date, gameId);
+  const packed = await firstReadable(key, (name) => readCbbStudioFile<CbbGameTape>(name));
+  if (packed) return packed;
+  const saved = await researchCbb();
+  remember(saved.revision);
+  if (!computed.has(key)) computed.set(key, buildCbbGameTape(saved, date, gameId));
+  return (computed.get(key) as CbbGameTape | null) ?? null;
 }

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { LeaguePerformers } from "@/lib/research/broadcast/playerBoard";
-import type { PlayerFile, PlayerNightFile } from "@/lib/research/broadcast/playerFile";
+import type { PlayerNightFile } from "@/lib/research/broadcast/playerFile";
 import type { TeamBoxLine } from "@/lib/research/team/teamLog";
 import type { SearchPlayer } from "@/lib/search/catalog";
 import type { SearchTrendNight } from "@/lib/search/trending";
@@ -86,7 +86,7 @@ export interface EncodedFile {
 }
 
 /** The bytes to store, named by what is in them. The same data always gets the same name. */
-export function encodeStudioFile(value: PlayerFile | SharedFiles[SharedKey] | NightFiles[NightKind]): EncodedFile {
+export function encodeStudioFile(value: unknown): EncodedFile {
   const json = JSON.stringify(value);
   const hash = createHash("sha256").update(`${STUDIO_FILES_FORMAT}\n`).update(json).digest("hex").slice(0, 24);
   return { hash, body: gzipSync(json, { level: 6 }) };

@@ -10,7 +10,7 @@ import { dirname, resolve } from "node:path";
 import { collectCbbShared } from "../src/data/cbbStudioFiles/collect.ts";
 import { CBB_SNAPSHOT_BUCKET, writeCbbSnapshot } from "../src/data/cbbSnapshot.ts";
 import { cbbVendorDir } from "../src/data/dataPaths.ts";
-import { readSavedCbbFromFiles, savedCbbForStudio } from "../src/data/savedCbbLoad.ts";
+import { readSavedCbbFromFiles } from "../src/data/savedCbbLoad.ts";
 import { STUDIO_FILES_FORMAT, type EncodedFile, type StudioManifest } from "../src/data/studioFiles/format.ts";
 import { uploadManifest, uploadRevision, uploadStudioFile } from "../src/data/studioFiles/storage.ts";
 import { supabaseWriter } from "../src/data/supabaseClient.ts";
@@ -18,7 +18,11 @@ import { updaterHoldsLock } from "../src/data/updaterLock.ts";
 
 const stateFile = resolve(cbbVendorDir(), "snapshot-publish.json");
 const SNAPSHOT_EVERY_MS = 30 * 60_000;
-const CBB_KEYS = ["shell", "search", "season"] as const;
+function sameFiles(have: Record<string, string> | undefined, next: Record<string, string>): boolean {
+  if (!have) return false;
+  const keys = new Set([...Object.keys(have), ...Object.keys(next)]);
+  return [...keys].every((key) => have[key] === next[key]);
+}
 
 interface PublishState {
   snapshotAt?: number;
@@ -55,10 +59,9 @@ if (saved.teams.length === 0 || saved.games.length === 0) {
 
 const started = Date.now();
 const state = readState();
-const studio = savedCbbForStudio(saved);
 const built: EncodedFile[] = [];
-const files = collectCbbShared(studio, (file) => built.push(file));
-const unchanged = state.files && CBB_KEYS.every((key) => state.files?.[key] === files[key]);
+const files = collectCbbShared(saved, (file) => built.push(file));
+const unchanged = sameFiles(state.files, files);
 const snapshotDue = started - (state.snapshotAt ?? 0) >= SNAPSHOT_EVERY_MS || process.argv.includes("--force");
 
 if (unchanged && !snapshotDue) process.exit(0);

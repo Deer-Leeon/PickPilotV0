@@ -144,8 +144,8 @@ export interface Game {
   lineFeed?: "odds" | "bdl";
   /** True when the saved BallDontLie line came from its current feed, so it is not the opening one. */
   lineLive?: true;
-  /** True when the saved college flag says the game is at a neutral site. Absent otherwise. */
-  neutral?: true;
+  /** Saved college neutral flag. True or false when posted. Absent when the feed left it blank. */
+  neutral?: boolean;
 }
 
 /** The rail and the slip only need who plays, and when. Scores and prices stay on the page. */

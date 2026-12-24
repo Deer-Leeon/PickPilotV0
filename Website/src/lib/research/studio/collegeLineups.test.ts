@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   clubFigures,
+  collegeStarters,
   compareRows,
   compareSummary,
+  openingFloor,
   starterSamples,
   startersOf,
   type CollegeBoxRow,
@@ -107,6 +109,69 @@ describe("startersOf", () => {
       row("a", "5", { starter: true, position: "F", pts: 8 }),
     ]);
     expect(starters.map((entry) => entry.player.id)).toEqual(["cbb-3", "cbb-2", "cbb-5", "cbb-1"]);
+  });
+});
+
+describe("collegeStarters", () => {
+  const five = [
+    row("a", "1", { starter: null, min: 30, name: "Ann" }),
+    row("a", "2", { starter: null, min: 28, name: "Bea" }),
+    row("a", "3", { starter: null, min: 26, name: "Cal" }),
+    row("a", "4", { starter: null, min: 24, name: "Dee" }),
+    row("a", "5", { starter: null, min: 22, name: "Eve" }),
+    row("a", "6", { starter: null, min: 10, name: "Fay" }),
+  ];
+
+  it("names flagged starters before the tape or minutes", () => {
+    const named = collegeStarters(
+      five.map((entry, index) => ({ ...entry, starter: index < 5 })),
+      ["Fay", "Ann", "Bea", "Cal", "Dee"],
+    );
+    expect(named?.from).toBe("flag");
+    expect(named?.starters.map((entry) => entry.player.name)).toEqual(["Ann", "Bea", "Cal", "Dee", "Eve"]);
+  });
+
+  it("names the opening floor when flags were not saved", () => {
+    const named = collegeStarters(five, ["Fay", "Ann", "Bea", "Cal", "Dee"]);
+    expect(named?.from).toBe("tape");
+    expect(named?.starters.map((entry) => entry.player.name).sort()).toEqual(["Ann", "Bea", "Cal", "Dee", "Fay"]);
+  });
+
+  it("names the five with the most minutes when flags and tape cannot", () => {
+    const named = collegeStarters(five, null);
+    expect(named?.from).toBe("minutes");
+    expect(named?.starters.map((entry) => entry.player.name)).toEqual(["Ann", "Bea", "Cal", "Dee", "Eve"]);
+  });
+
+  it("leaves the five blank when a minute is missing and nothing else can name them", () => {
+    const named = collegeStarters(
+      five.slice(0, 5).map((entry, index) => (index === 0 ? { ...entry, min: null } : entry)),
+      null,
+    );
+    expect(named).toBeNull();
+  });
+});
+
+describe("openingFloor", () => {
+  it("names five from plays before the first substitution", () => {
+    expect(
+      openingFloor(
+        [
+          { type: "Jumpball", team: "DUKE", names: ["Ann"] },
+          { type: "JumpShot", team: "DUKE", names: ["Bea"] },
+          { type: "Rebound", team: "DUKE", names: ["Cal"] },
+          { type: "Foul", team: "DUKE", names: ["Dee"] },
+          { type: "Shot", team: "DUKE", names: ["Eve"] },
+          { type: "Substitution", team: "DUKE", names: ["Fay"] },
+          { type: "Shot", team: "DUKE", names: ["Gus"] },
+        ],
+        "DUKE",
+      ),
+    ).toEqual(["Ann", "Bea", "Cal", "Dee", "Eve"]);
+  });
+
+  it("leaves the floor unknown when fewer than five were named", () => {
+    expect(openingFloor([{ type: "Jumpball", team: "DUKE", names: ["Ann"] }], "DUKE")).toBeNull();
   });
 });
 

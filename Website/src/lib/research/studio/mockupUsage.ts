@@ -8,6 +8,8 @@ export interface MockupUsageClub {
   rank?: number | null;
   mates: MockupMate[];
   games: number;
+  /** False when the club has no saved box. Absent on the gallery, which only draws clubs with boxes. */
+  saved?: boolean;
 }
 
 /**
