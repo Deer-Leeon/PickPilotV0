@@ -33,7 +33,7 @@ export function unpackCbbSnapshot(bytes: Uint8Array): SavedCbb | null {
 export async function ensureCbbBucket(client: SupabaseClient): Promise<void> {
   const existing = await client.storage.getBucket(CBB_SNAPSHOT_BUCKET);
   if (existing.data) return;
-  const created = await client.storage.createBucket(CBB_SNAPSHOT_BUCKET, { public: false, fileSizeLimit: 200_000_000 });
+  const created = await client.storage.createBucket(CBB_SNAPSHOT_BUCKET, { public: false, fileSizeLimit: 50_000_000 });
   if (created.error && !/already exists/i.test(created.error.message)) throw new Error(created.error.message);
 }
 

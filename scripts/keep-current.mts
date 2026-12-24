@@ -838,6 +838,7 @@ function startCollegePull(full: boolean): void {
     collegePull = null;
     collegeAt = Date.now();
     if (code !== 0) console.log(`College pull exited ${code ?? "missing"}.`);
+    else tablesBehind = true;
   });
 }
 

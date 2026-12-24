@@ -110,7 +110,7 @@ function pageRows(body: unknown): unknown[] {
 async function bdlPages(path: string): Promise<unknown[]> {
   const rows: unknown[] = [];
   let cursor: number | null = null;
-  for (let guard = 0; guard < 400; guard += 1) {
+  for (let guard = 0; guard < 2_500; guard += 1) {
     const join = path.includes("?") ? "&" : "?";
     const page = await bdlGet(`${path}${join}per_page=100${cursor ? `&cursor=${cursor}` : ""}`);
     if (Array.isArray(page)) return page;
@@ -235,6 +235,23 @@ async function goatGames(dates?: readonly string[]): Promise<GoatCbbGameDraft[]>
   const rows: unknown[] = [];
   for (const date of dates) rows.push(...(await bdlPages(`/games?dates[]=${date}`)));
   return draftsFrom(rows);
+}
+
+/** Date filters miss most college boxes. A full pull reads the season; a refresh asks by game. */
+async function goatBoxesForDates(
+  games: readonly SavedCbbGame[],
+  gameIds: readonly SavedCbbIdMap[],
+  dates: readonly string[],
+): Promise<unknown[]> {
+  const vendorByGame = new Map(gameIds.map((row) => [row.id, row.vendorId]));
+  const rows: unknown[] = [];
+  for (const game of games) {
+    if (!dates.includes(game.date) || game.status !== "final") continue;
+    const vendor = vendorByGame.get(game.id);
+    if (!vendor || vendor.startsWith("espn:")) continue;
+    rows.push(...(await bdlPages(`/player_stats?game_ids[]=${vendor}`)));
+  }
+  return rows;
 }
 
 function espnDraft(game: SavedCbbGame): GoatCbbGameDraft {
@@ -385,17 +402,17 @@ export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCb
   const boxDates = options.dates ?? dates;
   const logs = previous ? previous.logs.filter((row) => !boxDates.includes(row.date)) : [];
   const players = new Map((previous?.playerIds ?? []).map((row) => [row.vendorId, row.id]));
-  for (const date of boxDates) {
-    try {
-      const rows = await bdlPages(`/player_stats?dates[]=${date}`);
-      for (const row of rows) {
-        const box = goatCbbBox(row, gamesByVendor, teamIds, players);
-        if (box) logs.push(box);
-      }
-    } catch (error) {
-      log(`NCAAB boxes ${date} failed: ${(error as Error).message}`);
-      if (previous) logs.push(...previous.logs.filter((row) => row.date === date));
+  try {
+    const rows = options.dates?.length
+      ? await goatBoxesForDates(games, gameIds, boxDates)
+      : await bdlPages(`/player_stats?seasons[]=${CBB_SEASON}`);
+    for (const row of rows) {
+      const box = goatCbbBox(row, gamesByVendor, teamIds, players);
+      if (box) logs.push(box);
     }
+  } catch (error) {
+    log(`NCAAB boxes failed: ${(error as Error).message}`);
+    if (previous) logs.push(...previous.logs.filter((row) => boxDates.includes(row.date)));
   }
 
   const oddsDates = options.dates ?? dates;
@@ -479,6 +496,16 @@ export function cbbSaveReady(saved: SavedCbb): boolean {
   return saved.teams.length > 0 && saved.games.length > 0 && saved.logs.length > 0 && saved.polls.length > 0;
 }
 
+/** Date-filtered boxes left most finals empty. A live save needs a box on most finals. */
+export function cbbBoxesReady(saved: SavedCbb): boolean {
+  const finals = saved.games.filter((game) => game.status === "final");
+  if (finals.length === 0) return saved.logs.length > 0;
+  const withLogs = new Set(saved.logs.map((row) => row.gameId));
+  const covered = finals.filter((game) => withLogs.has(game.id)).length;
+  return covered >= Math.ceil(finals.length * 0.8);
+}
+
 export function cbbFilesReady(): boolean {
-  return cbbSaveReady(readSavedCbbFromFiles());
+  const saved = readSavedCbbFromFiles();
+  return cbbSaveReady(saved) && cbbBoxesReady(saved);
 }
