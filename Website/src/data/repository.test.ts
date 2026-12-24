@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/lib/color";
 import { CBB } from "./fixtures/cbb/league";
 import { BOOKS, NBA } from "./fixtures/nba/league";
-import { getLeague, getLeagues, getPlayerNightView, getSportsbooks } from "./repository";
+import {
+  getClubRecords,
+  getLeague,
+  getLeagues,
+  getPlayerNightView,
+  getSearchIndex,
+  getShellSeason,
+  getSportsbooks,
+} from "./repository";
 
 describe("league", () => {
   it("lists the NBA and college basketball, and looks each up by id", async () => {
@@ -17,10 +25,22 @@ describe("league", () => {
     expect(await getPlayerNightView("cbb", "", null)).toEqual({ games: [], matchups: [], rows: [], version: "saved", research: [] });
   });
 
+  it("opens college Studio on the saved seed: nights, Duke, and a search list", async () => {
+    const season = await getShellSeason("cbb");
+    expect(season.nights.length).toBeGreaterThan(0);
+    expect(season.teams.some((team) => team.id === "cbb-150" && team.fullName === "Duke Blue Devils")).toBe(true);
+    expect((await getClubRecords("cbb")).length).toBeGreaterThan(0);
+    const search = await getSearchIndex("cbb");
+    expect(search.players.length).toBeGreaterThan(0);
+    expect(search.trends).toEqual([]);
+    expect((await getShellSeason("nba")).nights.length).toBeGreaterThan(0);
+  });
+
   it("names every book once, with a readable tile", async () => {
     const books = await getSportsbooks("nba");
     expect(books.map((book) => book.id).sort()).toEqual([...BOOKS].sort());
     for (const book of books) expect(contrastRatio(book.color, book.onColor), book.id).toBeGreaterThanOrEqual(4.5);
+    expect(await getSportsbooks("cbb")).toEqual(books);
     expect(await getSportsbooks("nfl")).toEqual([]);
   });
 });

@@ -1,10 +1,10 @@
 import type { Game, Team } from "../../types";
+import { cbbFinalScored, cbbGameId, cbbGames, cbbTeam } from "../../cbbSchedule";
 import { mockupCast, type CastLine, type MockupCastPlayer } from "@/lib/research/studio/mockupCast";
 import { lastFiveClub, type MockupLastFive } from "@/lib/research/studio/mockupLastFive";
 import { standingRecord, type MockupStandings } from "@/lib/research/studio/mockupStandings";
 import { mockupOddsFromQuotes, type MockupLineQuote, type MockupOdds } from "@/lib/research/studio/mockupOdds";
 import type { MockupWin } from "@/lib/research/studio/mockupWin";
-import { withRecordsBefore } from "@/lib/research/recordsBeforeTip";
 import { clubGame } from "@/lib/research/studio/teamHealth";
 import { mockupRestFor, type MockupRest } from "@/lib/research/studio/teamRest";
 import { benchSplit, type MockupBench } from "@/lib/research/studio/mockupBench";
@@ -46,21 +46,7 @@ const savedOdds = oddsFile as SavedCbbOdds[];
 const savedOpening = openingFile as SavedCbbOdds[];
 const savedPlays = playsFile as SavedCbbPlayGame[];
 
-function teamOf(row: SavedCbbTeam): Team {
-  return {
-    id: `cbb-${row.id}`,
-    leagueId: "cbb",
-    abbr: row.abbr,
-    city: row.city,
-    nickname: row.nickname,
-    fullName: row.fullName,
-    color: row.color,
-    logoKey: `cbb:${row.id}`,
-    venue: null,
-  };
-}
-
-const TEAMS = new Map(savedTeams.map((row) => [row.id, teamOf(row)]));
+const TEAMS = new Map(savedTeams.map((row) => [row.id, cbbTeam(row)]));
 const TEAM_BY_ABBR = new Map([...TEAMS.values()].map((team) => [team.abbr, team]));
 
 function posted(price: number | null): number {
@@ -86,49 +72,13 @@ function quoteOf(row: SavedCbbOdds): MockupLineQuote {
   };
 }
 
-function marketsFromQuote(quote: MockupLineQuote): Game["markets"] {
-  const side = (line: number | null, price: number) => ({ line, price, book: quote.book, isBest: false });
-  if (quote.moneyline.away.price === 0 && quote.spread.away.price === 0 && quote.total.over.price === 0) return null;
-  return {
-    spread: { away: side(quote.spread.away.line, quote.spread.away.price), home: side(quote.spread.home.line, quote.spread.home.price) },
-    moneyline: { away: side(null, quote.moneyline.away.price), home: side(null, quote.moneyline.home.price) },
-    total: { over: side(quote.total.over.line, quote.total.over.price), under: side(quote.total.under.line, quote.total.under.price) },
-  };
-}
-
 function gameId(game: SavedCbbGame): string {
-  const away = TEAMS.get(game.away);
-  const home = TEAMS.get(game.home);
-  return `${away?.id ?? game.away}-${home?.id ?? game.home}`;
+  return cbbGameId(game, TEAMS);
 }
 
 /** The saved college schedule. Each club's record counts its saved finals from earlier nights. */
 function loadGames(): Game[] {
-  const latest = new Map(savedOdds.map((row) => [row.gameId, quoteOf(row)]));
-  const opening = new Map(savedOpening.map((row) => [row.gameId, quoteOf(row)]));
-  const games = savedGames.flatMap((row): Game[] => {
-    const away = TEAMS.get(row.away);
-    const home = TEAMS.get(row.home);
-    if (!away || !home) return [];
-    const latestQuote = latest.get(row.id) ?? opening.get(row.id) ?? null;
-    const openQuote = opening.get(row.id) ?? null;
-    return [
-      {
-        id: gameId(row),
-        leagueId: "cbb" as const,
-        date: row.date,
-        startsAt: row.startsAt,
-        status: row.status === "live" ? "live" : row.status,
-        network: "",
-        venue: { name: home.city, city: home.city },
-        away: { team: away, record: { wins: 0, losses: 0 }, score: scored(row) ? row.awayScore : null },
-        home: { team: home, record: { wins: 0, losses: 0 }, score: scored(row) ? row.homeScore : null },
-        markets: latestQuote ? marketsFromQuote(latestQuote) : null,
-        openMarkets: openQuote ? marketsFromQuote(openQuote) : null,
-      },
-    ];
-  });
-  return withRecordsBefore(games);
+  return cbbGames({ teams: savedTeams, games: savedGames, odds: savedOdds, openingOdds: savedOpening });
 }
 
 function played(min: number | null): boolean {
@@ -330,10 +280,7 @@ function toLivePlay(play: SavedPlay): LivePlay {
   };
 }
 
-/** A college final saved as 0–0 has no score. Basketball does not finish that way. */
-function scored(game: SavedCbbGame): game is SavedCbbGame & { awayScore: number; homeScore: number } {
-  return game.status === "final" && game.awayScore !== null && game.homeScore !== null && !(game.awayScore === 0 && game.homeScore === 0);
-}
+const scored = cbbFinalScored;
 
 function latestFinal(teamId: string): SavedCbbGame | null {
   const finals = savedGames.filter((game) => scored(game) && (game.away === teamId || game.home === teamId));

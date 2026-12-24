@@ -1,6 +1,6 @@
 import type { League } from "@/data/types";
 
-/** College basketball as a Studio league. The slate stays empty until college pages read the saved slice. */
+/** College basketball as a Studio league. */
 export const CBB: League = {
   id: "cbb",
   name: "CBB",

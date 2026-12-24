@@ -22,6 +22,7 @@
 # production
 /build
 /.studio-files/
+/.studio-files-cbb/
 
 # misc
 .DS_Store

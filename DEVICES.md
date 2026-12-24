@@ -59,7 +59,7 @@ vercel link        # choose the existing PickPilot project
 
 ## Not in git
 
-Nothing the app needs to boot is left out of git. `node_modules`, `.next`, `.studio-files` (made by `npm run build`), and the phone tests' `test-results/` and `playwright-report/` are created by the commands above. Do not copy them between machines.
+Nothing the app needs to boot is left out of git. `node_modules`, `.next`, `.studio-files` and `.studio-files-cbb` (made by `npm run build`), and the phone tests' `test-results/` and `playwright-report/` are created by the commands above. Do not copy them between machines.
 
 `.env` at the repo root holds `BALLDONTLIE_API_KEY` and `ODDS_API_KEY` for the vendor pull scripts. The live NBA site also needs `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_DB_PASSWORD` in that same file. The service role key and the database password stay secret. Git ignores `.env`, and the shared drive copy is what both machines use. A GitHub clone will not include it. Never commit that file.
 

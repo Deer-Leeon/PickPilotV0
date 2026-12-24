@@ -31,6 +31,7 @@ import { CBB } from "./fixtures/cbb/league";
 import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
 import { realSlateDates } from "./fixtures/nba/realSchedule";
 import { sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
+import { cbbStudioRevision, readCbbShared } from "./cbbStudioFiles/read";
 import type { MatchupFile } from "./studioFiles/format";
 import { COMPUTED_VERSION, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, studioManifest, studioRevision, type PlayerNightRead } from "./studioFiles/read";
 import { DEFAULT_SEASON, PRIOR_SEASON, type SeasonYear } from "@/lib/season";
@@ -49,8 +50,9 @@ import type {
  * The only door between the UI and the data.
  *
  * Pages call these functions and nothing else in src/data. With Supabase keys
- * they read the small published files (`studioFiles/`), and only the ones the
- * page needs. Without keys the same files are worked out from the saved JSON.
+ * they read the small published files (`studioFiles/` for the NBA, `cbbStudioFiles/`
+ * for college), and only the ones the page needs. Without keys the same files
+ * are worked out from the saved JSON.
  */
 
 export async function getLeague(leagueId: string): Promise<League | null> {
@@ -66,7 +68,7 @@ export async function getLeagues(): Promise<League[]> {
 
 /** The books whose prices the board compares, in display order. */
 export async function getSportsbooks(leagueId: string): Promise<Sportsbook[]> {
-  return leagueId === NBA.id ? [...SPORTSBOOKS] : [];
+  return leagueId === NBA.id || leagueId === CBB.id ? [...SPORTSBOOKS] : [];
 }
 
 /**
@@ -93,6 +95,16 @@ export async function getNbaPulse(): Promise<DataPulse> {
   return { ...pulse, now: Date.now() };
 }
 
+/** The published revision for this league, when its prices were last confirmed, and this server's clock. */
+export async function getStudioPulse(leagueId: string): Promise<DataPulse> {
+  if (leagueId === CBB.id) {
+    const pulse = await cbbStudioRevision();
+    await connection();
+    return { ...pulse, now: Date.now() };
+  }
+  return getNbaPulse();
+}
+
 /**
  * Each Players night's current file name, by date. A night the browser holds
  * is still current while its name is the same. Empty without published files.
@@ -106,6 +118,11 @@ export async function getNightVersions(leagueId: string): Promise<Record<string,
 
 /** Nights in the season. Today is the Eastern day, or the next night that has games. */
 export async function getRealSlateDates(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<SlateDate[]> {
+  if (leagueId === "cbb") {
+    if (season !== DEFAULT_SEASON) return [];
+    const [shell, today] = await Promise.all([readCbbShared("shell"), slateToday()]);
+    return slateDatesFor(shell.season.nights.map((night) => ({ date: night.date, gameCount: night.games.length })), today);
+  }
   if (leagueId !== "nba") return [];
   if (season !== DEFAULT_SEASON) return realSlateDates(await getRealGames(leagueId, season), await slateToday());
   const [shell, today] = await Promise.all([readShared("shell"), slateToday()]);
@@ -140,18 +157,21 @@ export async function getPlayersSlate(
 
 /** Wins and losses from the season's finals. The date menu sorts by these and never shows them. */
 export async function getClubRecords(leagueId: string): Promise<ClubRecord[]> {
+  if (leagueId === "cbb") return (await readCbbShared("shell")).records;
   if (leagueId !== "nba") return [];
   return (await readShared("shell")).records;
 }
 
 /** Who plays and when, for the rail and the slip. Scores and prices stay on the page that needs them. */
 export async function getShellSeason(leagueId: string): Promise<ShellSeason> {
+  if (leagueId === "cbb") return (await readCbbShared("shell")).season;
   if (leagueId !== "nba") return { teams: [], nights: [] };
   return (await readShared("shell")).season;
 }
 
 /** Players the top search can open, each on the club he was last with, and who is moving on each night. */
 export async function getSearchIndex(leagueId: string): Promise<SearchIndex> {
+  if (leagueId === "cbb") return readCbbShared("search");
   if (leagueId !== "nba") return { players: [], trends: [] };
   return readShared("search");
 }
@@ -168,6 +188,7 @@ function gamesIn(packed: PackedGames): Game[] {
 
 /** Every saved game in one season, in schedule order, with one object per club. */
 export async function getRealGames(leagueId: string, season: SeasonYear = DEFAULT_SEASON): Promise<Game[]> {
+  if (leagueId === "cbb") return season === DEFAULT_SEASON ? gamesIn(await readCbbShared("season")) : [];
   if (leagueId !== "nba") return [];
   return gamesIn(season === PRIOR_SEASON ? (await readShared("history")).prior : await readShared("season"));
 }
@@ -217,6 +238,12 @@ export interface SeasonBoardCard {
 
 /** One night of the Games board. A finished game shows no injuries. The date menu asks for that night again. */
 export async function getNightCards(leagueId: string, date: string): Promise<SeasonBoardCard[]> {
+  if (leagueId === "cbb") {
+    const games = await getRealGames(leagueId);
+    return shareSeasonCards(
+      games.filter((game) => game.date === date).map((game) => ({ game, awayInjuries: [], homeInjuries: [] })),
+    );
+  }
   if (leagueId !== "nba") return [];
   const [games, injuries] = await Promise.all([getRealGames(leagueId), readShared("injuries")]);
   const cards = games

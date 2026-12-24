@@ -1,27 +1,43 @@
 /**
- * Publish the college snapshot the pages will read. Studio CBB pages stay
- * empty in this step; the snapshot is the same Storage copy NBA uses.
+ * Publish the college snapshot and the small Studio files the pages read.
+ * Studio college pages open from `cbb-read/studio/`. The snapshot stays the
+ * whole-save copy.
  *
  *   node --experimental-strip-types --import ./scripts/node-ts.mjs scripts/publish-cbb.mts
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { writeCbbSnapshot } from "../src/data/cbbSnapshot.ts";
+import { collectCbbShared } from "../src/data/cbbStudioFiles/collect.ts";
+import { CBB_SNAPSHOT_BUCKET, writeCbbSnapshot } from "../src/data/cbbSnapshot.ts";
 import { cbbVendorDir } from "../src/data/dataPaths.ts";
-import { readSavedCbbFromFiles } from "../src/data/savedCbbLoad.ts";
+import { readSavedCbbFromFiles, savedCbbForStudio } from "../src/data/savedCbbLoad.ts";
+import { STUDIO_FILES_FORMAT, type EncodedFile, type StudioManifest } from "../src/data/studioFiles/format.ts";
+import { uploadManifest, uploadRevision, uploadStudioFile } from "../src/data/studioFiles/storage.ts";
 import { supabaseWriter } from "../src/data/supabaseClient.ts";
 import { updaterHoldsLock } from "../src/data/updaterLock.ts";
 
 const stateFile = resolve(cbbVendorDir(), "snapshot-publish.json");
 const SNAPSHOT_EVERY_MS = 30 * 60_000;
+const CBB_KEYS = ["shell", "search", "season"] as const;
 
-function lastPublished(): number {
+interface PublishState {
+  snapshotAt?: number;
+  revision?: number;
+  files?: Record<string, string>;
+}
+
+function readState(): PublishState {
   try {
-    const parsed = JSON.parse(readFileSync(stateFile, "utf8")) as { snapshotAt?: unknown };
-    return typeof parsed.snapshotAt === "number" ? parsed.snapshotAt : 0;
+    return JSON.parse(readFileSync(stateFile, "utf8")) as PublishState;
   } catch {
-    return 0;
+    return {};
   }
+}
+
+function saveState(state: PublishState): void {
+  mkdirSync(dirname(stateFile), { recursive: true });
+  writeFileSync(`${stateFile}.part`, JSON.stringify(state));
+  renameSync(`${stateFile}.part`, stateFile);
 }
 
 const client = supabaseWriter();
@@ -36,11 +52,33 @@ if (saved.teams.length === 0 || saved.games.length === 0) {
   console.log("College save is not ready to publish.");
   process.exit(0);
 }
+
 const started = Date.now();
-if (started - lastPublished() < SNAPSHOT_EVERY_MS && !process.argv.includes("--force")) process.exit(0);
+const state = readState();
+const studio = savedCbbForStudio(saved);
+const built: EncodedFile[] = [];
+const files = collectCbbShared(studio, (file) => built.push(file));
+const unchanged = state.files && CBB_KEYS.every((key) => state.files?.[key] === files[key]);
+const snapshotDue = started - (state.snapshotAt ?? 0) >= SNAPSHOT_EVERY_MS || process.argv.includes("--force");
+
+if (unchanged && !snapshotDue) process.exit(0);
+
 const revision = Math.floor(started / 1000);
-await writeCbbSnapshot(client, { ...saved, revision });
-mkdirSync(dirname(stateFile), { recursive: true });
-writeFileSync(`${stateFile}.part`, JSON.stringify({ snapshotAt: started, revision }));
-renameSync(`${stateFile}.part`, stateFile);
-console.log(`Published college revision ${revision}: ${saved.teams.length} teams, ${saved.games.length} games.`);
+if (!unchanged) {
+  for (const file of built) await uploadStudioFile(client, file, CBB_SNAPSHOT_BUCKET);
+  const manifest: StudioManifest = { format: STUDIO_FILES_FORMAT, revision, files };
+  await uploadManifest(client, manifest, CBB_SNAPSHOT_BUCKET);
+  await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked: null }, CBB_SNAPSHOT_BUCKET);
+  console.log(`Published college Studio files at revision ${revision}.`);
+}
+
+if (snapshotDue) {
+  await writeCbbSnapshot(client, { ...saved, revision });
+  console.log(`Published college revision ${revision}: ${saved.teams.length} teams, ${saved.games.length} games.`);
+}
+
+saveState({
+  snapshotAt: snapshotDue ? started : state.snapshotAt,
+  revision,
+  files,
+});

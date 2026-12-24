@@ -33,8 +33,10 @@ export function TeamLogo({ team, className, bare = false }: TeamLogoProps) {
 
   return (
     <span
+      data-team-logo={image ? "image" : "fallback"}
       className={cn(
-        "flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border-strong bg-raised p-1 shadow-sm",
+        "flex size-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-raised shadow-sm",
+        image ? "aspect-square overflow-hidden p-1" : "px-0.5",
         className,
       )}
     >
@@ -42,7 +44,7 @@ export function TeamLogo({ team, className, bare = false }: TeamLogoProps) {
         // eslint-disable-next-line @next/next/no-img-element -- remote SVG logos; next/image adds nothing for them
         <img ref={ref} src={src} alt={team.abbr} loading="lazy" onError={onError} className="size-full object-contain" />
       ) : (
-        <span className="font-mono text-caption font-bold text-fg-soft">{team.abbr}</span>
+        <span className="font-mono text-caption font-bold whitespace-nowrap text-fg-soft">{team.abbr}</span>
       )}
     </span>
   );

@@ -7,7 +7,7 @@ import { PreviewCover } from "@/components/preview/PreviewChrome";
 import { ClearFiltersScript } from "@/components/research/prop/ClearFiltersScript";
 import { PanelBootScript } from "@/components/shell/PanelBootScript";
 import { SectionFollowScript } from "@/components/ui/SectionFollowScript";
-import { getClubRecords, getLeague, getLeagues, getNbaPulse, getNightVersions, getRealSlateDates, getShellSeason, getSportsbooks } from "@/data/repository";
+import { getClubRecords, getLeague, getLeagues, getNightVersions, getRealSlateDates, getShellSeason, getSportsbooks, getStudioPulse } from "@/data/repository";
 import { readPublicSupabaseEnv } from "@/data/supabaseEnv";
 import { NightVersions } from "@/features/studio/players/NightVersions";
 import { DataPulseProvider } from "@/features/studio/shared/DataPulseProvider";
@@ -91,7 +91,7 @@ async function StudioFrame({ params, standOuts, rail, children }: { params: Para
     getShellSeason(league.id),
     getClubRecords(league.id),
     headers().then((value) => value.get("host")),
-    getNbaPulse(),
+    getStudioPulse(league.id),
     getNightVersions(league.id),
   ]);
   const mockupsHref = localWorkbench(host) && league.id === "nba" ? routes.studioMockups(league.id) : null;
@@ -99,7 +99,7 @@ async function StudioFrame({ params, standOuts, rail, children }: { params: Para
   return (
     <DataPulseProvider initial={pulse}>
       <NightVersions versions={versions} />
-      {live && league.id === "nba" ? <DataRevisionListener league={league.id} url={live.url} anonKey={live.anonKey} revision={pulse.revision} /> : null}
+      {live && (league.id === "nba" || league.id === "cbb") ? <DataRevisionListener league={league.id} url={live.url} anonKey={live.anonKey} revision={pulse.revision} /> : null}
       <StudioShell
         league={league}
         leagues={leagues}

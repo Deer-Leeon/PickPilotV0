@@ -5,6 +5,7 @@
 **/node_modules
 **/.next
 **/.studio-files
+**/.studio-files-cbb
 **/playwright-report
 **/test-results
 vendor-samples

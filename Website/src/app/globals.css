@@ -283,6 +283,16 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /*
+   * Callers size a logo tile with an important square (`size-6!`). A missing
+   * image is the abbreviation, and the tile grows so a four-letter mark stays
+   * fully on screen.
+   */
+  [data-team-logo="fallback"] {
+    width: max-content !important;
+    aspect-ratio: auto !important;
+  }
+
   button,
   [role="button"],
   summary {

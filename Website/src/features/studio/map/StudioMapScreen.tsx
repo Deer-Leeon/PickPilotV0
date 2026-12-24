@@ -61,7 +61,7 @@ export function StudioMapScreen({ league, dates, games }: { league: League; date
             gameHref={(entry) => gameHref(entry.id)}
           />
           <div data-map-pane="map" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <BroadcastMap games={night} selectedId={chosenId} onSelectGame={choose} gameHref={gameHref} onLight={setLitId} zoomable className="min-h-0 flex-1" />
+            <BroadcastMap games={league.id === "cbb" ? [] : night} selectedId={chosenId} onSelectGame={choose} gameHref={gameHref} onLight={setLitId} zoomable className="min-h-0 flex-1" />
             {game ? (
               <>
                 <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 hidden px-4 sm:px-6 md:block">

@@ -125,6 +125,11 @@ export function ensureSavedCbbFromFiles(): SavedCbb {
   return snapshot;
 }
 
+/** The college save Studio builds from. Plays stay out: pages never unpack them. */
+export function savedCbbForStudio(saved: SavedCbb): SavedCbb {
+  return saved.plays.length === 0 ? saved : { ...saved, plays: [] };
+}
+
 /** The snapshot already loaded for this request. JSON files fill in when keys are absent. */
 export function savedCbb(): SavedCbb {
   if (snapshot) return snapshot;

@@ -7,44 +7,44 @@ const MANIFEST = `${FOLDER}/manifest.json`;
 const REVISION = `${FOLDER}/revision.json`;
 const FILES = `${FOLDER}/files`;
 
-function bucket(client: SupabaseClient) {
-  return client.storage.from(NBA_SNAPSHOT_BUCKET);
+function bucket(client: SupabaseClient, name = NBA_SNAPSHOT_BUCKET) {
+  return client.storage.from(name);
 }
 
 /** Null when Storage answers with no manifest, or one in another format. Throws when it does not answer. */
-export async function downloadManifest(client: SupabaseClient, signal?: AbortSignal): Promise<StudioManifest | null> {
-  const { data, error } = await bucket(client).download(MANIFEST, undefined, { signal });
+export async function downloadManifest(client: SupabaseClient, signal?: AbortSignal, bucketName = NBA_SNAPSHOT_BUCKET): Promise<StudioManifest | null> {
+  const { data, error } = await bucket(client, bucketName).download(MANIFEST, undefined, { signal });
   if (error || !data) throw new Error(error?.message ?? "The Studio manifest did not download.");
   return parseStudioManifest(await data.text());
 }
 
 /** Null when the file is missing or cannot be read. Throws only when the wait was called off. */
-export async function downloadRevision(client: SupabaseClient, signal?: AbortSignal): Promise<StudioRevision | null> {
-  const { data } = await bucket(client).download(REVISION, undefined, { signal });
+export async function downloadRevision(client: SupabaseClient, signal?: AbortSignal, bucketName = NBA_SNAPSHOT_BUCKET): Promise<StudioRevision | null> {
+  const { data } = await bucket(client, bucketName).download(REVISION, undefined, { signal });
   signal?.throwIfAborted();
   return data ? parseStudioRevision(await data.text()) : null;
 }
 
-export async function downloadStudioFile(client: SupabaseClient, hash: string): Promise<Uint8Array> {
-  const { data, error } = await bucket(client).download(`${FILES}/${hash}`);
+export async function downloadStudioFile(client: SupabaseClient, hash: string, bucketName = NBA_SNAPSHOT_BUCKET): Promise<Uint8Array> {
+  const { data, error } = await bucket(client, bucketName).download(`${FILES}/${hash}`);
   if (error || !data) throw new Error(error?.message ?? `Studio file ${hash} did not download.`);
   return new Uint8Array(await data.arrayBuffer());
 }
 
-export async function uploadStudioFile(client: SupabaseClient, file: EncodedFile): Promise<void> {
-  const { error } = await bucket(client).upload(`${FILES}/${file.hash}`, file.body, { upsert: true, contentType: "application/gzip", cacheControl: "31536000" });
+export async function uploadStudioFile(client: SupabaseClient, file: EncodedFile, bucketName = NBA_SNAPSHOT_BUCKET): Promise<void> {
+  const { error } = await bucket(client, bucketName).upload(`${FILES}/${file.hash}`, file.body, { upsert: true, contentType: "application/gzip", cacheControl: "31536000" });
   if (error) throw new Error(error.message);
 }
 
 /** The manifest goes last. Until it is written, pages keep reading the files the previous one names. */
-export async function uploadManifest(client: SupabaseClient, manifest: StudioManifest): Promise<void> {
-  const { error } = await bucket(client).upload(MANIFEST, JSON.stringify(manifest), { upsert: true, contentType: "application/json", cacheControl: "0" });
+export async function uploadManifest(client: SupabaseClient, manifest: StudioManifest, bucketName = NBA_SNAPSHOT_BUCKET): Promise<void> {
+  const { error } = await bucket(client, bucketName).upload(MANIFEST, JSON.stringify(manifest), { upsert: true, contentType: "application/json", cacheControl: "0" });
   if (error) throw new Error(error.message);
 }
 
 /** After the manifest, so a page that reads a new revision here finds the files it names. */
-export async function uploadRevision(client: SupabaseClient, revision: StudioRevision): Promise<void> {
-  const { error } = await bucket(client).upload(REVISION, JSON.stringify(revision), { upsert: true, contentType: "application/json", cacheControl: "0" });
+export async function uploadRevision(client: SupabaseClient, revision: StudioRevision, bucketName = NBA_SNAPSHOT_BUCKET): Promise<void> {
+  const { error } = await bucket(client, bucketName).upload(REVISION, JSON.stringify(revision), { upsert: true, contentType: "application/json", cacheControl: "0" });
   if (error) throw new Error(error.message);
 }
 
