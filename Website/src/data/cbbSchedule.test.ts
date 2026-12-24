@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cbbGames, cbbTeam } from "./cbbSchedule";
-import type { SavedCbbGame, SavedCbbOdds, SavedCbbPoll, SavedCbbTeam } from "./fixtures/cbb/savedCbb";
+import type { SavedCbbGame, SavedCbbOdds, SavedCbbPoll, SavedCbbStanding, SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 
 const duke: SavedCbbTeam = {
   id: "150",
@@ -53,6 +53,36 @@ describe("college schedule", () => {
 
   it("leaves a club with no saved conference without one", () => {
     expect(cbbTeam({ ...duke, conference: null }).conference).toBeUndefined();
+  });
+
+  it("takes a blank club conference from the saved standing", () => {
+    const standings: SavedCbbStanding[] = [
+      { team: "150", conference: "ACC", conferenceRank: 1, wins: 1, losses: 0, home: null, road: null },
+      { team: "153", conference: "ACC", conferenceRank: 2, wins: 0, losses: 1, home: null, road: null },
+    ];
+    const games = cbbGames({
+      teams: [
+        { ...duke, conference: null },
+        { ...unc, conference: null },
+      ],
+      games: [game({ id: "1", date: "2026-11-10", away: "150", home: "153" })],
+      odds: [],
+      openingOdds: [],
+      standings,
+    });
+    expect(games[0]?.away.team.conference).toBe("ACC");
+    expect(games[0]?.home.team.conference).toBe("ACC");
+  });
+
+  it("keeps the club conference when the standing names another", () => {
+    const games = cbbGames({
+      teams: [duke, unc],
+      games: [game({ id: "1", date: "2026-11-10", away: "150", home: "153" })],
+      odds: [],
+      openingOdds: [],
+      standings: [{ team: "150", conference: "ACC", conferenceRank: 1, wins: 1, losses: 0, home: null, road: null }],
+    });
+    expect(games[0]?.away.team.conference).toBe("Atlantic Coast");
   });
 
   it("drops a game whose club is missing, and leaves a missing line null", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cbbBoxesReady, mergeCbbRefresh } from "./cbbPull";
-import type { SavedCbbGame } from "./fixtures/cbb/savedCbb";
+import { cbbBoxesReady, mergeCbbRefresh, mergeTeams } from "./cbbPull";
+import type { SavedCbbGame, SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 import type { SavedCbb } from "./savedCbbLoad";
 
 function save(finals: number, covered: number): SavedCbb {
@@ -99,5 +99,12 @@ describe("college refresh merge", () => {
     expect(merged.games.map((game) => game.id)).toEqual(["early", "late", "next"]);
     expect(merged.games.find((game) => game.id === "late")).toMatchObject({ awayScore: 61, neutral: true });
     expect(merged.gameIds.map((row) => row.id).sort()).toEqual(["early", "late", "next"]);
+  });
+});
+
+describe("college team merge", () => {
+  it("keeps a saved conference when the next pull left it blank", () => {
+    const duke: SavedCbbTeam = { id: "150", abbr: "DUKE", city: "Duke", nickname: "Duke", fullName: "Duke Blue Devils", color: "#00539b", conference: "ACC" };
+    expect(mergeTeams([duke], [{ ...duke, conference: null, color: "#001A57" }])).toEqual([{ ...duke, color: "#001A57" }]);
   });
 });

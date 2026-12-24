@@ -33,6 +33,12 @@ describe("college Studio files", () => {
     expect(season.games.every((game) => game.network === "")).toBe(true);
   });
 
+  it("packs a club conference from the standing when the team row left it blank", () => {
+    const blank = { ...saved, teams: saved.teams.map((team) => ({ ...team, conference: null })) };
+    const season = buildCbbSharedFile(blank, "season");
+    expect(season.teams.some((team) => team.id === "cbb-150" && team.conference === "Atlantic Coast")).toBe(true);
+  });
+
   it("names each shared file once", () => {
     const names: string[] = [];
     const files = collectCbbShared(saved, (file) => names.push(file.hash));

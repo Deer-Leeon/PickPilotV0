@@ -961,7 +961,7 @@ The saved files in `src/data/fixtures/nba/` and the college slice in `src/data/f
 | Play types, similar players and injury impact notes are written by hand or generated | Provider feeds and worker jobs, or "Unavailable" |
 | Image keys are NBA.com ids | Keys into licensed image storage. Only `src/components/media/imageUrls.ts` changes. |
 | The slip is saved in the browser under `pickpilot.slip` | Stays in the browser at launch; `slip` and `slip_leg` when sync is built |
-| The NBA and college basketball exist, and `LeagueId` is `"nba"` or `"cbb"`. College Studio opens from the saved college nights, records and search names. The college season file carries each club's conference, each game side's AP rank before tip, Neutral when the saved flag is true, and the saved line or none | One row per league; every table is keyed by league directly or through a parent. NBA is league 1. College is league 2, season 12026 |
+| The NBA and college basketball exist, and `LeagueId` is `"nba"` or `"cbb"`. College Studio opens from the saved college nights, records and search names. The college season file carries each club's conference (from the club, or from its saved standing when the club left it blank), each game side's AP rank before tip, Neutral when the saved flag is true, and the saved line or none | One row per league; every table is keyed by league directly or through a parent. NBA is league 1. College is league 2, season 12026 |
 
 ---
 

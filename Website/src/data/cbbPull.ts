@@ -4,7 +4,7 @@
  * imports this file. The live save is written only under `PICKPILOT_DATA`.
  */
 
-import { CBB_SEASON, rankCbbStandings, savedCbbGame, savedCbbGamesFromSchedule, savedCbbPoll, savedCbbTeam, topClubIds, uniqueSavedCbbGames, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPlayGame, type SavedCbbPoll, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
+import { CBB_SEASON, rankCbbStandings, savedCbbGame, savedCbbGamesFromSchedule, savedCbbPoll, savedCbbTeam, savedCbbTeamsWithConference, topClubIds, uniqueSavedCbbGames, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPlayGame, type SavedCbbPoll, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 import {
   espnGameKey,
   goatCbbBox,
@@ -495,13 +495,14 @@ export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCb
   }
 
   const clubs = topClubIds(polls[polls.length - 1] ?? previous?.polls.at(-1) ?? null);
+  const rankedStandings = rankCbbStandings(standings.length > 0 ? standings : previous?.standings ?? []);
   const saved: SavedCbb = {
     revision: Math.floor(Date.now() / 1000),
     clubs: { season: CBB_SEASON, clubs },
-    teams: previous ? mergeTeams(previous.teams, mapped.teams) : mapped.teams,
+    teams: savedCbbTeamsWithConference(previous ? mergeTeams(previous.teams, mapped.teams) : mapped.teams, rankedStandings),
     games,
     logs,
-    standings: rankCbbStandings(standings.length > 0 ? standings : previous?.standings ?? []),
+    standings: rankedStandings,
     polls: polls.length > 0 ? polls : previous?.polls ?? [],
     odds: previous ? mergeOdds(previous.odds, latest) : latest,
     openingOdds: previous ? mergeOdds(previous.openingOdds, opening) : opening,
@@ -519,9 +520,12 @@ export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCb
   return saved;
 }
 
-function mergeTeams(before: readonly SavedCbbTeam[], next: readonly SavedCbbTeam[]): SavedCbbTeam[] {
+export function mergeTeams(before: readonly SavedCbbTeam[], next: readonly SavedCbbTeam[]): SavedCbbTeam[] {
   const teams = new Map(before.map((team) => [team.id, team]));
-  for (const team of next) teams.set(team.id, team);
+  for (const team of next) {
+    const previous = teams.get(team.id);
+    teams.set(team.id, previous ? { ...team, conference: team.conference ?? previous.conference } : team);
+  }
   return [...teams.values()].sort((a, b) => a.abbr.localeCompare(b.abbr) || a.id.localeCompare(b.id));
 }
 

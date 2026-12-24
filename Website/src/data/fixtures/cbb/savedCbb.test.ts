@@ -9,7 +9,9 @@ import {
   savedCbbPoll,
   savedCbbStandingsFromEspn,
   mergeCbbTeams,
+  savedCbbConference,
   savedCbbTeam,
+  savedCbbTeamsWithConference,
   topClubIds,
   uniqueSavedCbbGames,
   type SavedCbbGame,
@@ -75,6 +77,17 @@ describe("mergeCbbTeams", () => {
     const colored = savedCbbTeam(GAME.competitions[0]!.competitors[0]!.team)!;
     const blank = { ...colored, color: "#6B7280", conference: "Big Ten" };
     expect(mergeCbbTeams([colored, blank])).toEqual([{ ...colored, conference: "Big Ten" }]);
+  });
+});
+
+describe("savedCbbConference", () => {
+  it("fills a blank club conference from the standing, and leaves a missing standing blank", () => {
+    const club = savedCbbTeam(GAME.competitions[0]!.competitors[0]!.team)!;
+    const standings = [{ team: "356", conference: "Big Ten", conferenceRank: 1, wins: 1, losses: 0, home: null, road: null }];
+    expect(savedCbbConference(club, standings)).toBe("Big Ten");
+    expect(savedCbbConference({ ...club, conference: "Atlantic Coast" }, standings)).toBe("Atlantic Coast");
+    expect(savedCbbConference(club, [])).toBeNull();
+    expect(savedCbbTeamsWithConference([club], standings)[0]?.conference).toBe("Big Ten");
   });
 });
 

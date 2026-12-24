@@ -618,7 +618,7 @@ src/
     fixtures/nba/         The 30 teams, the book colours, the checked headshot names, and the saved schedule, Odds API lines, BallDontLie lines, lineups, box scores, injuries, team averages, pace, props, shot zones, standings, mockup plays and the headshot map. There is no second, made-up slate
     fixtures/cbb/         The college league, the GOAT reducers, and the saved 2026-27 college seed the College mockups read: clubs, teams, games, box scores, standings, AP polls, odds, and plays
     savedCbbLoad.ts       Loads the college save: the published `cbb-read` snapshot when keys are set, the saved JSON in tests
-    cbbSchedule.ts        Turns the saved college teams, games, polls and odds into Studio teams and games, with conference, AP rank before tip, and Neutral
+    cbbSchedule.ts        Turns the saved college teams, games, polls, standings and odds into Studio teams and games, with conference, AP rank before tip, and Neutral
     cbbStudioFiles/       College `shell`, `search` and `season` files, read from `cbb-read` or worked out from the save
     cbbSnapshot.ts        Packs and reads the private `cbb-read` snapshot
     cbbPull.ts            Full D-I pull from NCAAB GOAT, with ESPN for the neutral flag and poll times

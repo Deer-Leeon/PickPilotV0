@@ -185,6 +185,21 @@ export function savedCbbTeam(value: unknown, conference: string | null = null): 
   return { id, abbr: abbr.toUpperCase(), city, nickname, fullName, color: hexColor(row.color), conference };
 }
 
+/** The club's saved conference, or the one on its standing when the club left it blank. */
+export function savedCbbConference(team: Pick<SavedCbbTeam, "id" | "conference">, standings: readonly SavedCbbStanding[]): string | null {
+  if (team.conference) return team.conference;
+  const conference = standings.find((row) => row.team === team.id)?.conference.trim();
+  return conference ? conference : null;
+}
+
+/** Clubs with a blank conference filled from the saved standings. */
+export function savedCbbTeamsWithConference(teams: readonly SavedCbbTeam[], standings: readonly SavedCbbStanding[]): SavedCbbTeam[] {
+  return teams.map((team) => {
+    const conference = savedCbbConference(team, standings);
+    return conference === team.conference ? team : { ...team, conference };
+  });
+}
+
 function statusOf(value: unknown): SavedCbbGame["status"] {
   const type = record(record(value)?.type);
   const name = text(type?.name) ?? "";

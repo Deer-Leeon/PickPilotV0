@@ -1,6 +1,6 @@
 import { withRecordsBefore } from "@/lib/research/recordsBeforeTip";
 import { apRankBefore } from "@/lib/research/studio/mockupTop25";
-import { uniqueSavedCbbGames, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPoll, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
+import { savedCbbConference, uniqueSavedCbbGames, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPoll, type SavedCbbStanding, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 import type { Game, GameTeam, Team } from "./types";
 
 /** The saved college rows a Studio schedule is built from. Plays stay out. Polls are optional so a gallery load can skip ranks. */
@@ -10,6 +10,7 @@ export interface CbbScheduleSave {
   odds: readonly SavedCbbOdds[];
   openingOdds: readonly SavedCbbOdds[];
   polls?: readonly SavedCbbPoll[];
+  standings?: readonly SavedCbbStanding[];
 }
 
 /** A saved ESPN team, as Studio names it. */
@@ -90,7 +91,8 @@ function rankedSide(team: Team, savedId: string, game: SavedCbbGame, score: numb
 }
 
 export function cbbGames(saved: CbbScheduleSave): Game[] {
-  const teams = new Map(saved.teams.map((row) => [row.id, cbbTeam(row)]));
+  const standings = saved.standings ?? [];
+  const teams = new Map(saved.teams.map((row) => [row.id, cbbTeam({ ...row, conference: savedCbbConference(row, standings) })]));
   const latest = new Map(saved.odds.map((row) => [row.gameId, row]));
   const opening = new Map(saved.openingOdds.map((row) => [row.gameId, row]));
   const polls = saved.polls ?? [];
