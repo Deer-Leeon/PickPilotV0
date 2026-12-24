@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SavedNba } from "./savedNba";
-import { tableNeeds } from "./tableNeeds";
+import { tableNeeds, withClosingLookups } from "./tableNeeds";
 
 const none: SavedNba = {
   revision: 0, schedule: [], lines: [], bdlLines: [], logs: [], lineups: [], injuries: { savedAt: null, entries: [] }, props: [], zones: [], averages: [], advanced: [], standings: [], gameIds: [],
@@ -54,5 +54,28 @@ describe("tableNeeds", () => {
     const needs = tableNeeds({ ...none, schedule });
     expect(needs.pricedGames.size).toBe(0);
     expect([...needs.closingGames]).toEqual(["2026-12-23|LAL|DEN"]);
+  });
+
+  it("looks up every final on a night being written, and the players those props name", () => {
+    const changed = tableNeeds({
+      ...none,
+      schedule: rows<"schedule">([{ date: "2026-12-23", away: "DAL", home: "SAC", status: "final" }]),
+    });
+    const saved = {
+      ...none,
+      schedule: rows<"schedule">([
+        { date: "2026-12-23", away: "DAL", home: "SAC", status: "final" },
+        { date: "2026-12-23", away: "DEN", home: "LAL", status: "final" },
+        { date: "2026-12-23", away: "GSW", home: "LAC", status: "live" },
+        { date: "2026-12-22", away: "BOS", home: "NYK", status: "final" },
+      ]),
+      props: rows<"props">([
+        { date: "2026-12-23", away: "DEN", home: "LAL", playerId: 11 },
+        { date: "2026-12-23", away: "GSW", home: "LAC", playerId: 12 },
+      ]),
+    };
+    const needs = withClosingLookups(changed, saved);
+    expect([...needs.closingGames].sort()).toEqual(["2026-12-23|DAL|SAC", "2026-12-23|DEN|LAL"]);
+    expect(needs.vendorIds).toEqual(["11"]);
   });
 });

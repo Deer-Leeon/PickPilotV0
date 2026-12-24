@@ -601,7 +601,7 @@ src/
     supabaseClient.ts     The server `@supabase/supabase-js` client
     publishNba.ts         Seeds the tables from the JSON files
     tableChanges.ts       Which rows differ from the last copy written to the tables
-    tableNeeds.ts         Which nights, vendor ids and priced games those rows name, so a copy looks up only those
+    tableNeeds.ts         Which nights, vendor ids and priced games those rows name, so a copy looks up only those. A night being written also names every final on it, and the players on those games' props, so the closing prices can be written
     syncWait.ts           How far apart table syncs run
     propRota.ts           Which game's props keep-current asks for next: tonight first
     checkRota.ts          When tonight's odds, injuries and the next night's odds are due, and

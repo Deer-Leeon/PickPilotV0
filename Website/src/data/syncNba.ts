@@ -4,7 +4,7 @@ import type { SavedGameLine } from "./fixtures/nba/realLines";
 import { seedNbaDatabase } from "./publishNba";
 import type { SavedNba } from "./savedNba";
 import { readAllRows, readRowsIn } from "./supabaseClient";
-import { tableNeeds, type TableNeeds } from "./tableNeeds";
+import { tableNeeds, withClosingLookups, type TableNeeds } from "./tableNeeds";
 
 const BOOK_ID: Record<string, number> = { FD: 1, DK: 2, MGM: 3, CZR: 4, PIN: 5 };
 const FANDUEL = 1;
@@ -628,7 +628,7 @@ export async function syncSavedNba(client: SupabaseClient, saved: SavedNba, chan
     return { seeded: true };
   }
 
-  const needs = tableNeeds(changed);
+  const needs = withClosingLookups(tableNeeds(changed), saved);
   const maps = await loadIds(client, needs);
   await ensurePlayers(client, changed, maps);
   await syncFixtures(client, changed, maps);

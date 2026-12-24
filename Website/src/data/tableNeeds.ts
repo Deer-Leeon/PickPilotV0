@@ -12,6 +12,24 @@ export interface TableNeeds {
   closingGames: Set<string>;
 }
 
+/**
+ * A game that just ended often changes only its schedule row, so the changed
+ * rows do not name its prop players. A later copy of the same night also has
+ * to close a final whose first copy wrote the game lines and missed the props.
+ */
+export function withClosingLookups(needs: TableNeeds, saved: SavedNba): TableNeeds {
+  const nights = new Set(needs.nights);
+  const closingGames = new Set(needs.closingGames);
+  for (const row of saved.schedule) {
+    if (row.status === "final" && nights.has(row.date)) closingGames.add(pricedGame(row.date, row.away, row.home));
+  }
+  const vendorIds = new Set(needs.vendorIds);
+  for (const prop of saved.props) {
+    if (closingGames.has(propGame(prop))) vendorIds.add(String(prop.playerId));
+  }
+  return { ...needs, vendorIds: [...vendorIds], closingGames };
+}
+
 /** What has to be looked up in the tables before these rows can be written. */
 export function tableNeeds(changed: SavedNba): TableNeeds {
   const { schedule, gameIds, logs, lineups, lines, bdlLines, props, advanced, zones, injuries } = changed;
