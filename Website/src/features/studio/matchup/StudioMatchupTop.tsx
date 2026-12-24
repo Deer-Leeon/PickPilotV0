@@ -9,6 +9,7 @@ import { useStampStudio } from "../studioParams";
 import { ReturnToTonight } from "../shell/ReturnToTonight";
 import { StudioDateMenu } from "../shell/StudioDateMenu";
 import { StudioPanelButton } from "../shell/StudioPanelButtons";
+import { NeutralMark } from "../shared/NeutralMark";
 import { StudioMatchupPair } from "../shared/StudioMatchupPair";
 
 /** The matchup's top row from 640px: the date, the teams in the middle, and the tip once. */
@@ -50,6 +51,7 @@ export function StudioMatchupTop({
             </p>
           ) : null}
           {game?.network ? <span className="rounded-full bg-tint px-2 py-0.5 text-caption font-semibold text-fg-muted">{game.network}</span> : null}
+          {game?.neutral === true ? <NeutralMark /> : null}
         </div>
       </div>
       {game ? (
@@ -87,6 +89,7 @@ export function MatchupCrumbLabel({ game }: { game: Game }) {
         {statusText(game.status)}
         {typeof game.away.score === "number" && typeof game.home.score === "number" ? ` · ${game.away.score}–${game.home.score}` : null}
         {game.network ? ` · ${game.network}` : null}
+        {game.neutral === true ? " · Neutral" : null}
       </span>
     </span>
   );

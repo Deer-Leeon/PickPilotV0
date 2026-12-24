@@ -99,6 +99,7 @@ describe("college schedule", () => {
     expect(games[0]?.id).toBe("cbb-150-cbb-153");
     expect(games[0]?.markets).toBeNull();
     expect(games[0]?.openMarkets).toBeNull();
+    expect(games[0]?.lineFeed).toBeUndefined();
   });
 
   it("counts records from earlier finals only, and leaves a 0–0 final unscored", () => {
@@ -120,6 +121,7 @@ describe("college schedule", () => {
     expect(games[3]?.away.record).toEqual({ wins: 1, losses: 1 });
     expect(games[3]?.home.record).toEqual({ wins: 1, losses: 1 });
     expect(games[3]?.markets?.spread.away.line).toBe(-3.5);
+    expect(games[3]?.lineFeed).toBe("odds");
     expect(games[3]?.away.score).toBeNull();
   });
 
@@ -170,9 +172,30 @@ describe("college schedule", () => {
     });
     expect(games[0]?.neutral).toBe(true);
     expect(games[0]?.markets?.spread.away.line).toBe(-3.5);
+    expect(games[0]?.lineFeed).toBe("odds");
     expect(games[1]?.neutral).toBeUndefined();
     expect(games[2]?.neutral).toBeUndefined();
     expect(games[1]?.markets).toBeNull();
+    expect(games[1]?.lineFeed).toBeUndefined();
     expect(games[2]?.markets).toBeNull();
+  });
+
+  it("marks a saved college line as the odds feed, including an opening-only save", () => {
+    const games = cbbGames({
+      teams: [duke, unc],
+      games: [
+        game({ id: "1", date: "2026-11-10", away: "150", home: "153" }),
+        game({ id: "2", date: "2026-11-11", away: "150", home: "153" }),
+        game({ id: "3", date: "2026-11-12", away: "150", home: "153" }),
+      ],
+      odds: [line("1", "2026-11-10")],
+      openingOdds: [line("1", "2026-11-10"), line("2", "2026-11-11")],
+    });
+    expect(games[0]?.lineFeed).toBe("odds");
+    expect(games[0]?.openMarkets?.spread.away.line).toBe(-3.5);
+    expect(games[1]?.markets?.spread.away.line).toBe(-3.5);
+    expect(games[1]?.lineFeed).toBe("odds");
+    expect(games[2]?.markets).toBeNull();
+    expect(games[2]?.lineFeed).toBeUndefined();
   });
 });

@@ -4,6 +4,7 @@ import { getBenchDepth, getLeague, getRealMatchupSources, getRealSlateDates, get
 import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
 import { bundlesFor } from "@/features/studio/matchup/studioDuel";
 import { matchupForm } from "@/lib/research/studio/matchupForm";
+import { conferencesFromGames } from "@/lib/research/studio/mockupStandings";
 import { seasonFromQuery } from "@/lib/season";
 import { defaultSlateDate } from "@/lib/slateDate";
 
@@ -29,11 +30,12 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
   const season = seasonFromQuery(query.season);
   const league = await getLeague(leagueId);
   if (!league) notFound();
-  const [dates, games, conferences] = await Promise.all([
+  const [dates, games, nbaConferences] = await Promise.all([
     getRealSlateDates(league.id, season),
     getRealGames(league.id, season),
     getStandingConferences(league.id),
   ]);
+  const conferences = league.id === "cbb" ? conferencesFromGames(games) : nbaConferences;
   const today = defaultSlateDate(dates);
   const requested = typeof query.date === "string" ? query.date : today;
   const selected = dates.some((entry) => entry.date === requested) ? requested : today;

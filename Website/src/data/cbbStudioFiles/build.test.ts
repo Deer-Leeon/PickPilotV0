@@ -30,6 +30,8 @@ describe("college Studio files", () => {
     expect(season.games.some((game) => game.neutral === true)).toBe(true);
     expect(season.games.some((game) => game.markets !== null)).toBe(true);
     expect(season.games.some((game) => game.markets === null)).toBe(true);
+    expect(season.games.filter((game) => game.markets !== null).every((game) => game.lineFeed === "odds")).toBe(true);
+    expect(season.games.filter((game) => game.markets === null).every((game) => game.lineFeed === undefined)).toBe(true);
     expect(season.games.every((game) => game.network === "")).toBe(true);
   });
 

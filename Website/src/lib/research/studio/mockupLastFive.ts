@@ -134,8 +134,9 @@ export function lastFiveMatchup(game: Game, schedule: readonly Game[], count = L
     logos[row.home.team.id] = row.home.team.logoKey;
   }
   const before = { id: game.id, date: game.date, startsAt: game.startsAt };
+  const ranked = (club: MockupLastFiveClub, rank: number | undefined): MockupLastFiveClub => (rank != null ? { ...club, rank } : club);
   return {
-    away: lastFiveClub(game.away.team, clubNights(game.away.team.id, nights, []), before, abbr, logos, count),
-    home: lastFiveClub(game.home.team, clubNights(game.home.team.id, nights, []), before, abbr, logos, count),
+    away: ranked(lastFiveClub(game.away.team, clubNights(game.away.team.id, nights, []), before, abbr, logos, count), game.away.rank),
+    home: ranked(lastFiveClub(game.home.team, clubNights(game.home.team.id, nights, []), before, abbr, logos, count), game.home.rank),
   };
 }

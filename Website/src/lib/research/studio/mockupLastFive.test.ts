@@ -216,4 +216,23 @@ describe("lastFiveMatchup", () => {
     expect(row.away.games[0]?.opponentAbbr).toBe("BOS");
     expect(row.home.games).toEqual([]);
   });
+
+  it("copies the matchup AP rank onto each club", () => {
+    const team = (id: string, abbr: string): Team => ({ ...lakers, id, abbr, nickname: abbr, fullName: abbr, leagueId: "cbb" });
+    const match: Game = {
+      id: "duke-unc",
+      leagueId: "cbb",
+      date: "2026-12-10",
+      startsAt: "2026-12-10T00:00:00Z",
+      status: "scheduled",
+      network: "",
+      venue: { name: "", city: "" },
+      away: { team: team("duke", "DUKE"), record: { wins: 0, losses: 0 }, score: null, rank: 4 },
+      home: { team: team("unc", "UNC"), record: { wins: 0, losses: 0 }, score: null },
+      markets: null,
+    };
+    const row = lastFiveMatchup(match, [match]);
+    expect(row.away.rank).toBe(4);
+    expect(row.home.rank).toBeUndefined();
+  });
 });

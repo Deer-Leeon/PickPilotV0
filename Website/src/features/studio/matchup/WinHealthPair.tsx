@@ -14,16 +14,19 @@ import { WinRing } from "../shared/WinRing";
 export function WinHealthPair({
   reading,
   rest,
+  neutral = false,
 }: {
   reading: WinPredictor;
   rest: readonly [MockupRestClub, MockupRestClub];
+  /** True at a saved neutral site, so neither club is labelled Away or Home. */
+  neutral?: boolean;
 }) {
   const colors = matchupAccents(reading.away.team, reading.home.team);
   const focus = reading[reading.focus];
   return (
     <div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3">
-        <Club side={reading.away} venue="Away" selected={false} onRaised />
+        <Club side={reading.away} venue={neutral ? undefined : "Away"} selected={false} onRaised />
         <WinRing
           awayShare={reading.away.share}
           homeShare={reading.home.share}
@@ -33,7 +36,7 @@ export function WinHealthPair({
           caption={`${focus.team.abbr} win`}
           label={`${reading.away.team.abbr} ${formatWinPercent(reading.away.percent)}, ${reading.home.team.abbr} ${formatWinPercent(reading.home.percent)}`}
         />
-        <Club side={reading.home} venue="Home" selected={false} onRaised />
+        <Club side={reading.home} venue={neutral ? undefined : "Home"} selected={false} onRaised />
       </div>
       <p className="mt-3 text-caption text-fg-subtle">Win chance from the moneyline, with the vig taken out.</p>
       <div className="mt-5">

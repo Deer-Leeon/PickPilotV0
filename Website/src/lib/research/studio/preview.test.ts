@@ -151,6 +151,15 @@ describe("previewText", () => {
     );
     expect(previewHeadline(school(zags), school(spartans), { away: 48.9, home: 51.1 })).toBe("Michigan St 51.1% to beat Gonzaga");
   });
+
+  it("puts the AP rank in front of a ranked club", () => {
+    const away = previewClub(hornets, { standing: { ...standing(hornets, 12, 14), rank: 14 }, school: true });
+    const home = previewClub(wizards, { standing: { ...standing(wizards, 9, 17), rank: 1 }, school: true });
+    expect(previewHeadline(away, home, null, true)).toBe("14 Hornets (12-14) vs. 1 Wizards (9-17)");
+    expect(previewText({ away, home, win: null, neutral: true }).sentences[0]).toBe(
+      "14 Hornets (12-14, 9th East) and 1 Wizards (9-17, 9th East) meet at a neutral site.",
+    );
+  });
 });
 
 describe("matchupPreview", () => {
@@ -196,5 +205,28 @@ describe("matchupPreview", () => {
       win: null,
     });
     expect(text).toEqual({ headline: "Hornets at Wizards", sentences: ["The Hornets visit the Wizards."] });
+  });
+
+  it("names college clubs as schools, says Neutral from the flag, and never invents a win chance", () => {
+    const duke = team("cbb-150", "Duke");
+    const unc = team("cbb-153", "North Carolina");
+    const text = matchupPreview({
+      away: duke,
+      home: unc,
+      standings: {
+        away: { team: duke, rank: 4, conference: "Atlantic Coast", conferenceRank: 2, record: { wins: 8, losses: 1 }, home: null, road: null },
+        home: { team: unc, rank: 12, conference: "Atlantic Coast", conferenceRank: 5, record: { wins: 7, losses: 2 }, home: null, road: null },
+      },
+      lastFive: { away: null, home: null },
+      rest: null,
+      injuries: null,
+      win: null,
+      school: true,
+      neutral: true,
+    });
+    expect(text.headline).toBe("4 Duke (8-1) vs. 12 North Carolina (7-2)");
+    expect(text.sentences[0]).toBe("4 Duke (8-1, 2nd Atlantic Coast) and 12 North Carolina (7-2, 5th Atlantic Coast) meet at a neutral site.");
+    expect(text.headline).not.toMatch(/%/);
+    expect(text.sentences.join(" ")).not.toMatch(/%/);
   });
 });

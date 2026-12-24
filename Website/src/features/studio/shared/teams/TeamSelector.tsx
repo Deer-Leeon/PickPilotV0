@@ -50,7 +50,7 @@ export function TeamSelector({
 
 function Pair({ game, own, href }: { game: MockupNightGame; own: boolean; href: string }) {
   const detail = gameDetail(game);
-  const label = `Open ${game.away.team.fullName} at ${game.home.team.fullName}, ${detail}`;
+  const label = `Open ${game.away.rank != null ? `${game.away.rank} ` : ""}${game.away.team.fullName} ${game.neutral === true ? "vs" : "at"} ${game.home.rank != null ? `${game.home.rank} ` : ""}${game.home.team.fullName}${game.neutral === true ? ", Neutral" : ""}, ${detail}`;
   return (
     <li data-current-pair={own ? "" : undefined}>
       <Link

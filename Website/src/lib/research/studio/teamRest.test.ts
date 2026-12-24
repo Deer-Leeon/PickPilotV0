@@ -179,6 +179,13 @@ describe("restMatchup", () => {
     expect(rest.away.recent).toBe(0);
     expect(restSentence(rest.away)).toBe("First game of the season.");
   });
+
+  it("copies the matchup AP rank onto each club", () => {
+    const ranked = { ...games[2]!, away: { ...games[2]!.away, rank: 8 }, home: { ...games[2]!.home, rank: 2 } };
+    const rest = restMatchup(ranked, [games[0]!, games[1]!, ranked]);
+    expect(rest.away.rank).toBe(8);
+    expect(rest.home.rank).toBe(2);
+  });
 });
 
 describe("mockupRestFor", () => {

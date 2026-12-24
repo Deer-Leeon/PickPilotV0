@@ -6,6 +6,7 @@ import { SourceMark } from "@/components/ui/SourceMark";
 import type { Game, InjuryReportEntry } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { useMatchupHref } from "../shared/useMatchupHref";
+import { NeutralMark } from "../shared/NeutralMark";
 import { StudioSlateGrid } from "../shared/StudioSlateGrid";
 import { StudioTipMark } from "../shared/StudioTipMark";
 import { card as cardSurface } from "../shared/styles";
@@ -51,7 +52,7 @@ export function StudioFaceOffCard({
         <span className="flex min-w-0 flex-wrap items-center gap-2">
           {nextSlate ? <SourceMark /> : null}
           <StudioTipMark startsAt={game.startsAt} network={game.network} status={game.status} />
-          {game.neutral === true ? <span className="shrink-0 rounded-full bg-tint px-2 py-0.5 text-caption font-semibold text-fg-muted">Neutral</span> : null}
+          {game.neutral === true ? <NeutralMark /> : null}
         </span>
         <span className="pointer-events-auto shrink-0">
           <ResearchMatchupLink href={href} />

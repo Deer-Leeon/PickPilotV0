@@ -2,6 +2,7 @@ import { TeamLogo } from "@/components/media/TeamLogo";
 import { cn } from "@/lib/cn";
 import { formatOdds, formatWinPercent } from "@/lib/research/odds";
 import type { WinPredictor, WinPredictorSide } from "@/lib/research/studio/mockupWin";
+import { RankedName } from "../RankedName";
 import { pairAccents } from "../teamAccent";
 import { WinRing } from "../WinRing";
 
@@ -33,7 +34,8 @@ export function Club({
   onRaised = false,
 }: {
   side: WinPredictorSide;
-  venue: "Away" | "Home";
+  /** Away or Home. Left off at a neutral site, so neither club is called the host. */
+  venue?: "Away" | "Home";
   selected: boolean;
   /** The pair sits on a raised block, so the chance chip uses the darker card fill. */
   onRaised?: boolean;
@@ -41,8 +43,10 @@ export function Club({
   return (
     <div className="flex min-w-0 flex-col items-center gap-1 text-center">
       <TeamLogo team={side.team} className="size-8!" />
-      <p className="text-label font-semibold text-fg">{side.team.abbr}</p>
-      <p className="text-caption text-fg-subtle">{venue}</p>
+      <p className="text-label font-semibold text-fg">
+        <RankedName rank={side.rank} name={side.team.abbr} />
+      </p>
+      {venue ? <p className="text-caption text-fg-subtle">{venue}</p> : null}
       <p
         className={cn(
           "mt-1 rounded-md px-2 py-0.5 text-body font-semibold tabular-nums whitespace-nowrap",

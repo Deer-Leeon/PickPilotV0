@@ -12,6 +12,7 @@ import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import type { WinPredictorSide } from "@/lib/research/studio/mockupWin";
 import { LinePathCaptionRow } from "../shared/LinePathMark";
 import { studioCardOddsLook } from "../shared/OddsButton";
+import { RankedName } from "../shared/RankedName";
 import { fieldLabel, teamName } from "../shared/styles";
 
 type ClubSide = "away" | "home";
@@ -39,7 +40,9 @@ export function OddsClubIdentity({
       <TeamLogo team={team.team} className="size-16!" />
       <div className="min-w-0 flex-1">
         <div className={cn("flex items-start gap-2", home && "flex-row-reverse")}>
-          <p className={cn(teamName, "min-w-0 flex-1 text-fg")}>{team.team.fullName}</p>
+          <p className={cn(teamName, "min-w-0 flex-1 text-fg")}>
+            <RankedName rank={team.rank} name={team.team.fullName} />
+          </p>
           {win ? <p className="shrink-0 text-title font-semibold tabular-nums text-fg">{formatWinPercent(win.percent)}</p> : null}
         </div>
         <div className={cn("mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1", home && "justify-end")}>

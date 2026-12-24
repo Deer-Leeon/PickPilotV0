@@ -69,4 +69,17 @@ describe("nightGames", () => {
     expect(rows[1]?.away.score).toBeNull();
     expect(rows[1]?.home.score).toBeNull();
   });
+
+  it("carries AP rank and Neutral from the game", () => {
+    const ranked = {
+      ...game("mia-fla", "2026-11-02", "2026-11-02T23:00:00.000Z", "final", [67, 77]),
+      away: { ...game("mia-fla", "2026-11-02", "").away, score: 67, rank: 14 },
+      home: { ...game("mia-fla", "2026-11-02", "").home, score: 77, rank: 1 },
+      neutral: true as const,
+    };
+    const rows = nightGames("2026-11-02", [ranked]);
+    expect(rows[0]?.away.rank).toBe(14);
+    expect(rows[0]?.home.rank).toBe(1);
+    expect(rows[0]?.neutral).toBe(true);
+  });
 });

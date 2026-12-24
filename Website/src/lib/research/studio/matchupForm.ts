@@ -18,7 +18,7 @@ export interface MatchupForm {
 }
 
 /** Worked out on the server, so the page does not carry the season's games. */
-export function matchupForm(game: Game, season: readonly Game[], conferences: Readonly<Record<string, "East" | "West">>): MatchupForm {
+export function matchupForm(game: Game, season: readonly Game[], conferences: Readonly<Record<string, string>>): MatchupForm {
   const rest = restMatchup(game, season);
   return {
     lastFive: lastFiveMatchup(game, season),

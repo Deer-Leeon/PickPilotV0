@@ -5,6 +5,8 @@ import { gamesOnNight } from "@/lib/slateTeams";
 export interface MockupNightSide {
   team: Team;
   score: number | null;
+  /** AP rank before tip. Absent when the club is unranked. */
+  rank?: number;
 }
 
 /** One game on the night, away then home. */
@@ -15,6 +17,8 @@ export interface MockupNightGame {
   status: GameStatus;
   away: MockupNightSide;
   home: MockupNightSide;
+  /** True when the saved college flag says the game is at a neutral site. */
+  neutral?: true;
 }
 
 /** Every game on the night of his club's game, earliest tip first. */
@@ -28,7 +32,11 @@ export interface MockupNight {
 }
 
 function side(entry: Game["away"], status: GameStatus): MockupNightSide {
-  return { team: entry.team, score: status === "final" && typeof entry.score === "number" ? entry.score : null };
+  return {
+    team: entry.team,
+    score: status === "final" && typeof entry.score === "number" ? entry.score : null,
+    ...(entry.rank != null ? { rank: entry.rank } : {}),
+  };
 }
 
 /** Every game on `date`, as Team selector draws it: each a pair, earliest tip first, then by id. A score appears only on a final. */
@@ -40,6 +48,7 @@ export function nightGames(date: string, games: readonly Game[]): MockupNightGam
     status: entry.status,
     away: side(entry.away, entry.status),
     home: side(entry.home, entry.status),
+    ...(entry.neutral === true ? { neutral: true as const } : {}),
   }));
 }
 

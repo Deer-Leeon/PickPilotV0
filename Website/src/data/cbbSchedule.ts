@@ -102,6 +102,7 @@ export function cbbGames(saved: CbbScheduleSave): Game[] {
     if (!away || !home) return [];
     const latestRow = latest.get(row.id) ?? opening.get(row.id) ?? null;
     const openRow = opening.get(row.id) ?? null;
+    const markets = latestRow ? marketsFromOdds(latestRow) : null;
     return [
       {
         id: cbbGameId(row, teams),
@@ -113,8 +114,9 @@ export function cbbGames(saved: CbbScheduleSave): Game[] {
         venue: { name: home.city, city: home.city },
         away: rankedSide(away, row.away, row, shownScore(row, "away"), polls),
         home: rankedSide(home, row.home, row, shownScore(row, "home"), polls),
-        markets: latestRow ? marketsFromOdds(latestRow) : null,
+        markets,
         openMarkets: openRow ? marketsFromOdds(openRow) : null,
+        ...(markets ? { lineFeed: "odds" as const } : {}),
         ...(row.neutral === true ? { neutral: true as const } : {}),
       },
     ];

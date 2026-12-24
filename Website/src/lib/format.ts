@@ -85,9 +85,15 @@ export function formatAverage(value: number): string {
   return value.toFixed(1);
 }
 
-/** "NYK @ BOS" */
-export function formatMatchup(game: { away: { team: { abbr: string } }; home: { team: { abbr: string } } }): string {
-  return `${game.away.team.abbr} @ ${game.home.team.abbr}`;
+/** "NYK @ BOS", with an AP rank before a ranked club and "vs" at a neutral site. */
+export function formatMatchup(game: {
+  away: { team: { abbr: string }; rank?: number | null };
+  home: { team: { abbr: string }; rank?: number | null };
+  neutral?: true;
+}): string {
+  const side = (entry: { team: { abbr: string }; rank?: number | null }) =>
+    entry.rank != null ? `${entry.rank} ${entry.team.abbr}` : entry.team.abbr;
+  return `${side(game.away)} ${game.neutral === true ? "vs" : "@"} ${side(game.home)}`;
 }
 
 /** 1 -> "1st", 2 -> "2nd", 3 -> "3rd", 11 -> "11th". Null for anything that is not a rank. */

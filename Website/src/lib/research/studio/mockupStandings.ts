@@ -99,9 +99,16 @@ export function compareStanding(a: { abbr: string; wins: number; losses: number 
   return bPct - aPct || b.wins - a.wins || a.abbr.localeCompare(b.abbr);
 }
 
-function clubFromTally(team: Team, tally: Tally | undefined, conference: string | null, rank: number | null): MockupStandingClub {
+function clubFromTally(
+  team: Team,
+  tally: Tally | undefined,
+  conference: string | null,
+  rank: number | null,
+  apRank: number | undefined,
+): MockupStandingClub {
+  const ranked = apRank != null ? { rank: apRank } : {};
   if (!tally || tally.wins + tally.losses === 0) {
-    return { team, conference, conferenceRank: null, record: null, home: null, road: null };
+    return { team, conference, conferenceRank: null, record: null, home: null, road: null, ...ranked };
   }
   return {
     team,
@@ -110,41 +117,55 @@ function clubFromTally(team: Team, tally: Tally | undefined, conference: string 
     record: { wins: tally.wins, losses: tally.losses },
     home: tally.homeWins + tally.homeLosses === 0 ? null : { wins: tally.homeWins, losses: tally.homeLosses },
     road: tally.roadWins + tally.roadLosses === 0 ? null : { wins: tally.roadWins, losses: tally.roadLosses },
+    ...ranked,
   };
+}
+
+/** Each club's conference from the season games already loaded. A club with no conference stays out. */
+export function conferencesFromGames(games: readonly Game[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const game of games) {
+    if (game.away.team.conference) map[game.away.team.abbr] = game.away.team.conference;
+    if (game.home.team.conference) map[game.home.team.abbr] = game.home.team.conference;
+  }
+  return map;
 }
 
 /**
  * Both clubs' standings from finals that tipped before this matchup.
  * The matchup itself and later games stay out. A club with no finished game
  * has no record. Conference rank is among clubs in that conference that have played.
+ * A Neutral final counts in the record and stays out of Home and Road.
  */
 export function standingsBeforeMatchup(
   game: Game,
   schedule: readonly Game[],
-  conferenceByAbbr: Readonly<Record<string, "East" | "West">>,
+  conferenceByAbbr: Readonly<Record<string, string>>,
 ): { away: MockupStandingClub; home: MockupStandingClub } {
   const tallies = new Map<string, Tally>();
   for (const row of finalsBefore(game, schedule)) {
     const awayWon = row.away.score! > row.home.score!;
     const away = tallies.get(row.away.team.abbr) ?? emptyTally();
     const home = tallies.get(row.home.team.abbr) ?? emptyTally();
+    const venue = row.neutral !== true;
     if (awayWon) {
       away.wins += 1;
-      away.roadWins += 1;
+      if (venue) away.roadWins += 1;
       home.losses += 1;
-      home.homeLosses += 1;
+      if (venue) home.homeLosses += 1;
     } else {
       home.wins += 1;
-      home.homeWins += 1;
+      if (venue) home.homeWins += 1;
       away.losses += 1;
-      away.roadLosses += 1;
+      if (venue) away.roadLosses += 1;
     }
     tallies.set(row.away.team.abbr, away);
     tallies.set(row.home.team.abbr, home);
   }
 
   const ranks = new Map<string, number>();
-  for (const conference of ["East", "West"] as const) {
+  const conferences = [...new Set(Object.values(conferenceByAbbr))];
+  for (const conference of conferences) {
     const group = [...tallies.entries()]
       .filter(([abbr, tally]) => conferenceByAbbr[abbr] === conference && tally.wins + tally.losses > 0)
       .map(([abbr, tally]) => ({ abbr, wins: tally.wins, losses: tally.losses }))
@@ -153,7 +174,19 @@ export function standingsBeforeMatchup(
   }
 
   return {
-    away: clubFromTally(game.away.team, tallies.get(game.away.team.abbr), conferenceByAbbr[game.away.team.abbr] ?? null, ranks.get(game.away.team.abbr) ?? null),
-    home: clubFromTally(game.home.team, tallies.get(game.home.team.abbr), conferenceByAbbr[game.home.team.abbr] ?? null, ranks.get(game.home.team.abbr) ?? null),
+    away: clubFromTally(
+      game.away.team,
+      tallies.get(game.away.team.abbr),
+      conferenceByAbbr[game.away.team.abbr] ?? null,
+      ranks.get(game.away.team.abbr) ?? null,
+      game.away.rank,
+    ),
+    home: clubFromTally(
+      game.home.team,
+      tallies.get(game.home.team.abbr),
+      conferenceByAbbr[game.home.team.abbr] ?? null,
+      ranks.get(game.home.team.abbr) ?? null,
+      game.home.rank,
+    ),
   };
 }

@@ -5,7 +5,7 @@ import { packStandOuts } from "@/lib/research/standOuts/packStandOuts";
 import { studioMatchupViews } from "@/lib/research/standOuts/studio/matchup";
 import { matchupViewKey } from "@/lib/research/standOuts/studio/viewKeys";
 import { lastFiveMatchup } from "@/lib/research/studio/mockupLastFive";
-import { standingsBeforeMatchup } from "@/lib/research/studio/mockupStandings";
+import { conferencesFromGames, standingsBeforeMatchup } from "@/lib/research/studio/mockupStandings";
 import { gameWinPredictor } from "@/lib/research/studio/mockupWin";
 import { matchupPreview } from "@/lib/research/studio/preview";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
@@ -24,11 +24,12 @@ export default async function StudioMatchupStandOutsSlot({ params, searchParams 
   const { league } = await params;
   const query = await searchParams;
   const season = seasonFromQuery(query.season);
-  const [dates, allGames, conferences] = await Promise.all([
+  const [dates, allGames, nbaConferences] = await Promise.all([
     getRealSlateDates(league, season),
     getRealGames(league, season),
     getStandingConferences(league),
   ]);
+  const conferences = league === "cbb" ? conferencesFromGames(allGames) : nbaConferences;
   const today = defaultSlateDate(dates);
   const requested = typeof query.date === "string" ? query.date : today;
   const selected = dates.some((entry) => entry.date === requested) ? requested : today;
@@ -59,6 +60,8 @@ export default async function StudioMatchupStandOutsSlot({ params, searchParams 
               ? { away: source.rosters.away.injuries, home: source.rosters.home.injuries, season: seasonOfDate(game.date) }
               : null,
           win: win ? { away: win.away.percent, home: win.home.percent } : null,
+          school: league === "cbb",
+          neutral: game.neutral === true,
         }),
       ];
     }),

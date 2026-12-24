@@ -167,9 +167,10 @@ export function restClub(team: Team, gameDate: string | null, games: readonly Ga
 
 /** Both clubs' rest before `game`, away then home, as Matchup shows it. */
 export function restMatchup(game: Game, games: readonly Game[]): { away: MockupRestClub; home: MockupRestClub } {
+  const ranked = (club: MockupRestClub, rank: number | undefined): MockupRestClub => (rank != null ? { ...club, rank } : club);
   return {
-    away: restClub(game.away.team, game.date, games),
-    home: restClub(game.home.team, game.date, games),
+    away: ranked(restClub(game.away.team, game.date, games), game.away.rank),
+    home: ranked(restClub(game.home.team, game.date, games), game.home.rank),
   };
 }
 

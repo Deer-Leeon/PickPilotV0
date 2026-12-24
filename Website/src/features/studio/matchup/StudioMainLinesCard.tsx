@@ -60,7 +60,7 @@ export function StudioMainLinesCard({
             {win ? (
               <>
                 <div className="mt-3">
-                  <WinHealthPair reading={win} rest={[rest.away, rest.home]} />
+                  <WinHealthPair reading={win} rest={[rest.away, rest.home]} neutral={game.neutral === true} />
                 </div>
                 {edge ? <p className="mt-3 text-body font-medium text-fg">{edge}</p> : null}
               </>

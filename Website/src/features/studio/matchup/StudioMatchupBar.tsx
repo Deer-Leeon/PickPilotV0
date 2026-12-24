@@ -29,7 +29,11 @@ export function StudioMatchupBar({
   return (
     <div className="px-5 sm:px-8 sm:pt-1">
       <h1 className="sr-only">
-        {game.away.team.fullName} ({formatRecord(game.away.record)}) at {game.home.team.fullName} ({formatRecord(game.home.record)})
+        {game.away.rank != null ? `${game.away.rank} ` : ""}
+        {game.away.team.fullName} ({formatRecord(game.away.record)}) {game.neutral === true ? "vs" : "at"}{" "}
+        {game.home.rank != null ? `${game.home.rank} ` : ""}
+        {game.home.team.fullName} ({formatRecord(game.home.record)})
+        {game.neutral === true ? ", Neutral" : ""}
       </h1>
       <SectionNav
         label="Matchup sections"

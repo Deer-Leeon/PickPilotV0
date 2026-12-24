@@ -6,6 +6,8 @@ export interface MockupWinSide {
   team: Team;
   /** Posted American price. */
   price: number;
+  /** AP rank before tip. Absent when the club is unranked. */
+  rank?: number;
 }
 
 /**
@@ -53,12 +55,12 @@ export function winPredictor(line: MockupWin): WinPredictor | null {
 /** The game's own moneyline, read for no one's side, so the ring speaks for the favourite. A price of 0 is missing. */
 export function gameWinPredictor(game: Game): WinPredictor | null {
   const moneyline = game.markets?.moneyline;
-  const side = (team: Team, price: number | undefined): MockupWinSide | null =>
-    price === undefined || price === 0 ? null : { team, price };
+  const side = (team: Team, price: number | undefined, rank: number | undefined): MockupWinSide | null =>
+    price === undefined || price === 0 ? null : { team, price, ...(rank != null ? { rank } : {}) };
   return winPredictor({
     playerId: "",
-    away: side(game.away.team, moneyline?.away.price),
-    home: side(game.home.team, moneyline?.home.price),
+    away: side(game.away.team, moneyline?.away.price, game.away.rank),
+    home: side(game.home.team, moneyline?.home.price, game.home.rank),
     side: null,
     gameDate: game.date,
   });

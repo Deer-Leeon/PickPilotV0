@@ -109,22 +109,28 @@ export function previewClub(team: Team, pieces: PreviewClubPieces): PreviewClub 
   };
 }
 
+/** The nickname, with the AP rank in front when the poll ranked the club. */
+function rankedName(club: PreviewClub): string {
+  return club.rank != null ? `${club.rank} ${club.team.nickname}` : club.team.nickname;
+}
+
 /** One line: the favourite and his chance, or the records when no line was saved, or the names. At a neutral site neither club hosts. */
 export function previewHeadline(away: PreviewClub, home: PreviewClub, win: PreviewWin | null, neutral = false): string {
   if (win) {
     const awayText = formatWinPercent(win.away);
     const homeText = formatWinPercent(win.home);
-    if (awayText === homeText) return `${away.team.nickname} and ${home.team.nickname} even at ${awayText}`;
+    if (awayText === homeText) return `${rankedName(away)} and ${rankedName(home)} even at ${awayText}`;
     const [favourite, other, percent] = win.away > win.home ? [away, home, awayText] : [home, away, homeText];
-    return `${favourite.team.nickname} ${percent} to beat ${called(other)}`;
+    return `${rankedName(favourite)} ${percent} to beat ${called(other)}`;
   }
-  const named = (club: PreviewClub) => (club.record ? `${club.team.nickname} (${club.record})` : club.team.nickname);
+  const named = (club: PreviewClub) => (club.record ? `${rankedName(club)} (${club.record})` : rankedName(club));
   return `${named(away)} ${neutral ? "vs." : "at"} ${named(home)}`;
 }
 
-/** "the Celtics", or "Gonzaga" for a school. */
+/** "the Celtics", or "Gonzaga" for a school. A ranked club keeps its AP rank in front. */
 function called(club: PreviewClub): string {
-  return club.school ? club.team.nickname : `the ${club.team.nickname}`;
+  const name = rankedName(club);
+  return club.school ? name : `the ${name}`;
 }
 
 function capitalised(text: string): string {
@@ -148,7 +154,7 @@ function lastFivePhrase(club: PreviewClub): string | null {
 }
 
 function restPhrase(away: PreviewClub, home: PreviewClub): string | null {
-  const clauses = [away, home].flatMap((club) => (club.restDays === null ? [] : [restClause(club.team.nickname, club.restDays, club.school)]));
+  const clauses = [away, home].flatMap((club) => (club.restDays === null ? [] : [restClause(rankedName(club), club.restDays, club.school)]));
   const joined = clauses.join(", and ");
   return joined ? capitalised(joined) : null;
 }
@@ -192,21 +198,28 @@ export function matchupPreview(input: {
   rest: { away: MockupRestClub | null; home: MockupRestClub | null } | null;
   injuries: { away: readonly InjuryReportEntry[]; home: readonly InjuryReportEntry[]; season: number } | null;
   win: PreviewWin | null;
+  /** College clubs, named by school. */
+  school?: boolean;
+  /** True only when the saved flag says this game is at a neutral site. */
+  neutral?: boolean;
 }): PreviewText {
   const { injuries, rest } = input;
+  const school = input.school === true;
   const away = previewClub(input.away, {
     standing: input.standings.away,
     lastFive: input.lastFive.away,
     rest: rest?.away ?? null,
     injuries: injuries ? { entries: injuries.away, season: injuries.season } : null,
+    school,
   });
   const home = previewClub(input.home, {
     standing: input.standings.home,
     lastFive: input.lastFive.home,
     rest: rest?.home ?? null,
     injuries: injuries ? { entries: injuries.home, season: injuries.season } : null,
+    school,
   });
-  return previewText({ away, home, win: input.win });
+  return previewText({ away, home, win: input.win, neutral: input.neutral === true });
 }
 
 /** The overview as one short paragraph for Stand Outs. An absence keeps the name and the status. */

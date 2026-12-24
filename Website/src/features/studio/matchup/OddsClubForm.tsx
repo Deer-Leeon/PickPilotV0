@@ -14,6 +14,7 @@ import {
   restSentence,
   type MockupRestClub,
 } from "@/lib/research/studio/teamRest";
+import { RankedName } from "../shared/RankedName";
 import { fieldLabel } from "../shared/styles";
 
 type FormView = "days" | "games";
@@ -46,7 +47,11 @@ export function OddsClubForm({
   const record = open && view === "games" ? fiveRecord : eightRecord;
   return (
     <div className="mt-5 min-w-0">
-      {named ? <p className={cn(fieldLabel, "mb-1.5")}>{rest.team.nickname}</p> : null}
+      {named ? (
+        <p className={cn(fieldLabel, "mb-1.5")}>
+          <RankedName rank={rest.rank} name={rest.team.nickname} />
+        </p>
+      ) : null}
       <button
         type="button"
         data-odds-form=""
