@@ -11,6 +11,8 @@ import {
   mergeCbbTeams,
   savedCbbTeam,
   topClubIds,
+  uniqueSavedCbbGames,
+  type SavedCbbGame,
 } from "./savedCbb";
 
 const GAME = {
@@ -217,6 +219,23 @@ describe("savedCbbPlaysFromEspn", () => {
 });
 
 describe("halvesFromSummary", () => {
+  it("keeps the later copy of a repeated game id", () => {
+    const first: SavedCbbGame = {
+      id: "1",
+      date: "2026-12-22",
+      startsAt: "2026-12-23T00:00:00.000Z",
+      status: "live",
+      away: "1",
+      home: "2",
+      awayScore: 40,
+      homeScore: 38,
+      awayHalves: null,
+      homeHalves: null,
+      neutral: null,
+    };
+    expect(uniqueSavedCbbGames([first, { ...first, status: "final", awayScore: 56 }])).toEqual([{ ...first, status: "final", awayScore: 56 }]);
+  });
+
   it("reads the half scores from the header", () => {
     expect(
       halvesFromSummary({

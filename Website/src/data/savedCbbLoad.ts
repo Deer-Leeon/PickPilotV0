@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cbbDir } from "./dataPaths";
-import type { SavedCbbClubs, SavedCbbGame, SavedCbbOdds, SavedCbbPlayerGame, SavedCbbPlayGame, SavedCbbPoll, SavedCbbStanding, SavedCbbTeam } from "./fixtures/cbb/savedCbb";
-import type { SavedCbbIdMap } from "./fixtures/cbb/savedCbbGoat";
+import { uniqueSavedCbbGames, type SavedCbbClubs, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPlayerGame, type SavedCbbPlayGame, type SavedCbbPoll, type SavedCbbStanding, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
+import { uniqueSavedCbbIds, type SavedCbbIdMap } from "./fixtures/cbb/savedCbbGoat";
 import { REVISION_TIMEOUT_MS, SNAPSHOT_DOWNLOAD_TIMEOUT_MS, snapshotCoversRevision, snapshotIsFresh, withTimeout } from "./nbaLoadPolicy";
 import { readCbbSnapshot, readCbbPublishedRevision } from "./cbbSnapshot";
 import { phoneSavedFiles, readSupabaseEnv } from "./supabaseEnv";
@@ -41,9 +41,21 @@ function readJson<T>(name: string, fallback: T): T {
   }
 }
 
+/** One saved row per game, including a save that stored the same tip twice. */
+export function uniqueSavedCbbSave(saved: SavedCbb): SavedCbb {
+  const games = uniqueSavedCbbGames(saved.games);
+  if (games.length === saved.games.length && uniqueSavedCbbIds(saved.gameIds).length === saved.gameIds.length) return saved;
+  const ids = new Set(games.map((game) => game.id));
+  return {
+    ...saved,
+    games,
+    gameIds: uniqueSavedCbbIds(saved.gameIds).filter((row) => ids.has(row.id)),
+  };
+}
+
 /** The committed JSON files. Tests and a machine without keys still use these. */
 export function readSavedCbbFromFiles(): SavedCbb {
-  return {
+  return uniqueSavedCbbSave({
     revision: 0,
     clubs: readJson("clubs.json", { season: 2026, clubs: [] }),
     teams: readJson("teams.json", []),
@@ -57,7 +69,7 @@ export function readSavedCbbFromFiles(): SavedCbb {
     teamIds: readJson("team-ids.json", []),
     gameIds: readJson("game-ids.json", []),
     playerIds: readJson("player-ids.json", []),
-  };
+  });
 }
 
 function supabaseReady(): boolean {

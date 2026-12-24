@@ -82,6 +82,9 @@ describe("NCAAB GOAT reducers", () => {
 
     const scheduled = goatCbbGame({ ...FINAL, status_state: "scheduled", home_score: 0, away_score: 0, home_score_h1: null, away_score_h1: null, home_score_h2: null, away_score_h2: null });
     expect(scheduled).toMatchObject({ status: "scheduled", awayScore: null, homeScore: null, awayHalves: null, homeHalves: null });
+
+    const evening = goatCbbGame({ ...FINAL, date: "2026-12-23T00:00:00.000Z" });
+    expect(evening?.date).toBe("2026-12-22");
   });
 
   it("saves a posted line and leaves a missing line out", () => {

@@ -155,6 +155,13 @@ export function cbbSlateDate(iso: string): string {
   }).format(new Date(iso));
 }
 
+/** One row per saved game id. A later copy replaces an earlier one. */
+export function uniqueSavedCbbGames(games: readonly SavedCbbGame[]): SavedCbbGame[] {
+  const rows = new Map<string, SavedCbbGame>();
+  for (const game of games) rows.set(game.id, game);
+  return [...rows.values()];
+}
+
 function hexColor(value: unknown): string {
   const raw = text(value);
   if (!raw) return "#6B7280";

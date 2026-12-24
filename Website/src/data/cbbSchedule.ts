@@ -1,5 +1,5 @@
 import { withRecordsBefore } from "@/lib/research/recordsBeforeTip";
-import type { SavedCbbGame, SavedCbbOdds, SavedCbbTeam } from "./fixtures/cbb/savedCbb";
+import { uniqueSavedCbbGames, type SavedCbbGame, type SavedCbbOdds, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 import type { Game, Team } from "./types";
 
 /** The saved college rows a Studio schedule is built from. Plays stay out. */
@@ -80,7 +80,7 @@ export function cbbGames(saved: CbbScheduleSave): Game[] {
   const teams = new Map(saved.teams.map((row) => [row.id, cbbTeam(row)]));
   const latest = new Map(saved.odds.map((row) => [row.gameId, row]));
   const opening = new Map(saved.openingOdds.map((row) => [row.gameId, row]));
-  const games = saved.games.flatMap((row): Game[] => {
+  const games = uniqueSavedCbbGames(saved.games).flatMap((row): Game[] => {
     const away = teams.get(row.away);
     const home = teams.get(row.home);
     if (!away || !home) return [];

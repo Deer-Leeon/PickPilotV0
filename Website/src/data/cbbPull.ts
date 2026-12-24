@@ -4,7 +4,7 @@
  * imports this file. The live save is written only under `PICKPILOT_DATA`.
  */
 
-import { CBB_SEASON, rankCbbStandings, savedCbbGame, savedCbbGamesFromSchedule, savedCbbPoll, savedCbbTeam, topClubIds, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPlayGame, type SavedCbbPoll, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
+import { CBB_SEASON, rankCbbStandings, savedCbbGame, savedCbbGamesFromSchedule, savedCbbPoll, savedCbbTeam, topClubIds, uniqueSavedCbbGames, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPlayGame, type SavedCbbPoll, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 import {
   espnGameKey,
   goatCbbBox,
@@ -19,6 +19,7 @@ import {
   mapCbbTeams,
   nextCbbCursor,
   savedCbbGameFromGoat,
+  uniqueSavedCbbIds,
   type GoatCbbGameDraft,
   type SavedCbbIdMap,
 } from "./fixtures/cbb/savedCbbGoat";
@@ -283,34 +284,69 @@ async function collectGames(
   const games: SavedCbbGame[] = [];
   const gameIds: SavedCbbIdMap[] = [];
   const seen = new Set<string>();
+  const seenIds = new Set<string>();
   const espnIds = new Map([...teamIds.values()].map((id) => [`espn:${id}`, id]));
   const ids = new Map([...teamIds, ...espnIds]);
   for (const draft of drafts) {
     const game = savedCbbGameFromGoat(draft, ids, draft.vendorId.startsWith("espn:") ? draft.vendorId.slice(5) : draft.vendorId);
-    if (!game) continue;
+    if (!game || seenIds.has(game.id)) continue;
     games.push(game);
     gameIds.push({ vendorId: draft.vendorId, id: game.id });
     seen.add(espnGameKey(game.date, game.away, game.home));
+    seenIds.add(game.id);
   }
   const fallbackDates = dates ?? seasonDates();
   for (const date of fallbackDates) {
     try {
       for (const espn of await espnScoreboard(date)) {
         const key = espnGameKey(espn.date, espn.away, espn.home);
-        if (seen.has(key)) continue;
+        if (seen.has(key) || seenIds.has(espn.id)) continue;
         const draft = espnDraft(espn);
         const game = savedCbbGameFromGoat(draft, ids, espn.id);
         if (!game) continue;
         games.push({ ...game, neutral: espn.neutral });
         gameIds.push({ vendorId: draft.vendorId, id: game.id });
         seen.add(key);
+        seenIds.add(game.id);
       }
     } catch (error) {
       log(`ESPN games ${date} failed: ${(error as Error).message}`);
     }
   }
-  games.sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
-  return { games, gameIds };
+  return sortCbbGames(uniqueSavedCbbGames(games), uniqueSavedCbbIds(gameIds));
+}
+
+function sortCbbGames(games: SavedCbbGame[], gameIds: SavedCbbIdMap[]): { games: SavedCbbGame[]; gameIds: SavedCbbIdMap[] } {
+  return {
+    games: [...games].sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id)),
+    gameIds,
+  };
+}
+
+/**
+ * Refresh keeps nights outside `dates`, then writes the pulled games.
+ * A date feed can return a previous Eastern night's late tip, so a pulled
+ * game also replaces the saved row with the same id.
+ */
+export function mergeCbbRefresh(
+  previousGames: readonly SavedCbbGame[],
+  previousIds: readonly SavedCbbIdMap[],
+  pulledGames: readonly SavedCbbGame[],
+  pulledIds: readonly SavedCbbIdMap[],
+  dates: readonly string[],
+): { games: SavedCbbGame[]; gameIds: SavedCbbIdMap[] } {
+  const refresh = new Set(dates);
+  const before = new Map(previousGames.map((game) => [game.id, game]));
+  const pulled = new Set(pulledGames.map((game) => game.id));
+  const keep = previousGames.filter((game) => !refresh.has(game.date) && !pulled.has(game.id));
+  const next = pulledGames.map((game) => {
+    const saved = before.get(game.id);
+    return game.neutral === null && saved?.neutral != null ? { ...game, neutral: saved.neutral } : game;
+  });
+  const games = uniqueSavedCbbGames([...keep, ...next]);
+  const kept = new Set(games.map((game) => game.id));
+  const gameIds = uniqueSavedCbbIds([...previousIds, ...pulledIds]).filter((row) => kept.has(row.id));
+  return sortCbbGames(games, gameIds);
 }
 
 function conferenceId(value: unknown): string | null {
@@ -346,11 +382,8 @@ export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCb
   const season = await collectGames(teamIds, options.dates, log);
   let games = season.games;
   let gameIds = season.gameIds;
-  if (previous) {
-    const keep = previous.games.filter((game) => !options.dates?.includes(game.date));
-    const keepIds = previous.gameIds.filter((row) => keep.some((game) => game.id === row.id));
-    games = [...keep, ...games].sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
-    gameIds = [...keepIds, ...gameIds];
+  if (previous && options.dates) {
+    ({ games, gameIds } = mergeCbbRefresh(previous.games, previous.gameIds, games, gameIds, options.dates));
   }
 
   const dates = [...new Set(games.map((game) => game.date))].sort();

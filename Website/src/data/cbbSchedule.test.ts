@@ -88,4 +88,16 @@ describe("college schedule", () => {
     expect(games[3]?.markets?.spread.away.line).toBe(-3.5);
     expect(games[3]?.away.score).toBeNull();
   });
+
+  it("keeps one Studio game when the save stored the same tip twice", () => {
+    const row = game({ id: "1", date: "2026-11-10", away: "150", home: "153", awayScore: 80, homeScore: 70 });
+    const games = cbbGames({
+      teams: [duke, unc],
+      games: [row, row, game({ id: "2", date: "2026-11-12", away: "150", home: "153", awayScore: 60, homeScore: 50 })],
+      odds: [],
+      openingOdds: [],
+    });
+    expect(games).toHaveLength(2);
+    expect(games[1]?.away.record).toEqual({ wins: 1, losses: 0 });
+  });
 });

@@ -1,5 +1,7 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { uniqueSavedCbbGames } from "./fixtures/cbb/savedCbb";
+import { uniqueSavedCbbIds } from "./fixtures/cbb/savedCbbGoat";
 import type { SavedCbb } from "./savedCbbLoad";
 import { parsePublishedRevision } from "./nbaSnapshot";
 
@@ -24,7 +26,14 @@ export function unpackCbbSnapshot(bytes: Uint8Array): SavedCbb | null {
       if (parsed[key] === undefined) return null;
     }
     if (!Array.isArray(parsed.teams) || !Array.isArray(parsed.games) || !Array.isArray(parsed.logs)) return null;
-    return parsed as SavedCbb;
+    const saved = parsed as SavedCbb;
+    const games = uniqueSavedCbbGames(saved.games);
+    const ids = new Set(games.map((game) => game.id));
+    return {
+      ...saved,
+      games,
+      gameIds: uniqueSavedCbbIds(saved.gameIds).filter((row) => ids.has(row.id)),
+    };
   } catch {
     return null;
   }

@@ -13,6 +13,13 @@ export interface SavedCbbIdMap {
   id: string;
 }
 
+/** One vendor map per saved game id. A later copy replaces an earlier one. */
+export function uniqueSavedCbbIds(rows: readonly SavedCbbIdMap[]): SavedCbbIdMap[] {
+  const mapped = new Map<string, SavedCbbIdMap>();
+  for (const row of rows) mapped.set(row.id, row);
+  return [...mapped.values()];
+}
+
 export interface GoatCbbTeam {
   vendorId: string;
   abbr: string;
