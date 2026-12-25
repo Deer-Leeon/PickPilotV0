@@ -69,6 +69,14 @@ describe("savedCbbGame", () => {
     expect(savedCbbGame(scheduled)).toMatchObject({ status: "scheduled", awayScore: null, homeScore: null });
   });
 
+  it("keeps a live score", () => {
+    const live = {
+      ...GAME,
+      competitions: [{ ...GAME.competitions[0], status: { type: { name: "STATUS_IN_PROGRESS", state: "in", completed: false } } }],
+    };
+    expect(savedCbbGame(live)).toMatchObject({ status: "live", awayScore: 63, homeScore: 115 });
+  });
+
   it("does not guess neutral from a missing flag", () => {
     expect(neutralFlag(undefined)).toBeNull();
     expect(neutralFlag("Las Vegas")).toBeNull();

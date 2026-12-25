@@ -109,6 +109,16 @@ describe("college refresh merge", () => {
     });
     expect(merged.gameIds.map((row) => row.id).sort()).toEqual(["early", "late", "next"]);
   });
+
+  it("adds a newly posted game on a coming night", () => {
+    const saved = night("old", "2026-12-28", "2026-12-28T22:00:00.000Z", null);
+    const added = night("new", "2026-12-28", "2026-12-29T00:00:00.000Z", null);
+    const merged = mergeCbbRefresh([saved], [{ vendorId: "old", id: "old" }], [saved, added], [
+      { vendorId: "old", id: "old" },
+      { vendorId: "new", id: "new" },
+    ], ["2026-12-28"]);
+    expect(merged.games.map((game) => game.id)).toEqual(["old", "new"]);
+  });
 });
 
 describe("college team merge", () => {

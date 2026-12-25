@@ -19,6 +19,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { balldontlieDir, cbbDir, nbaDir, readSecret } from "../Website/src/data/dataPaths.ts";
 import { cbbFilesReady } from "../Website/src/data/cbbPull.ts";
+import { cbbFinalsMissingBox, cbbFinalsMissingTape, cbbHorizonDates, cbbOddsKey, collegeQuiet, collegeScoreEveryMs, dueCbbOddsDates, easternDay as cbbEasternDay } from "../Website/src/data/cbbKeep.ts";
+import type { CbbRefreshKind } from "../Website/src/data/cbbKeep.ts";
 import { readCbbSnapshot } from "../Website/src/data/cbbSnapshot.ts";
 import { CBB_SAVE_FILES, writeSavedCbbFiles } from "../Website/src/data/savedCbbFiles.ts";
 import { readSavedCbbFromFiles } from "../Website/src/data/savedCbbLoad.ts";
@@ -486,7 +488,6 @@ let standingsAt = 0;
 let averagesFor = "";
 let projectedCursor = 0;
 let projectedSeasonAt = 0;
-let collegeAt = Date.now();
 
 function finalsToday(): number {
   return readJson<ScheduleRow[]>("real-schedule.json").filter((row) => (row.season ?? SEASON) === SEASON && row.date === easternDay(0) && row.status === "final").length;
@@ -824,28 +825,108 @@ function refreshPlays(): void {
 let collegePull: ChildProcess | null = null;
 let collegePropsPull: ChildProcess | null = null;
 let collegePropsAt = 0;
+let collegeScoresAt = 0;
+let collegeSlowAt = 0;
+let collegeLaterOdds = 0;
+let collegeDirty = true;
+let collegeChecksAt = 0;
+const collegeOddsTries = new Map<string, CheckTry>();
+
+function collegeBusy(): boolean {
+  return collegePull !== null || collegePropsPull !== null;
+}
+
+function collegeGames() {
+  return readSavedCbbFromFiles().games;
+}
+
+function collegeIsQuiet(): boolean {
+  return collegeQuiet(collegeGames(), Date.now(), cbbEasternDay(0), cbbEasternDay(-1));
+}
+
+function collegeNightsWithGames(): string[] {
+  const dates = new Set(collegeGames().map((game) => game.date));
+  return cbbHorizonDates().filter((date) => dates.has(date));
+}
+
+function collegeTonight(): string | null {
+  const today = cbbEasternDay(0);
+  const now = Date.now();
+  return collegeGames().some((game) => game.date === today && game.status === "scheduled" && Date.parse(game.startsAt) > now) ? today : null;
+}
+
+function collegeNextNight(): string | null {
+  const today = cbbEasternDay(0);
+  return collegeNightsWithGames().find((date) => date > today) ?? null;
+}
+
+function collegeBoxesDue(): boolean {
+  const saved = readSavedCbbFromFiles();
+  const dates = cbbHorizonDates();
+  return cbbFinalsMissingBox(saved.games, saved.logs, dates).length > 0 || cbbFinalsMissingTape(saved.games, saved.plays, dates).length > 0;
+}
+
+function collegeOddsDue(): string[] {
+  const tonight = collegeTonight();
+  const nextNight = collegeNextNight();
+  const laterNights = collegeNightsWithGames().filter((date) => nextNight !== null && date > nextNight);
+  return dueCbbOddsDates({ now: Date.now(), limit: 600, tonight, nextNight, laterNights, tries: collegeOddsTries, laterCursor: collegeLaterOdds });
+}
 
 /** College uses the NCAAB allowance in its own process, so NBA scores keep their turn. */
-function startCollegePull(full: boolean): void {
+function startCollegePull(full: boolean, kind?: CbbRefreshKind, dates?: readonly string[]): void {
   if (!process.env.PICKPILOT_DATA || collegePull) return;
-  const dates = [easternDay(-1), easternDay(0), easternDay(1)];
-  const args = full ? [] : ["--dates", dates.join(",")];
-  console.log(full ? "Filling the college save." : `Refreshing college ${dates.join(", ")}.`);
+  const horizon = dates ?? cbbHorizonDates();
+  const args = full ? [] : ["--refresh", kind ?? "scores", "--dates", horizon.join(",")];
+  console.log(full ? "Filling the college save." : `Refreshing college ${kind ?? "scores"} ${horizon.join(", ")}.`);
   collegePull = spawn(process.execPath, ["--no-warnings", "--experimental-strip-types", "--import", "./Website/scripts/node-ts.mjs", "scripts/pull-cbb.mts", ...args], {
     cwd: root,
     stdio: "inherit",
-    timeout: full ? 90 * 60_000 : 25 * 60_000,
+    timeout: full ? 90 * 60_000 : kind === "boxes" || kind === "slow" ? 25 * 60_000 : 10 * 60_000,
     env: process.env,
   });
   collegePull.on("exit", (code) => {
     collegePull = null;
-    collegeAt = Date.now();
+    if (kind === "scores" || full) collegeScoresAt = Date.now();
+    if (kind === "slow") collegeSlowAt = Date.now();
+    if (kind === "odds" && dates) {
+      const ok = code === 0;
+      for (const date of dates) collegeOddsTries.set(cbbOddsKey(date), { at: Date.now(), ok });
+      if (ok) collegeLaterOdds += 1;
+    }
     if (code !== 0) console.log(`College pull exited ${code ?? "missing"}.`);
     else {
       tablesBehind = true;
-      startCollegePropsPull();
+      collegeDirty = true;
+      publishCbb();
     }
   });
+}
+
+function startCollegeWork(): void {
+  if (!process.env.PICKPILOT_DATA || collegeBusy()) return;
+  if (!cbbFilesReady()) {
+    startCollegePull(true);
+    return;
+  }
+  if (Date.now() - collegeScoresAt > collegeScoreEveryMs(collegeIsQuiet())) {
+    startCollegePull(false, "scores");
+    return;
+  }
+  const oddsDates = collegeOddsDue();
+  if (oddsDates.length > 0) {
+    startCollegePull(false, "odds", oddsDates);
+    return;
+  }
+  if (collegeBoxesDue()) {
+    startCollegePull(false, "boxes");
+    return;
+  }
+  if (Date.now() - collegeSlowAt > 30 * 60_000) {
+    startCollegePull(false, "slow");
+    return;
+  }
+  if (Date.now() - collegePropsAt > 20 * 60_000) startCollegePropsPull();
 }
 
 /** Odds API college props, after the schedule is current. A missing key skips. */
@@ -869,8 +950,14 @@ function startCollegePropsPull(): void {
 
 function publishCbb(): void {
   if (!publishing || collegePull || collegePropsPull || !cbbFilesReady()) return;
-  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-cbb.mts"], { cwd: websiteDir, stdio: "inherit", timeout: 10 * 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
+  const extra = collegeDirty ? [] : ["--checked"];
+  if (!collegeDirty && Date.now() - collegeChecksAt < 55_000) return;
+  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-cbb.mts", ...extra], { cwd: websiteDir, stdio: "inherit", timeout: 10 * 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
   if (result.status !== 0) console.log(`College publish exited ${result.status ?? "missing"}.`);
+  else {
+    collegeDirty = false;
+    collegeChecksAt = Date.now();
+  }
 }
 
 function takeLock(): void {
@@ -1034,11 +1121,7 @@ while (true) {
     publishDaily();
   }
 
-  if (process.env.PICKPILOT_DATA) {
-    if (!cbbFilesReady()) startCollegePull(true);
-    else if (!collegePull && Date.now() - collegeAt > (quiet() ? 5 * 60_000 : 60_000)) startCollegePull(false);
-    else if (!collegePull && !collegePropsPull && Date.now() - collegePropsAt > 20 * 60_000) startCollegePropsPull();
-  }
+  if (process.env.PICKPILOT_DATA) startCollegeWork();
 
   if (publishing) {
     const client = supabaseWriter();

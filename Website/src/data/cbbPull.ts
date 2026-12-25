@@ -27,7 +27,20 @@ import {
 import type { SavedCbb } from "./savedCbbLoad";
 import { readSavedCbbFromFiles } from "./savedCbbLoad";
 import { writeSavedCbbFiles } from "./savedCbbFiles";
-import { readSecret } from "./dataPaths";
+import { cbbVendorDir, readSecret } from "./dataPaths";
+import { confirmGames, keepNights, NO_CHECKS, readChecks, type DataChecks } from "./dataChecks";
+import {
+  cbbFinalsMissingBox,
+  cbbFinalsMissingTape,
+  cbbHorizonDates,
+  goatDatesForEastern,
+  mergeCbbLatestOdds,
+  mergeCbbOpeningOdds,
+  openCbbLinedIds,
+  type CbbRefreshKind,
+} from "./cbbKeep";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 const BDL = "https://api.balldontlie.io/ncaab/v1";
 /** Railway is refused by site.api.espn.com. The web host serves the same college pages. */
@@ -38,6 +51,8 @@ const ESPN_GAP_MS = 1_000;
 export interface CbbPullOptions {
   /** When set, only these slate dates are refreshed on top of the current save. */
   dates?: readonly string[];
+  /** Slim refresh jobs. A date refresh with none of these still runs every job, writing after scores. */
+  refresh?: readonly CbbRefreshKind[];
   log?: (line: string) => void;
 }
 
@@ -214,12 +229,6 @@ async function espnPollTimes(weeks: readonly number[], log: (line: string) => vo
   return times;
 }
 
-function mergeOdds(previous: readonly SavedCbbOdds[], next: readonly SavedCbbOdds[]): SavedCbbOdds[] {
-  const rows = new Map(previous.map((row) => [`${row.gameId}|${row.book}`, row]));
-  for (const row of next) rows.set(`${row.gameId}|${row.book}`, row);
-  return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.gameId.localeCompare(b.gameId) || a.book.localeCompare(b.book));
-}
-
 function gameMap(games: readonly SavedCbbGame[], ids: readonly SavedCbbIdMap[]): Map<string, SavedCbbGame> {
   const byId = new Map(games.map((game) => [game.id, game]));
   const mapped = new Map<string, SavedCbbGame>();
@@ -240,20 +249,15 @@ function draftsFrom(rows: readonly unknown[]): GoatCbbGameDraft[] {
 async function goatGames(dates?: readonly string[]): Promise<GoatCbbGameDraft[]> {
   if (!dates?.length) return draftsFrom(await bdlPages(`/games?seasons[]=${CBB_SEASON}`));
   const rows: unknown[] = [];
-  for (const date of dates) rows.push(...(await bdlPages(`/games?dates[]=${date}`)));
+  for (const date of goatDatesForEastern(dates)) rows.push(...(await bdlPages(`/games?dates[]=${date}`)));
   return draftsFrom(rows);
 }
 
 /** Date filters miss most college boxes. A full pull reads the season; a refresh asks by game. */
-async function goatBoxesForDates(
-  games: readonly SavedCbbGame[],
-  gameIds: readonly SavedCbbIdMap[],
-  dates: readonly string[],
-): Promise<unknown[]> {
+async function goatBoxesForGames(games: readonly SavedCbbGame[], gameIds: readonly SavedCbbIdMap[]): Promise<unknown[]> {
   const vendorByGame = new Map(gameIds.map((row) => [row.id, row.vendorId]));
   const rows: unknown[] = [];
   for (const game of games) {
-    if (!dates.includes(game.date) || game.status !== "final") continue;
     const vendor = vendorByGame.get(game.id);
     if (!vendor || vendor.startsWith("espn:")) continue;
     rows.push(...(await bdlPages(`/player_stats?game_ids[]=${vendor}`)));
@@ -302,6 +306,7 @@ async function collectGames(
     seenIds.add(game.id);
   }
   const fallbackDates = dates ?? seasonDates();
+  const wanted = dates ? new Set(dates) : null;
   for (const date of fallbackDates) {
     try {
       for (const espn of await espnScoreboard(date)) {
@@ -319,7 +324,9 @@ async function collectGames(
       log(`ESPN games ${date} failed: ${(error as Error).message}`);
     }
   }
-  return sortCbbGames(uniqueSavedCbbGames(games), uniqueSavedCbbIds(gameIds));
+  const kept = wanted ? games.filter((game) => wanted.has(game.date)) : games;
+  const keptIds = new Set(kept.map((game) => game.id));
+  return sortCbbGames(uniqueSavedCbbGames(kept), uniqueSavedCbbIds(gameIds.filter((row) => keptIds.has(row.id))));
 }
 
 function sortCbbGames(games: SavedCbbGame[], gameIds: SavedCbbIdMap[]): { games: SavedCbbGame[]; gameIds: SavedCbbIdMap[] } {
@@ -365,50 +372,81 @@ function conferenceId(value: unknown): string | null {
   return goatCbbTeam(value)?.conferenceId ?? null;
 }
 
-/** Pull the full season, or refresh the named dates on top of the current save. */
-export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCbb> {
-  if (!process.env.PICKPILOT_DATA?.trim()) {
-    throw new Error("College pull writes the Railway data folder. Set PICKPILOT_DATA.");
-  }
-  const log = options.log ?? console.log;
-  const previous = options.dates ? readSavedCbbFromFiles() : null;
-  if (options.dates && previous && !cbbSaveReady(previous)) {
-    throw new Error("The college save is missing. Run the full pull first.");
-  }
-  log(`NCAAB allowance starts at ${limit} requests a minute.`);
+function savedTeamIds(saved: SavedCbb): Map<string, string> {
+  const ids = new Map(saved.teamIds.map((row) => [row.vendorId, row.id]));
+  for (const team of saved.teams) ids.set(`espn:${team.id}`, team.id);
+  return ids;
+}
 
-  let goatTeams = [] as ReturnType<typeof goatCbbTeams>;
+function writeCollegeSave(saved: SavedCbb, log: (line: string) => void): SavedCbb {
+  if (!cbbSaveReady(saved)) {
+    throw new Error("The college save was incomplete. Previous files were left alone.");
+  }
+  writeSavedCbbFiles(saved);
+  log(`Wrote ${saved.teams.length} teams, ${saved.games.length} games, ${saved.logs.length} box rows, ${saved.polls.length} polls, ${saved.odds.length} latest odds, ${saved.openingOdds.length} opening odds, ${saved.plays.length} tapes.`);
+  return saved;
+}
+
+function withRevision(saved: SavedCbb): SavedCbb {
+  return { ...saved, revision: Math.floor(Date.now() / 1000), props: readSavedCbbFromFiles().props };
+}
+
+async function pullOddsForDates(
+  dates: readonly string[],
+  gamesByVendor: Map<string, SavedCbbGame>,
+  log: (line: string) => void,
+): Promise<{ latest: SavedCbbOdds[]; opening: SavedCbbOdds[]; ok: boolean }> {
+  const latest: SavedCbbOdds[] = [];
+  const opening: SavedCbbOdds[] = [];
+  let ok = true;
+  for (const date of goatDatesForEastern(dates)) {
+    try {
+      for (const row of await bdlPages(`/odds?dates[]=${date}`)) {
+        const odds = goatCbbOdds(row, gamesByVendor);
+        if (odds) latest.push(odds);
+      }
+    } catch (error) {
+      ok = false;
+      log(`NCAAB odds ${date} failed: ${(error as Error).message}`);
+    }
+    try {
+      for (const row of await bdlPages(`/odds/opening?dates[]=${date}`)) {
+        const odds = goatCbbOdds(row, gamesByVendor);
+        if (odds) opening.push(odds);
+      }
+    } catch (error) {
+      ok = false;
+      log(`NCAAB opening odds ${date} failed: ${(error as Error).message}`);
+    }
+  }
+  return { latest, opening, ok };
+}
+
+function readCollegeChecks(): DataChecks {
   try {
-    goatTeams = goatCbbTeams({ data: await bdlPages("/teams") });
-  } catch (error) {
-    log(`NCAAB teams failed: ${(error as Error).message}`);
+    return readChecks(JSON.parse(readFileSync(resolve(cbbVendorDir(), "checked.json"), "utf8"))) ?? NO_CHECKS;
+  } catch {
+    return NO_CHECKS;
   }
-  const espn = espnTeams(await espnGet(`${ESPN}/teams?limit=400`));
-  const mapped = goatTeams.length > 0 ? mapCbbTeams(goatTeams, espn) : { teams: espn, ids: espn.map((team) => ({ vendorId: `espn:${team.id}`, id: team.id })), missed: [] as string[] };
-  if (mapped.missed.length > 0) log(`Unmapped college clubs: ${mapped.missed.slice(0, 12).join("; ")}${mapped.missed.length > 12 ? "…" : ""}`);
-  const teamIds = new Map(mapped.ids.map((row) => [row.vendorId, row.id]));
-  const season = await collectGames(teamIds, options.dates, log);
-  let games = season.games;
-  let gameIds = season.gameIds;
-  if (previous && options.dates) {
-    ({ games, gameIds } = mergeCbbRefresh(previous.games, previous.gameIds, games, gameIds, options.dates));
-  }
+}
 
-  const dates = [...new Set(games.map((game) => game.date))].sort();
-  const flagDates = options.dates ?? dates;
-  const flags = await espnNeutralByGame(flagDates, log);
-  await fillMissingNeutrals(
-    games.filter((game) => flagDates.includes(game.date)),
-    flags,
-    log,
-  );
-  games = games.map((game) => {
-    const flag = flags.get(espnGameKey(game.date, game.away, game.home));
-    if (flag === undefined) return game;
-    return { ...game, neutral: flag.neutral, venue: flag.venue ?? game.venue ?? null };
-  });
+function writeCollegeChecks(checks: DataChecks): void {
+  mkdirSync(cbbVendorDir(), { recursive: true });
+  const path = resolve(cbbVendorDir(), "checked.json");
+  writeFileSync(`${path}.part`, JSON.stringify(checks));
+  renameSync(`${path}.part`, path);
+}
 
-  const standings = [];
+function confirmCollegeOdds(saved: SavedCbb, dates: readonly string[], now: number): void {
+  const lined = openCbbLinedIds(saved.games, [...saved.odds, ...saved.openingOdds], dates, now);
+  let checks = readCollegeChecks();
+  const at = Math.floor(now / 1000);
+  for (const date of dates) checks = confirmGames(checks, date, lined.get(date) ?? [], "odds", at);
+  writeCollegeChecks(keepNights(checks, cbbHorizonDates(now)));
+}
+
+async function pullStandings(teamIds: ReadonlyMap<string, string>, log: (line: string) => void): Promise<SavedCbb["standings"]> {
+  const standings: SavedCbb["standings"] = [];
   try {
     const conferences = await bdlPages("/conferences");
     for (const conference of conferences) {
@@ -423,11 +461,16 @@ export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCb
   } catch (error) {
     log(`NCAAB standings failed: ${(error as Error).message}`);
   }
+  return standings;
+}
 
+async function pullPolls(teamIds: ReadonlyMap<string, string>, previous: readonly SavedCbbPoll[], log: (line: string) => void): Promise<SavedCbbPoll[]> {
   const polls: SavedCbbPoll[] = [];
   try {
     const latestRanks = goatCbbPollRanks({ data: await bdlPages(`/rankings?season=${CBB_SEASON}`) }, teamIds);
     const latestWeek = latestRanks?.week ?? 1;
+    const have = Math.max(0, ...previous.map((poll) => poll.week));
+    if (previous.length > 0 && have >= latestWeek) return [...previous];
     const weeks = Array.from({ length: latestWeek }, (_, index) => index + 1);
     const published = await espnPollTimes(weeks, log);
     for (const week of weeks) {
@@ -439,56 +482,73 @@ export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCb
   } catch (error) {
     log(`NCAAB rankings failed: ${(error as Error).message}`);
   }
+  return polls;
+}
 
-  const gamesByVendor = gameMap(games, gameIds);
-  const boxDates = options.dates ?? dates;
-  const logs = previous ? previous.logs.filter((row) => !boxDates.includes(row.date)) : [];
-  const players = new Map((previous?.playerIds ?? []).map((row) => [row.vendorId, row.id]));
+async function pullMappedTeams(log: (line: string) => void): Promise<{ teams: SavedCbbTeam[]; ids: SavedCbbIdMap[] }> {
+  let goatTeams = [] as ReturnType<typeof goatCbbTeams>;
   try {
-    const rows = options.dates?.length
-      ? await goatBoxesForDates(games, gameIds, boxDates)
-      : await bdlPages(`/player_stats?seasons[]=${CBB_SEASON}`);
-    for (const row of rows) {
+    goatTeams = goatCbbTeams({ data: await bdlPages("/teams") });
+  } catch (error) {
+    log(`NCAAB teams failed: ${(error as Error).message}`);
+  }
+  const espn = espnTeams(await espnGet(`${ESPN}/teams?limit=400`));
+  const mapped = goatTeams.length > 0 ? mapCbbTeams(goatTeams, espn) : { teams: espn, ids: espn.map((team) => ({ vendorId: `espn:${team.id}`, id: team.id })), missed: [] as string[] };
+  if (mapped.missed.length > 0) log(`Unmapped college clubs: ${mapped.missed.slice(0, 12).join("; ")}${mapped.missed.length > 12 ? "…" : ""}`);
+  return mapped;
+}
+
+async function refreshScores(previous: SavedCbb, dates: readonly string[], log: (line: string) => void): Promise<SavedCbb> {
+  const season = await collectGames(savedTeamIds(previous), dates, log);
+  const hadGames = previous.games.some((game) => dates.includes(game.date));
+  if (season.games.length === 0 && hadGames) {
+    throw new Error("College scores did not answer. Previous files were left alone.");
+  }
+  const merged = mergeCbbRefresh(previous.games, previous.gameIds, season.games, season.gameIds, dates);
+  return writeCollegeSave(withRevision({ ...previous, games: merged.games, gameIds: merged.gameIds }), log);
+}
+
+async function refreshOdds(previous: SavedCbb, dates: readonly string[], log: (line: string) => void): Promise<SavedCbb> {
+  const pulled = await pullOddsForDates(dates, gameMap(previous.games, previous.gameIds), log);
+  if (!pulled.ok && pulled.latest.length === 0 && pulled.opening.length === 0) {
+    throw new Error("College odds did not answer. Previous files were left alone.");
+  }
+  const now = Date.now();
+  const saved = writeCollegeSave(
+    withRevision({
+      ...previous,
+      odds: mergeCbbLatestOdds(previous.odds, pulled.latest, previous.games, now),
+      openingOdds: mergeCbbOpeningOdds(previous.openingOdds, pulled.opening, previous.games, now),
+    }),
+    log,
+  );
+  if (pulled.ok) confirmCollegeOdds(saved, dates, now);
+  return saved;
+}
+
+async function refreshBoxes(previous: SavedCbb, dates: readonly string[], log: (line: string) => void): Promise<SavedCbb> {
+  const missingBoxes = cbbFinalsMissingBox(previous.games, previous.logs, dates);
+  const missingTapes = cbbFinalsMissingTape(previous.games, previous.plays, dates);
+  if (missingBoxes.length === 0 && missingTapes.length === 0) {
+    log("College boxes and tapes are current.");
+    return previous;
+  }
+  const teamIds = savedTeamIds(previous);
+  const gamesByVendor = gameMap(previous.games, previous.gameIds);
+  const players = new Map(previous.playerIds.map((row) => [row.vendorId, row.id]));
+  const logs = [...previous.logs];
+  try {
+    for (const row of await goatBoxesForGames(missingBoxes, previous.gameIds)) {
       const box = goatCbbBox(row, gamesByVendor, teamIds, players);
       if (box) logs.push(box);
     }
   } catch (error) {
     log(`NCAAB boxes failed: ${(error as Error).message}`);
-    if (previous) logs.push(...previous.logs.filter((row) => boxDates.includes(row.date)));
   }
-
-  const oddsDates = options.dates ?? dates;
-  const latest: SavedCbbOdds[] = [];
-  const opening: SavedCbbOdds[] = [];
-  for (const date of oddsDates) {
-    try {
-      for (const row of await bdlPages(`/odds?dates[]=${date}`)) {
-        const odds = goatCbbOdds(row, gamesByVendor);
-        if (odds) latest.push(odds);
-      }
-    } catch (error) {
-      log(`NCAAB odds ${date} failed: ${(error as Error).message}`);
-    }
-    try {
-      for (const row of await bdlPages(`/odds/opening?dates[]=${date}`)) {
-        const odds = goatCbbOdds(row, gamesByVendor);
-        if (odds) opening.push(odds);
-      }
-    } catch (error) {
-      log(`NCAAB opening odds ${date} failed: ${(error as Error).message}`);
-    }
-  }
-
-  const plays: SavedCbbPlayGame[] = previous ? previous.plays.filter((row) => !boxDates.includes(row.date)) : [];
-  for (const game of games.filter((row) => row.status === "final" && boxDates.includes(row.date))) {
-    const vendor = gameIds.find((row) => row.id === game.id)?.vendorId;
-    if (!vendor || vendor.startsWith("espn:")) {
-      if (previous) {
-        const kept = previous.plays.find((row) => row.gameId === game.id);
-        if (kept) plays.push(kept);
-      }
-      continue;
-    }
+  const plays = [...previous.plays];
+  for (const game of missingTapes) {
+    const vendor = previous.gameIds.find((row) => row.id === game.id)?.vendorId;
+    if (!vendor || vendor.startsWith("espn:")) continue;
     try {
       const tape = goatCbbPlays({ data: await bdlPages(`/plays?game_id=${vendor}`) });
       if (tape.length === 0) {
@@ -498,36 +558,163 @@ export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCb
       plays.push({ gameId: game.id, date: game.date, away: game.away, home: game.home, plays: tape });
     } catch (error) {
       log(`NCAAB plays ${game.id} failed: ${(error as Error).message}`);
-      const kept = previous?.plays.find((row) => row.gameId === game.id);
-      if (kept) plays.push(kept);
+    }
+  }
+  return writeCollegeSave(
+    withRevision({
+      ...previous,
+      logs,
+      plays,
+      playerIds: [...players.entries()].map(([vendorId, id]) => ({ vendorId, id })),
+    }),
+    log,
+  );
+}
+
+function readSlowState(): { teamsAt?: number } {
+  try {
+    return JSON.parse(readFileSync(resolve(cbbVendorDir(), "keep.json"), "utf8")) as { teamsAt?: number };
+  } catch {
+    return {};
+  }
+}
+
+function writeSlowState(state: { teamsAt?: number }): void {
+  mkdirSync(cbbVendorDir(), { recursive: true });
+  const path = resolve(cbbVendorDir(), "keep.json");
+  writeFileSync(`${path}.part`, JSON.stringify(state));
+  renameSync(`${path}.part`, path);
+}
+
+async function refreshSlow(previous: SavedCbb, dates: readonly string[], log: (line: string) => void): Promise<SavedCbb> {
+  const slow = readSlowState();
+  const refreshTeams = !slow.teamsAt || Date.now() - slow.teamsAt >= 24 * 60 * 60_000;
+  const mapped = refreshTeams ? await pullMappedTeams(log) : { teams: previous.teams, ids: previous.teamIds };
+  if (refreshTeams) writeSlowState({ teamsAt: Date.now() });
+  const teamIds = new Map(mapped.ids.map((row) => [row.vendorId, row.id]));
+  const standings = await pullStandings(teamIds, log);
+  const polls = await pullPolls(teamIds, previous.polls, log);
+  const flags = await espnNeutralByGame(dates, log);
+  let games = previous.games.map((game) => ({ ...game }));
+  await fillMissingNeutrals(
+    games.filter((game) => dates.includes(game.date) && game.neutral === null),
+    flags,
+    log,
+  );
+  games = games.map((game) => {
+    if (!dates.includes(game.date)) return game;
+    const flag = flags.get(espnGameKey(game.date, game.away, game.home));
+    if (flag === undefined) return game;
+    return { ...game, neutral: flag.neutral ?? game.neutral, venue: flag.venue ?? game.venue ?? null };
+  });
+  const rankedStandings = rankCbbStandings(standings.length > 0 ? standings : previous.standings);
+  const nextPolls = polls.length > 0 ? polls : previous.polls;
+  return writeCollegeSave(
+    withRevision({
+      ...previous,
+      clubs: { season: CBB_SEASON, clubs: topClubIds(nextPolls[nextPolls.length - 1] ?? null) },
+      teams: savedCbbTeamsWithConference(mergeTeams(previous.teams, mapped.teams), rankedStandings),
+      games,
+      standings: rankedStandings,
+      polls: nextPolls,
+      teamIds: mapped.ids,
+    }),
+    log,
+  );
+}
+
+async function refreshCbbSave(previous: SavedCbb, dates: readonly string[], kinds: readonly CbbRefreshKind[], log: (line: string) => void): Promise<SavedCbb> {
+  let saved = previous;
+  if (kinds.includes("scores")) saved = await refreshScores(saved, dates, log);
+  if (kinds.includes("odds")) saved = await refreshOdds(saved, dates, log);
+  if (kinds.includes("boxes")) saved = await refreshBoxes(saved, dates, log);
+  if (kinds.includes("slow")) saved = await refreshSlow(saved, dates, log);
+  return saved;
+}
+
+/** Pull the full season, or refresh the named dates on top of the current save. */
+export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCbb> {
+  if (!process.env.PICKPILOT_DATA?.trim()) {
+    throw new Error("College pull writes the Railway data folder. Set PICKPILOT_DATA.");
+  }
+  const log = options.log ?? console.log;
+  log(`NCAAB allowance starts at ${limit} requests a minute.`);
+
+  if (options.dates?.length) {
+    const previous = readSavedCbbFromFiles();
+    if (!cbbSaveReady(previous)) throw new Error("The college save is missing. Run the full pull first.");
+    const kinds = options.refresh?.length ? options.refresh : (["scores", "odds", "boxes", "slow"] as const);
+    return refreshCbbSave(previous, options.dates, kinds, log);
+  }
+
+  const mapped = await pullMappedTeams(log);
+  const teamIds = new Map(mapped.ids.map((row) => [row.vendorId, row.id]));
+  const season = await collectGames(teamIds, undefined, log);
+  let games = season.games;
+  const gameIds = season.gameIds;
+
+  const dates = [...new Set(games.map((game) => game.date))].sort();
+  const flags = await espnNeutralByGame(dates, log);
+  await fillMissingNeutrals(games, flags, log);
+  games = games.map((game) => {
+    const flag = flags.get(espnGameKey(game.date, game.away, game.home));
+    if (flag === undefined) return game;
+    return { ...game, neutral: flag.neutral, venue: flag.venue ?? game.venue ?? null };
+  });
+
+  const standings = await pullStandings(teamIds, log);
+  const polls = await pullPolls(teamIds, [], log);
+
+  const gamesByVendor = gameMap(games, gameIds);
+  const logs: SavedCbb["logs"] = [];
+  const players = new Map<string, string>();
+  try {
+    for (const row of await bdlPages(`/player_stats?seasons[]=${CBB_SEASON}`)) {
+      const box = goatCbbBox(row, gamesByVendor, teamIds, players);
+      if (box) logs.push(box);
+    }
+  } catch (error) {
+    log(`NCAAB boxes failed: ${(error as Error).message}`);
+  }
+
+  const pulledOdds = await pullOddsForDates(dates, gamesByVendor, log);
+
+  const plays: SavedCbbPlayGame[] = [];
+  for (const game of games.filter((row) => row.status === "final")) {
+    const vendor = gameIds.find((row) => row.id === game.id)?.vendorId;
+    if (!vendor || vendor.startsWith("espn:")) continue;
+    try {
+      const tape = goatCbbPlays({ data: await bdlPages(`/plays?game_id=${vendor}`) });
+      if (tape.length === 0) {
+        log(`No plays for ${game.away} @ ${game.home} ${game.date}`);
+        continue;
+      }
+      plays.push({ gameId: game.id, date: game.date, away: game.away, home: game.home, plays: tape });
+    } catch (error) {
+      log(`NCAAB plays ${game.id} failed: ${(error as Error).message}`);
     }
   }
 
-  const clubs = topClubIds(polls[polls.length - 1] ?? previous?.polls.at(-1) ?? null);
-  const rankedStandings = rankCbbStandings(standings.length > 0 ? standings : previous?.standings ?? []);
-  const saved: SavedCbb = {
-    revision: Math.floor(Date.now() / 1000),
-    clubs: { season: CBB_SEASON, clubs },
-    teams: savedCbbTeamsWithConference(previous ? mergeTeams(previous.teams, mapped.teams) : mapped.teams, rankedStandings),
-    games,
-    logs,
-    standings: rankedStandings,
-    polls: polls.length > 0 ? polls : previous?.polls ?? [],
-    odds: previous ? mergeOdds(previous.odds, latest) : latest,
-    openingOdds: previous ? mergeOdds(previous.openingOdds, opening) : opening,
-    props: readSavedCbbFromFiles().props,
-    plays,
-    teamIds: mapped.ids,
-    gameIds,
-    playerIds: [...players.entries()].map(([vendorId, id]) => ({ vendorId, id })),
-  };
-
-  if (!cbbSaveReady(saved)) {
-    throw new Error("The college save was incomplete. Previous files were left alone.");
-  }
-  writeSavedCbbFiles(saved);
-  log(`Wrote ${saved.teams.length} teams, ${saved.games.length} games, ${saved.logs.length} box rows, ${saved.polls.length} polls, ${saved.odds.length} latest odds, ${saved.openingOdds.length} opening odds, ${saved.plays.length} tapes.`);
-  return saved;
+  const rankedStandings = rankCbbStandings(standings);
+  return writeCollegeSave(
+    {
+      revision: Math.floor(Date.now() / 1000),
+      clubs: { season: CBB_SEASON, clubs: topClubIds(polls[polls.length - 1] ?? null) },
+      teams: savedCbbTeamsWithConference(mapped.teams, rankedStandings),
+      games,
+      logs,
+      standings: rankedStandings,
+      polls,
+      odds: pulledOdds.latest,
+      openingOdds: pulledOdds.opening,
+      props: readSavedCbbFromFiles().props,
+      plays,
+      teamIds: mapped.ids,
+      gameIds,
+      playerIds: [...players.entries()].map(([vendorId, id]) => ({ vendorId, id })),
+    },
+    log,
+  );
 }
 
 export function mergeTeams(before: readonly SavedCbbTeam[], next: readonly SavedCbbTeam[]): SavedCbbTeam[] {

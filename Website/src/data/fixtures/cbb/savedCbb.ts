@@ -223,7 +223,7 @@ function statusOf(value: unknown): SavedCbbGame["status"] {
 }
 
 function scoreOf(status: SavedCbbGame["status"], value: unknown): number | null {
-  if (status !== "final") return null;
+  if (status !== "final" && status !== "live") return null;
   const row = record(value);
   const n = finite(row?.value) ?? finite(row?.displayValue) ?? finite(value) ?? whole(row?.displayValue);
   return n === null ? null : n;
