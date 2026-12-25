@@ -143,12 +143,17 @@ function tapeKey(game: { date: string; away: string; home: string }): string {
   return `${game.date}|${game.away}|${game.home}`;
 }
 
-/** Finals that saved plays. A scheduled or live game is left out. */
+/** A live or final game can pack a tape. A scheduled or postponed game cannot. */
+function nbaTapePackable(status: Game["status"]): boolean {
+  return status === "live" || status === "final";
+}
+
+/** Live and final games that saved plays. A scheduled game is left out. */
 export function nbaGameTapeKeys(tapes: readonly SavedPlayGame[] = readNbaPlayTapes()): { date: string; gameId: string }[] {
   const saved = new Map(tapes.filter((row) => row.plays.length > 0).map((row) => [tapeKey(row), row]));
   const keys: { date: string; gameId: string }[] = [];
   for (const game of loadRealGames(DEFAULT_SEASON)) {
-    if (game.status !== "final") continue;
+    if (!nbaTapePackable(game.status)) continue;
     const tape = saved.get(`${game.date}|${game.away.team.abbr}|${game.home.team.abbr}`);
     if (!tape) continue;
     keys.push({ date: game.date, gameId: game.id });
@@ -156,10 +161,10 @@ export function nbaGameTapeKeys(tapes: readonly SavedPlayGame[] = readNbaPlayTap
   return keys;
 }
 
-/** One final's tape, or null when this game is not a packed final. */
+/** One live or final game's tape, or null when this game has none to pack. */
 export function buildNbaGameTape(date: string, gameId: string, tapes: readonly SavedPlayGame[] = readNbaPlayTapes()): NbaGameTape | null {
   const game = loadRealGames(DEFAULT_SEASON).find((row) => row.date === date && row.id === gameId);
-  if (!game || game.status !== "final") return null;
+  if (!game || !nbaTapePackable(game.status)) return null;
   const tape = tapes.find((row) => row.date === date && nbaGameId(row.away, row.home) === gameId && row.plays.length > 0);
   if (!tape) return null;
   return { gameId, date, away: game.away.team.abbr, home: game.home.team.abbr, plays: tape.plays };

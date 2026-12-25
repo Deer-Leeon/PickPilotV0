@@ -9,7 +9,7 @@ import type { CollegeMatchupResearch } from "@/lib/research/studio/collegeMatchu
 import type { MockupLive } from "@/lib/research/studio/mockupLive";
 import { SHARE_STATS, type ShareStat } from "@/lib/research/studio/scoringShare";
 import { nightGames } from "@/lib/research/studio/mockupNight";
-import { routes } from "@/lib/routes";
+import { matchupHasGame, routes } from "@/lib/routes";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { useLoadedMatchup, useStampStudio, useStudioMatchupSection, useStudioMatchupView } from "../studioParams";
 import { TeamSelector } from "../shared/teams/TeamSelector";
@@ -50,7 +50,7 @@ export function StudioMatchupScreen({
   forms: Readonly<Record<string, MatchupForm>>;
   /** College research for the opened game. Absent on the NBA page. */
   college?: CollegeMatchupResearch | null;
-  /** The opened NBA final as the Game card reads it. Absent on a scheduled or live game, and on college. */
+  /** The opened NBA live or final as the Game card reads it. Absent on a scheduled game, and on college. */
   live?: MockupLive | null;
 }) {
   const { selectedDate, night, gameId, selectDate, selectGame } = useLoadedMatchup(dates, games);
@@ -197,7 +197,7 @@ export function StudioMatchupScreen({
               />
               <StudioMatchupBench game={game} bundle={bundle} sample={bench} seasonLabel={seasonLabel} onSample={setBench} />
               <StudioMatchupInjuries league={league.id} game={game} bundle={bundle} date={playerDate} />
-              {game.status === "final" ? <StudioMatchupGame live={live ?? null} /> : null}
+              {matchupHasGame("nba", game.status) ? <StudioMatchupGame live={live ?? null} /> : null}
             </div>
           )
         ) : (

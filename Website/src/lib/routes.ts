@@ -1,4 +1,4 @@
-import type { BenchSample, ComparisonWindow, MatchupSample, StatId, StatWindow } from "@/data/types";
+import type { BenchSample, ComparisonWindow, GameStatus, MatchupSample, StatId, StatWindow } from "@/data/types";
 import { firstMockupWidget, type MockupGroup, type MockupWidgetId } from "@/features/studio/mockups/catalog";
 import type { StudioTrend } from "@/lib/research/chart";
 import type { PropWindow } from "@/lib/research/propWindows";
@@ -22,7 +22,7 @@ function withQuery(path: string, values: Record<string, string | undefined>): st
   return query ? `${path}?${query}` : path;
 }
 
-/** NBA Studio Matchup's sections, in page order. Game is added only when the opened game is a final. */
+/** NBA Studio Matchup's sections, in page order. Game is added when the opened game is live or final. */
 export const NBA_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "bench", "injuries"] as const;
 
 /** College Studio Matchup's sections. Game is added only when the opened game is a final. */
@@ -45,10 +45,16 @@ export const STUDIO_MATCHUP_SECTION_LABELS: Record<StudioMatchupSection, string>
   game: "Game",
 };
 
+/** True when this league's Matchup page draws a Game section for the opened game. */
+export function matchupHasGame(leagueId: string, status: GameStatus): boolean {
+  if (leagueId === "cbb") return status === "final";
+  return status === "live" || status === "final";
+}
+
 /** The sections this league's Matchup page draws, in page order. */
-export function matchupSectionsFor(leagueId: string, isFinal = false): readonly StudioMatchupSection[] {
-  if (leagueId === "cbb") return isFinal ? [...CBB_MATCHUP_SECTIONS, "game"] : CBB_MATCHUP_SECTIONS;
-  return isFinal ? [...NBA_MATCHUP_SECTIONS, "game"] : NBA_MATCHUP_SECTIONS;
+export function matchupSectionsFor(leagueId: string, hasGame = false): readonly StudioMatchupSection[] {
+  if (leagueId === "cbb") return hasGame ? [...CBB_MATCHUP_SECTIONS, "game"] : CBB_MATCHUP_SECTIONS;
+  return hasGame ? [...NBA_MATCHUP_SECTIONS, "game"] : NBA_MATCHUP_SECTIONS;
 }
 
 /** True for a section Studio Matchup still draws. */

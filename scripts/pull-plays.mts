@@ -1,10 +1,12 @@
 /**
- * Play-by-play for every 2026-27 NBA final that still has no tape. Not
- * imported by the website. A game already in the checkpoint is rebuilt with
- * no vendor call. Last night fills first.
+ * Play-by-play for every 2026-27 NBA game that still needs a tape. Not
+ * imported by the website. A live game is refreshed even when a tape is
+ * already saved. A final whose tape was held while live is asked once more,
+ * then frozen. A frozen final already in the checkpoint is rebuilt with no
+ * vendor call. Live games fill first, then last night.
  *
  * BallDontLie is asked first. When that key cannot reach plays, the same
- * finals are saved from ESPN's public summary. The website never calls either.
+ * games are saved from ESPN's public summary. The website never calls either.
  *
  *   node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/pull-plays.mts
  *   node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/pull-plays.mts --limit 5
@@ -16,7 +18,7 @@ import { nbaDir, readSecret } from "../Website/src/data/dataPaths.ts";
 import type { SavedGameId, SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import type { RealScheduleRow } from "../Website/src/data/fixtures/nba/realSchedule.ts";
 import { mockupCast, type CastLine } from "../Website/src/lib/research/studio/mockupCast.ts";
-import { nbaFinalsMissingTape, nbaTapeKey, type NbaPlayFinal } from "../Website/src/data/nbaPlaysKeep.ts";
+import { nbaTapeKey, nbaTapeNeedsVendor, nbaTapesDue, type NbaPlayDue, type NbaPlayFinal } from "../Website/src/data/nbaPlaysKeep.ts";
 import {
   defaultNbaPlayGet,
   fetchNbaBalldontliePlays,
@@ -108,20 +110,20 @@ const lastNight = easternDay(-1);
 const today = easternDay(0);
 const schedule = readJson<RealScheduleRow[]>("real-schedule.json");
 const ids = readJson<SavedGameId[]>("real-game-ids.json");
-let missing = nbaFinalsMissingTape(schedule, ids, readNbaPlayTapes(), lastNight, today);
+let missing = nbaTapesDue(schedule, ids, readNbaPlayTapes(), lastNight, today);
 if (gallery) {
   const keys = galleryLatestKeys();
-  missing = missing.filter((game) => keys.has(nbaTapeKey(game)));
+  missing = missing.filter((game) => game.status === "final" && keys.has(nbaTapeKey(game)));
 }
 if (limit !== null) missing = missing.slice(0, limit);
 
 if (missing.length === 0) {
-  console.log("Every asked final already has a tape.");
+  console.log("Every asked game already has a frozen tape.");
   process.exit(0);
 }
 
 console.log(
-  `${gallery ? "Gallery" : "Missing"} finals ${missing.map((game) => `${game.away}@${game.home} ${game.date}`).join("; ")}.`,
+  `${gallery ? "Gallery" : "Due"} games ${missing.map((game) => `${game.away}@${game.home} ${game.date}`).join("; ")}.`,
 );
 
 const key = readKey();
@@ -140,7 +142,8 @@ const fetchers = {
 for (const game of missing) {
   if (asked > 0) await sleep(preferEspn ? ESPN_GAP_MS : GAP_MS);
   try {
-    const result = await fillNbaPlayTape(game, checkpoint, fetchers, preferEspn);
+    const current = readNbaPlayTapes().find((row) => nbaTapeKey(row) === nbaTapeKey(game) && row.plays.length > 0);
+    const result = await fillNbaPlayTape(game, checkpoint, fetchers, preferEspn, nbaTapeNeedsVendor(game, checkpoint, current));
     if (result.asked) asked += 1;
     if (result.source === "espn") preferEspn = true;
     if (!result.tape) {

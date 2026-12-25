@@ -8,7 +8,10 @@ import {
   nbaCheckpointKey,
   nbaFinalsMissingTape,
   nbaTapeFromCheckpoint,
+  nbaTapeHeld,
   nbaTapeNeedsVendor,
+  nbaTapeShouldReplace,
+  nbaTapesDue,
   type NbaPlayPage,
 } from "./nbaPlaysKeep";
 
@@ -18,8 +21,8 @@ const today = "2026-12-25";
 function row(partial: Partial<RealScheduleRow> & Pick<RealScheduleRow, "date" | "away" | "home" | "status">): RealScheduleRow {
   return {
     startsAt: `${partial.date}T00:00:00.000Z`,
-    awayScore: partial.status === "final" ? 110 : null,
-    homeScore: partial.status === "final" ? 104 : null,
+    awayScore: partial.status === "final" ? 110 : partial.status === "live" ? 80 : null,
+    homeScore: partial.status === "final" ? 104 : partial.status === "live" ? 78 : null,
     season: 2026,
     ...partial,
   };
@@ -29,7 +32,7 @@ function id(partial: Pick<SavedGameId, "vendorId" | "date" | "away" | "home">): 
   return { season: 2026, state: "final", ...partial };
 }
 
-function play(order: number): SavedPlay {
+function play(order: number, clock = "12:00"): SavedPlay {
   return {
     order,
     type: "Jumpball",
@@ -37,7 +40,7 @@ function play(order: number): SavedPlay {
     homeScore: 0,
     awayScore: 0,
     period: 1,
-    clock: "12:00",
+    clock,
     scoring: false,
     shooting: false,
     scoreValue: 0,
@@ -50,7 +53,10 @@ function play(order: number): SavedPlay {
   };
 }
 
-function tape(partial: Pick<SavedPlayGame, "vendorId" | "date" | "away" | "home">, plays = 1): SavedPlayGame {
+function tape(
+  partial: Pick<SavedPlayGame, "vendorId" | "date" | "away" | "home"> & Pick<SavedPlayGame, "held">,
+  plays = 1,
+): SavedPlayGame {
   return { ...partial, plays: Array.from({ length: plays }, (_, index) => play(index + 1)) };
 }
 
@@ -73,7 +79,7 @@ describe("NBA tapes still missing", () => {
     ]);
   });
 
-  it("leaves a live or scheduled game alone, and skips a final that already has plays", () => {
+  it("skips a scheduled game and a final that already has a frozen tape", () => {
     const schedule = [
       row({ date: lastNight, away: "OKC", home: "PHX", status: "final" }),
       row({ date: lastNight, away: "SAS", home: "BKN", status: "live", awayScore: 80, homeScore: 78 }),
@@ -98,8 +104,57 @@ describe("NBA tapes still missing", () => {
   });
 });
 
+describe("NBA tapes due", () => {
+  it("asks for a live game even when a tape is already saved, and leaves a scheduled game alone", () => {
+    const schedule = [
+      row({ date: today, away: "SAS", home: "NYK", status: "live", startsAt: "2026-12-25T17:00:00.000Z" }),
+      row({ date: today, away: "MIA", home: "BOS", status: "scheduled", startsAt: "2026-12-25T19:30:00.000Z" }),
+    ];
+    const ids = [
+      id({ vendorId: 1, date: today, away: "SAS", home: "NYK" }),
+      id({ vendorId: 2, date: today, away: "MIA", home: "BOS" }),
+    ];
+    const saved = [tape({ vendorId: 1, date: today, away: "SAS", home: "NYK", held: "live" }, 4)];
+    expect(nbaTapesDue(schedule, ids, saved, lastNight, today).map((game) => game.vendorId)).toEqual([1]);
+  });
+
+  it("puts live games first, latest tip first, then missing finals", () => {
+    const schedule = [
+      row({ date: lastNight, away: "OKC", home: "PHX", status: "final", startsAt: "2026-12-25T01:00:00.000Z" }),
+      row({ date: today, away: "SAS", home: "NYK", status: "live", startsAt: "2026-12-25T17:00:00.000Z" }),
+      row({ date: today, away: "MIA", home: "BOS", status: "live", startsAt: "2026-12-25T19:30:00.000Z" }),
+    ];
+    const ids = schedule.map((game, index) => id({ vendorId: index + 1, date: game.date, away: game.away, home: game.home }));
+    expect(nbaTapesDue(schedule, ids, [], lastNight, today).map((game) => `${game.away}@${game.home}`)).toEqual([
+      "MIA@BOS",
+      "SAS@NYK",
+      "OKC@PHX",
+    ]);
+  });
+
+  it("asks again for a final whose tape was held while live, and freezes a final-held tape", () => {
+    const schedule = [
+      row({ date: today, away: "SAS", home: "NYK", status: "final" }),
+      row({ date: today, away: "MIA", home: "BOS", status: "final" }),
+      row({ date: "2026-12-23", away: "CHI", home: "ORL", status: "final" }),
+    ];
+    const ids = [
+      id({ vendorId: 1, date: today, away: "SAS", home: "NYK" }),
+      id({ vendorId: 2, date: today, away: "MIA", home: "BOS" }),
+      id({ vendorId: 3, date: "2026-12-23", away: "CHI", home: "ORL" }),
+    ];
+    const saved = [
+      tape({ vendorId: 1, date: today, away: "SAS", home: "NYK", held: "live" }, 8),
+      tape({ vendorId: 2, date: today, away: "MIA", home: "BOS", held: "final" }, 8),
+      tape({ vendorId: 3, date: "2026-12-23", away: "CHI", home: "ORL" }, 8),
+    ];
+    expect(nbaTapeHeld(saved[2])).toBe("final");
+    expect(nbaTapesDue(schedule, ids, saved, lastNight, today).map((game) => game.vendorId)).toEqual([1]);
+  });
+});
+
 describe("NBA tape merge", () => {
-  it("keeps every tape already saved and adds a new one", () => {
+  it("keeps a frozen tape and adds a new one", () => {
     const saved = [tape({ vendorId: 1, date: lastNight, away: "SAS", home: "BKN" })];
     const incoming = [
       tape({ vendorId: 1, date: lastNight, away: "SAS", home: "BKN" }, 3),
@@ -111,6 +166,33 @@ describe("NBA tape merge", () => {
     expect(merged[1]?.plays).toHaveLength(1);
   });
 
+  it("replaces a live tape when the incoming list grew, and keeps it when the incoming list is shorter", () => {
+    const saved = tape({ vendorId: 1, date: today, away: "SAS", home: "NYK", held: "live" }, 2);
+    const grown = tape({ vendorId: 1, date: today, away: "SAS", home: "NYK", held: "live" }, 4);
+    const shorter = tape({ vendorId: 1, date: today, away: "SAS", home: "NYK", held: "live" }, 1);
+    expect(nbaTapeShouldReplace(saved, grown)).toBe(true);
+    expect(nbaTapeShouldReplace(saved, shorter)).toBe(false);
+    expect(mergeNbaPlayTapes([saved], [grown])[0]?.plays).toHaveLength(4);
+    expect(mergeNbaPlayTapes([saved], [shorter])[0]?.plays).toHaveLength(2);
+  });
+
+  it("replaces a live tape of the same length when the last play moved on", () => {
+    const saved = tape({ vendorId: 1, date: today, away: "SAS", home: "NYK", held: "live" }, 2);
+    const later = {
+      ...saved,
+      plays: [play(1), { ...play(2, "11:40"), awayScore: 2 }],
+    };
+    expect(nbaTapeShouldReplace(saved, later)).toBe(true);
+    expect(mergeNbaPlayTapes([saved], [later])[0]?.plays[1]?.clock).toBe("11:40");
+  });
+
+  it("writes held final on a freeze even when the play list did not grow", () => {
+    const saved = tape({ vendorId: 1, date: today, away: "SAS", home: "NYK", held: "live" }, 2);
+    const frozen = tape({ vendorId: 1, date: today, away: "SAS", home: "NYK", held: "final" }, 2);
+    expect(nbaTapeShouldReplace(saved, frozen)).toBe(true);
+    expect(mergeNbaPlayTapes([saved], [frozen])[0]?.held).toBe("final");
+  });
+
   it("does not drop a saved tape when the incoming list is empty", () => {
     const saved = [tape({ vendorId: 9, date: "2026-12-23", away: "MIA", home: "CHI" })];
     expect(mergeNbaPlayTapes(saved, [])).toEqual(saved);
@@ -118,7 +200,7 @@ describe("NBA tape merge", () => {
 });
 
 describe("NBA tape checkpoint", () => {
-  const game = { vendorId: 11, date: lastNight, away: "OKC", home: "PHX", startsAt: "2026-12-25T01:00:00.000Z" };
+  const game = { vendorId: 11, date: lastNight, away: "OKC", home: "PHX", startsAt: "2026-12-25T01:00:00.000Z", status: "final" as const };
 
   it("rebuilds a tape from a saved BallDontLie body with no vendor call", () => {
     const page: NbaPlayPage = {
@@ -147,6 +229,7 @@ describe("NBA tape checkpoint", () => {
     const rebuilt = nbaTapeFromCheckpoint(game, page);
     expect(rebuilt?.plays).toHaveLength(1);
     expect(rebuilt?.plays[0]?.x).toBeNull();
+    expect(rebuilt?.held).toBe("final");
     expect(nbaTapeNeedsVendor(game, new Map([[page.key, page]]))).toBe(false);
   });
 
@@ -155,6 +238,19 @@ describe("NBA tape checkpoint", () => {
     const empty: NbaPlayPage = { key: nbaCheckpointKey(11), source: "balldontlie", body: { data: [] } };
     expect(nbaTapeFromCheckpoint(game, empty)).toBeNull();
     expect(nbaTapeNeedsVendor(game, new Map([[empty.key, empty]]))).toBe(true);
+  });
+
+  it("asks the vendor again for a live refresh and for a final freeze of a live-held tape", () => {
+    const page: NbaPlayPage = {
+      key: nbaCheckpointKey(11),
+      source: "balldontlie",
+      body: { data: [{ order: 1, period: 1, type: "Jumpball", text: "Tip", home_score: 0, away_score: 0, clock: "12:00" }] },
+    };
+    const live = { ...game, status: "live" as const };
+    const heldLive = tape({ vendorId: 11, date: lastNight, away: "OKC", home: "PHX", held: "live" });
+    expect(nbaTapeNeedsVendor(live, new Map([[page.key, page]]))).toBe(true);
+    expect(nbaTapeFromCheckpoint(live, page)?.held).toBe("live");
+    expect(nbaTapeNeedsVendor(game, new Map([[page.key, page]]), heldLive)).toBe(true);
   });
 
   it("joins every BallDontLie page so a later cursor is not dropped", () => {

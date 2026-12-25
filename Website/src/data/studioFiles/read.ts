@@ -112,7 +112,7 @@ export async function readPlayerNight(date: string, playerId: string | null): Pr
   return (await firstReadable(`night/${date}`, (name) => openNight(date, name, playerId))) ?? openNight(date, COMPUTED_VERSION, playerId);
 }
 
-/** One final's saved plays. Null for a scheduled game, a live game, or a final with none. */
+/** One live or final game's saved plays. Null for a scheduled game, or a live or final game with none. */
 export async function readNbaGameTape(date: string, gameId: string): Promise<NbaGameTape | null> {
   const key = `game/${date}/${gameId}` as const;
   const packed = await firstReadable(key, (name) => readStudioFile<NbaGameTape>(name));

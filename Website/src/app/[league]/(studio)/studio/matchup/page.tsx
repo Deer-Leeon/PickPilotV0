@@ -19,6 +19,7 @@ import { collegeMatchupResearch, type CollegeMatchupBox, type CollegeMatchupTape
 import { matchupForm } from "@/lib/research/studio/matchupForm";
 import { conferencesFromGames } from "@/lib/research/studio/mockupStandings";
 import { nbaGameLive } from "@/lib/research/studio/nbaGameLive";
+import { matchupHasGame } from "@/lib/routes";
 import { seasonFromQuery } from "@/lib/season";
 import { defaultSlateDate } from "@/lib/slateDate";
 import type { Game } from "@/data/types";
@@ -117,7 +118,7 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
 
   const forms = Object.fromEntries(night.map((game) => [game.id, matchupForm(game, games, conferences)]));
   let live = null;
-  if (opened?.status === "final") {
+  if (opened && matchupHasGame("nba", opened.status)) {
     const tape = await getNbaGameTape(opened.date, opened.id);
     const bundle = bundles.find((entry) => entry.gameId === opened.id && entry.date === opened.date);
     live = nbaGameLive(opened, tape?.plays ?? null, bundle ? nbaGameLiveLineup(bundle) : null);

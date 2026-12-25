@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ensureSavedNbaFromFiles } from "../savedNba";
 import { readNbaPlayTapes } from "./build";
-import { changedNights, expiredFiles, mergeFiles, nextRevision, parsePublishState, publishInputs, NEW_STATE, type PublishInputs } from "./publish";
+import { changedNights, expiredFiles, mergeFiles, nextRevision, nbaPlaysDigest, parsePublishState, publishInputs, NEW_STATE, type PublishInputs } from "./publish";
 import { publishWait } from "./publishWait";
 
 const NIGHTS = ["2026-12-20", "2026-12-22", "2026-12-23", "2026-12-28", "2027-01-05"];
@@ -66,6 +66,30 @@ it("changes when the plays digest changes", () => {
   const tapes = readNbaPlayTapes();
   expect(publishInputs(saved, tapes).plays).not.toBe(publishInputs(saved, []).plays);
   expect(publishInputs(saved, tapes).plays).toBe(publishInputs(saved, tapes).plays);
+});
+
+it("changes when a live tape is rewritten", () => {
+  const play = (order: number) => ({
+    order,
+    type: "Jumpball",
+    text: "Tip",
+    homeScore: 0,
+    awayScore: 0,
+    period: 1,
+    clock: "12:00",
+    scoring: false,
+    shooting: false,
+    scoreValue: 0,
+    pointsAttempted: null,
+    team: null,
+    x: null,
+    y: null,
+    participants: [] as number[],
+    names: [] as string[],
+  });
+  const first = { vendorId: 1, date: "2026-12-25", away: "SAS", home: "NYK", held: "live" as const, plays: [play(1)] };
+  const grown = { ...first, plays: [play(1), play(2)] };
+  expect(nbaPlaysDigest([first])).not.toBe(nbaPlaysDigest([grown]));
 });
 
 it("starts over when the state is unreadable or from another format", () => {

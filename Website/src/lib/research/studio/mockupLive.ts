@@ -893,6 +893,11 @@ export function isFinalHead(plays: readonly LivePlay[], order: number | null): b
   return head !== null && head === plays[plays.length - 1]?.order;
 }
 
+/** Final only when the game is not live and the playhead is the last play. A missing status is finished. */
+export function gameCardFinal(status: MockupLive["status"], plays: readonly LivePlay[], order: number | null): boolean {
+  return status !== "live" && isFinalHead(plays, order);
+}
+
 export interface MockupLiveGame {
   date: string;
   away: Team;
@@ -905,6 +910,8 @@ export interface MockupLive {
   playerName: string;
   teamAbbr: string;
   game: MockupLiveGame | null;
+  /** Live while the game is on. Missing or `"final"` means the tape is finished. */
+  status?: "live" | "final";
   /** Null when the club has a final whose plays were not saved. */
   plays: LivePlay[] | null;
   missing: "no-game" | "no-plays" | null;

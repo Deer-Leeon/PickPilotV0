@@ -14,6 +14,8 @@ import {
   mergeNbaPlayTapes,
   nbaCheckpointKey,
   nbaTapeFromCheckpoint,
+  nbaTapeNeedsVendor,
+  type NbaPlayDue,
   type NbaPlayFinal,
   type NbaPlayPage,
 } from "./nbaPlaysKeep";
@@ -159,23 +161,27 @@ export async function fetchNbaEspnPlays(game: NbaPlayFinal, get: NbaPlayGet, bet
   return espnJson(get, `/summary?event=${eventId}`);
 }
 
-export function tapeFromBodies(game: NbaPlayFinal, source: "balldontlie" | "espn", body: unknown): SavedPlayGame | null {
+export function tapeFromBodies(game: NbaPlayDue, source: "balldontlie" | "espn", body: unknown): SavedPlayGame | null {
   return nbaTapeFromCheckpoint(game, { key: nbaCheckpointKey(game.vendorId), source, body });
 }
 
 /**
- * One missing final. A checkpoint hit rebuilds with no vendor call. An empty
- * or failed answer leaves that game missing.
+ * One due tape. A checkpoint hit rebuilds with no vendor call, unless this
+ * is a live refresh or a final freeze of a live-held tape. An empty or
+ * failed answer leaves the previous save.
  */
 export async function fillNbaPlayTape(
-  game: NbaPlayFinal,
+  game: NbaPlayDue,
   checkpoint: Map<string, NbaPlayPage>,
   fetchers: NbaTapeFetch,
   preferEspn: boolean,
+  forceVendor = false,
 ): Promise<{ tape: SavedPlayGame | null; source: "balldontlie" | "espn" | null; asked: boolean }> {
-  const held = checkpoint.get(nbaCheckpointKey(game.vendorId));
-  const rebuilt = nbaTapeFromCheckpoint(game, held);
-  if (rebuilt) return { tape: rebuilt, source: held?.source ?? null, asked: false };
+  const checkpointPage = checkpoint.get(nbaCheckpointKey(game.vendorId));
+  const rebuilt = nbaTapeFromCheckpoint(game, checkpointPage);
+  if (!forceVendor && rebuilt && !nbaTapeNeedsVendor(game, checkpoint)) {
+    return { tape: rebuilt, source: checkpointPage?.source ?? null, asked: false };
+  }
 
   let source: "balldontlie" | "espn" | null = preferEspn ? "espn" : null;
   let body: unknown | null = null;

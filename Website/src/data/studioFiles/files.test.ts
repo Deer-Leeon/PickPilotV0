@@ -7,8 +7,10 @@ import { packBoardRows, unpackBoardRows } from "@/lib/research/broadcast/boardRo
 import { boardRows, postedBoardProps } from "@/lib/research/broadcast/playerBoard";
 import { broadcastPropBoard } from "@/lib/research/broadcast/broadcastProps";
 import { packGames, packShellSeason, shellGames, unpackGames } from "@/lib/shellSeason";
+import type { SavedPlay, SavedPlayGame } from "../fixtures/nba/realPlays";
 import { loadRealGames } from "../fixtures/nba/realSchedule";
-import { buildNbaGameTape, buildPlayerNight, buildSharedFile, readNbaPlayTapes, studioNights } from "./build";
+import type { Game } from "../types";
+import { buildNbaGameTape, buildPlayerNight, buildSharedFile, nbaGameTapeKeys, readNbaPlayTapes, studioNights } from "./build";
 import { collectNight, collectSeason, collectTapes } from "./collect";
 import { decodeStudioFile, encodeStudioFile, newerManifest, parseStudioManifest, SHARED_KEYS, STUDIO_FILES_FORMAT, type StudioManifest } from "./format";
 import { openStudioPack, writeStudioPack } from "./pack";
@@ -74,8 +76,46 @@ describe("shared files", () => {
   });
 });
 
-describe("one final's tape", () => {
-  it("returns the SAS–BKN seed tape, and null when the game is not a packed final", () => {
+function play(order: number): SavedPlay {
+  return {
+    order,
+    type: "Jumpball",
+    text: "Tip",
+    homeScore: 0,
+    awayScore: 0,
+    period: 1,
+    clock: "12:00",
+    scoring: false,
+    shooting: false,
+    scoreValue: 0,
+    pointsAttempted: null,
+    team: null,
+    x: null,
+    y: null,
+    participants: [],
+    names: [],
+  };
+}
+
+function constructedTape(game: Game, plays: SavedPlay[]): SavedPlayGame {
+  return {
+    vendorId: 1,
+    date: game.date,
+    away: game.away.team.abbr,
+    home: game.home.team.abbr,
+    held: "live",
+    plays,
+  };
+}
+
+function seedGame(status: Game["status"]): Game {
+  const game = loadRealGames().find((row) => row.status === status);
+  if (!game) throw new Error(`The seed has no ${status} NBA game.`);
+  return game;
+}
+
+describe("one game's tape", () => {
+  it("returns the SAS–BKN seed tape, and null when the game has no packed tape", () => {
     const tape = buildNbaGameTape("2026-12-23", "sas-bkn");
     const seed = readNbaPlayTapes().find((row) => row.date === "2026-12-23" && row.away === "SAS" && row.home === "BKN");
     expect(tape).toEqual({ gameId: "sas-bkn", date: "2026-12-23", away: "SAS", home: "BKN", plays: seed?.plays });
@@ -83,6 +123,30 @@ describe("one final's tape", () => {
     expect(buildNbaGameTape("2026-12-25", "mia-bos")).toBeNull();
     expect(buildNbaGameTape("2026-12-25", "sas-nyk")).toBeNull();
     expect(buildNbaGameTape("2026-10-20", "bos-det")).toBeNull();
+  });
+
+  it("packs a constructed live tape, and leaves a scheduled game and an empty live tape out", () => {
+    const live = seedGame("live");
+    const scheduled = seedGame("scheduled");
+    const liveTape = constructedTape(live, [play(1)]);
+    const scheduledTape = constructedTape(scheduled, [play(1)]);
+    const emptyLive = constructedTape(live, []);
+    const withLive = [...readNbaPlayTapes(), liveTape];
+    const withScheduled = [...readNbaPlayTapes(), scheduledTape];
+    const withEmpty = [...readNbaPlayTapes(), emptyLive];
+
+    expect(nbaGameTapeKeys(withLive)).toContainEqual({ date: live.date, gameId: live.id });
+    expect(buildNbaGameTape(live.date, live.id, withLive)).toEqual({
+      gameId: live.id,
+      date: live.date,
+      away: live.away.team.abbr,
+      home: live.home.team.abbr,
+      plays: liveTape.plays,
+    });
+    expect(buildNbaGameTape(scheduled.date, scheduled.id, withScheduled)).toBeNull();
+    expect(nbaGameTapeKeys(withScheduled).some((key) => key.date === scheduled.date && key.gameId === scheduled.id)).toBe(false);
+    expect(buildNbaGameTape(live.date, live.id, withEmpty)).toBeNull();
+    expect(nbaGameTapeKeys(withEmpty).some((key) => key.date === live.date && key.gameId === live.id)).toBe(false);
   });
 
   it("names one game file per seed tape, and leaves plays off the night files", () => {

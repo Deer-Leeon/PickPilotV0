@@ -38,7 +38,7 @@ import { confirmGames, keepNights, NO_CHECKS, oldestCheck, readChecks, type Data
 import { nextPropGame, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
 import { publishWait } from "../Website/src/data/studioFiles/publishWait.ts";
 import { syncWait } from "../Website/src/data/syncWait.ts";
-import { nbaCheckpointKey, nbaFinalsMissingTape, nbaTapeFromCheckpoint, type NbaPlayFinal } from "../Website/src/data/nbaPlaysKeep.ts";
+import { nbaCheckpointKey, nbaTapeFromCheckpoint, nbaTapeHeld, nbaTapeKey, nbaTapeNeedsVendor, nbaTapesDue, type NbaPlayDue } from "../Website/src/data/nbaPlaysKeep.ts";
 import {
   defaultNbaPlayGet,
   fetchNbaBalldontliePlays,
@@ -798,8 +798,8 @@ const nbaTapeFailedAt = new Map<number, number>();
 const NBA_TAPE_RETRY_MS = 30 * 60_000;
 let nbaPlaysPreferEspn = false;
 
-function missingNbaTapes(): NbaPlayFinal[] {
-  return nbaFinalsMissingTape(
+function dueNbaTapes(): NbaPlayDue[] {
+  return nbaTapesDue(
     readJson<RealScheduleRow[]>("real-schedule.json"),
     readJson<SavedGameId[]>("real-game-ids.json"),
     readNbaPlayTapes(),
@@ -808,47 +808,67 @@ function missingNbaTapes(): NbaPlayFinal[] {
   );
 }
 
+function savedNbaTape(game: NbaPlayDue): SavedPlayGame | undefined {
+  return readNbaPlayTapes().find((row) => nbaTapeKey(row) === nbaTapeKey(game) && row.plays.length > 0);
+}
+
 function writeNbaTape(tape: SavedPlayGame): void {
   if (!saveNbaPlayTape(tape)) return;
   nbaDirty = true;
   console.log(`Saved plays for ${tape.away} @ ${tape.home} ${tape.date}.`);
 }
 
-/** Checkpoint hits rebuild with no vendor call. */
+/** Checkpoint hits rebuild a missing final with no vendor call. Live games and a live-held freeze ask the vendor. */
 function rebuildNbaTapesFromCheckpoint(): void {
   const checkpoint = loadNbaPlayCheckpoint();
-  for (const game of missingNbaTapes()) {
+  for (const game of dueNbaTapes()) {
+    if (game.status !== "final") continue;
+    const saved = savedNbaTape(game);
+    if (saved && nbaTapeHeld(saved) === "live") continue;
+    if (saved) continue;
     const tape = nbaTapeFromCheckpoint(game, checkpoint.get(nbaCheckpointKey(game.vendorId)));
     if (tape) writeNbaTape(tape);
   }
 }
 
-function nextNbaTape(): NbaPlayFinal | null {
+const nbaTapeLiveAt = new Map<number, number>();
+
+function nextNbaTape(): NbaPlayDue | null {
   const now = Date.now();
-  return missingNbaTapes().find((game) => {
+  const due = dueNbaTapes();
+  const live = due.filter((game) => game.status === "live");
+  if (live.length > 0) {
+    return [...live].sort((a, b) => (nbaTapeLiveAt.get(a.vendorId) ?? 0) - (nbaTapeLiveAt.get(b.vendorId) ?? 0) || b.startsAt.localeCompare(a.startsAt) || a.vendorId - b.vendorId)[0] ?? null;
+  }
+  return due.find((game) => {
     const failed = nbaTapeFailedAt.get(game.vendorId);
     return failed === undefined || now - failed >= NBA_TAPE_RETRY_MS;
   }) ?? null;
 }
 
-/** One missing final. BallDontLie uses this round's allowance headers. */
+/** One due tape. BallDontLie uses this round's allowance headers. */
 async function refreshOneNbaTape(): Promise<boolean> {
   const game = nextNbaTape();
   if (!game) return false;
   if (remaining <= 0 && resetAt > Date.now() && !nbaPlaysPreferEspn) return false;
+  const saved = savedNbaTape(game);
+  const checkpoint = loadNbaPlayCheckpoint();
+  const forceVendor = nbaTapeNeedsVendor(game, checkpoint, saved);
   try {
     const result = await fillNbaPlayTape(
       game,
-      loadNbaPlayCheckpoint(),
+      checkpoint,
       {
         balldontlie: (vendorId) => fetchNbaBalldontliePlays(vendorId, callPlays, key),
         espn: (row) => fetchNbaEspnPlays(row, defaultNbaPlayGet),
       },
       nbaPlaysPreferEspn,
+      forceVendor,
     );
+    if (game.status === "live") nbaTapeLiveAt.set(game.vendorId, Date.now());
     if (result.source === "espn") nbaPlaysPreferEspn = true;
     if (!result.tape) {
-      nbaTapeFailedAt.set(game.vendorId, Date.now());
+      if (game.status !== "live") nbaTapeFailedAt.set(game.vendorId, Date.now());
       console.log(`No plays for ${game.away} @ ${game.home} ${game.date}.`);
       return result.asked;
     }
@@ -856,7 +876,8 @@ async function refreshOneNbaTape(): Promise<boolean> {
     nbaTapeFailedAt.delete(game.vendorId);
     return true;
   } catch (error) {
-    nbaTapeFailedAt.set(game.vendorId, Date.now());
+    if (game.status === "live") nbaTapeLiveAt.set(game.vendorId, Date.now());
+    else nbaTapeFailedAt.set(game.vendorId, Date.now());
     console.log(`Plays for ${game.away} @ ${game.home} ${game.date} failed: ${(error as Error).message}`);
     return true;
   }

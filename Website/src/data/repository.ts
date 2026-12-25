@@ -227,7 +227,7 @@ export async function getCbbGameTape(date: string, gameId: string): Promise<CbbG
   return readCbbGameTape(date, gameId);
 }
 
-/** One NBA final's saved plays. Null for a scheduled game, a live game, or a final with none. */
+/** One NBA live or final game's saved plays. Null for a scheduled game, or a live or final game with none. */
 export async function getNbaGameTape(date: string, gameId: string): Promise<NbaGameTape | null> {
   return readNbaGameTape(date, gameId);
 }

@@ -1,16 +1,18 @@
 import { cn } from "@/lib/cn";
 
-/** Step the playhead by scoring play, or jump back to the final. */
+/** Step the playhead by scoring play, or jump back to the last saved play. */
 export function GamePlayheadBar({
   prev,
   next,
-  final,
+  atLast,
+  live = false,
   onPick,
   onFinal,
 }: {
   prev: number | null;
   next: number | null;
-  final: boolean;
+  atLast: boolean;
+  live?: boolean;
   onPick: (order: number) => void;
   onFinal: () => void;
 }) {
@@ -18,7 +20,7 @@ export function GamePlayheadBar({
     <div className="flex flex-wrap gap-2">
       <Step label="Previous score" disabled={prev === null} onClick={() => prev !== null && onPick(prev)} />
       <Step label="Next score" disabled={next === null} onClick={() => next !== null && onPick(next)} />
-      <Step label="Jump to final" disabled={final} onClick={onFinal} />
+      <Step label={live ? "Jump to latest" : "Jump to final"} disabled={atLast} onClick={onFinal} />
     </div>
   );
 }

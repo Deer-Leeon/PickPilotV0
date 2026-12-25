@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/lib/color";
 import { CBB } from "./fixtures/cbb/league";
 import { BOOKS, NBA } from "./fixtures/nba/league";
+import { loadRealGames } from "./fixtures/nba/realSchedule";
+import { readNbaPlayTapes } from "./studioFiles/build";
 import {
   getClubRecords,
   getLeague,
@@ -50,7 +52,7 @@ describe("league", () => {
     expect(await getSportsbooks("nfl")).toEqual([]);
   });
 
-  it("reads one NBA final's tape without the caller loading the league file", async () => {
+  it("reads one NBA tape without the caller loading the league file", async () => {
     const tape = await getNbaGameTape("2026-12-23", "sas-bkn");
     expect(tape?.gameId).toBe("sas-bkn");
     expect(tape?.date).toBe("2026-12-23");
@@ -60,6 +62,12 @@ describe("league", () => {
     expect(await getNbaGameTape("2026-12-25", "mia-bos")).toBeNull();
     expect(await getNbaGameTape("2026-12-25", "sas-nyk")).toBeNull();
     expect(await getNbaGameTape("2026-10-20", "bos-det")).toBeNull();
+    const saved = new Set(readNbaPlayTapes().filter((row) => row.plays.length > 0).map((row) => `${row.date}|${row.away}|${row.home}`));
+    const live = loadRealGames().find((game) => game.status === "live" && !saved.has(`${game.date}|${game.away.team.abbr}|${game.home.team.abbr}`));
+    const scheduled = loadRealGames().find((game) => game.status === "scheduled");
+    if (!live || !scheduled) throw new Error("The seed has no live game without a tape, or no scheduled game.");
+    expect(await getNbaGameTape(live.date, live.id)).toBeNull();
+    expect(await getNbaGameTape(scheduled.date, scheduled.id)).toBeNull();
   });
 
   it("packs college Leaders from the seed props, and an empty night stays empty", async () => {

@@ -30,6 +30,8 @@ export interface SavedPlayGame {
   away: string;
   home: string;
   plays: SavedPlay[];
+  /** `"live"` while the game is on. Missing or `"final"` means the tape is frozen. */
+  held?: "live" | "final";
 }
 
 /** ESPN abbreviations that differ from the ones on the saved schedule. */

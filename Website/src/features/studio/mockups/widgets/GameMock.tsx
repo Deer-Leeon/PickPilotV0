@@ -5,6 +5,7 @@ import { biggestRun, clubLead, scoringSummary } from "@/lib/research/studio/live
 import {
   adjacentScoring,
   boxScore,
+  gameCardFinal,
   isFinalHead,
   latestPlays,
   playsToHead,
@@ -131,7 +132,8 @@ export function GameMock({
   const ends = Object.fromEntries(periods.map((period) => [period.period, periodEndOrder(plays, period.period, head)]));
   const score = scoreAt(plays, head);
   const runs = scoringRuns(plays, head);
-  const final = isFinalHead(plays, head);
+  const atLast = isFinalHead(plays, head);
+  const final = gameCardFinal(row.status, plays, head);
   const steps = adjacentScoring(plays, head);
   const minutes = { rosters: row.rosters, away: game.away.abbr, home: game.home.abbr, kind };
   return (
@@ -146,7 +148,7 @@ export function GameMock({
         kind={kind}
       />
       <GameScoringSummary game={game} summary={scoringSummary(periods, score)} period={current?.period ?? null} ends={ends} onPick={pick} />
-      <GamePlayheadBar prev={steps.prev} next={steps.next} final={final} onPick={pick} onFinal={() => state.onPlay(null)} />
+      <GamePlayheadBar prev={steps.prev} next={steps.next} atLast={atLast} live={row.status === "live"} onPick={pick} onFinal={() => state.onPlay(null)} />
       <GameLeadChart
         club={game[side]}
         opponent={game[other]}

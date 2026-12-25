@@ -1,6 +1,7 @@
 import type { Game } from "@/data/types";
 import type { LiveRosters } from "./liveSummary";
 import type { LivePlay, MockupLive } from "./mockupLive";
+import { namesInPlayText } from "./playTextNames";
 
 /** One saved play. Extra tape fields, such as participant ids, are ignored. */
 export interface NbaGameLivePlay {
@@ -28,7 +29,12 @@ export interface NbaGameLiveLineup {
   homePlayers: readonly { name: string; starter: boolean }[];
 }
 
-function toLivePlay(play: NbaGameLivePlay): LivePlay {
+function named(names: readonly string[]): boolean {
+  return names.some((name) => name.trim());
+}
+
+function toLivePlay(play: NbaGameLivePlay, roster: readonly string[] | null): LivePlay {
+  const names = named(play.names) || !roster ? [...play.names] : namesInPlayText(play.text, roster);
   return {
     order: play.order,
     type: play.type,
@@ -44,7 +50,7 @@ function toLivePlay(play: NbaGameLivePlay): LivePlay {
     team: play.team,
     x: play.x,
     y: play.y,
-    names: [...play.names],
+    names,
   };
 }
 
@@ -64,22 +70,27 @@ function playedRosters(lineup: NbaGameLiveLineup | null): LiveRosters | null {
 }
 
 /**
- * One NBA final as the Game card reads it. A scheduled or live game is null.
- * Missing plays, spots, or a played lineup stay missing: nothing is invented.
+ * One NBA live or final as the Game card reads it. A scheduled or postponed
+ * game is null. Missing plays, spots, or a played lineup stay missing: nothing
+ * is invented. A tape that left the names blank fills them from the played
+ * lineup and the play text, so the box and the team assists can be counted.
  */
 export function nbaGameLive(game: Game, plays: readonly NbaGameLivePlay[] | null, lineup: NbaGameLiveLineup | null): MockupLive | null {
-  if (game.status !== "final") return null;
+  if (game.status !== "live" && game.status !== "final") return null;
   const base = {
     playerId: "",
     playerName: "",
     teamAbbr: game.away.team.abbr,
     periods: "quarters" as const,
     headshots: [] as const,
+    status: game.status,
     game: { date: game.date, away: game.away.team, home: game.home.team },
   };
   if (!plays || plays.length === 0) {
     return { ...base, plays: null, missing: "no-plays", spotsSaved: false, rosters: null };
   }
-  const live = plays.map(toLivePlay);
-  return { ...base, plays: live, missing: null, spotsSaved: spotsSaved(live), rosters: playedRosters(lineup) };
+  const rosters = playedRosters(lineup);
+  const roster = rosters ? [...rosters.away, ...rosters.home].map((player) => player.name) : null;
+  const live = plays.map((play) => toLivePlay(play, roster));
+  return { ...base, plays: live, missing: null, spotsSaved: spotsSaved(live), rosters };
 }

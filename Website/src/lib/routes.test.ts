@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchupSectionsFor, routes, studioLinks, switchLeagueHref, withStudioSeason } from "./routes";
+import { matchupHasGame, matchupSectionsFor, routes, studioLinks, switchLeagueHref, withStudioSeason } from "./routes";
 
 describe("switchLeagueHref", () => {
   it("keeps the Studio page and the color, and drops what belongs to the league", () => {
@@ -93,10 +93,21 @@ describe("routes.studioMatchup", () => {
 });
 
 describe("matchupSectionsFor", () => {
-  it("keeps Game off a scheduled NBA game and last on a final", () => {
+  it("keeps Game off a scheduled NBA game and last on a live game or a final", () => {
+    expect(matchupHasGame("nba", "scheduled")).toBe(false);
+    expect(matchupHasGame("nba", "live")).toBe(true);
+    expect(matchupHasGame("nba", "final")).toBe(true);
     expect(matchupSectionsFor("nba")).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries"]);
     expect(matchupSectionsFor("nba", false)).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries"]);
     expect(matchupSectionsFor("nba", true)).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries", "game"]);
+  });
+
+  it("keeps Game off a live college game and last on a final", () => {
+    expect(matchupHasGame("cbb", "scheduled")).toBe(false);
+    expect(matchupHasGame("cbb", "live")).toBe(false);
+    expect(matchupHasGame("cbb", "final")).toBe(true);
+    expect(matchupSectionsFor("cbb", false)).toEqual(["odds", "share", "top25", "splits", "bench", "lineups"]);
+    expect(matchupSectionsFor("cbb", true)).toEqual(["odds", "share", "top25", "splits", "bench", "lineups", "game"]);
   });
 });
 

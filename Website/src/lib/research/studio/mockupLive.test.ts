@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   adjacentScoring,
   boxScore,
+  gameCardFinal,
   isFinalHead,
   lastScoring,
   latestPlays,
@@ -172,6 +173,10 @@ describe("playhead", () => {
     expect(playsThrough(TAPE, 4).map((row) => row.order)).toEqual([1, 2, 3, 4]);
     expect(isFinalHead(TAPE, null)).toBe(true);
     expect(isFinalHead(TAPE, 4)).toBe(false);
+    expect(gameCardFinal("final", TAPE, null)).toBe(true);
+    expect(gameCardFinal(undefined, TAPE, null)).toBe(true);
+    expect(gameCardFinal("final", TAPE, 4)).toBe(false);
+    expect(gameCardFinal("live", TAPE, null)).toBe(false);
   });
 
   it("reads the score on that play and leaves a missing side blank", () => {

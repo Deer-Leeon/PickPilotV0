@@ -65,7 +65,7 @@ export interface NightFiles {
   matchup: MatchupFile;
 }
 
-/** One final's saved plays. A scheduled or live game has no tape. */
+/** One live or final game's saved plays. A scheduled game has no tape. */
 export interface NbaGameTape {
   gameId: string;
   date: string;

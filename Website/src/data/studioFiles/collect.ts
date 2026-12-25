@@ -36,7 +36,7 @@ export function collectNight(date: string, sink: StudioFileSink): Record<string,
   return files as Record<string, string>;
 }
 
-/** One file per final that saved plays. */
+/** One file per live or final game that saved plays. */
 export function collectTapes(sink: StudioFileSink): Record<string, string> {
   const tapes = readNbaPlayTapes();
   const files: Record<string, string> = {};
