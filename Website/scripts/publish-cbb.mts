@@ -14,7 +14,7 @@ import { cbbVendorDir } from "../src/data/dataPaths.ts";
 import { readChecks, type DataChecks } from "../src/data/dataChecks.ts";
 import { readSavedCbbFromFiles } from "../src/data/savedCbbLoad.ts";
 import { STUDIO_FILES_FORMAT, type EncodedFile, type StudioManifest } from "../src/data/studioFiles/format.ts";
-import { uploadManifest, uploadRevision, uploadStudioFile } from "../src/data/studioFiles/storage.ts";
+import { downloadManifest, uploadManifest, uploadRevision, uploadStudioFile } from "../src/data/studioFiles/storage.ts";
 import { supabaseWriter } from "../src/data/supabaseClient.ts";
 import { updaterHoldsLock } from "../src/data/updaterLock.ts";
 
@@ -55,12 +55,13 @@ function saveState(state: PublishState): void {
   renameSync(`${stateFile}.part`, stateFile);
 }
 
-const client = supabaseWriter();
-if (!client) process.exit(0);
-if (!(await updaterHoldsLock(client, process.env.PICKPILOT_HOLDER ?? ""))) {
+const writer = supabaseWriter();
+if (!writer) process.exit(0);
+if (!(await updaterHoldsLock(writer, process.env.PICKPILOT_HOLDER ?? ""))) {
   console.log("This copy does not hold the updater lock.");
   process.exit(1);
 }
+const client = writer;
 
 const saved = readSavedCbbFromFiles();
 if (saved.teams.length === 0 || saved.games.length === 0) {
@@ -72,9 +73,20 @@ const started = Date.now();
 const state = readState();
 const checked = readChecked();
 
+/** The revision named by the published college manifest. Check times go up with that number. */
+async function publishedRevision(): Promise<number | null> {
+  try {
+    return (await downloadManifest(client, undefined, CBB_SNAPSHOT_BUCKET))?.revision ?? null;
+  } catch {
+    return null;
+  }
+}
+
 if (process.argv.includes("--checked")) {
-  if (!state.revision) process.exit(0);
-  await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision: state.revision, checked }, CBB_SNAPSHOT_BUCKET);
+  const revision = await publishedRevision();
+  if (!revision) process.exit(0);
+  await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }, CBB_SNAPSHOT_BUCKET);
+  if (state.revision !== revision) saveState({ ...state, revision });
   process.exit(0);
 }
 
@@ -84,7 +96,9 @@ const unchanged = sameFiles(state.files, files);
 const snapshotDue = started - (state.snapshotAt ?? 0) >= SNAPSHOT_EVERY_MS || process.argv.includes("--force");
 
 if (unchanged && !snapshotDue) {
-  if (state.revision) await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision: state.revision, checked }, CBB_SNAPSHOT_BUCKET);
+  const revision = await publishedRevision();
+  if (revision) await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }, CBB_SNAPSHOT_BUCKET);
+  if (revision && state.revision !== revision) saveState({ ...state, revision });
   process.exit(0);
 }
 
@@ -97,13 +111,16 @@ if (!unchanged) {
   console.log(`Published college Studio files at revision ${revision}.`);
 }
 
+const published = unchanged ? await publishedRevision() : revision;
+const held = published ?? (unchanged ? (state.revision ?? revision) : revision);
+if (unchanged && published) await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision: published, checked }, CBB_SNAPSHOT_BUCKET);
 if (snapshotDue) {
-  await writeCbbSnapshot(client, { ...saved, revision: unchanged ? (state.revision ?? revision) : revision });
-  console.log(`Published college revision ${unchanged ? (state.revision ?? revision) : revision}: ${saved.teams.length} teams, ${saved.games.length} games.`);
+  await writeCbbSnapshot(client, { ...saved, revision: held });
+  console.log(`Published college revision ${held}: ${saved.teams.length} teams, ${saved.games.length} games.`);
 }
 
 saveState({
   snapshotAt: snapshotDue ? started : state.snapshotAt,
-  revision: unchanged ? (state.revision ?? revision) : revision,
+  revision: published ?? held,
   files,
 });
