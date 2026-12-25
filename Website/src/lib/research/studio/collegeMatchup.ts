@@ -13,8 +13,16 @@ import {
 } from "./collegeLineups";
 import { benchSplit, type BenchLine, type MockupBench, type MockupBenchClub } from "./mockupBench";
 import type { LivePlay, MockupLive } from "./mockupLive";
-import { venuePoints, venueSplits, type MockupSplits, type MockupSplitsClub, type SplitGame } from "./mockupSplits";
-import { apRankBefore, top25Record, top25Tiles, type MockupTop25, type MockupTop25Club, type Top25Game, type Top25Poll } from "./mockupTop25";
+import {
+  collegeClubFinals,
+  collegeEspn,
+  collegeLatestFinal,
+  collegeRankBefore,
+  collegeSplitsClub,
+  collegeTop25Club,
+} from "./collegeClub";
+import type { MockupSplits } from "./mockupSplits";
+import type { MockupTop25, Top25Poll } from "./mockupTop25";
 import { usageClub, type MockupUsage, type MockupUsageClub } from "./mockupUsage";
 import { enrichCbbPlays } from "./collegeTape";
 
@@ -54,34 +62,8 @@ export interface CollegeMatchupResearch {
   halves: { away: number[] | null; home: number[] | null } | null;
 }
 
-function espn(team: Team): string {
-  return team.id.replace(/^cbb-/, "");
-}
-
-function scored(game: Game): game is Game & { away: { score: number }; home: { score: number } } {
-  return game.status === "final" && typeof game.away.score === "number" && typeof game.home.score === "number" && game.away.score !== game.home.score;
-}
-
-function tippedBefore(game: Game, before: Game): boolean {
-  if (game.date < before.date) return true;
-  return game.date === before.date && game.startsAt < before.startsAt;
-}
-
-function clubFinals(team: Team, schedule: readonly Game[], before: Game): Game[] {
-  return schedule.filter((game) => scored(game) && tippedBefore(game, before) && (game.away.team.id === team.id || game.home.team.id === team.id));
-}
-
-function latestFinal(team: Team, schedule: readonly Game[], before: Game): Game | null {
-  const finals = clubFinals(team, schedule, before);
-  return [...finals].sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt)).at(-1) ?? null;
-}
-
-function rankOf(team: Team, polls: readonly Top25Poll[], startsAt: string): number | null {
-  return apRankBefore(polls, espn(team), startsAt);
-}
-
 function withRank<T extends { team: Team }>(club: T, polls: readonly Top25Poll[], startsAt: string): T {
-  return { ...club, rank: rankOf(club.team, polls, startsAt) };
+  return { ...club, rank: collegeRankBefore(club.team, polls, startsAt) };
 }
 
 function played(row: CollegeMatchupBox): boolean {
@@ -112,7 +94,7 @@ function castLines(team: Team, logs: readonly CollegeMatchupBox[] | null, finals
   if (!logs) return [];
   const dates = new Set(finals.map((game) => game.date));
   return logs.flatMap((row): CastLine[] => {
-    if (row.team !== espn(team) || !dates.has(row.date) || !played(row) || row.pts === null || row.reb === null || row.ast === null) return [];
+    if (row.team !== collegeEspn(team) || !dates.has(row.date) || !played(row) || row.pts === null || row.reb === null || row.ast === null) return [];
     return [
       {
         id: `cbb-${row.playerId}`,
@@ -134,54 +116,9 @@ function usageFor(team: Team, logs: readonly CollegeMatchupBox[] | null, finals:
   return withRank({ ...usageClub(team, castLines(team, logs, finals)), saved: logs !== null }, polls, startsAt);
 }
 
-function top25Games(team: Team, schedule: readonly Game[], before: Game): Top25Game[] {
-  return clubFinals(team, schedule, before).map((game) => {
-    const atHome = game.home.team.id === team.id;
-    const opponent = atHome ? game.away.team : game.home.team;
-    return {
-      id: game.id,
-      date: game.date,
-      startsAt: game.startsAt,
-      opponentId: espn(opponent),
-      opponentAbbr: opponent.abbr,
-      opponentName: opponent.nickname,
-      score: atHome ? game.home.score! : game.away.score!,
-      opponentScore: atHome ? game.away.score! : game.home.score!,
-    };
-  });
-}
-
-function top25Club(team: Team, schedule: readonly Game[], match: Game, polls: readonly Top25Poll[]): MockupTop25Club {
-  const finals = top25Games(team, schedule, match);
-  const record = top25Record(finals, polls);
-  return {
-    team,
-    rank: rankOf(team, polls, match.startsAt),
-    tiles: top25Tiles(finals, polls, match.startsAt),
-    games: record?.games.map((row) => ({ opponentAbbr: row.opponentAbbr, opponentName: row.opponentName, rank: row.rank, score: row.score, opponentScore: row.opponentScore })) ?? [],
-  };
-}
-
-function splitGames(team: Team, schedule: readonly Game[], before: Game): SplitGame[] {
-  return clubFinals(team, schedule, before).map((game) => {
-    const atHome = game.home.team.id === team.id;
-    return {
-      atHome,
-      neutral: game.neutral ?? null,
-      score: atHome ? game.home.score! : game.away.score!,
-      opponentScore: atHome ? game.away.score! : game.home.score!,
-    };
-  });
-}
-
-function splitsClub(team: Team, schedule: readonly Game[], match: Game, polls: readonly Top25Poll[]): MockupSplitsClub {
-  const finals = splitGames(team, schedule, match);
-  return { team, rank: rankOf(team, polls, match.startsAt), ...venueSplits(finals), points: venuePoints(finals) };
-}
-
 function rowsForGame(logs: readonly CollegeMatchupBox[] | null, game: Game, team: Team): CollegeMatchupBox[] {
   if (!logs) return [];
-  return logs.filter((row) => row.team === espn(team) && row.date === game.date);
+  return logs.filter((row) => row.team === collegeEspn(team) && row.date === game.date);
 }
 
 function tapeNames(tape: CollegeMatchupTape | null, team: Team): string[] | null {
@@ -208,7 +145,7 @@ function benchClub(
   const split = benchSplit(markTapeStarters(rows, names).map(asBench));
   if (!split) return null;
   const startersFrom = rows.some((row) => row.starter === true) ? "flag" : names && split.startersFrom === "flag" ? "tape" : split.startersFrom;
-  return { ...split, startersFrom, team, rank: rankOf(team, polls, tip) };
+  return { ...split, startersFrom, team, rank: collegeRankBefore(team, polls, tip) };
 }
 
 function lineupClub(
@@ -220,13 +157,13 @@ function lineupClub(
   schedule: readonly Game[],
 ): CollegeLineupClub | null {
   if (!logs) return null;
-  const rows = logs.filter((row) => row.team === espn(team)).map(asBox);
+  const rows = logs.filter((row) => row.team === collegeEspn(team)).map(asBox);
   const gameRows = rowsForGame(logs, game, team).map(asBox);
   if (gameRows.length === 0) return null;
   const named = collegeStarters(gameRows, tapeNames(tape, team));
-  const playedFinals = clubFinals(team, schedule, game);
+  const playedFinals = collegeClubFinals(team, schedule, game);
   // clubFigures keys box rows by saved game id. Map each earlier final's date onto those ids.
-  const byDate = new Map(logs.filter((row) => row.team === espn(team)).map((row) => [row.date, row.gameId]));
+  const byDate = new Map(logs.filter((row) => row.team === collegeEspn(team)).map((row) => [row.date, row.gameId]));
   const keyedFinals: CollegeFinal[] = playedFinals.map((row) => {
     const atHome = row.home.team.id === team.id;
     return {
@@ -254,7 +191,7 @@ function lineupClub(
 
 function chosenFinal(game: Game, team: Team, logs: readonly CollegeMatchupBox[] | null, schedule: readonly Game[]): Game | null {
   if (game.status === "final" && rowsForGame(logs, game, team).length > 0) return game;
-  return latestFinal(team, schedule, game);
+  return collegeLatestFinal(team, schedule, game);
 }
 
 function toLivePlay(play: CollegeMatchupTape["plays"][number]): LivePlay {
@@ -322,8 +259,8 @@ export function collegeMatchupResearch(input: {
   const tape = filled(input.tape);
   const awayTape = filled(input.awayTape);
   const homeTape = filled(input.homeTape);
-  const awayFinals = clubFinals(game.away.team, schedule, game);
-  const homeFinals = clubFinals(game.home.team, schedule, game);
+  const awayFinals = collegeClubFinals(game.away.team, schedule, game);
+  const homeFinals = collegeClubFinals(game.home.team, schedule, game);
   const awayBenchGame = chosenFinal(game, game.away.team, awayLogs, schedule);
   const homeBenchGame = chosenFinal(game, game.home.team, homeLogs, schedule);
   const benchDate = awayBenchGame?.date ?? homeBenchGame?.date ?? null;
@@ -339,15 +276,15 @@ export function collegeMatchupResearch(input: {
     },
     top25: {
       playerId: "",
-      away: top25Club(game.away.team, schedule, game, polls),
-      home: top25Club(game.home.team, schedule, game, polls),
+      away: collegeTop25Club(game.away.team, awayFinals, polls, game.startsAt, collegeRankBefore(game.away.team, polls, game.startsAt)),
+      home: collegeTop25Club(game.home.team, homeFinals, polls, game.startsAt, collegeRankBefore(game.home.team, polls, game.startsAt)),
       side: "away",
       gameDate: game.date,
     },
     splits: {
       playerId: "",
-      away: splitsClub(game.away.team, schedule, game, polls),
-      home: splitsClub(game.home.team, schedule, game, polls),
+      away: collegeSplitsClub(game.away.team, awayFinals, collegeRankBefore(game.away.team, polls, game.startsAt)),
+      home: collegeSplitsClub(game.home.team, homeFinals, collegeRankBefore(game.home.team, polls, game.startsAt)),
       side: "away",
       gameDate: game.date,
       neutral: game.neutral ?? null,

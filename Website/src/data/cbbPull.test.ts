@@ -78,10 +78,14 @@ function night(id: string, date: string, startsAt: string, score: number | null 
 
 describe("college refresh merge", () => {
   it("replaces a previous-night tip the next date feed returns, and keeps one row", () => {
-    const evening = { ...night("late", "2026-12-22", "2026-12-23T00:00:00.000Z", 56), neutral: true };
+    const evening = {
+      ...night("late", "2026-12-22", "2026-12-23T00:00:00.000Z", 56),
+      neutral: true,
+      venue: { id: "1", name: "T-Mobile Arena", city: "Las Vegas", state: "NV" },
+    };
     const afternoon = night("early", "2026-12-22", "2026-12-22T17:00:00.000Z", 80);
     const next = night("next", "2026-12-23", "2026-12-23T23:00:00.000Z", null);
-    const updated = { ...evening, awayScore: 61, homeScore: 68, neutral: null };
+    const updated = { ...evening, awayScore: 61, homeScore: 68, neutral: null, venue: null };
     const merged = mergeCbbRefresh(
       [afternoon, evening, evening, next],
       [
@@ -97,7 +101,11 @@ describe("college refresh merge", () => {
       ["2026-12-23", "2026-12-24", "2026-12-25"],
     );
     expect(merged.games.map((game) => game.id)).toEqual(["early", "late", "next"]);
-    expect(merged.games.find((game) => game.id === "late")).toMatchObject({ awayScore: 61, neutral: true });
+    expect(merged.games.find((game) => game.id === "late")).toMatchObject({
+      awayScore: 61,
+      neutral: true,
+      venue: { id: "1", name: "T-Mobile Arena", city: "Las Vegas", state: "NV" },
+    });
     expect(merged.gameIds.map((row) => row.id).sort()).toEqual(["early", "late", "next"]);
   });
 });

@@ -3,6 +3,7 @@
 import type { MouseEvent, PointerEvent } from "react";
 import type { Game } from "@/data/types";
 import { openPlayerClick } from "@/lib/openPlayerClick";
+import { collegeArenaNodes, collegeStatePaints, isCollegeNight } from "@/lib/map/collegeMap";
 import { arenaNodes, labelNudge } from "@/lib/map/projection";
 import { statePaints } from "@/lib/map/stateMark";
 import { matchesSlateFilter, type SlateFilter } from "@/lib/research/broadcast/slateFilter";
@@ -27,13 +28,16 @@ interface MapArenasProps {
 
 /** Every arena: a dot, a ring on each home floor, and a label only when the state has no logo. */
 export function MapArenas({ games, selectedId, filter, onSelectGame, gameHref, onLight, onPoint, onLeave }: MapArenasProps) {
-  const marked = new Set(statePaints(games).flatMap((paint) => paint.bands.map((band) => band.abbr)));
-  return arenaNodes(games).map((node) => {
+  const college = isCollegeNight(games);
+  const paints = college ? collegeStatePaints(games, selectedId) : statePaints(games);
+  const marked = new Set(paints.flatMap((paint) => paint.bands.map((band) => band.abbr)));
+  return (college ? collegeArenaNodes(games) : arenaNodes(games)).map((node) => {
     const gameId = node.gameId;
     const game = gameId ? games.find((entry) => entry.id === gameId) : undefined;
     const dim = game !== undefined && gameId !== selectedId && !matchesSlateFilter(game, filter);
     const nudge = labelNudge(node.abbr);
-    const showLabel = node.active && !marked.has(node.abbr);
+    const chosenCollege = college && selectedId !== null && gameId === selectedId;
+    const showLabel = node.active && !marked.has(node.id) && !marked.has(node.abbr) && (!college || chosenCollege);
     const playing = node.active && gameId ? gameId : null;
     const mark = (
       <>
@@ -73,7 +77,7 @@ export function MapArenas({ games, selectedId, filter, onSelectGame, gameHref, o
     };
     if (!playing) {
       return (
-        <g key={node.abbr} opacity={node.active ? 1 : 0.25} className={node.active ? "cursor-pointer" : undefined} {...pointAt}>
+        <g key={node.id} opacity={node.active ? 1 : 0.25} className={node.active ? "cursor-pointer" : undefined} {...pointAt}>
           {mark}
         </g>
       );
@@ -81,7 +85,7 @@ export function MapArenas({ games, selectedId, filter, onSelectGame, gameHref, o
     const choose = () => onSelectGame(playing);
     return (
       <MapLink
-        key={node.abbr}
+        key={node.id}
         href={gameHref(playing)}
         aria-label={game ? `${game.away.team.abbr} at ${game.home.team.abbr}` : node.abbr}
         opacity={dim ? 0.3 : 1}

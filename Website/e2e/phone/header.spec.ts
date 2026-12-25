@@ -141,7 +141,7 @@ async function visibleNights(page: Page): Promise<string[]> {
 
 test("the date menu opens with the current slate night as the third row", async ({ page }) => {
   expect(await openCase(page, PAGES[0])).toEqual([]);
-  await page.getByRole("button", { name: "Tonight" }).filter({ visible: true }).click();
+  await page.locator('nav[aria-label="Context"]').getByRole("button").filter({ visible: true }).first().click();
   const menu = page.getByRole("dialog", { name: "Choose a date" }).or(page.locator('[aria-label="Choose a date"]'));
   await expect(menu.first()).toBeVisible();
   const anchor = await page.locator("[data-autofocus]").filter({ visible: true }).getAttribute("data-choice");

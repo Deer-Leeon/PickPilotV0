@@ -1,0 +1,5553 @@
+{
+  "campuses": {
+    "2": {
+      "city": "Auburn",
+      "state": "AL",
+      "coords": [
+        -85.4947,
+        32.6078
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "5": {
+      "city": "Birmingham",
+      "state": "AL",
+      "coords": [
+        -86.797,
+        33.5272
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "6": {
+      "city": "Mobile",
+      "state": "AL",
+      "coords": [
+        -88.1079,
+        30.6682
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "8": {
+      "city": "Fayetteville",
+      "state": "AR",
+      "coords": [
+        -94.1666,
+        36.0715
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "9": {
+      "city": "Tempe",
+      "state": "AZ",
+      "coords": [
+        -111.9318,
+        33.3884
+      ],
+      "timeZone": "America/Phoenix"
+    },
+    "12": {
+      "city": "Tucson",
+      "state": "AZ",
+      "coords": [
+        -110.8708,
+        32.153
+      ],
+      "timeZone": "America/Phoenix"
+    },
+    "13": {
+      "city": "San Luis Obispo",
+      "state": "CA",
+      "coords": [
+        -120.6684,
+        35.2662
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "21": {
+      "city": "San Diego",
+      "state": "CA",
+      "coords": [
+        -117.1356,
+        32.815
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "23": {
+      "city": "San Jose",
+      "state": "CA",
+      "coords": [
+        -121.8146,
+        37.296
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "24": {
+      "city": "Stanford",
+      "state": "CA",
+      "coords": [
+        -122.1677,
+        37.4269
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "25": {
+      "city": "Berkeley",
+      "state": "CA",
+      "coords": [
+        -122.2987,
+        37.8657
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "26": {
+      "city": "Los Angeles",
+      "state": "CA",
+      "coords": [
+        -118.4108,
+        34.0194
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "27": {
+      "city": "Riverside",
+      "state": "CA",
+      "coords": [
+        -117.3932,
+        33.9381
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "28": {
+      "city": "San Diego",
+      "state": "CA",
+      "coords": [
+        -117.1356,
+        32.815
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "30": {
+      "city": "Los Angeles",
+      "state": "CA",
+      "coords": [
+        -118.4108,
+        34.0194
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "36": {
+      "city": "Fort Collins",
+      "state": "CO",
+      "coords": [
+        -105.0648,
+        40.5482
+      ],
+      "timeZone": "America/Denver"
+    },
+    "38": {
+      "city": "Boulder",
+      "state": "CO",
+      "coords": [
+        -105.2513,
+        40.0244
+      ],
+      "timeZone": "America/Denver"
+    },
+    "41": {
+      "city": "Storrs",
+      "state": "CT",
+      "coords": [
+        -72.2516,
+        41.8089
+      ],
+      "timeZone": "America/New_York"
+    },
+    "43": {
+      "city": "New Haven",
+      "state": "CT",
+      "coords": [
+        -72.925,
+        41.3108
+      ],
+      "timeZone": "America/New_York"
+    },
+    "44": {
+      "city": "Washington",
+      "state": "DC",
+      "coords": [
+        -77.0165,
+        38.9042
+      ],
+      "timeZone": "America/New_York"
+    },
+    "45": {
+      "city": "Washington",
+      "state": "DC",
+      "coords": [
+        -77.0165,
+        38.9042
+      ],
+      "timeZone": "America/New_York"
+    },
+    "46": {
+      "city": "Washington",
+      "state": "DC",
+      "coords": [
+        -77.0165,
+        38.9042
+      ],
+      "timeZone": "America/New_York"
+    },
+    "47": {
+      "city": "Washington",
+      "state": "DC",
+      "coords": [
+        -77.0165,
+        38.9042
+      ],
+      "timeZone": "America/New_York"
+    },
+    "48": {
+      "city": "Newark",
+      "state": "DE",
+      "coords": [
+        -75.7575,
+        39.6776
+      ],
+      "timeZone": "America/New_York"
+    },
+    "50": {
+      "city": "Tallahassee",
+      "state": "FL",
+      "coords": [
+        -84.2523,
+        30.4535
+      ],
+      "timeZone": "America/New_York"
+    },
+    "52": {
+      "city": "Tallahassee",
+      "state": "FL",
+      "coords": [
+        -84.2523,
+        30.4535
+      ],
+      "timeZone": "America/New_York"
+    },
+    "55": {
+      "city": "Jacksonville",
+      "state": "AL",
+      "coords": [
+        -85.7552,
+        33.8101
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "56": {
+      "city": "DeLand",
+      "state": "FL",
+      "coords": [
+        -81.2865,
+        29.0227
+      ],
+      "timeZone": "America/New_York"
+    },
+    "57": {
+      "city": "Gainesville",
+      "state": "FL",
+      "coords": [
+        -82.3468,
+        29.6795
+      ],
+      "timeZone": "America/New_York"
+    },
+    "58": {
+      "city": "Tampa",
+      "state": "FL",
+      "coords": [
+        -82.4797,
+        27.9701
+      ],
+      "timeZone": "America/New_York"
+    },
+    "59": {
+      "city": "Atlanta",
+      "state": "GA",
+      "coords": [
+        -84.4227,
+        33.7629
+      ],
+      "timeZone": "America/New_York"
+    },
+    "61": {
+      "city": "Athens",
+      "state": "GA",
+      "coords": [
+        -83.3701,
+        33.9496
+      ],
+      "timeZone": "America/New_York"
+    },
+    "62": {
+      "city": "Honolulu",
+      "state": "HI",
+      "coords": [
+        -157.8476,
+        21.3243
+      ],
+      "timeZone": "Pacific/Honolulu"
+    },
+    "66": {
+      "city": "Ames",
+      "state": "IA",
+      "coords": [
+        -93.6213,
+        42.0263
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "68": {
+      "city": "Boise",
+      "state": "ID",
+      "coords": [
+        -116.2298,
+        43.5993
+      ],
+      "timeZone": "America/Denver"
+    },
+    "70": {
+      "city": "Moscow",
+      "state": "ID",
+      "coords": [
+        -116.9989,
+        46.7306
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "71": {
+      "city": "Peoria",
+      "state": "IL",
+      "coords": [
+        -89.6172,
+        40.7516
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "77": {
+      "city": "Evanston",
+      "state": "IL",
+      "coords": [
+        -87.6944,
+        42.0464
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "79": {
+      "city": "Carbondale",
+      "state": "IL",
+      "coords": [
+        -89.2237,
+        37.7221
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "82": {
+      "city": "Chicago",
+      "state": "IL",
+      "coords": [
+        -87.6849,
+        41.837
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "84": {
+      "city": "Bloomington",
+      "state": "IN",
+      "coords": [
+        -86.5243,
+        39.1637
+      ],
+      "timeZone": "America/New_York"
+    },
+    "85": {
+      "city": "Indianapolis",
+      "state": "IN",
+      "coords": [
+        -86.1459,
+        39.7767
+      ],
+      "timeZone": "America/New_York"
+    },
+    "87": {
+      "city": "South Bend",
+      "state": "IN",
+      "coords": [
+        -86.2688,
+        41.6766
+      ],
+      "timeZone": "America/New_York"
+    },
+    "88": {
+      "city": "Evansville",
+      "state": "IN",
+      "coords": [
+        -87.5347,
+        37.9877
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "91": {
+      "city": "Louisville",
+      "state": "KY",
+      "coords": [
+        -85.7406,
+        38.2247
+      ],
+      "timeZone": "America/New_York"
+    },
+    "93": {
+      "city": "Murray",
+      "state": "KY",
+      "coords": [
+        -88.3221,
+        36.6142
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "94": {
+      "city": "Highland Heights",
+      "state": "KY",
+      "coords": [
+        -84.4566,
+        39.0355
+      ],
+      "timeZone": "America/New_York"
+    },
+    "96": {
+      "city": "Lexington",
+      "state": "KY",
+      "coords": [
+        -84.4583,
+        38.0407
+      ],
+      "timeZone": "America/New_York"
+    },
+    "97": {
+      "city": "Louisville",
+      "state": "KY",
+      "coords": [
+        -85.7406,
+        38.2247
+      ],
+      "timeZone": "America/New_York"
+    },
+    "98": {
+      "city": "Bowling Green",
+      "state": "KY",
+      "coords": [
+        -86.4337,
+        36.9768
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "99": {
+      "city": "Baton Rouge",
+      "state": "LA",
+      "coords": [
+        -91.1332,
+        30.4404
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "103": {
+      "city": "Chestnut Hill",
+      "state": "MA",
+      "coords": [
+        -71.1707,
+        42.3384
+      ],
+      "timeZone": "America/New_York"
+    },
+    "104": {
+      "city": "Boston",
+      "state": "MA",
+      "coords": [
+        -71.0183,
+        42.3386
+      ],
+      "timeZone": "America/New_York"
+    },
+    "107": {
+      "city": "Worcester",
+      "state": "MA",
+      "coords": [
+        -71.8078,
+        42.2695
+      ],
+      "timeZone": "America/New_York"
+    },
+    "108": {
+      "city": "Cambridge",
+      "state": "MA",
+      "coords": [
+        -71.1187,
+        42.376
+      ],
+      "timeZone": "America/New_York"
+    },
+    "111": {
+      "city": "Boston",
+      "state": "MA",
+      "coords": [
+        -71.0183,
+        42.3386
+      ],
+      "timeZone": "America/New_York"
+    },
+    "113": {
+      "city": "Amherst",
+      "state": "MA",
+      "coords": [
+        -72.5073,
+        42.3635
+      ],
+      "timeZone": "America/New_York"
+    },
+    "116": {
+      "city": "Emmitsburg",
+      "state": "MD",
+      "coords": [
+        -77.3213,
+        39.7052
+      ],
+      "timeZone": "America/New_York"
+    },
+    "119": {
+      "city": "Towson",
+      "state": "MD",
+      "coords": [
+        -76.6178,
+        39.3942
+      ],
+      "timeZone": "America/New_York"
+    },
+    "120": {
+      "city": "College Park",
+      "state": "MD",
+      "coords": [
+        -76.9356,
+        38.9963
+      ],
+      "timeZone": "America/New_York"
+    },
+    "127": {
+      "city": "East Lansing",
+      "state": "MI",
+      "coords": [
+        -84.4824,
+        42.7489
+      ],
+      "timeZone": "America/New_York"
+    },
+    "130": {
+      "city": "Ann Arbor",
+      "state": "MI",
+      "coords": [
+        -83.7309,
+        42.2761
+      ],
+      "timeZone": "America/New_York"
+    },
+    "135": {
+      "city": "Minneapolis",
+      "state": "MN",
+      "coords": [
+        -93.2683,
+        44.9633
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "139": {
+      "city": "St. Louis",
+      "state": "MO",
+      "coords": [
+        -90.2446,
+        38.6357
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "140": {
+      "city": "Kansas City",
+      "state": "MO",
+      "coords": [
+        -94.5503,
+        39.1252
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "142": {
+      "city": "Columbia",
+      "state": "MO",
+      "coords": [
+        -92.3264,
+        38.9473
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "145": {
+      "city": "Oxford",
+      "state": "MS",
+      "coords": [
+        -89.537,
+        34.3513
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "147": {
+      "city": "Bozeman",
+      "state": "MT",
+      "coords": [
+        -111.0538,
+        45.6832
+      ],
+      "timeZone": "America/Denver"
+    },
+    "149": {
+      "city": "Missoula",
+      "state": "MT",
+      "coords": [
+        -114.0261,
+        46.8744
+      ],
+      "timeZone": "America/Denver"
+    },
+    "150": {
+      "city": "Durham",
+      "state": "NC",
+      "coords": [
+        -78.8981,
+        35.9779
+      ],
+      "timeZone": "America/New_York"
+    },
+    "151": {
+      "city": "Greenville",
+      "state": "NC",
+      "coords": [
+        -77.3753,
+        35.5964
+      ],
+      "timeZone": "America/New_York"
+    },
+    "152": {
+      "city": "Raleigh",
+      "state": "NC",
+      "coords": [
+        -78.641,
+        35.8319
+      ],
+      "timeZone": "America/New_York"
+    },
+    "153": {
+      "city": "Chapel Hill",
+      "state": "NC",
+      "coords": [
+        -79.0414,
+        35.9283
+      ],
+      "timeZone": "America/New_York"
+    },
+    "154": {
+      "city": "Winston-Salem",
+      "state": "NC",
+      "coords": [
+        -80.2608,
+        36.1029
+      ],
+      "timeZone": "America/New_York"
+    },
+    "155": {
+      "city": "Grand Forks",
+      "state": "ND",
+      "coords": [
+        -97.0873,
+        47.9196
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "156": {
+      "city": "Omaha",
+      "state": "NE",
+      "coords": [
+        -96.0535,
+        41.2627
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "158": {
+      "city": "Lincoln",
+      "state": "NE",
+      "coords": [
+        -96.6749,
+        40.8103
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "159": {
+      "city": "Hanover",
+      "state": "NH",
+      "coords": [
+        -72.2731,
+        43.7116
+      ],
+      "timeZone": "America/New_York"
+    },
+    "160": {
+      "city": "Durham",
+      "state": "NH",
+      "coords": [
+        -70.925,
+        43.1428
+      ],
+      "timeZone": "America/New_York"
+    },
+    "161": {
+      "city": "Hackensack",
+      "state": "NJ",
+      "coords": [
+        -74.0457,
+        40.8894
+      ],
+      "timeZone": "America/New_York"
+    },
+    "163": {
+      "city": "Princeton",
+      "state": "NJ",
+      "coords": [
+        -74.6667,
+        40.3582
+      ],
+      "timeZone": "America/New_York"
+    },
+    "164": {
+      "city": "Piscataway",
+      "state": "NJ",
+      "coords": [
+        -74.4607,
+        40.5455
+      ],
+      "timeZone": "America/New_York"
+    },
+    "166": {
+      "city": "Las Cruces",
+      "state": "NM",
+      "coords": [
+        -106.7897,
+        32.3264
+      ],
+      "timeZone": "America/Denver"
+    },
+    "167": {
+      "city": "Albuquerque",
+      "state": "NM",
+      "coords": [
+        -106.6468,
+        35.1048
+      ],
+      "timeZone": "America/Denver"
+    },
+    "171": {
+      "city": "New York",
+      "state": "NY",
+      "coords": [
+        -73.9387,
+        40.6627
+      ],
+      "timeZone": "America/New_York"
+    },
+    "172": {
+      "city": "Ithaca",
+      "state": "NY",
+      "coords": [
+        -76.5031,
+        42.4439
+      ],
+      "timeZone": "America/New_York"
+    },
+    "179": {
+      "city": "Saint Bonaventure",
+      "state": "NY",
+      "coords": [
+        -78.4742,
+        42.0794
+      ],
+      "timeZone": "America/New_York"
+    },
+    "183": {
+      "city": "Syracuse",
+      "state": "NY",
+      "coords": [
+        -76.1436,
+        43.041
+      ],
+      "timeZone": "America/New_York"
+    },
+    "189": {
+      "city": "Bowling Green",
+      "state": "OH",
+      "coords": [
+        -83.6496,
+        41.3777
+      ],
+      "timeZone": "America/New_York"
+    },
+    "193": {
+      "city": "Oxford",
+      "state": "OH",
+      "coords": [
+        -84.7443,
+        39.5056
+      ],
+      "timeZone": "America/New_York"
+    },
+    "194": {
+      "city": "Columbus",
+      "state": "OH",
+      "coords": [
+        -82.9849,
+        39.9839
+      ],
+      "timeZone": "America/New_York"
+    },
+    "195": {
+      "city": "Athens",
+      "state": "OH",
+      "coords": [
+        -82.1002,
+        39.3263
+      ],
+      "timeZone": "America/New_York"
+    },
+    "197": {
+      "city": "Stillwater",
+      "state": "OK",
+      "coords": [
+        -97.0745,
+        36.1315
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "198": {
+      "city": "Tulsa",
+      "state": "OK",
+      "coords": [
+        -95.9023,
+        36.1279
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "201": {
+      "city": "Norman",
+      "state": "OK",
+      "coords": [
+        -97.3453,
+        35.2406
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "202": {
+      "city": "Tulsa",
+      "state": "OK",
+      "coords": [
+        -95.9023,
+        36.1279
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "204": {
+      "city": "Corvallis",
+      "state": "OR",
+      "coords": [
+        -123.2783,
+        44.5699
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "213": {
+      "city": "University Park",
+      "state": "PA",
+      "coords": [
+        -77.8685,
+        40.7964
+      ],
+      "timeZone": "America/New_York"
+    },
+    "218": {
+      "city": "Philadelphia",
+      "state": "PA",
+      "coords": [
+        -75.1333,
+        40.0094
+      ],
+      "timeZone": "America/New_York"
+    },
+    "219": {
+      "city": "Philadelphia",
+      "state": "PA",
+      "coords": [
+        -75.1333,
+        40.0094
+      ],
+      "timeZone": "America/New_York"
+    },
+    "221": {
+      "city": "Pittsburgh",
+      "state": "PA",
+      "coords": [
+        -79.9757,
+        40.4399
+      ],
+      "timeZone": "America/New_York"
+    },
+    "222": {
+      "city": "Villanova",
+      "state": "PA",
+      "coords": [
+        -75.341,
+        40.0405
+      ],
+      "timeZone": "America/New_York"
+    },
+    "225": {
+      "city": "Providence",
+      "state": "RI",
+      "coords": [
+        -71.4188,
+        41.8231
+      ],
+      "timeZone": "America/New_York"
+    },
+    "227": {
+      "city": "Kingston",
+      "state": "RI",
+      "coords": [
+        -71.5241,
+        41.4732
+      ],
+      "timeZone": "America/New_York"
+    },
+    "228": {
+      "city": "Clemson",
+      "state": "SC",
+      "coords": [
+        -82.8106,
+        34.6836
+      ],
+      "timeZone": "America/New_York"
+    },
+    "231": {
+      "city": "Greenville",
+      "state": "SC",
+      "coords": [
+        -82.363,
+        34.8369
+      ],
+      "timeZone": "America/New_York"
+    },
+    "232": {
+      "city": "Charleston",
+      "state": "SC",
+      "coords": [
+        -79.9729,
+        32.828
+      ],
+      "timeZone": "America/New_York"
+    },
+    "233": {
+      "city": "Vermillion",
+      "state": "SD",
+      "coords": [
+        -96.9256,
+        42.7817
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "235": {
+      "city": "Memphis",
+      "state": "TN",
+      "coords": [
+        -89.9685,
+        35.1092
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "236": {
+      "city": "Chattanooga",
+      "state": "TN",
+      "coords": [
+        -85.2484,
+        35.066
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "238": {
+      "city": "Nashville",
+      "state": "TN",
+      "coords": [
+        -86.785,
+        36.1718
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "239": {
+      "city": "Waco",
+      "state": "TX",
+      "coords": [
+        -97.1898,
+        31.558
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "242": {
+      "city": "Houston",
+      "state": "TX",
+      "coords": [
+        -95.3888,
+        29.7857
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "245": {
+      "city": "College Station",
+      "state": "TX",
+      "coords": [
+        -96.2964,
+        30.5852
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "248": {
+      "city": "Houston",
+      "state": "TX",
+      "coords": [
+        -95.3888,
+        29.7857
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "249": {
+      "city": "Denton",
+      "state": "TX",
+      "coords": [
+        -97.1413,
+        33.2174
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "250": {
+      "city": "Arlington",
+      "state": "TX",
+      "coords": [
+        -97.1247,
+        32.7007
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "251": {
+      "city": "Austin",
+      "state": "TX",
+      "coords": [
+        -97.7541,
+        30.2986
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "252": {
+      "city": "Provo",
+      "state": "UT",
+      "coords": [
+        -111.6451,
+        40.2453
+      ],
+      "timeZone": "America/Denver"
+    },
+    "253": {
+      "city": "Cedar City",
+      "state": "UT",
+      "coords": [
+        -113.0955,
+        37.6838
+      ],
+      "timeZone": "America/Denver"
+    },
+    "254": {
+      "city": "Salt Lake City",
+      "state": "UT",
+      "coords": [
+        -111.931,
+        40.7769
+      ],
+      "timeZone": "America/Denver"
+    },
+    "256": {
+      "city": "Harrisonburg",
+      "state": "VA",
+      "coords": [
+        -78.8733,
+        38.4363
+      ],
+      "timeZone": "America/New_York"
+    },
+    "257": {
+      "city": "Richmond",
+      "state": "VA",
+      "coords": [
+        -77.476,
+        37.5314
+      ],
+      "timeZone": "America/New_York"
+    },
+    "258": {
+      "city": "Charlottesville",
+      "state": "VA",
+      "coords": [
+        -78.4854,
+        38.0377
+      ],
+      "timeZone": "America/New_York"
+    },
+    "259": {
+      "city": "Blacksburg",
+      "state": "VA",
+      "coords": [
+        -80.4267,
+        37.2313
+      ],
+      "timeZone": "America/New_York"
+    },
+    "261": {
+      "city": "Burlington",
+      "state": "VT",
+      "coords": [
+        -73.2389,
+        44.4919
+      ],
+      "timeZone": "America/New_York"
+    },
+    "264": {
+      "city": "Seattle",
+      "state": "WA",
+      "coords": [
+        -122.3515,
+        47.6193
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "265": {
+      "city": "Pullman",
+      "state": "WA",
+      "coords": [
+        -117.1683,
+        46.7331
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "269": {
+      "city": "Milwaukee",
+      "state": "WI",
+      "coords": [
+        -87.9667,
+        43.0633
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "270": {
+      "city": "Milwaukee",
+      "state": "WI",
+      "coords": [
+        -87.9667,
+        43.0633
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "275": {
+      "city": "Madison",
+      "state": "WI",
+      "coords": [
+        -89.4299,
+        43.0878
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "276": {
+      "city": "Huntington",
+      "state": "WV",
+      "coords": [
+        -82.4347,
+        38.4107
+      ],
+      "timeZone": "America/New_York"
+    },
+    "277": {
+      "city": "Morgantown",
+      "state": "WV",
+      "coords": [
+        -79.9469,
+        39.6375
+      ],
+      "timeZone": "America/New_York"
+    },
+    "278": {
+      "city": "Fresno",
+      "state": "CA",
+      "coords": [
+        -119.7934,
+        36.7827
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "279": {
+      "city": "Stockton",
+      "state": "CA",
+      "coords": [
+        -121.3086,
+        37.9766
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "282": {
+      "city": "Terre Haute",
+      "state": "IN",
+      "coords": [
+        -87.376,
+        39.4642
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "284": {
+      "city": "South Easton",
+      "state": "MA",
+      "coords": [
+        -71.1025,
+        42.0662
+      ],
+      "timeZone": "America/New_York"
+    },
+    "288": {
+      "city": "Nashville",
+      "state": "TN",
+      "coords": [
+        -86.785,
+        36.1718
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "290": {
+      "city": "Statesboro",
+      "state": "GA",
+      "coords": [
+        -81.7756,
+        32.4377
+      ],
+      "timeZone": "America/New_York"
+    },
+    "292": {
+      "city": "Edinburg",
+      "state": "TX",
+      "coords": [
+        -98.1534,
+        26.3183
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "294": {
+      "city": "Jacksonville",
+      "state": "FL",
+      "coords": [
+        -81.6616,
+        30.3369
+      ],
+      "timeZone": "America/New_York"
+    },
+    "295": {
+      "city": "Norfolk",
+      "state": "VA",
+      "coords": [
+        -76.2446,
+        36.923
+      ],
+      "timeZone": "America/New_York"
+    },
+    "299": {
+      "city": "Long Beach",
+      "state": "CA",
+      "coords": [
+        -118.1682,
+        33.7808
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "300": {
+      "city": "Irvine",
+      "state": "CA",
+      "coords": [
+        -117.7713,
+        33.6784
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "301": {
+      "city": "San Diego",
+      "state": "CA",
+      "coords": [
+        -117.1356,
+        32.815
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "302": {
+      "city": "Davis",
+      "state": "CA",
+      "coords": [
+        -121.7378,
+        38.5561
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "304": {
+      "city": "Pocatello",
+      "state": "ID",
+      "coords": [
+        -112.4638,
+        42.8727
+      ],
+      "timeZone": "America/Denver"
+    },
+    "305": {
+      "city": "Chicago",
+      "state": "IL",
+      "coords": [
+        -87.6849,
+        41.837
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "309": {
+      "city": "Lafayette",
+      "state": "LA",
+      "coords": [
+        -92.0281,
+        30.2056
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "311": {
+      "city": "Orono",
+      "state": "ME",
+      "coords": [
+        -68.6881,
+        44.8783
+      ],
+      "timeZone": "America/New_York"
+    },
+    "314": {
+      "city": "New Rochelle",
+      "state": "NY",
+      "coords": [
+        -73.7793,
+        40.9232
+      ],
+      "timeZone": "America/New_York"
+    },
+    "315": {
+      "city": "Niagara Falls",
+      "state": "NY",
+      "coords": [
+        -79.0147,
+        43.0928
+      ],
+      "timeZone": "America/New_York"
+    },
+    "322": {
+      "city": "Easton",
+      "state": "PA",
+      "coords": [
+        -75.2185,
+        40.686
+      ],
+      "timeZone": "America/New_York"
+    },
+    "324": {
+      "city": "Conway",
+      "state": "SC",
+      "coords": [
+        -79.0492,
+        33.8345
+      ],
+      "timeZone": "America/New_York"
+    },
+    "325": {
+      "city": "Cleveland",
+      "state": "OH",
+      "coords": [
+        -81.6794,
+        41.4785
+      ],
+      "timeZone": "America/New_York"
+    },
+    "326": {
+      "city": "San Marcos",
+      "state": "TX",
+      "coords": [
+        -97.9367,
+        29.8736
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "328": {
+      "city": "Logan",
+      "state": "UT",
+      "coords": [
+        -111.8418,
+        41.7403
+      ],
+      "timeZone": "America/Denver"
+    },
+    "331": {
+      "city": "Cheney",
+      "state": "WA",
+      "coords": [
+        -117.5815,
+        47.4911
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "333": {
+      "city": "Tuscaloosa",
+      "state": "AL",
+      "coords": [
+        -87.5283,
+        33.2344
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "338": {
+      "city": "Kennesaw",
+      "state": "GA",
+      "coords": [
+        -84.6171,
+        34.0272
+      ],
+      "timeZone": "America/New_York"
+    },
+    "339": {
+      "city": "Evansville",
+      "state": "IN",
+      "coords": [
+        -87.5347,
+        37.9877
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "344": {
+      "city": "Starkville",
+      "state": "MS",
+      "coords": [
+        -88.8278,
+        33.4633
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "349": {
+      "city": "West Point",
+      "state": "NY",
+      "coords": [
+        -74.0197,
+        41.3607
+      ],
+      "timeZone": "America/New_York"
+    },
+    "350": {
+      "city": "Wilmington",
+      "state": "NC",
+      "coords": [
+        -77.8858,
+        34.2092
+      ],
+      "timeZone": "America/New_York"
+    },
+    "356": {
+      "city": "Champaign",
+      "state": "IL",
+      "coords": [
+        -88.2746,
+        40.1141
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "357": {
+      "city": "Corpus Christi",
+      "state": "TX",
+      "coords": [
+        -97.1734,
+        27.7543
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "399": {
+      "city": "Albany",
+      "state": "NY",
+      "coords": [
+        -73.7984,
+        42.6657
+      ],
+      "timeZone": "America/New_York"
+    },
+    "526": {
+      "city": "Fort Myers",
+      "state": "FL",
+      "coords": [
+        -81.8317,
+        26.6198
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2000": {
+      "city": "Abilene",
+      "state": "TX",
+      "coords": [
+        -99.7381,
+        32.4545
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2005": {
+      "city": "Colorado Springs",
+      "state": "CO",
+      "coords": [
+        -104.7607,
+        38.8673
+      ],
+      "timeZone": "America/Denver"
+    },
+    "2006": {
+      "city": "Akron",
+      "state": "OH",
+      "coords": [
+        -81.5214,
+        41.0805
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2010": {
+      "city": "Huntsville",
+      "state": "AL",
+      "coords": [
+        -86.6767,
+        34.6977
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2011": {
+      "city": "Montgomery",
+      "state": "AL",
+      "coords": [
+        -86.2673,
+        32.3485
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2016": {
+      "city": "Lorman",
+      "state": "MS",
+      "coords": [
+        -91.1406,
+        31.8792
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2026": {
+      "city": "Boone",
+      "state": "NC",
+      "coords": [
+        -81.6652,
+        36.2138
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2029": {
+      "city": "Pine Bluff",
+      "state": "AR",
+      "coords": [
+        -92.0176,
+        34.2116
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2031": {
+      "city": "Little Rock",
+      "state": "AR",
+      "coords": [
+        -92.3586,
+        34.7254
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2032": {
+      "city": "Jonesboro",
+      "state": "AR",
+      "coords": [
+        -90.679,
+        35.8198
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2046": {
+      "city": "Clarksville",
+      "state": "TN",
+      "coords": [
+        -87.3452,
+        36.5664
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2050": {
+      "city": "Muncie",
+      "state": "IN",
+      "coords": [
+        -85.3951,
+        40.1988
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2057": {
+      "city": "Nashville",
+      "state": "TN",
+      "coords": [
+        -86.785,
+        36.1718
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2065": {
+      "city": "Daytona Beach",
+      "state": "FL",
+      "coords": [
+        -81.0971,
+        29.1907
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2066": {
+      "city": "Binghamton",
+      "state": "NY",
+      "coords": [
+        -75.9094,
+        42.1013
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2083": {
+      "city": "Lewisburg",
+      "state": "PA",
+      "coords": [
+        -76.89,
+        40.9641
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2084": {
+      "city": "Buffalo",
+      "state": "NY",
+      "coords": [
+        -78.8597,
+        42.8925
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2086": {
+      "city": "Indianapolis",
+      "state": "IN",
+      "coords": [
+        -86.1459,
+        39.7767
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2097": {
+      "city": "Buies Creek",
+      "state": "NC",
+      "coords": [
+        -78.7432,
+        35.4079
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2099": {
+      "city": "Buffalo",
+      "state": "NY",
+      "coords": [
+        -78.8597,
+        42.8925
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2110": {
+      "city": "Conway",
+      "state": "AR",
+      "coords": [
+        -92.467,
+        35.0744
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2115": {
+      "city": "New Britain",
+      "state": "CT",
+      "coords": [
+        -72.7862,
+        41.6766
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2116": {
+      "city": "Orlando",
+      "state": "FL",
+      "coords": [
+        -81.2548,
+        28.4087
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2117": {
+      "city": "Mount Pleasant",
+      "state": "MI",
+      "coords": [
+        -84.776,
+        43.5967
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2127": {
+      "city": "Charleston",
+      "state": "SC",
+      "coords": [
+        -79.9729,
+        32.828
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2130": {
+      "city": "Chicago",
+      "state": "IL",
+      "coords": [
+        -87.6849,
+        41.837
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2132": {
+      "city": "Cincinnati",
+      "state": "OH",
+      "coords": [
+        -84.5058,
+        39.1402
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2142": {
+      "city": "Hamilton",
+      "state": "NY",
+      "coords": [
+        -75.553,
+        42.8285
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2154": {
+      "city": "Baltimore",
+      "state": "MD",
+      "coords": [
+        -76.6105,
+        39.3
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2166": {
+      "city": "Davidson",
+      "state": "NC",
+      "coords": [
+        -80.8209,
+        35.4804
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2168": {
+      "city": "Dayton",
+      "state": "OH",
+      "coords": [
+        -84.1996,
+        39.7847
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2169": {
+      "city": "Dover",
+      "state": "DE",
+      "coords": [
+        -75.5217,
+        39.1606
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2172": {
+      "city": "Denver",
+      "state": "CO",
+      "coords": [
+        -104.8811,
+        39.7619
+      ],
+      "timeZone": "America/Denver"
+    },
+    "2174": {
+      "city": "Detroit",
+      "state": "MI",
+      "coords": [
+        -83.1022,
+        42.383
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2181": {
+      "city": "Des Moines",
+      "state": "IA",
+      "coords": [
+        -93.6102,
+        41.5726
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2182": {
+      "city": "Philadelphia",
+      "state": "PA",
+      "coords": [
+        -75.1333,
+        40.0094
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2184": {
+      "city": "Pittsburgh",
+      "state": "PA",
+      "coords": [
+        -79.9757,
+        40.4399
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2193": {
+      "city": "Johnson City",
+      "state": "TN",
+      "coords": [
+        -82.3809,
+        36.3423
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2197": {
+      "city": "Charleston",
+      "state": "IL",
+      "coords": [
+        -88.1776,
+        39.4848
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2198": {
+      "city": "Richmond",
+      "state": "KY",
+      "coords": [
+        -84.2994,
+        37.7291
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2199": {
+      "city": "Ypsilanti",
+      "state": "MI",
+      "coords": [
+        -83.6212,
+        42.2444
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2210": {
+      "city": "Elon",
+      "state": "NC",
+      "coords": [
+        -79.5088,
+        36.1023
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2217": {
+      "city": "Fairfield",
+      "state": "CT",
+      "coords": [
+        -73.272,
+        41.1759
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2226": {
+      "city": "Boca Raton",
+      "state": "FL",
+      "coords": [
+        -80.1037,
+        26.3727
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2229": {
+      "city": "Miami",
+      "state": "FL",
+      "coords": [
+        -80.2086,
+        25.7752
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2230": {
+      "city": "Bronx",
+      "state": "NY",
+      "coords": [
+        -73.8529,
+        40.8487
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2239": {
+      "city": "Fullerton",
+      "state": "CA",
+      "coords": [
+        -117.928,
+        33.8857
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2241": {
+      "city": "Boiling Springs",
+      "state": "NC",
+      "coords": [
+        -81.6636,
+        35.2521
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2244": {
+      "city": "Fairfax",
+      "state": "VA",
+      "coords": [
+        -77.299,
+        38.8532
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2247": {
+      "city": "Atlanta",
+      "state": "GA",
+      "coords": [
+        -84.4227,
+        33.7629
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2250": {
+      "city": "Spokane",
+      "state": "WA",
+      "coords": [
+        -117.4333,
+        47.6669
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2253": {
+      "city": "Phoenix",
+      "state": "AZ",
+      "coords": [
+        -112.0901,
+        33.5722
+      ],
+      "timeZone": "America/Phoenix"
+    },
+    "2261": {
+      "city": "Hampton",
+      "state": "VA",
+      "coords": [
+        -76.2973,
+        37.048
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2272": {
+      "city": "High Point",
+      "state": "NC",
+      "coords": [
+        -79.9927,
+        35.9908
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2275": {
+      "city": "Hempstead",
+      "state": "NY",
+      "coords": [
+        -73.6194,
+        40.7044
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2277": {
+      "city": "Houston",
+      "state": "TX",
+      "coords": [
+        -95.3888,
+        29.7857
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2287": {
+      "city": "Normal",
+      "state": "IL",
+      "coords": [
+        -88.9922,
+        40.5201
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2294": {
+      "city": "Iowa City",
+      "state": "IA",
+      "coords": [
+        -91.2923,
+        43.4501
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2296": {
+      "city": "Jackson",
+      "state": "MS",
+      "coords": [
+        -90.2129,
+        32.3158
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2305": {
+      "city": "Lawrence",
+      "state": "KS",
+      "coords": [
+        -95.2655,
+        38.9596
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2306": {
+      "city": "Manhattan",
+      "state": "KS",
+      "coords": [
+        -96.6059,
+        39.1883
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2309": {
+      "city": "Kent",
+      "state": "OH",
+      "coords": [
+        -81.362,
+        41.1476
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2320": {
+      "city": "Beaumont",
+      "state": "TX",
+      "coords": [
+        -94.1453,
+        30.0849
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2325": {
+      "city": "Philadelphia",
+      "state": "PA",
+      "coords": [
+        -75.1333,
+        40.0094
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2329": {
+      "city": "Bethlehem",
+      "state": "PA",
+      "coords": [
+        -75.3679,
+        40.6264
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2330": {
+      "city": "Syracuse",
+      "state": "NY",
+      "coords": [
+        -76.1436,
+        43.041
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2335": {
+      "city": "Lynchburg",
+      "state": "VA",
+      "coords": [
+        -79.1955,
+        37.399
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2344": {
+      "city": "Farmville",
+      "state": "VA",
+      "coords": [
+        -78.4004,
+        37.2961
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2348": {
+      "city": "Ruston",
+      "state": "LA",
+      "coords": [
+        -92.6353,
+        32.533
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2349": {
+      "city": "Lowell",
+      "state": "MA",
+      "coords": [
+        -71.321,
+        42.639
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2350": {
+      "city": "Chicago",
+      "state": "IL",
+      "coords": [
+        -87.6849,
+        41.837
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2351": {
+      "city": "Los Angeles",
+      "state": "CA",
+      "coords": [
+        -118.4108,
+        34.0194
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2352": {
+      "city": "Baltimore",
+      "state": "MD",
+      "coords": [
+        -76.6105,
+        39.3
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2363": {
+      "city": "Riverdale",
+      "state": "NY",
+      "coords": [
+        -73.9028,
+        40.8901
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2368": {
+      "city": "Poughkeepsie",
+      "state": "NY",
+      "coords": [
+        -73.9199,
+        41.6946
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2377": {
+      "city": "Lake Charles",
+      "state": "LA",
+      "coords": [
+        -93.2108,
+        30.199
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2378": {
+      "city": "Baltimore",
+      "state": "MD",
+      "coords": [
+        -76.6105,
+        39.3
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2379": {
+      "city": "Princess Anne",
+      "state": "MD",
+      "coords": [
+        -75.6964,
+        38.2051
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2382": {
+      "city": "Macon",
+      "state": "GA",
+      "coords": [
+        -83.6941,
+        32.809
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2385": {
+      "city": "Erie",
+      "state": "PA",
+      "coords": [
+        -80.0735,
+        42.1166
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2390": {
+      "city": "Coral Gables",
+      "state": "FL",
+      "coords": [
+        -80.2617,
+        25.6831
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2393": {
+      "city": "Murfreesboro",
+      "state": "TN",
+      "coords": [
+        -86.4212,
+        35.8539
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2400": {
+      "city": "Itta Bena",
+      "state": "MS",
+      "coords": [
+        -90.3243,
+        33.5009
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2405": {
+      "city": "West Long Branch",
+      "state": "NJ",
+      "coords": [
+        -74.02,
+        40.2879
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2413": {
+      "city": "Morehead",
+      "state": "KY",
+      "coords": [
+        -83.4491,
+        38.19
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2415": {
+      "city": "Baltimore",
+      "state": "MD",
+      "coords": [
+        -76.6105,
+        39.3
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2426": {
+      "city": "Annapolis",
+      "state": "MD",
+      "coords": [
+        -76.5053,
+        38.9722
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2427": {
+      "city": "Asheville",
+      "state": "NC",
+      "coords": [
+        -82.5527,
+        35.571
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2428": {
+      "city": "Durham",
+      "state": "NC",
+      "coords": [
+        -78.8981,
+        35.9779
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2429": {
+      "city": "Charlotte",
+      "state": "NC",
+      "coords": [
+        -80.831,
+        35.209
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2430": {
+      "city": "Greensboro",
+      "state": "NC",
+      "coords": [
+        -79.8236,
+        36.0949
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2433": {
+      "city": "Monroe",
+      "state": "LA",
+      "coords": [
+        -92.0772,
+        32.519
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2437": {
+      "city": "Omaha",
+      "state": "NE",
+      "coords": [
+        -96.0535,
+        41.2627
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2439": {
+      "city": "Las Vegas",
+      "state": "NV",
+      "coords": [
+        -115.264,
+        36.2335
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2440": {
+      "city": "Reno",
+      "state": "NV",
+      "coords": [
+        -119.8499,
+        39.5491
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2441": {
+      "city": "West Haven",
+      "state": "CT",
+      "coords": [
+        -72.9675,
+        41.2721
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2443": {
+      "city": "New Orleans",
+      "state": "LA",
+      "coords": [
+        -89.9345,
+        30.0534
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2447": {
+      "city": "Thibodaux",
+      "state": "LA",
+      "coords": [
+        -90.8146,
+        29.7949
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2448": {
+      "city": "Greensboro",
+      "state": "NC",
+      "coords": [
+        -79.8236,
+        36.0949
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2449": {
+      "city": "Fargo",
+      "state": "ND",
+      "coords": [
+        -96.8291,
+        46.8647
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2450": {
+      "city": "Norfolk",
+      "state": "VA",
+      "coords": [
+        -76.2446,
+        36.923
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2453": {
+      "city": "Florence",
+      "state": "AL",
+      "coords": [
+        -87.6622,
+        34.8298
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2454": {
+      "city": "Jacksonville",
+      "state": "FL",
+      "coords": [
+        -81.6616,
+        30.3369
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2458": {
+      "city": "Greeley",
+      "state": "CO",
+      "coords": [
+        -104.7733,
+        40.4166
+      ],
+      "timeZone": "America/Denver"
+    },
+    "2459": {
+      "city": "Dekalb",
+      "state": "IL",
+      "coords": [
+        -88.7476,
+        41.9282
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2460": {
+      "city": "Cedar Falls",
+      "state": "IA",
+      "coords": [
+        -92.454,
+        42.5191
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2463": {
+      "city": "Northridge",
+      "state": "CA",
+      "coords": [
+        -118.5276,
+        34.2355
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2464": {
+      "city": "Flagstaff",
+      "state": "AZ",
+      "coords": [
+        -111.6207,
+        35.1852
+      ],
+      "timeZone": "America/Phoenix"
+    },
+    "2466": {
+      "city": "Natchitoches",
+      "state": "LA",
+      "coords": [
+        -93.1009,
+        31.7348
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2473": {
+      "city": "Rochester",
+      "state": "MI",
+      "coords": [
+        -83.1197,
+        42.6866
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2483": {
+      "city": "Eugene",
+      "state": "OR",
+      "coords": [
+        -123.119,
+        44.0568
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2492": {
+      "city": "Malibu",
+      "state": "CA",
+      "coords": [
+        -118.7596,
+        34.0259
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2501": {
+      "city": "Portland",
+      "state": "OR",
+      "coords": [
+        -122.65,
+        45.537
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2502": {
+      "city": "Portland",
+      "state": "OR",
+      "coords": [
+        -122.65,
+        45.537
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2504": {
+      "city": "Prairie View",
+      "state": "TX",
+      "coords": [
+        -95.9771,
+        30.0829
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2506": {
+      "city": "Clinton",
+      "state": "SC",
+      "coords": [
+        -81.8609,
+        34.4739
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2507": {
+      "city": "Providence",
+      "state": "RI",
+      "coords": [
+        -71.4188,
+        41.8231
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2509": {
+      "city": "West Lafayette",
+      "state": "IN",
+      "coords": [
+        -86.9236,
+        40.4437
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2511": {
+      "city": "Charlotte",
+      "state": "NC",
+      "coords": [
+        -80.831,
+        35.209
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2514": {
+      "city": "Hamden",
+      "state": "CT",
+      "coords": [
+        -72.9222,
+        41.3973
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2515": {
+      "city": "Radford",
+      "state": "VA",
+      "coords": [
+        -80.5591,
+        37.1201
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2520": {
+      "city": "Lawrenceville",
+      "state": "NJ",
+      "coords": [
+        -74.7385,
+        40.3026
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2523": {
+      "city": "Moon Township",
+      "state": "PA",
+      "coords": [
+        -80.2078,
+        40.5099
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2529": {
+      "city": "Fairfield",
+      "state": "CT",
+      "coords": [
+        -73.272,
+        41.1759
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2534": {
+      "city": "Huntsville",
+      "state": "TX",
+      "coords": [
+        -95.5549,
+        30.7005
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2535": {
+      "city": "Homewood",
+      "state": "AL",
+      "coords": [
+        -86.8097,
+        33.4586
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2539": {
+      "city": "San Francisco",
+      "state": "CA",
+      "coords": [
+        -123.0322,
+        37.7272
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2540": {
+      "city": "Santa Barbara",
+      "state": "CA",
+      "coords": [
+        -119.7137,
+        34.4036
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2541": {
+      "city": "Santa Clara",
+      "state": "CA",
+      "coords": [
+        -121.968,
+        37.3646
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2545": {
+      "city": "Hammond",
+      "state": "LA",
+      "coords": [
+        -90.4565,
+        30.5056
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2546": {
+      "city": "Cape Girardeau",
+      "state": "MO",
+      "coords": [
+        -89.5584,
+        37.3094
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2547": {
+      "city": "Seattle",
+      "state": "WA",
+      "coords": [
+        -122.3515,
+        47.6193
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2550": {
+      "city": "Newark",
+      "state": "NJ",
+      "coords": [
+        -74.1726,
+        40.7242
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2561": {
+      "city": "Albany",
+      "state": "NY",
+      "coords": [
+        -73.7984,
+        42.6657
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2565": {
+      "city": "Edwardsville",
+      "state": "IL",
+      "coords": [
+        -89.9886,
+        38.7908
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2567": {
+      "city": "Dallas",
+      "state": "TX",
+      "coords": [
+        -96.7665,
+        32.7933
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2569": {
+      "city": "Orangeburg",
+      "state": "SC",
+      "coords": [
+        -80.8669,
+        33.4936
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2571": {
+      "city": "Brookings",
+      "state": "SD",
+      "coords": [
+        -96.7873,
+        44.3034
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2572": {
+      "city": "Hattiesburg",
+      "state": "MS",
+      "coords": [
+        -89.3174,
+        31.3073
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2579": {
+      "city": "Columbia",
+      "state": "SC",
+      "coords": [
+        -80.9061,
+        34.0405
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2582": {
+      "city": "Baton Rouge",
+      "state": "LA",
+      "coords": [
+        -91.1332,
+        30.4404
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2599": {
+      "city": "New York",
+      "state": "NY",
+      "coords": [
+        -73.9387,
+        40.6627
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2603": {
+      "city": "Philadelphia",
+      "state": "PA",
+      "coords": [
+        -75.1333,
+        40.0094
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2608": {
+      "city": "Moraga",
+      "state": "CA",
+      "coords": [
+        -122.1232,
+        37.8457
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2612": {
+      "city": "Jersey City",
+      "state": "NJ",
+      "coords": [
+        -74.0648,
+        40.7114
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2617": {
+      "city": "Nacogdoches",
+      "state": "TX",
+      "coords": [
+        -94.652,
+        31.6124
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2619": {
+      "city": "Stony Brook",
+      "state": "NY",
+      "coords": [
+        -73.1275,
+        40.9078
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2623": {
+      "city": "Springfield",
+      "state": "MO",
+      "coords": [
+        -93.2926,
+        37.1942
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2627": {
+      "city": "Stephenville",
+      "state": "TX",
+      "coords": [
+        -98.2199,
+        32.2145
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2628": {
+      "city": "Fort Worth",
+      "state": "TX",
+      "coords": [
+        -97.3486,
+        32.782
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2630": {
+      "city": "Martin",
+      "state": "TN",
+      "coords": [
+        -88.8514,
+        36.3379
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2633": {
+      "city": "Knoxville",
+      "state": "TN",
+      "coords": [
+        -83.9493,
+        35.9707
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2634": {
+      "city": "Nashville",
+      "state": "TN",
+      "coords": [
+        -86.785,
+        36.1718
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2635": {
+      "city": "Cookeville",
+      "state": "TN",
+      "coords": [
+        -85.5127,
+        36.1469
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2636": {
+      "city": "San Antonio",
+      "state": "TX",
+      "coords": [
+        -98.5246,
+        29.4628
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2638": {
+      "city": "El Paso",
+      "state": "TX",
+      "coords": [
+        -106.4311,
+        31.8478
+      ],
+      "timeZone": "America/Denver"
+    },
+    "2640": {
+      "city": "Houston",
+      "state": "TX",
+      "coords": [
+        -95.3888,
+        29.7857
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2641": {
+      "city": "Lubbock",
+      "state": "TX",
+      "coords": [
+        -101.8889,
+        33.5619
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2643": {
+      "city": "Charleston",
+      "state": "SC",
+      "coords": [
+        -79.9729,
+        32.828
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2649": {
+      "city": "Toledo",
+      "state": "OH",
+      "coords": [
+        -83.5819,
+        41.6641
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2653": {
+      "city": "Troy",
+      "state": "AL",
+      "coords": [
+        -85.9671,
+        31.802
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2655": {
+      "city": "New Orleans",
+      "state": "LA",
+      "coords": [
+        -89.9345,
+        30.0534
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2670": {
+      "city": "Richmond",
+      "state": "VA",
+      "coords": [
+        -77.476,
+        37.5314
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2674": {
+      "city": "Valparaiso",
+      "state": "IN",
+      "coords": [
+        -87.0523,
+        41.4798
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2678": {
+      "city": "Lexington",
+      "state": "VA",
+      "coords": [
+        -79.4443,
+        37.7823
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2681": {
+      "city": "Staten Island",
+      "state": "NY",
+      "coords": [
+        -74.1399,
+        40.5613
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2692": {
+      "city": "Ogden",
+      "state": "UT",
+      "coords": [
+        -111.9681,
+        41.2284
+      ],
+      "timeZone": "America/Denver"
+    },
+    "2697": {
+      "city": "Pensacola",
+      "state": "FL",
+      "coords": [
+        -87.1912,
+        30.441
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2698": {
+      "city": "Carrollton",
+      "state": "GA",
+      "coords": [
+        -85.0833,
+        33.5818
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2710": {
+      "city": "Macomb",
+      "state": "IL",
+      "coords": [
+        -90.6831,
+        40.4701
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2711": {
+      "city": "Kalamazoo",
+      "state": "MI",
+      "coords": [
+        -85.5885,
+        42.2752
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2717": {
+      "city": "Cullowhee",
+      "state": "NC",
+      "coords": [
+        -83.1815,
+        35.3097
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2724": {
+      "city": "Wichita",
+      "state": "KS",
+      "coords": [
+        -97.3458,
+        37.6906
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2729": {
+      "city": "Williamsburg",
+      "state": "VA",
+      "coords": [
+        -76.7082,
+        37.2695
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2737": {
+      "city": "Rock Hill",
+      "state": "SC",
+      "coords": [
+        -81.0192,
+        34.9382
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2739": {
+      "city": "Green Bay",
+      "state": "WI",
+      "coords": [
+        -87.9866,
+        44.5215
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2747": {
+      "city": "Spartanburg",
+      "state": "SC",
+      "coords": [
+        -81.9259,
+        34.9456
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2750": {
+      "city": "Dayton",
+      "state": "OH",
+      "coords": [
+        -84.1996,
+        39.7847
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2751": {
+      "city": "Laramie",
+      "state": "WY",
+      "coords": [
+        -105.6086,
+        41.306
+      ],
+      "timeZone": "America/Denver"
+    },
+    "2752": {
+      "city": "Cincinnati",
+      "state": "OH",
+      "coords": [
+        -84.5058,
+        39.1402
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2754": {
+      "city": "Youngstown",
+      "state": "OH",
+      "coords": [
+        -80.6459,
+        41.0991
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2755": {
+      "city": "Grambling",
+      "state": "LA",
+      "coords": [
+        -92.708,
+        32.5263
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2771": {
+      "city": "North Andover",
+      "state": "MA",
+      "coords": [
+        -71.0913,
+        42.6739
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2803": {
+      "city": "Smithfield",
+      "state": "RI",
+      "coords": [
+        -71.5289,
+        41.9009
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2815": {
+      "city": "Saint Charles",
+      "state": "MO",
+      "coords": [
+        -90.5154,
+        38.7957
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2837": {
+      "city": "Commerce",
+      "state": "TX",
+      "coords": [
+        -95.8989,
+        33.241
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2856": {
+      "city": "Riverside",
+      "state": "CA",
+      "coords": [
+        -117.3932,
+        33.9381
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "2870": {
+      "city": "Fort Wayne",
+      "state": "IN",
+      "coords": [
+        -85.1428,
+        41.0882
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2885": {
+      "city": "Newark",
+      "state": "NJ",
+      "coords": [
+        -74.1726,
+        40.7242
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2900": {
+      "city": "Saint Paul",
+      "state": "MN",
+      "coords": [
+        -93.1041,
+        44.9489
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "2908": {
+      "city": "Spartanburg",
+      "state": "SC",
+      "coords": [
+        -81.9259,
+        34.9456
+      ],
+      "timeZone": "America/New_York"
+    },
+    "2916": {
+      "city": "San Antonio",
+      "state": "TX",
+      "coords": [
+        -98.5246,
+        29.4628
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "3101": {
+      "city": "St. George",
+      "state": "UT",
+      "coords": [
+        -113.5765,
+        37.077
+      ],
+      "timeZone": "America/Denver"
+    },
+    "112358": {
+      "city": "Brooklyn",
+      "state": "NY",
+      "coords": [
+        -73.9506,
+        40.635
+      ],
+      "timeZone": "America/New_York"
+    }
+  },
+  "cities": {
+    "Abilene|TX": {
+      "coords": [
+        -99.7381,
+        32.4545
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Akron|OH": {
+      "coords": [
+        -81.5214,
+        41.0805
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Albany|NY": {
+      "coords": [
+        -73.7984,
+        42.6657
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Albuquerque|NM": {
+      "coords": [
+        -106.6468,
+        35.1048
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Ames|IA": {
+      "coords": [
+        -93.6213,
+        42.0263
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Amherst|MA": {
+      "coords": [
+        -72.5073,
+        42.3635
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Anaheim|CA": {
+      "coords": [
+        -117.7587,
+        33.8555
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Ann Arbor|MI": {
+      "coords": [
+        -83.7309,
+        42.2761
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Annapolis|MD": {
+      "coords": [
+        -76.5053,
+        38.9722
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Arlington|TX": {
+      "coords": [
+        -97.1247,
+        32.7007
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Asheville|NC": {
+      "coords": [
+        -82.5527,
+        35.571
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Athens|GA": {
+      "coords": [
+        -83.3701,
+        33.9496
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Athens|OH": {
+      "coords": [
+        -82.1002,
+        39.3263
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Atlanta|GA": {
+      "coords": [
+        -84.4227,
+        33.7629
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Auburn|AL": {
+      "coords": [
+        -85.4947,
+        32.6078
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Austin|TX": {
+      "coords": [
+        -97.7541,
+        30.2986
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Baltimore|MD": {
+      "coords": [
+        -76.6105,
+        39.3
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Baton Rouge|LA": {
+      "coords": [
+        -91.1332,
+        30.4404
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Beaumont|TX": {
+      "coords": [
+        -94.1453,
+        30.0849
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Berkeley|CA": {
+      "coords": [
+        -122.2987,
+        37.8657
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Bethlehem|PA": {
+      "coords": [
+        -75.3679,
+        40.6264
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Biloxi|MS": {
+      "coords": [
+        -88.9358,
+        30.4267
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Binghamton|NY": {
+      "coords": [
+        -75.9094,
+        42.1013
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Birmingham|AL": {
+      "coords": [
+        -86.797,
+        33.5272
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Blacksburg|VA": {
+      "coords": [
+        -80.4267,
+        37.2313
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Bloomington|IN": {
+      "coords": [
+        -86.5243,
+        39.1637
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Boca Raton|FL": {
+      "coords": [
+        -80.1037,
+        26.3727
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Boiling Springs|NC": {
+      "coords": [
+        -81.6636,
+        35.2521
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Boise|ID": {
+      "coords": [
+        -116.2298,
+        43.5993
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Boone|NC": {
+      "coords": [
+        -81.6652,
+        36.2138
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Boston|MA": {
+      "coords": [
+        -71.0183,
+        42.3386
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Boulder|CO": {
+      "coords": [
+        -105.2513,
+        40.0244
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Bowling Green|KY": {
+      "coords": [
+        -86.4337,
+        36.9768
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Bowling Green|OH": {
+      "coords": [
+        -83.6496,
+        41.3777
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Bozeman|MT": {
+      "coords": [
+        -111.0538,
+        45.6832
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Bronx|NY": {
+      "coords": [
+        -73.8529,
+        40.8487
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Brookings|SD": {
+      "coords": [
+        -96.7873,
+        44.3034
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Brooklyn|NY": {
+      "coords": [
+        -73.9506,
+        40.635
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Buffalo|NY": {
+      "coords": [
+        -78.8597,
+        42.8925
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Buies Creek|NC": {
+      "coords": [
+        -78.7432,
+        35.4079
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Burlington|VT": {
+      "coords": [
+        -73.2389,
+        44.4919
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Cambridge|MA": {
+      "coords": [
+        -71.1187,
+        42.376
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Cape Girardeau|MO": {
+      "coords": [
+        -89.5584,
+        37.3094
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Carbondale|IL": {
+      "coords": [
+        -89.2237,
+        37.7221
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Carrollton|GA": {
+      "coords": [
+        -85.0833,
+        33.5818
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Cedar City|UT": {
+      "coords": [
+        -113.0955,
+        37.6838
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Cedar Falls|IA": {
+      "coords": [
+        -92.454,
+        42.5191
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Champaign|IL": {
+      "coords": [
+        -88.2746,
+        40.1141
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Chapel Hill|NC": {
+      "coords": [
+        -79.0414,
+        35.9283
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Charleston|IL": {
+      "coords": [
+        -88.1776,
+        39.4848
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Charleston|SC": {
+      "coords": [
+        -79.9729,
+        32.828
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Charlottesville|VA": {
+      "coords": [
+        -78.4854,
+        38.0377
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Charlotte|NC": {
+      "coords": [
+        -80.831,
+        35.209
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Chattanooga|TN": {
+      "coords": [
+        -85.2484,
+        35.066
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Cheney|WA": {
+      "coords": [
+        -117.5815,
+        47.4911
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Chestnut Hill|MA": {
+      "coords": [
+        -71.1707,
+        42.3384
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Chicago|IL": {
+      "coords": [
+        -87.6849,
+        41.837
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Cincinnati|OH": {
+      "coords": [
+        -84.5058,
+        39.1402
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Clarksville|TN": {
+      "coords": [
+        -87.3452,
+        36.5664
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Clemson|SC": {
+      "coords": [
+        -82.8106,
+        34.6836
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Cleveland|OH": {
+      "coords": [
+        -81.6794,
+        41.4785
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Clinton|SC": {
+      "coords": [
+        -81.8609,
+        34.4739
+      ],
+      "timeZone": "America/New_York"
+    },
+    "College Park|MD": {
+      "coords": [
+        -76.9356,
+        38.9963
+      ],
+      "timeZone": "America/New_York"
+    },
+    "College Station|TX": {
+      "coords": [
+        -96.2964,
+        30.5852
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Colorado Springs|CO": {
+      "coords": [
+        -104.7607,
+        38.8673
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Columbia|MO": {
+      "coords": [
+        -92.3264,
+        38.9473
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Columbia|SC": {
+      "coords": [
+        -80.9061,
+        34.0405
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Columbus|OH": {
+      "coords": [
+        -82.9849,
+        39.9839
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Commerce|TX": {
+      "coords": [
+        -95.8989,
+        33.241
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Conway|AR": {
+      "coords": [
+        -92.467,
+        35.0744
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Conway|SC": {
+      "coords": [
+        -79.0492,
+        33.8345
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Cookeville|TN": {
+      "coords": [
+        -85.5127,
+        36.1469
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Coral Gables|FL": {
+      "coords": [
+        -80.2617,
+        25.6831
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Corpus Christi|TX": {
+      "coords": [
+        -97.1734,
+        27.7543
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Corvallis|OR": {
+      "coords": [
+        -123.2783,
+        44.5699
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Cullowhee|NC": {
+      "coords": [
+        -83.1815,
+        35.3097
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Dallas|TX": {
+      "coords": [
+        -96.7665,
+        32.7933
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Davidson|NC": {
+      "coords": [
+        -80.8209,
+        35.4804
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Davis|CA": {
+      "coords": [
+        -121.7378,
+        38.5561
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Daytona Beach|FL": {
+      "coords": [
+        -81.0971,
+        29.1907
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Dayton|OH": {
+      "coords": [
+        -84.1996,
+        39.7847
+      ],
+      "timeZone": "America/New_York"
+    },
+    "DeLand|FL": {
+      "coords": [
+        -81.2865,
+        29.0227
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Dekalb|IL": {
+      "coords": [
+        -88.7476,
+        41.9282
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Denton|TX": {
+      "coords": [
+        -97.1413,
+        33.2174
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Denver|CO": {
+      "coords": [
+        -104.8811,
+        39.7619
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Des Moines|IA": {
+      "coords": [
+        -93.6102,
+        41.5726
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Detroit|MI": {
+      "coords": [
+        -83.1022,
+        42.383
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Dover|DE": {
+      "coords": [
+        -75.5217,
+        39.1606
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Durham|NC": {
+      "coords": [
+        -78.8981,
+        35.9779
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Durham|NH": {
+      "coords": [
+        -70.925,
+        43.1428
+      ],
+      "timeZone": "America/New_York"
+    },
+    "East Lansing|MI": {
+      "coords": [
+        -84.4824,
+        42.7489
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Easton|PA": {
+      "coords": [
+        -75.2185,
+        40.686
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Edinburg|TX": {
+      "coords": [
+        -98.1534,
+        26.3183
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Edwardsville|IL": {
+      "coords": [
+        -89.9886,
+        38.7908
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "El Paso|TX": {
+      "coords": [
+        -106.4311,
+        31.8478
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Elon|NC": {
+      "coords": [
+        -79.5088,
+        36.1023
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Emmitsburg|MD": {
+      "coords": [
+        -77.3213,
+        39.7052
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Erie|PA": {
+      "coords": [
+        -80.0735,
+        42.1166
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Eugene|OR": {
+      "coords": [
+        -123.119,
+        44.0568
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Evanston|IL": {
+      "coords": [
+        -87.6944,
+        42.0464
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Evansville|IN": {
+      "coords": [
+        -87.5347,
+        37.9877
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Everett|WA": {
+      "coords": [
+        -122.1899,
+        47.9654
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Fairfax|VA": {
+      "coords": [
+        -77.299,
+        38.8532
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Fairfield|CT": {
+      "coords": [
+        -73.272,
+        41.1759
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Fargo|ND": {
+      "coords": [
+        -96.8291,
+        46.8647
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Farmville|VA": {
+      "coords": [
+        -78.4004,
+        37.2961
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Fayetteville|AR": {
+      "coords": [
+        -94.1666,
+        36.0715
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Flagstaff|AZ": {
+      "coords": [
+        -111.6207,
+        35.1852
+      ],
+      "timeZone": "America/Phoenix"
+    },
+    "Florence|AL": {
+      "coords": [
+        -87.6622,
+        34.8298
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Fort Collins|CO": {
+      "coords": [
+        -105.0648,
+        40.5482
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Fort Lauderdale|FL": {
+      "coords": [
+        -80.1467,
+        26.1412
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Fort Myers|FL": {
+      "coords": [
+        -81.8317,
+        26.6198
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Fort Wayne|IN": {
+      "coords": [
+        -85.1428,
+        41.0882
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Fort Worth|TX": {
+      "coords": [
+        -97.3486,
+        32.782
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Fresno|CA": {
+      "coords": [
+        -119.7934,
+        36.7827
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Frisco|TX": {
+      "coords": [
+        -96.8226,
+        33.1554
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Fullerton|CA": {
+      "coords": [
+        -117.928,
+        33.8857
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Gainesville|FL": {
+      "coords": [
+        -82.3468,
+        29.6795
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Grambling|LA": {
+      "coords": [
+        -92.708,
+        32.5263
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Grand Forks|ND": {
+      "coords": [
+        -97.0873,
+        47.9196
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Greeley|CO": {
+      "coords": [
+        -104.7733,
+        40.4166
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Green Bay|WI": {
+      "coords": [
+        -87.9866,
+        44.5215
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Greensboro|NC": {
+      "coords": [
+        -79.8236,
+        36.0949
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Greenville|NC": {
+      "coords": [
+        -77.3753,
+        35.5964
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Greenville|SC": {
+      "coords": [
+        -82.363,
+        34.8369
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Hackensack|NJ": {
+      "coords": [
+        -74.0457,
+        40.8894
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Hamden|CT": {
+      "coords": [
+        -72.9222,
+        41.3973
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Hamilton|NY": {
+      "coords": [
+        -75.553,
+        42.8285
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Hammond|LA": {
+      "coords": [
+        -90.4565,
+        30.5056
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Hampton|VA": {
+      "coords": [
+        -76.2973,
+        37.048
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Hanover|NH": {
+      "coords": [
+        -72.2731,
+        43.7116
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Harrisonburg|VA": {
+      "coords": [
+        -78.8733,
+        38.4363
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Hartford|CT": {
+      "coords": [
+        -72.6816,
+        41.7659
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Hattiesburg|MS": {
+      "coords": [
+        -89.3174,
+        31.3073
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Hempstead|NY": {
+      "coords": [
+        -73.6194,
+        40.7044
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Henderson|NV": {
+      "coords": [
+        -115.0268,
+        36.009
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Hershey|PA": {
+      "coords": [
+        -76.6443,
+        40.28
+      ],
+      "timeZone": "America/New_York"
+    },
+    "High Point|NC": {
+      "coords": [
+        -79.9927,
+        35.9908
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Highland Heights|KY": {
+      "coords": [
+        -84.4566,
+        39.0355
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Homewood|AL": {
+      "coords": [
+        -86.8097,
+        33.4586
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Honolulu|HI": {
+      "coords": [
+        -157.8476,
+        21.3243
+      ],
+      "timeZone": "Pacific/Honolulu"
+    },
+    "Houston|TX": {
+      "coords": [
+        -95.3888,
+        29.7857
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Huntington|WV": {
+      "coords": [
+        -82.4347,
+        38.4107
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Huntsville|AL": {
+      "coords": [
+        -86.6767,
+        34.6977
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Huntsville|TX": {
+      "coords": [
+        -95.5549,
+        30.7005
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Idaho Falls|ID": {
+      "coords": [
+        -112.0353,
+        43.4896
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Indianapolis|IN": {
+      "coords": [
+        -86.1459,
+        39.7767
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Iowa City|IA": {
+      "coords": [
+        -91.2923,
+        43.4501
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Irvine|CA": {
+      "coords": [
+        -117.7713,
+        33.6784
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Ithaca|NY": {
+      "coords": [
+        -76.5031,
+        42.4439
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Itta Bena|MS": {
+      "coords": [
+        -90.3243,
+        33.5009
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Jacksonville|AL": {
+      "coords": [
+        -85.7552,
+        33.8101
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Jacksonville|FL": {
+      "coords": [
+        -81.6616,
+        30.3369
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Jackson|MS": {
+      "coords": [
+        -90.2129,
+        32.3158
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Jersey City|NJ": {
+      "coords": [
+        -74.0648,
+        40.7114
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Johnson City|TN": {
+      "coords": [
+        -82.3809,
+        36.3423
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Jonesboro|AR": {
+      "coords": [
+        -90.679,
+        35.8198
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Kalamazoo|MI": {
+      "coords": [
+        -85.5885,
+        42.2752
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Kansas City|MO": {
+      "coords": [
+        -94.5503,
+        39.1252
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Kennesaw|GA": {
+      "coords": [
+        -84.6171,
+        34.0272
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Kent|OH": {
+      "coords": [
+        -81.362,
+        41.1476
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Kingston|RI": {
+      "coords": [
+        -71.5241,
+        41.4732
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Kissimmee|FL": {
+      "coords": [
+        -81.4178,
+        28.3028
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Knoxville|TN": {
+      "coords": [
+        -83.9493,
+        35.9707
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Lafayette|LA": {
+      "coords": [
+        -92.0281,
+        30.2056
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Lake Charles|LA": {
+      "coords": [
+        -93.2108,
+        30.199
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Laramie|WY": {
+      "coords": [
+        -105.6086,
+        41.306
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Las Cruces|NM": {
+      "coords": [
+        -106.7897,
+        32.3264
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Las Vegas|NV": {
+      "coords": [
+        -115.264,
+        36.2335
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Lawrenceville|NJ": {
+      "coords": [
+        -74.7385,
+        40.3026
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Lawrence|KS": {
+      "coords": [
+        -95.2655,
+        38.9596
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Lewisburg|PA": {
+      "coords": [
+        -76.89,
+        40.9641
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Lexington|KY": {
+      "coords": [
+        -84.4583,
+        38.0407
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Lexington|VA": {
+      "coords": [
+        -79.4443,
+        37.7823
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Lincoln|NE": {
+      "coords": [
+        -96.6749,
+        40.8103
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Little Rock|AR": {
+      "coords": [
+        -92.3586,
+        34.7254
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Logan|UT": {
+      "coords": [
+        -111.8418,
+        41.7403
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Long Beach|CA": {
+      "coords": [
+        -118.1682,
+        33.7808
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Lorman|MS": {
+      "coords": [
+        -91.1406,
+        31.8792
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Los Angeles|CA": {
+      "coords": [
+        -118.4108,
+        34.0194
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Louisville|KY": {
+      "coords": [
+        -85.7406,
+        38.2247
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Lowell|MA": {
+      "coords": [
+        -71.321,
+        42.639
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Lubbock|TX": {
+      "coords": [
+        -101.8889,
+        33.5619
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Lynchburg|VA": {
+      "coords": [
+        -79.1955,
+        37.399
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Macomb|IL": {
+      "coords": [
+        -90.6831,
+        40.4701
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Macon|GA": {
+      "coords": [
+        -83.6941,
+        32.809
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Madison|WI": {
+      "coords": [
+        -89.4299,
+        43.0878
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Malibu|CA": {
+      "coords": [
+        -118.7596,
+        34.0259
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Manhattan|KS": {
+      "coords": [
+        -96.6059,
+        39.1883
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Martin|TN": {
+      "coords": [
+        -88.8514,
+        36.3379
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Maui|HI": {
+      "coords": [
+        -156.6662,
+        20.886
+      ],
+      "timeZone": "Pacific/Honolulu"
+    },
+    "Memphis|TN": {
+      "coords": [
+        -89.9685,
+        35.1092
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Miami|FL": {
+      "coords": [
+        -80.2086,
+        25.7752
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Milwaukee|WI": {
+      "coords": [
+        -87.9667,
+        43.0633
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Minneapolis|MN": {
+      "coords": [
+        -93.2683,
+        44.9633
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Missoula|MT": {
+      "coords": [
+        -114.0261,
+        46.8744
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Mobile|AL": {
+      "coords": [
+        -88.1079,
+        30.6682
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Monroe|LA": {
+      "coords": [
+        -92.0772,
+        32.519
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Montgomery|AL": {
+      "coords": [
+        -86.2673,
+        32.3485
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Moon Township|PA": {
+      "coords": [
+        -80.2078,
+        40.5099
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Moraga|CA": {
+      "coords": [
+        -122.1232,
+        37.8457
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Morehead|KY": {
+      "coords": [
+        -83.4491,
+        38.19
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Morgantown|WV": {
+      "coords": [
+        -79.9469,
+        39.6375
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Moscow|ID": {
+      "coords": [
+        -116.9989,
+        46.7306
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Mount Pleasant|MI": {
+      "coords": [
+        -84.776,
+        43.5967
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Muncie|IN": {
+      "coords": [
+        -85.3951,
+        40.1988
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Murfreesboro|TN": {
+      "coords": [
+        -86.4212,
+        35.8539
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Murray|KY": {
+      "coords": [
+        -88.3221,
+        36.6142
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Nacogdoches|TX": {
+      "coords": [
+        -94.652,
+        31.6124
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Nashville|TN": {
+      "coords": [
+        -86.785,
+        36.1718
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Natchitoches|LA": {
+      "coords": [
+        -93.1009,
+        31.7348
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "New Britain|CT": {
+      "coords": [
+        -72.7862,
+        41.6766
+      ],
+      "timeZone": "America/New_York"
+    },
+    "New Haven|CT": {
+      "coords": [
+        -72.925,
+        41.3108
+      ],
+      "timeZone": "America/New_York"
+    },
+    "New Orleans|LA": {
+      "coords": [
+        -89.9345,
+        30.0534
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "New Rochelle|NY": {
+      "coords": [
+        -73.7793,
+        40.9232
+      ],
+      "timeZone": "America/New_York"
+    },
+    "New York|NY": {
+      "coords": [
+        -73.9387,
+        40.6627
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Newark|DE": {
+      "coords": [
+        -75.7575,
+        39.6776
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Newark|NJ": {
+      "coords": [
+        -74.1726,
+        40.7242
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Niagara Falls|NY": {
+      "coords": [
+        -79.0147,
+        43.0928
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Norfolk|VA": {
+      "coords": [
+        -76.2446,
+        36.923
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Normal|IL": {
+      "coords": [
+        -88.9922,
+        40.5201
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Norman|OK": {
+      "coords": [
+        -97.3453,
+        35.2406
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "North Andover|MA": {
+      "coords": [
+        -71.0913,
+        42.6739
+      ],
+      "timeZone": "America/New_York"
+    },
+    "North Little Rock|AR": {
+      "coords": [
+        -92.2351,
+        34.7818
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Northridge|CA": {
+      "coords": [
+        -118.5276,
+        34.2355
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Ogden|UT": {
+      "coords": [
+        -111.9681,
+        41.2284
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Oklahoma City|OK": {
+      "coords": [
+        -97.5137,
+        35.4671
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Omaha|NE": {
+      "coords": [
+        -96.0535,
+        41.2627
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Orangeburg|SC": {
+      "coords": [
+        -80.8669,
+        33.4936
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Orlando|FL": {
+      "coords": [
+        -81.2548,
+        28.4087
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Orono|ME": {
+      "coords": [
+        -68.6881,
+        44.8783
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Oxford|MS": {
+      "coords": [
+        -89.537,
+        34.3513
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Oxford|OH": {
+      "coords": [
+        -84.7443,
+        39.5056
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Palm Springs|CA": {
+      "coords": [
+        -116.5383,
+        33.8034
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Pensacola|FL": {
+      "coords": [
+        -87.1912,
+        30.441
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Peoria|IL": {
+      "coords": [
+        -89.6172,
+        40.7516
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Philadelphia|PA": {
+      "coords": [
+        -75.1333,
+        40.0094
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Phoenix|AZ": {
+      "coords": [
+        -112.0901,
+        33.5722
+      ],
+      "timeZone": "America/Phoenix"
+    },
+    "Pine Bluff|AR": {
+      "coords": [
+        -92.0176,
+        34.2116
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Piscataway|NJ": {
+      "coords": [
+        -74.4607,
+        40.5455
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Pittsburgh|PA": {
+      "coords": [
+        -79.9757,
+        40.4399
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Pocatello|ID": {
+      "coords": [
+        -112.4638,
+        42.8727
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Portland|OR": {
+      "coords": [
+        -122.65,
+        45.537
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Poughkeepsie|NY": {
+      "coords": [
+        -73.9199,
+        41.6946
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Prairie View|TX": {
+      "coords": [
+        -95.9771,
+        30.0829
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Princess Anne|MD": {
+      "coords": [
+        -75.6964,
+        38.2051
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Princeton|NJ": {
+      "coords": [
+        -74.6667,
+        40.3582
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Providence|RI": {
+      "coords": [
+        -71.4188,
+        41.8231
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Provo|UT": {
+      "coords": [
+        -111.6451,
+        40.2453
+      ],
+      "timeZone": "America/Denver"
+    },
+    "Pullman|WA": {
+      "coords": [
+        -117.1683,
+        46.7331
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Radford|VA": {
+      "coords": [
+        -80.5591,
+        37.1201
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Raleigh|NC": {
+      "coords": [
+        -78.641,
+        35.8319
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Reno|NV": {
+      "coords": [
+        -119.8499,
+        39.5491
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Richmond|KY": {
+      "coords": [
+        -84.2994,
+        37.7291
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Richmond|VA": {
+      "coords": [
+        -77.476,
+        37.5314
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Riverdale|NY": {
+      "coords": [
+        -73.9028,
+        40.8901
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Riverside|CA": {
+      "coords": [
+        -117.3932,
+        33.9381
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Rochester|MI": {
+      "coords": [
+        -83.1197,
+        42.6866
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Rock Hill|SC": {
+      "coords": [
+        -81.0192,
+        34.9382
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Ruston|LA": {
+      "coords": [
+        -92.6353,
+        32.533
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Saint Bonaventure|NY": {
+      "coords": [
+        -78.4742,
+        42.0794
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Saint Charles|MO": {
+      "coords": [
+        -90.5154,
+        38.7957
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Saint Paul|MN": {
+      "coords": [
+        -93.1041,
+        44.9489
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Salt Lake City|UT": {
+      "coords": [
+        -111.931,
+        40.7769
+      ],
+      "timeZone": "America/Denver"
+    },
+    "San Antonio|TX": {
+      "coords": [
+        -98.5246,
+        29.4628
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "San Diego|CA": {
+      "coords": [
+        -117.1356,
+        32.815
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "San Francisco|CA": {
+      "coords": [
+        -123.0322,
+        37.7272
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "San Jose|CA": {
+      "coords": [
+        -121.8146,
+        37.296
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "San Luis Obispo|CA": {
+      "coords": [
+        -120.6684,
+        35.2662
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "San Marcos|TX": {
+      "coords": [
+        -97.9367,
+        29.8736
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Santa Barbara|CA": {
+      "coords": [
+        -119.7137,
+        34.4036
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Santa Clara|CA": {
+      "coords": [
+        -121.968,
+        37.3646
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Seattle|WA": {
+      "coords": [
+        -122.3515,
+        47.6193
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Sioux City|IA": {
+      "coords": [
+        -95.081,
+        43.1149
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Sioux Falls|SD": {
+      "coords": [
+        -96.732,
+        43.5407
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Smithfield|RI": {
+      "coords": [
+        -71.5289,
+        41.9009
+      ],
+      "timeZone": "America/New_York"
+    },
+    "South Bend|IN": {
+      "coords": [
+        -86.2688,
+        41.6766
+      ],
+      "timeZone": "America/New_York"
+    },
+    "South Easton|MA": {
+      "coords": [
+        -71.1025,
+        42.0662
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Southaven|MS": {
+      "coords": [
+        -89.9777,
+        34.951
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Spartanburg|SC": {
+      "coords": [
+        -81.9259,
+        34.9456
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Spokane|WA": {
+      "coords": [
+        -117.4333,
+        47.6669
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Springfield|MA": {
+      "coords": [
+        -72.54,
+        42.1155
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Springfield|MO": {
+      "coords": [
+        -93.2926,
+        37.1942
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "St. George|UT": {
+      "coords": [
+        -113.5765,
+        37.077
+      ],
+      "timeZone": "America/Denver"
+    },
+    "St. Louis|MO": {
+      "coords": [
+        -90.2446,
+        38.6357
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Stanford|CA": {
+      "coords": [
+        -122.1677,
+        37.4269
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Starkville|MS": {
+      "coords": [
+        -88.8278,
+        33.4633
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Stateline|NV": {
+      "coords": [
+        -119.9445,
+        38.9687
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Staten Island|NY": {
+      "coords": [
+        -74.1399,
+        40.5613
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Statesboro|GA": {
+      "coords": [
+        -81.7756,
+        32.4377
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Stephenville|TX": {
+      "coords": [
+        -98.2199,
+        32.2145
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Stillwater|OK": {
+      "coords": [
+        -97.0745,
+        36.1315
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Stockton|CA": {
+      "coords": [
+        -121.3086,
+        37.9766
+      ],
+      "timeZone": "America/Los_Angeles"
+    },
+    "Stony Brook|NY": {
+      "coords": [
+        -73.1275,
+        40.9078
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Storrs|CT": {
+      "coords": [
+        -72.2516,
+        41.8089
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Sunrise|FL": {
+      "coords": [
+        -80.2616,
+        26.1716
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Syracuse|NY": {
+      "coords": [
+        -76.1436,
+        43.041
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Tallahassee|FL": {
+      "coords": [
+        -84.2523,
+        30.4535
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Tampa|FL": {
+      "coords": [
+        -82.4797,
+        27.9701
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Tempe|AZ": {
+      "coords": [
+        -111.9318,
+        33.3884
+      ],
+      "timeZone": "America/Phoenix"
+    },
+    "Terre Haute|IN": {
+      "coords": [
+        -87.376,
+        39.4642
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Thibodaux|LA": {
+      "coords": [
+        -90.8146,
+        29.7949
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Toledo|OH": {
+      "coords": [
+        -83.5819,
+        41.6641
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Towson|MD": {
+      "coords": [
+        -76.6178,
+        39.3942
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Troy|AL": {
+      "coords": [
+        -85.9671,
+        31.802
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Tucson|AZ": {
+      "coords": [
+        -110.8708,
+        32.153
+      ],
+      "timeZone": "America/Phoenix"
+    },
+    "Tulsa|OK": {
+      "coords": [
+        -95.9023,
+        36.1279
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Tuscaloosa|AL": {
+      "coords": [
+        -87.5283,
+        33.2344
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Uncasville|CT": {
+      "coords": [
+        -72.0962,
+        41.4926
+      ],
+      "timeZone": "America/New_York"
+    },
+    "University Park|PA": {
+      "coords": [
+        -77.8685,
+        40.7964
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Valparaiso|IN": {
+      "coords": [
+        -87.0523,
+        41.4798
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Vermillion|SD": {
+      "coords": [
+        -96.9256,
+        42.7817
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Villanova|PA": {
+      "coords": [
+        -75.341,
+        40.0405
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Waco|TX": {
+      "coords": [
+        -97.1898,
+        31.558
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Washington|DC": {
+      "coords": [
+        -77.0165,
+        38.9042
+      ],
+      "timeZone": "America/New_York"
+    },
+    "West Haven|CT": {
+      "coords": [
+        -72.9675,
+        41.2721
+      ],
+      "timeZone": "America/New_York"
+    },
+    "West Lafayette|IN": {
+      "coords": [
+        -86.9236,
+        40.4437
+      ],
+      "timeZone": "America/New_York"
+    },
+    "West Long Branch|NJ": {
+      "coords": [
+        -74.02,
+        40.2879
+      ],
+      "timeZone": "America/New_York"
+    },
+    "West Point|NY": {
+      "coords": [
+        -74.0197,
+        41.3607
+      ],
+      "timeZone": "America/New_York"
+    },
+    "White Sulphur Springs|WV": {
+      "coords": [
+        -80.3009,
+        37.7993
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Wichita|KS": {
+      "coords": [
+        -97.3458,
+        37.6906
+      ],
+      "timeZone": "America/Chicago"
+    },
+    "Williamsburg|VA": {
+      "coords": [
+        -76.7082,
+        37.2695
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Wilmington|NC": {
+      "coords": [
+        -77.8858,
+        34.2092
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Winston-Salem|NC": {
+      "coords": [
+        -80.2608,
+        36.1029
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Worcester|MA": {
+      "coords": [
+        -71.8078,
+        42.2695
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Youngstown|OH": {
+      "coords": [
+        -80.6459,
+        41.0991
+      ],
+      "timeZone": "America/New_York"
+    },
+    "Ypsilanti|MI": {
+      "coords": [
+        -83.6212,
+        42.2444
+      ],
+      "timeZone": "America/New_York"
+    }
+  }
+}

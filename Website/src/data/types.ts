@@ -28,6 +28,8 @@ export interface League {
 export interface Venue {
   name: string;
   city: string;
+  /** Postal abbreviation when the feed posted one. Absent when it did not. */
+  state?: string;
 }
 
 export interface Team {

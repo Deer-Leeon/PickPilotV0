@@ -34,6 +34,18 @@ export function cbbFinalScored(game: SavedCbbGame): game is SavedCbbGame & { awa
   return game.status === "final" && game.awayScore !== null && game.homeScore !== null && !(game.awayScore === 0 && game.homeScore === 0);
 }
 
+function gameVenue(row: SavedCbbGame, home: Team): Game["venue"] {
+  const saved = row.venue;
+  if (saved?.city) {
+    return {
+      name: saved.name || saved.city,
+      city: saved.city,
+      ...(saved.state ? { state: saved.state } : {}),
+    };
+  }
+  return { name: home.city, city: home.city };
+}
+
 function shownScore(game: SavedCbbGame, side: "away" | "home"): number | null {
   const score = side === "away" ? game.awayScore : game.homeScore;
   if (score === null) return null;
@@ -111,7 +123,7 @@ export function cbbGames(saved: CbbScheduleSave): Game[] {
         startsAt: row.startsAt,
         status: row.status,
         network: "",
-        venue: { name: home.city, city: home.city },
+        venue: gameVenue(row, home),
         away: rankedSide(away, row.away, row, shownScore(row, "away"), polls),
         home: rankedSide(home, row.home, row, shownScore(row, "home"), polls),
         markets,

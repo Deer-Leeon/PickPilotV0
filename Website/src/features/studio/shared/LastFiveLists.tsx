@@ -33,11 +33,13 @@ export function LastFiveClub({
   selected = false,
   onRaised,
   named = true,
+  empty = "No finished games before this one.",
 }: {
   club: MockupLastFiveClub;
   selected?: boolean;
   onRaised: boolean;
   named?: boolean;
+  empty?: string;
 }) {
   return (
     <div className="@container min-w-0">
@@ -61,7 +63,7 @@ export function LastFiveClub({
         </p>
       ) : null}
       {club.games.length === 0 ? (
-        <p className="mt-2 text-body text-fg-muted">No finished games before this one.</p>
+        <p className="mt-2 text-body text-fg-muted">{empty}</p>
       ) : (
         <ul className="mt-2 flex flex-col gap-1.5">
           {club.games.map((game) => (

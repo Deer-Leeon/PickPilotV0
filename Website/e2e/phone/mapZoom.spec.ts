@@ -8,16 +8,19 @@ import { expect, test, type Page } from "./phoneTest";
 /** Dec 10 is the saved night that still has Utah at the Lakers. Tonight is a later slate. */
 const MAP_VIEW = "/nba/studio/map?date=2026-12-10&view=map";
 const card = (page: Page) => page.getByRole("article", { name: "Chosen game" }).filter({ visible: true });
-const zoomGroup = (page: Page) => page.locator('svg[aria-label*="on a map"] > g[transform]');
+/** Next can leave the streamed copy in a hidden placeholder until hydration finishes. */
+const mapSvg = (page: Page) => page.locator('svg[aria-label*="on a map"]').filter({ visible: true });
+const zoomGroup = (page: Page) => mapSvg(page).locator(":scope > g[transform]");
 
 async function open(page: Page) {
   await page.goto(MAP_VIEW, { waitUntil: "domcontentloaded" });
   await expect(card(page)).toHaveCount(1);
+  await expect(mapSvg(page)).toHaveCount(1);
 }
 
 /** The curved flight, not the state or the arena that share its name. */
 function flight(page: Page, name: string) {
-  return page.locator('svg[aria-label*="on a map"]').locator(`a[role="button"][aria-label="${name}"]`).filter({ has: page.locator('path[stroke="transparent"]') });
+  return mapSvg(page).locator(`a[role="button"][aria-label="${name}"]`).filter({ has: page.locator('path[stroke="transparent"]') });
 }
 
 /** A spot on a flight's line, nearest its middle, where no other flight or arena lies on top: where a finger would tap it. */
@@ -49,6 +52,22 @@ test("one tap on a flight chooses its game", async ({ page }) => {
   await expect(flight(page, "UTA at LAL")).toHaveAttribute("aria-pressed", "true");
 });
 
+/** Dec 10 is a quiet college night: three games, each with both campuses. */
+const COLLEGE_MAP_VIEW = "/cbb/studio/map?date=2026-12-10&view=map";
+
+test("one tap on a college flight chooses its game", async ({ page }) => {
+  await page.goto(COLLEGE_MAP_VIEW, { waitUntil: "domcontentloaded" });
+  await expect(card(page)).toHaveCount(1);
+  await expect(mapSvg(page)).toHaveCount(1);
+  await card(page).getByRole("button", { name: "Close the game card" }).click();
+  await expect(card(page)).toHaveCount(0);
+  const { x, y } = await flightSpot(page, "ISU at IOWA");
+  await page.touchscreen.tap(x, y);
+  await expect(card(page)).toContainText("Iowa Hawkeyes");
+  await expect(flight(page, "ISU at IOWA")).toHaveAttribute("aria-pressed", "true");
+  await expect(card(page).getByRole("link", { name: "Research matchup" })).toHaveAttribute("href", /\/cbb\/studio\/matchup/);
+});
+
 test("the zoom buttons zoom in, and the whole map comes back", async ({ page }) => {
   await open(page);
   expect(await scale(page)).toBe(1);
@@ -68,7 +87,7 @@ test("the zoom buttons zoom in, and the whole map comes back", async ({ page }) 
 test("a pinch zooms in around the fingers", async ({ page }) => {
   await open(page);
   // Playwright has no two-finger touch, so the pinch is played as the pointer events a phone sends.
-  await page.locator('svg[aria-label*="on a map"]').evaluate((svg) => {
+  await mapSvg(page).evaluate((svg) => {
     const box = svg.getBoundingClientRect();
     const cx = box.left + box.width / 2;
     const cy = box.top + box.height / 2;
@@ -90,7 +109,7 @@ test("dragging the zoomed map moves it and chooses nothing", async ({ page }) =>
   await expect.poll(() => scale(page)).toBeCloseTo(2.56);
   const chosen = await page.locator('a[role="button"][aria-pressed="true"]').getAttribute("aria-label");
   const before = await zoomGroup(page).getAttribute("transform");
-  const box = (await page.locator('svg[aria-label*="on a map"]').boundingBox())!;
+  const box = (await mapSvg(page).boundingBox())!;
   const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();

@@ -265,6 +265,7 @@ export function savedCbbGameFromGoat(draft: GoatCbbGameDraft, teams: ReadonlyMap
     awayHalves: draft.awayHalves,
     homeHalves: draft.homeHalves,
     neutral: null,
+    venue: null,
   };
 }
 

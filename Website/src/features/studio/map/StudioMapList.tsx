@@ -46,27 +46,29 @@ export function StudioMapList({
   /** Address that chooses this game. The night's first game leaves `game` out. */
   gameHref: (game: Game) => string;
 }) {
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   useScrollMemory(list);
   return (
     <aside aria-label="Games" data-map-pane="list" className="flex min-h-0 flex-1 flex-col bg-card md:w-96 md:flex-none">
-      <DataAge kind="odds" games={games} className="shrink-0 px-4 pt-1" />
-      <ul ref={list} data-page-scroller className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-        {games.map((game) => (
-          <MapGameRow
-            key={game.id}
-            league={league}
-            game={game}
-            selected={game.id === selectedId}
-            lit={game.id === litId}
-            shown={shown}
-            onSelect={() => onSelect(game.id)}
-            onLight={onLight}
-            matchupHref={matchupHref(game)}
-            gameHref={gameHref(game)}
-          />
-        ))}
-      </ul>
+      <div ref={list} data-page-scroller className="min-h-0 flex-1 overflow-y-auto">
+        <DataAge kind="odds" games={games} className="px-4 pt-1" />
+        <ul className="space-y-1 p-2">
+          {games.map((game) => (
+            <MapGameRow
+              key={game.id}
+              league={league}
+              game={game}
+              selected={game.id === selectedId}
+              lit={game.id === litId}
+              shown={shown}
+              onSelect={() => onSelect(game.id)}
+              onLight={onLight}
+              matchupHref={matchupHref(game)}
+              gameHref={gameHref(game)}
+            />
+          ))}
+        </ul>
+      </div>
     </aside>
   );
 }

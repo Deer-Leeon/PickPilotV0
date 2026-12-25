@@ -2,6 +2,7 @@ import type { Game } from "@/data/types";
 import { formatTipTime } from "@/lib/format";
 import { formatSpread } from "@/lib/research/odds";
 import { getFlightDistanceMiles, getTimezoneDeltaLabel } from "@/lib/arenas";
+import { collegeTrip } from "./collegeMap";
 import { arenaCode, formatMiles } from "./projection";
 
 export interface FlightTip {
@@ -24,9 +25,14 @@ export function flightTip(game: Game): FlightTip {
   }
   const total = markets?.total.over.line ?? null;
   if (total !== null) parts.push(`O/U ${total}`);
-  const awayArena = arenaCode(away);
-  const homeArena = arenaCode(home);
-  if (awayArena && homeArena) parts.push(`${formatMiles(getFlightDistanceMiles(awayArena, homeArena))} mi`);
+  if (game.leagueId === "cbb") {
+    const trip = collegeTrip(game);
+    if (trip) parts.push(`${formatMiles(trip.miles)} mi`);
+  } else {
+    const awayArena = arenaCode(away);
+    const homeArena = arenaCode(home);
+    if (awayArena && homeArena) parts.push(`${formatMiles(getFlightDistanceMiles(awayArena, homeArena))} mi`);
+  }
   return { title: `${away} @ ${home}`, detail: parts.join(" · ") };
 }
 
@@ -57,6 +63,11 @@ function shiftPhrase(shift: string): string {
  * Miles and time zones only. Null when either team has no arena.
  */
 export function travelLine(game: Game): string | null {
+  if (game.leagueId === "cbb") {
+    const trip = collegeTrip(game);
+    if (!trip) return null;
+    return `${game.away.team.abbr} to ${game.home.team.abbr} · ${formatMiles(trip.miles)} mi · ${shiftPhrase(trip.shift)}`;
+  }
   const away = arenaCode(game.away.team.abbr);
   const home = arenaCode(game.home.team.abbr);
   if (!away || !home) return null;
@@ -66,6 +77,11 @@ export function travelLine(game: Game): string | null {
 
 /** Miles and time-zone shift for the chosen flight. */
 export function flightTravel(game: Game): FlightTravel | null {
+  if (game.leagueId === "cbb") {
+    const trip = collegeTrip(game);
+    if (!trip) return null;
+    return { miles: `${formatMiles(trip.miles)} mi`, shift: formatTravelShift(trip.shift) };
+  }
   const awayArena = arenaCode(game.away.team.abbr);
   const homeArena = arenaCode(game.home.team.abbr);
   if (!awayArena || !homeArena) return null;

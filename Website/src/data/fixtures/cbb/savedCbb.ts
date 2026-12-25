@@ -18,6 +18,13 @@ export interface SavedCbbTeam {
   conference: string | null;
 }
 
+export interface SavedCbbVenue {
+  id: string | null;
+  name: string;
+  city: string;
+  state: string | null;
+}
+
 export interface SavedCbbGame {
   id: string;
   date: string;
@@ -31,6 +38,8 @@ export interface SavedCbbGame {
   homeHalves: number[] | null;
   /** True or false when the feed posted the flag. Null when it did not. */
   neutral: boolean | null;
+  /** ESPN floor for this game. Null when the feed left it blank. */
+  venue?: SavedCbbVenue | null;
 }
 
 export interface SavedCbbPlayerGame {
@@ -240,6 +249,18 @@ export function neutralFlag(value: unknown): boolean | null {
   return value === true ? true : value === false ? false : null;
 }
 
+/** The posted floor. A venue with neither a name nor a city is left out. */
+export function savedCbbVenue(value: unknown): SavedCbbVenue | null {
+  const row = record(value);
+  if (!row) return null;
+  const address = record(row.address);
+  const name = text(row.fullName) ?? text(row.name);
+  const city = text(address?.city) ?? text(row.city);
+  const state = text(address?.state) ?? text(row.state);
+  if (!name && !city) return null;
+  return { id: idOf(row.id), name: name ?? city ?? "", city: city ?? "", state };
+}
+
 /** One game from an ESPN schedule event or a summary header. */
 export function savedCbbGame(value: unknown): SavedCbbGame | null {
   const event = record(value);
@@ -266,6 +287,7 @@ export function savedCbbGame(value: unknown): SavedCbbGame | null {
     awayHalves: halvesOf(away.halves),
     homeHalves: halvesOf(home.halves),
     neutral: neutralFlag(competition.neutralSite),
+    venue: savedCbbVenue(competition.venue),
   };
 }
 

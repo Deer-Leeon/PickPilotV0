@@ -1,7 +1,8 @@
 /**
- * Full 2026-27 college save from NCAAB GOAT. ESPN posts the neutral flag and
- * the AP poll publish time, and fills a feed GOAT cannot. The website never
- * imports this file. The live save is written only under `PICKPILOT_DATA`.
+ * Full 2026-27 college save from NCAAB GOAT. ESPN posts the neutral flag, the
+ * game venue, and the AP poll publish time, and fills a feed GOAT cannot. The
+ * website never imports this file. The live save is written only under
+ * `PICKPILOT_DATA`.
  */
 
 import { CBB_SEASON, rankCbbStandings, savedCbbGame, savedCbbGamesFromSchedule, savedCbbPoll, savedCbbTeam, savedCbbTeamsWithConference, topClubIds, uniqueSavedCbbGames, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPlayGame, type SavedCbbPoll, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
@@ -165,12 +166,17 @@ async function espnScoreboard(date: string): Promise<SavedCbbGame[]> {
   });
 }
 
-async function espnNeutralByGame(dates: readonly string[], log: (line: string) => void): Promise<Map<string, boolean | null>> {
-  const flags = new Map<string, boolean | null>();
+interface EspnGameBits {
+  neutral: boolean | null;
+  venue: SavedCbbGame["venue"];
+}
+
+async function espnNeutralByGame(dates: readonly string[], log: (line: string) => void): Promise<Map<string, EspnGameBits>> {
+  const flags = new Map<string, EspnGameBits>();
   for (const date of dates) {
     try {
       for (const game of await espnScoreboard(date)) {
-        flags.set(espnGameKey(game.date, game.away, game.home), game.neutral);
+        flags.set(espnGameKey(game.date, game.away, game.home), { neutral: game.neutral, venue: game.venue ?? null });
       }
     } catch (error) {
       log(`ESPN scoreboard ${date} failed: ${(error as Error).message}`);
@@ -179,14 +185,14 @@ async function espnNeutralByGame(dates: readonly string[], log: (line: string) =
   return flags;
 }
 
-async function fillMissingNeutrals(games: SavedCbbGame[], flags: Map<string, boolean | null>, log: (line: string) => void): Promise<void> {
+async function fillMissingNeutrals(games: SavedCbbGame[], flags: Map<string, EspnGameBits>, log: (line: string) => void): Promise<void> {
   const missing = games.filter((game) => !flags.has(espnGameKey(game.date, game.away, game.home)));
   const teams = [...new Set(missing.flatMap((game) => [game.away, game.home]))];
   for (const team of teams) {
     try {
       const schedule = await espnGet(`${ESPN}/teams/${team}/schedule`);
       for (const game of savedCbbGamesFromSchedule(schedule)) {
-        flags.set(espnGameKey(game.date, game.away, game.home), game.neutral);
+        flags.set(espnGameKey(game.date, game.away, game.home), { neutral: game.neutral, venue: game.venue ?? null });
       }
     } catch (error) {
       log(`ESPN schedule ${team} failed: ${(error as Error).message}`);
@@ -304,7 +310,7 @@ async function collectGames(
         const draft = espnDraft(espn);
         const game = savedCbbGameFromGoat(draft, ids, espn.id);
         if (!game) continue;
-        games.push({ ...game, neutral: espn.neutral });
+        games.push({ ...game, neutral: espn.neutral, venue: espn.venue ?? null });
         gameIds.push({ vendorId: draft.vendorId, id: game.id });
         seen.add(key);
         seenIds.add(game.id);
@@ -341,7 +347,9 @@ export function mergeCbbRefresh(
   const keep = previousGames.filter((game) => !refresh.has(game.date) && !pulled.has(game.id));
   const next = pulledGames.map((game) => {
     const saved = before.get(game.id);
-    return game.neutral === null && saved?.neutral != null ? { ...game, neutral: saved.neutral } : game;
+    const keptNeutral = game.neutral === null && saved?.neutral != null ? saved.neutral : game.neutral;
+    const keptVenue = game.venue == null && saved?.venue != null ? saved.venue : game.venue;
+    return keptNeutral === game.neutral && keptVenue === game.venue ? game : { ...game, neutral: keptNeutral, venue: keptVenue };
   });
   const games = uniqueSavedCbbGames([...keep, ...next]);
   const kept = new Set(games.map((game) => game.id));
@@ -396,7 +404,8 @@ export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCb
   );
   games = games.map((game) => {
     const flag = flags.get(espnGameKey(game.date, game.away, game.home));
-    return flag === undefined ? game : { ...game, neutral: flag };
+    if (flag === undefined) return game;
+    return { ...game, neutral: flag.neutral, venue: flag.venue ?? game.venue ?? null };
   });
 
   const standings = [];

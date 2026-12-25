@@ -43,7 +43,7 @@ const PANEL_PAGES = [
 export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Games", path: "/nba/studio" },
   { name: "Search", path: "/nba/studio", click: 'header button[aria-label="Search"]' },
-  { name: "Games date menu", path: "/nba/studio", open: "Tonight" },
+  { name: "Games date menu", path: "/nba/studio", click: 'nav[aria-label="Context"] button' },
 
   { name: "Matchup", path: MATCHUP },
   { name: "Matchup win and health", path: `${MATCHUP}&section=odds` },
@@ -91,6 +91,8 @@ export const PHONE_CASES: readonly PhoneCase[] = [
 
   { name: "College Games", path: "/cbb/studio" },
   { name: "College Search", path: "/cbb/studio", click: 'header button[aria-label="Search"]' },
+  { name: "College Team", path: "/cbb/studio/team?team=cbb-127&date=2026-11-02" },
+  { name: "College Team no box", path: "/cbb/studio/team?team=cbb-2010" },
   { name: "College Games date menu", path: "/cbb/studio", click: 'nav[aria-label="Context"] button' },
   { name: "College Games Top 25", path: "/cbb/studio?date=2026-11-02&show=top25" },
   { name: "College Games conference sheet", path: "/cbb/studio?date=2026-11-02", open: "Conference" },
@@ -109,6 +111,11 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "College Players", path: "/cbb/studio/players" },
   { name: "College Leaders", path: "/cbb/studio/leaders" },
   { name: "College Map", path: "/cbb/studio/map" },
+  { name: "College Map busy night", path: "/cbb/studio/map?date=2026-11-02" },
+  { name: "College Map other game", path: "/cbb/studio/map?date=2026-11-02&game=cbb-2390-cbb-57" },
+  { name: "College Map view", path: "/cbb/studio/map?view=map" },
+  { name: "College Map view busy night", path: "/cbb/studio/map?date=2026-11-02&view=map" },
+  { name: "College Map view other game", path: "/cbb/studio/map?date=2026-11-02&view=map&game=cbb-2390-cbb-57" },
   { name: "College league menu", path: "/cbb/studio", click: '[aria-label="PickPilot menu"]' },
 
   { name: "Map", path: "/nba/studio/map" },

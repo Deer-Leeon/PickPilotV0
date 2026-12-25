@@ -55,4 +55,10 @@ describe("searchHref", () => {
     expect(searchHref("nba", "team", "lal", null, games, "2026-12-10")).toBe("/nba/studio/team?team=lal");
     expect(searchHref("nba", "team", "sas", target, games, "2026-12-10", "2026-12-18")).toBe("/nba/studio/team?team=sas&date=2026-12-18");
   });
+
+  it("opens a college club on the team page, and a college player on Players", () => {
+    const target = { gameId: "cbb-2514-cbb-127", date: "2026-11-02" };
+    expect(searchHref("cbb", "team", "cbb-127", target, [], "2026-11-02")).toBe("/cbb/studio/team?team=cbb-127");
+    expect(searchHref("cbb", "player", "cbb-4711255", target, [], "2026-11-02")).toBe("/cbb/studio/players?player=cbb-4711255&game=cbb-2514-cbb-127");
+  });
 });

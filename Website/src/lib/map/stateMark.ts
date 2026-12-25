@@ -187,7 +187,7 @@ function logoAt(club: Club, origin: { x: number; y: number }, axis: { x: number;
   return { x: cx - size / 2, y: cy - size / 2, size };
 }
 
-function paintState(shape: StateShape, clubs: readonly Club[]): StatePaint {
+export function paintState(shape: StateShape, clubs: readonly Club[]): StatePaint {
   if (clubs.length === 1) {
     const club = clubs[0]!;
     return {

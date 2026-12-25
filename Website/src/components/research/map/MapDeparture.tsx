@@ -5,6 +5,7 @@ import { teamLogoUrl } from "@/components/media/imageUrls";
 import type { Game } from "@/data/types";
 import { openPlayerClick } from "@/lib/openPlayerClick";
 import { stateShapes } from "@/lib/map/projection";
+import { collegeStatePaints, isCollegeNight } from "@/lib/map/collegeMap";
 import { stateFillOpacity, statePaints } from "@/lib/map/stateMark";
 import { byMouse } from "./byMouse";
 import { chooseFromKey } from "./chooseGame";
@@ -12,6 +13,7 @@ import { MapLink } from "./MapLink";
 
 interface MapDepartureProps {
   games: readonly Game[];
+  selectedId: string | null;
   clipId: string;
   onSelectGame: (gameId: string) => void;
   /** Address that chooses this game. The night's first game leaves `game` out. */
@@ -27,8 +29,8 @@ interface MapDepartureProps {
  * The state border may trim the crest. Clicking the logo or its part of the
  * state chooses that club's game. Toronto has no state on this map.
  */
-export function MapDeparture({ games, clipId, onSelectGame, gameHref, onLight, onPoint, onLeave }: MapDepartureProps) {
-  const paints = statePaints(games);
+export function MapDeparture({ games, selectedId, clipId, onSelectGame, gameHref, onLight, onPoint, onLeave }: MapDepartureProps) {
+  const paints = isCollegeNight(games) ? collegeStatePaints(games, selectedId) : statePaints(games);
   if (paints.length === 0) return null;
   return (
     <g>
@@ -50,7 +52,13 @@ export function MapDeparture({ games, clipId, onSelectGame, gameHref, onLight, o
             )}
             <g clipPath={`url(#${stateId})`}>
               {paint.bands.map((band) => {
-                const game = games.find((entry) => entry.away.team.abbr === band.abbr || entry.home.team.abbr === band.abbr);
+                const game = games.find(
+                  (entry) =>
+                    entry.away.team.abbr === band.abbr ||
+                    entry.home.team.abbr === band.abbr ||
+                    entry.away.team.id === band.abbr ||
+                    entry.home.team.id === band.abbr,
+                );
                 const logo = teamLogoUrl(band.logoKey);
                 const choose = () => game && onSelectGame(game.id);
                 const label = game ? `${game.away.team.abbr} at ${game.home.team.abbr}` : band.abbr;

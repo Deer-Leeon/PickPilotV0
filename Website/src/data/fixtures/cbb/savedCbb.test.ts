@@ -43,7 +43,22 @@ describe("savedCbbGame", () => {
       awayScore: 63,
       homeScore: 115,
       neutral: false,
+      venue: null,
     });
+  });
+
+  it("keeps the posted venue and does not guess one from a missing floor", () => {
+    const posted = {
+      ...GAME,
+      competitions: [
+        {
+          ...GAME.competitions[0],
+          venue: { id: "2127", fullName: "State Farm Center", address: { city: "Champaign", state: "IL" } },
+        },
+      ],
+    };
+    expect(savedCbbGame(posted)?.venue).toEqual({ id: "2127", name: "State Farm Center", city: "Champaign", state: "IL" });
+    expect(savedCbbGame(GAME)?.venue).toBeNull();
   });
 
   it("leaves a scheduled score out, even when the feed posted 0", () => {

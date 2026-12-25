@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type MouseEvent } from "react";
 import type { Game } from "@/data/types";
 import { cn } from "@/lib/cn";
+import { collegeFlightArcs, isCollegeNight } from "@/lib/map/collegeMap";
 import { flightArcs, MAP_VIEW, stateOutlines } from "@/lib/map/projection";
 import type { SlateFilter } from "@/lib/research/broadcast/slateFilter";
 import { MapArenas } from "./MapArenas";
@@ -40,7 +41,7 @@ export function BroadcastMap({ games, selectedId, onSelectGame, gameHref, onLigh
   const ids = useMapIds();
   const svg = useRef<SVGSVGElement>(null);
   const zoom = useMapZoom(svg, MAP_VIEW, zoomable);
-  const flights = [...flightArcs(games)].sort((a, b) => rank(a.gameId) - rank(b.gameId));
+  const flights = [...(isCollegeNight(games) ? collegeFlightArcs(games) : flightArcs(games))].sort((a, b) => rank(a.gameId) - rank(b.gameId));
   const [pointer, setPointer] = useState<MapPointer | null>(null);
 
   function rank(gameId: string) {
@@ -85,7 +86,7 @@ export function BroadcastMap({ games, selectedId, onSelectGame, gameHref, onLigh
           {stateOutlines.map((outline) => (
             <path key={outline.slice(0, 24)} d={outline} fill="var(--color-map-land)" stroke="var(--color-map-line)" strokeWidth="1" />
           ))}
-          <MapDeparture games={games} clipId={ids.depart} onSelectGame={onSelectGame} gameHref={gameHref} onLight={onLight} onPoint={point} onLeave={() => setPointer(null)} />
+          <MapDeparture games={games} selectedId={selectedId} clipId={ids.depart} onSelectGame={onSelectGame} gameHref={gameHref} onLight={onLight} onPoint={point} onLeave={() => setPointer(null)} />
           <MapFlights
             games={games}
             flights={flights}

@@ -160,6 +160,13 @@ export function placedArena(
   return abbr === "TOR" ? project(BUFFALO) : null;
 }
 
+/** Project a longitude and latitude onto the command-center map. */
+export function projectCoords(coords: [number, number]): { x: number; y: number } | null {
+  const point = projection(coords);
+  if (!point) return null;
+  return { x: Math.round(point[0] * 10) / 10, y: Math.round(point[1] * 10) / 10 };
+}
+
 /** Project an arena onto the command-center map. */
 export function projectArena(abbr: string): { x: number; y: number } | null {
   const code = arenaCode(abbr);
@@ -185,6 +192,8 @@ export interface FlightArc {
 
 export interface ArenaNode {
   abbr: string;
+  /** Stable mark id. NBA uses the abbreviation; college uses the team id. */
+  id: string;
   x: number;
   y: number;
   /** Team colour, used only for the home-court ring. */
@@ -229,6 +238,7 @@ export function arenaNodes(games: readonly Game[]): ArenaNode[] {
     const role = playing.get(arena.abbr);
     nodes.push({
       abbr: arena.abbr,
+      id: arena.abbr,
       x: point.x,
       y: point.y,
       color: arena.primaryColor,

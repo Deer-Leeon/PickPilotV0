@@ -180,6 +180,26 @@ describe("college schedule", () => {
     expect(games[2]?.markets).toBeNull();
   });
 
+  it("puts the saved venue on the game, and keeps the club city when none was saved", () => {
+    const games = cbbGames({
+      teams: [duke, unc],
+      games: [
+        game({
+          id: "1",
+          date: "2026-11-10",
+          away: "150",
+          home: "153",
+          venue: { id: "1914", name: "Dean Smith Center", city: "Chapel Hill", state: "NC" },
+        }),
+        game({ id: "2", date: "2026-11-11", away: "150", home: "153" }),
+      ],
+      odds: [],
+      openingOdds: [],
+    });
+    expect(games[0]?.venue).toEqual({ name: "Dean Smith Center", city: "Chapel Hill", state: "NC" });
+    expect(games[1]?.venue).toEqual({ name: "North Carolina", city: "North Carolina" });
+  });
+
   it("marks a saved college line as the odds feed, including an opening-only save", () => {
     const games = cbbGames({
       teams: [duke, unc],

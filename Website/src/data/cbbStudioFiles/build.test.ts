@@ -22,6 +22,7 @@ describe("college Studio files", () => {
     const search = buildCbbSharedFile(saved, "search");
     expect(search.players.length).toBeGreaterThan(0);
     expect(search.players.every((player) => player.id.startsWith("cbb-") && player.teamId.startsWith("cbb-") && player.headshotKey === null)).toBe(true);
+    expect(search.players.some((player) => player.id === "cbb-4711255" && player.name === "Jeremy Fears Jr." && player.teamId === "cbb-127")).toBe(true);
     expect(search.trends).toEqual([]);
 
     const season = buildCbbSharedFile(saved, "season");
@@ -34,6 +35,8 @@ describe("college Studio files", () => {
     expect(season.games.filter((game) => game.markets !== null).every((game) => game.lineFeed === "odds")).toBe(true);
     expect(season.games.filter((game) => game.markets === null).every((game) => game.lineFeed === undefined)).toBe(true);
     expect(season.games.every((game) => game.network === "")).toBe(true);
+    expect(season.games.some((game) => game.venue.name === "Cameron Indoor Stadium" && game.venue.city === "Durham" && game.venue.state === "NC")).toBe(true);
+    expect(season.games.some((game) => game.id === "cbb-2390-cbb-57" && game.venue.city === "Tampa" && game.venue.state === "FL")).toBe(true);
     expect(JSON.stringify(season)).not.toContain("plays");
   });
 

@@ -49,6 +49,12 @@ export function apRankBefore(polls: readonly Top25Poll[], team: string, startsAt
   return poll ? rankOf(poll, team) : null;
 }
 
+/** The club's AP rank in the latest saved poll. Null when that poll left the club unranked or no poll was saved. */
+export function latestApRank(polls: readonly Top25Poll[], team: string): number | null {
+  const latest = [...polls].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
+  return latest ? rankOf(latest, team) : null;
+}
+
 /**
  * Record against AP Top 25 opponents.
  * A game counts when the opponent was in the last poll published before tip.

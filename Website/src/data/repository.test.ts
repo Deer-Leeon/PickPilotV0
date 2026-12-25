@@ -32,6 +32,10 @@ describe("league", () => {
     expect((await getClubRecords("cbb")).length).toBeGreaterThan(0);
     const search = await getSearchIndex("cbb");
     expect(search.players.length).toBeGreaterThan(0);
+    expect(season.teams.some((team) => team.id === "cbb-127" && team.fullName === "Michigan State Spartans")).toBe(true);
+    expect(search.players.some((player) => player.id === "cbb-4711255" && player.name === "Jeremy Fears Jr." && player.teamId === "cbb-127" && player.headshotKey === null)).toBe(
+      true,
+    );
     expect(search.trends).toEqual([]);
     expect((await getShellSeason("nba")).nights.length).toBeGreaterThan(0);
   });

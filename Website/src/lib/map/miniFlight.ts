@@ -1,6 +1,7 @@
 import type { Game } from "@/data/types";
 import { arcApex, flightLine, type FlightArrow } from "./flight";
-import { projectArena } from "./projection";
+import { collegeTrip } from "./collegeMap";
+import { projectArena, projectCoords } from "./projection";
 
 /** Width over height of the small drawing. */
 export const MINI_FLIGHT_ASPECT = 7 / 4;
@@ -19,8 +20,17 @@ export interface MiniFlight {
 
 /** One game's flight, cropped to the two arenas at a fixed aspect. Null without both arenas. */
 export function miniFlight(game: Game): MiniFlight | null {
-  const from = projectArena(game.away.team.abbr);
-  const to = projectArena(game.home.team.abbr);
+  let from: { x: number; y: number } | null;
+  let to: { x: number; y: number } | null;
+  if (game.leagueId === "cbb") {
+    const trip = collegeTrip(game);
+    if (!trip) return null;
+    from = projectCoords(trip.from.coords);
+    to = projectCoords(trip.to.coords);
+  } else {
+    from = projectArena(game.away.team.abbr);
+    to = projectArena(game.home.team.abbr);
+  }
   if (!from || !to) return null;
   const line = flightLine([from.x, from.y], [to.x, to.y]);
   const [, apexY] = arcApex([from.x, from.y], [to.x, to.y]);

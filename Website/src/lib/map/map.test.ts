@@ -67,6 +67,20 @@ describe("travel", () => {
     expect(miniFlight(trip("NYK", "XXX"))).toBeNull();
   });
 
+  it("reads a college trip from campus and venue coordinates, not NBA arenas", () => {
+    const college = {
+      leagueId: "cbb" as const,
+      startsAt: "2026-11-02T23:00:00Z",
+      venue: { name: "Benchmark International Arena", city: "Tampa", state: "FL" },
+      neutral: true,
+      away: { team: { id: "cbb-2390", abbr: "MIA" } },
+      home: { team: { id: "cbb-57", abbr: "FLA" } },
+    } as Game;
+    expect(travelLine(college)).toMatch(/^MIA to FLA · \d+ mi · /);
+    expect(miniFlight(college)).not.toBeNull();
+    expect(travelLine({ ...college, venue: { name: "Florida", city: "Florida" } })).toBeNull();
+  });
+
   it("crops the small flight to both arenas at a fixed aspect", () => {
     for (const [away, home] of [["NYK", "BOS"], ["LAL", "MIA"], ["POR", "SAC"]] as const) {
       const flight = miniFlight(trip(away, home))!;

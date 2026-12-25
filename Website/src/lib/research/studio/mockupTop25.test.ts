@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apRankBefore, pollBeforeTip, top25Record, top25Tiles, type Top25Game, type Top25Poll } from "./mockupTop25";
+import { apRankBefore, latestApRank, pollBeforeTip, top25Record, top25Tiles, type Top25Game, type Top25Poll } from "./mockupTop25";
 
 const POLLS: Top25Poll[] = [
   { publishedAt: "2026-11-09T08:00Z", ranks: [{ team: "57", rank: 1 }, { team: "150", rank: 8 }] },
@@ -32,6 +32,14 @@ describe("apRankBefore", () => {
     expect(apRankBefore(POLLS, "356", "2026-12-14T08:00Z")).toBeNull();
     expect(apRankBefore(POLLS, "356", "2026-12-16T00:00Z")).toBe(1);
     expect(apRankBefore(POLLS, "57", "2026-10-01T00:00Z")).toBeNull();
+  });
+});
+
+describe("latestApRank", () => {
+  it("reads the latest saved poll and leaves an unranked club blank", () => {
+    expect(latestApRank(POLLS, "356")).toBe(1);
+    expect(latestApRank(POLLS, "57")).toBeNull();
+    expect(latestApRank([], "356")).toBeNull();
   });
 });
 
