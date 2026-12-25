@@ -124,14 +124,13 @@ interface StudioPanelProps extends FinderData {
   sheetOnly?: boolean;
 }
 
-/** Studio's side panel. On NBA Players the card rests on the top performers. College Players has none, so it rests on Stand Outs. On Matchup it opens on Stand Outs, and the standings stay one tap away. */
+/** Studio's side panel. On Players the card rests on the top performers when that list is there. On Matchup it opens on Stand Outs, and the standings stay one tap away. */
 export function StudioPanel({ games, standOuts, rail = null, sheetOnly = false, ...finder }: StudioPanelProps) {
   const panel = usePanel();
   const pathname = usePathname();
   const onPlayers = pathname.includes("/studio/players");
   const onMatchup = pathname.includes("/studio/matchup");
-  // A parallel route that returns null is still a slot, so college Players cannot rest on that empty list.
-  const performers = finder.leagueId === "cbb" && onPlayers ? null : rail;
+  const performers = rail;
   const railOn = (onPlayers || onMatchup) && performers != null;
   const restId = onMatchup ? "standings" : "performers";
   const restLabel = onMatchup ? "Standings" : "Top performers";

@@ -30,7 +30,7 @@ export default async function StudioPlayersStandOutsSlot({ params, searchParams 
   if (league === "cbb") {
     const data = await loadCollegePlayers(league, query);
     if (!data) return <StandOutList items={[]} />;
-    return <CollegePlayersStandOuts player={data.player} log={data.log} />;
+    return <CollegePlayersStandOuts player={data.player} log={data.log} research={data.research} />;
   }
   const season = seasonFromQuery(query.season);
   const { date, today } = await getPlayersSlate(league, query, season);

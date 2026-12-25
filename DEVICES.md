@@ -96,13 +96,13 @@ After the updater runs on Railway, this Mac copies the current NBA save, and the
 node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/download-current.mts
 ```
 
-That command also reads the college snapshot. It writes college files only when `PICKPILOT_DATA` is set, so the repo seed stays put. College is kept current on Railway and saved in Supabase. The Mac does not pull BallDontLie or ESPN for college.
+That command also reads the college snapshot. It writes college files only when `PICKPILOT_DATA` is set, so the repo seed stays put. College is kept current on Railway and saved in Supabase. The Mac does not pull BallDontLie, ESPN or the Odds API for college.
 
 ## Railway
 
 The updater service is the only thing on Railway, in the project `bountiful-charisma`. The site stays on Vercel and the data stays in Supabase. `.railway/railway.ts` is the service: one copy in US East, restarted whenever it stops, built from the `Dockerfile` at the repo root with Node 26.12.0. A 10 GB volume mounted at `/data` holds the save, with a daily backup. The full save in Supabase is the other copy. A new deploy starts only when the Dockerfile, `scripts/`, `supabase/`, the website scripts, `Website/src/data/**/*.ts`, or the website package files change.
 
-Set these on the service, and nowhere in git: `BALLDONTLIE_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. The database password is not needed. `PICKPILOT_DATA` is `/data`. `PICKPILOT_PUBLISH=0` lets a rehearsal fetch and save without publishing; leave it unset when the service is the one updater.
+Set these on the service, and nowhere in git: `BALLDONTLIE_API_KEY`, `ODDS_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. The database password is not needed. A missing `ODDS_API_KEY` skips the college prop pull, and those pages stay on the box-score log. `PICKPILOT_DATA` is `/data`. `PICKPILOT_PUBLISH=0` lets a rehearsal fetch and save without publishing; leave it unset when the service is the one updater.
 
 Redeploy only when `Dockerfile`, `scripts/`, `Website/src/data/`, `Website/scripts/publish-studio-files.mts`, `Website/scripts/publish-cbb.mts`, `Website/scripts/sync-supabase.mts`, `Website/package.json` or `supabase/` change. After a new version, the updater rebuilds every night's files. After the college save is on `main`, the updater fills `/data/cbb` and publishes `cbb-read`.
 

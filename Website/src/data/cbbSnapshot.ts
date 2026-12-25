@@ -33,6 +33,7 @@ export function unpackCbbSnapshot(bytes: Uint8Array): SavedCbb | null {
       ...saved,
       games,
       gameIds: uniqueSavedCbbIds(saved.gameIds).filter((row) => ids.has(row.id)),
+      props: Array.isArray(saved.props) ? saved.props : [],
     };
   } catch {
     return null;

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cbbDir } from "./dataPaths";
-import { uniqueSavedCbbGames, type SavedCbbClubs, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPlayerGame, type SavedCbbPlayGame, type SavedCbbPoll, type SavedCbbStanding, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
+import { uniqueSavedCbbGames, type SavedCbbClubs, type SavedCbbGame, type SavedCbbOdds, type SavedCbbPlayerGame, type SavedCbbPlayGame, type SavedCbbPoll, type SavedCbbProp, type SavedCbbStanding, type SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 import { uniqueSavedCbbIds, type SavedCbbIdMap } from "./fixtures/cbb/savedCbbGoat";
 import { REVISION_TIMEOUT_MS, SNAPSHOT_DOWNLOAD_TIMEOUT_MS, snapshotCoversRevision, snapshotIsFresh, withTimeout } from "./nbaLoadPolicy";
 import { readCbbSnapshot, readCbbPublishedRevision } from "./cbbSnapshot";
@@ -19,6 +19,7 @@ export interface SavedCbb {
   polls: SavedCbbPoll[];
   odds: SavedCbbOdds[];
   openingOdds: SavedCbbOdds[];
+  props: SavedCbbProp[];
   plays: SavedCbbPlayGame[];
   teamIds: SavedCbbIdMap[];
   gameIds: SavedCbbIdMap[];
@@ -44,12 +45,14 @@ function readJson<T>(name: string, fallback: T): T {
 /** One saved row per game, including a save that stored the same tip twice. */
 export function uniqueSavedCbbSave(saved: SavedCbb): SavedCbb {
   const games = uniqueSavedCbbGames(saved.games);
-  if (games.length === saved.games.length && uniqueSavedCbbIds(saved.gameIds).length === saved.gameIds.length) return saved;
+  const props = Array.isArray(saved.props) ? saved.props : [];
+  if (games.length === saved.games.length && uniqueSavedCbbIds(saved.gameIds).length === saved.gameIds.length && props === saved.props) return saved;
   const ids = new Set(games.map((game) => game.id));
   return {
     ...saved,
     games,
     gameIds: uniqueSavedCbbIds(saved.gameIds).filter((row) => ids.has(row.id)),
+    props,
   };
 }
 
@@ -65,6 +68,7 @@ export function readSavedCbbFromFiles(): SavedCbb {
     polls: readJson("polls.json", []),
     odds: readJson("odds.json", []),
     openingOdds: readJson("opening-odds.json", []),
+    props: readJson("props.json", []),
     plays: readJson("plays.json", []),
     teamIds: readJson("team-ids.json", []),
     gameIds: readJson("game-ids.json", []),

@@ -148,6 +148,9 @@ export const STUDIO_PLAYER_DEFAULTS: StudioPlayerView = { stat: null, window: "l
 export const STUDIO_COLLEGE_PLAYER_WINDOWS = ["l5", "l10", "season"] as const;
 export const STUDIO_COLLEGE_PLAYER_DEFAULTS = { window: "l10" } as const;
 
+/** A lined college player uses the NBA chart windows, without 2025. Last 10 stays out of the URL. */
+export const STUDIO_COLLEGE_LINED_WINDOWS = ["l5", "l10", "season", "h2h"] as const;
+
 /** Choices the Players address leaves out. Lineup order and every stat are the board's defaults. */
 const PLAYERS_OMIT: Record<string, string> = {
   sort: "slate",

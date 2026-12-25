@@ -36,7 +36,7 @@ export function PropLogSummary({
           <p className="text-caption text-fg-subtle">Average</p>
           <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
             <AverageCell term={explain("SEASON")} label="Season" average={summary.seasonAvg} line={line} />
-            <AverageCell term={explain("PRIOR")} label="2025" average={priorAvg} line={line} />
+            {prior.length === 0 ? null : <AverageCell term={explain("PRIOR")} label="2025" average={priorAvg} line={line} />}
             <AverageCell term={explain("L10")} label="L10" average={summary.l10Avg} line={line} />
             <AverageCell term={explain("L5")} label="L5" average={summary.l5Avg} line={line} />
           </div>

@@ -72,6 +72,19 @@ export interface Player {
 
 export type BookId = "FD" | "DK" | "MGM" | "CZR" | "PIN";
 
+/** One posted college player prop. `playerId` is the box-score id, without the `cbb-` prefix. */
+export interface CollegeProp {
+  gameId: string;
+  date: string;
+  playerId: string;
+  stat: "PTS" | "REB" | "AST" | "3PM" | "PA" | "PR" | "RA" | "PRA";
+  line: number;
+  over: number;
+  under: number;
+  book: BookId;
+  live?: true;
+}
+
 /** A sportsbook whose prices the app compares. Its colours are brand data, like a team's. */
 export interface Sportsbook {
   id: BookId;

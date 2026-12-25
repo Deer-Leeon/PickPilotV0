@@ -40,10 +40,11 @@ interface PropPanelProps {
   onStat: (stat: StatId) => void;
   onChoice: (choice: LogFilterChoice) => void;
   onTrend: (trend: StudioTrend | null) => void;
+  trends?: readonly StudioTrend[];
 }
 
 /** One card: the market controls, the every-market drawer under them (a sheet on a phone), and the chart for the chosen market. */
-export function PropPanel({ league, research, ordered, prop, choice, trend, onStat, onChoice, onTrend, look }: PropPanelProps) {
+export function PropPanel({ league, research, ordered, prop, choice, trend, onStat, onChoice, onTrend, look, trends }: PropPanelProps) {
   const [marketsOpen, setMarketsOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const toggle = useRef<HTMLInputElement>(null);
@@ -161,6 +162,7 @@ export function PropPanel({ league, research, ordered, prop, choice, trend, onSt
               pinFilters
               trend={trend}
               onTrend={onTrend}
+              trends={trends}
             />
           </div>
           <div data-filter-drawer>

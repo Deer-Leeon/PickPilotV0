@@ -8,6 +8,7 @@ import { routes } from "@/lib/routes";
 import { useMatchupHref } from "../shared/useMatchupHref";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { useCollegePlayersWindow, useStampStudio } from "../studioParams";
+import { CollegeLinedPlayerDetail } from "./CollegeLinedPlayerDetail";
 import { CollegePlayerDetail } from "./CollegePlayerDetail";
 import { CollegePlayerRoster } from "./CollegePlayerRoster";
 import type { CollegePlayersData } from "./loadCollegePlayers";
@@ -26,6 +27,7 @@ export function StudioCollegePlayersScreen({
   team,
   opponent,
   log,
+  research,
 }: CollegePlayersData) {
   const { window: sample, setWindow } = useCollegePlayersWindow();
   const stamp = useStampStudio();
@@ -87,22 +89,40 @@ export function StudioCollegePlayersScreen({
               hrefFor={playerHref}
             />
             <div ref={detail} data-page-scroller className="@container min-w-0 flex-1 @3xl:overflow-y-auto">
-              <CollegePlayerDetail
-                player={player}
-                team={team}
-                opponent={opponent}
-                isHome={team.id === game.home.team.id}
-                log={log}
-                window={sample}
-                onWindow={setWindow}
-                change={{
-                  away: game.away.team,
-                  home: game.home.team,
-                  awayPlayers: roster.away,
-                  homePlayers: roster.home,
-                  hrefFor: playerHref,
-                }}
-              />
+              {research ? (
+                <CollegeLinedPlayerDetail
+                  league={league.id}
+                  research={research}
+                  player={player}
+                  team={team}
+                  opponent={opponent}
+                  isHome={team.id === game.home.team.id}
+                  change={{
+                    away: game.away.team,
+                    home: game.home.team,
+                    awayPlayers: roster.away,
+                    homePlayers: roster.home,
+                    hrefFor: playerHref,
+                  }}
+                />
+              ) : (
+                <CollegePlayerDetail
+                  player={player}
+                  team={team}
+                  opponent={opponent}
+                  isHome={team.id === game.home.team.id}
+                  log={log}
+                  window={sample}
+                  onWindow={setWindow}
+                  change={{
+                    away: game.away.team,
+                    home: game.home.team,
+                    awayPlayers: roster.away,
+                    homePlayers: roster.home,
+                    hrefFor: playerHref,
+                  }}
+                />
+              )}
             </div>
           </div>
         ) : (

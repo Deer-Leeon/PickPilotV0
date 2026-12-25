@@ -14,6 +14,7 @@ const FILES: readonly [keyof SavedCbb, string][] = [
   ["polls", "polls.json"],
   ["odds", "odds.json"],
   ["openingOdds", "opening-odds.json"],
+  ["props", "props.json"],
   ["plays", "plays.json"],
   ["teamIds", "team-ids.json"],
   ["gameIds", "game-ids.json"],
@@ -31,6 +32,14 @@ export function writeSavedCbbFiles(saved: SavedCbb, dir = cbbDir()): void {
     writeFileSync(`${path}.part`, `${JSON.stringify(rows[key])}\n`);
     renameSync(`${path}.part`, path);
   }
+}
+
+/** Write only the college props file, so a prop pull does not race the box pull. */
+export function writeSavedCbbProps(props: SavedCbb["props"], dir = cbbDir()): void {
+  mkdirSync(dir, { recursive: true });
+  const path = resolve(dir, "props.json");
+  writeFileSync(`${path}.part`, `${JSON.stringify(props)}\n`);
+  renameSync(`${path}.part`, path);
 }
 
 export const CBB_SAVE_FILES = FILES.map(([, name]) => name);

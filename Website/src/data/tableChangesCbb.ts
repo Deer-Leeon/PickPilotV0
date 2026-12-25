@@ -1,7 +1,7 @@
 import type { SavedCbb } from "./savedCbbLoad";
 import { SYNC_NIGHTS } from "./tableChanges";
 
-const DATED = ["games", "gameIds", "logs", "odds", "openingOdds", "plays"] as const satisfies readonly (keyof SavedCbb)[];
+const DATED = ["games", "gameIds", "logs", "odds", "openingOdds", "props", "plays"] as const satisfies readonly (keyof SavedCbb)[];
 type DatedKey = (typeof DATED)[number];
 
 export interface CbbTableChanges {
@@ -20,6 +20,7 @@ const EMPTY: SavedCbb = {
   polls: [],
   odds: [],
   openingOdds: [],
+  props: [],
   plays: [],
   teamIds: [],
   gameIds: [],
@@ -34,7 +35,7 @@ function newRows<T>(before: readonly T[], now: readonly T[]): T[] {
 /** The college rows to write, newest nights first, or null when the tables are up to date. */
 export function tableChangesCbb(previous: SavedCbb | null, saved: SavedCbb, nights = SYNC_NIGHTS): CbbTableChanges | null {
   const before = previous ?? EMPTY;
-  const rows: Record<DatedKey, { date: string }[]> = { games: [], gameIds: [], logs: [], odds: [], openingOdds: [], plays: [] };
+  const rows: Record<DatedKey, { date: string }[]> = { games: [], gameIds: [], logs: [], odds: [], openingOdds: [], props: [], plays: [] };
   for (const key of DATED) rows[key] = newRows<{ date: string }>(before[key] as { date: string }[], saved[key] as { date: string }[]);
   const dates = [...new Set(DATED.flatMap((key) => rows[key].map((row) => row.date)))].sort().reverse();
   const taken = new Set(dates.slice(0, nights));

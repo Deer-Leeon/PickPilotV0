@@ -12,6 +12,7 @@ const base: SavedCbb = {
   polls: [],
   odds: [],
   openingOdds: [],
+  props: [],
   plays: [],
   teamIds: [],
   gameIds: [],

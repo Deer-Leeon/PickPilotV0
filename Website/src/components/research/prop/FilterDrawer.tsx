@@ -61,6 +61,7 @@ export function FilterDrawer({
   hideClear = false,
   onChange,
   className,
+  hasPrior = prior.length > 0,
 }: {
   current: readonly (LogGame & BoxScoreStats)[];
   prior: readonly (LogGame & BoxScoreStats)[];
@@ -75,6 +76,8 @@ export function FilterDrawer({
   hideClear?: boolean;
   onChange: (choice: LogFilterChoice) => void;
   className?: string;
+  /** Last season stays off when that log is empty. */
+  hasPrior?: boolean;
 }) {
   const scopeName = useId().replace(/:/g, "");
   const countName = useId().replace(/:/g, "");
@@ -136,7 +139,7 @@ export function FilterDrawer({
       )}
       <fieldset className="flex flex-wrap gap-1.5">
         <legend className="mb-1.5 text-caption font-medium text-fg-muted">Season</legend>
-        {SEASONS.map((season) => (
+        {(hasPrior ? SEASONS : SEASONS.filter((season) => season.scope === "season")).map((season) => (
           <label key={season.scope} className={cn(chipClass, picked)}>
             <input type="radio" name={scopeName} data-scope={season.scope} defaultChecked={choice.scope === season.scope} onClick={() => pickScope(season.scope)} onChange={() => pickScope(season.scope)} aria-label={season.label} className="absolute inset-0 cursor-pointer appearance-none" />
             <span className="pointer-events-none">{season.label}</span>

@@ -12,6 +12,7 @@ const sample: SavedCbb = {
   polls: [],
   odds: [],
   openingOdds: [],
+  props: [],
   plays: [],
   teamIds: [],
   gameIds: [],
@@ -51,5 +52,11 @@ describe("college read snapshot", () => {
     });
     expect(unpackCbbSnapshot(packed)?.games).toEqual([game]);
     expect(unpackCbbSnapshot(packed)?.gameIds).toEqual([{ vendorId: "10885063", id: "10885063" }]);
+  });
+
+  it("opens an old snapshot that has no props file", () => {
+    const rest = { ...sample } as Partial<typeof sample>;
+    delete rest.props;
+    expect(unpackCbbSnapshot(packCbbSnapshot(rest as typeof sample))?.props).toEqual([]);
   });
 });

@@ -43,6 +43,7 @@ function save(finals: number, covered: number): SavedCbb {
     polls: [],
     odds: [],
     openingOdds: [],
+    props: [],
     plays: [],
     teamIds: [],
     gameIds: [],

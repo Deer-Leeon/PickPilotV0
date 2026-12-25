@@ -1,0 +1,42 @@
+[
+  {
+    "gameId": "401925759",
+    "date": "2026-12-22",
+    "playerId": "4711255",
+    "stat": "PTS",
+    "line": 16.5,
+    "over": -110,
+    "under": -110,
+    "book": "FD"
+  },
+  {
+    "gameId": "401925759",
+    "date": "2026-12-22",
+    "playerId": "4711255",
+    "stat": "REB",
+    "line": 2.5,
+    "over": -115,
+    "under": -105,
+    "book": "FD"
+  },
+  {
+    "gameId": "401925759",
+    "date": "2026-12-22",
+    "playerId": "4711255",
+    "stat": "AST",
+    "line": 8.5,
+    "over": -110,
+    "under": -110,
+    "book": "FD"
+  },
+  {
+    "gameId": "401925759",
+    "date": "2026-12-22",
+    "playerId": "4711255",
+    "stat": "3PM",
+    "line": 1.5,
+    "over": 120,
+    "under": -140,
+    "book": "FD"
+  }
+]

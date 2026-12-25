@@ -3,12 +3,17 @@ import { savedCbbForStudio, type SavedCbb } from "../savedCbbLoad";
 import {
   buildCbbClubFile,
   buildCbbGameTape,
+  buildCbbLeadersFile,
+  buildCbbPropsFile,
   buildCbbSharedFile,
   CBB_SHARED_KEYS,
   cbbClubIds,
   cbbClubKey,
   cbbGameKey,
   cbbGameTapeKeys,
+  cbbLeadersKey,
+  cbbPropsKey,
+  cbbSlateNights,
 } from "./build";
 
 /**
@@ -33,6 +38,10 @@ export function collectCbbShared(saved: SavedCbb, sink: (file: EncodedFile) => v
   for (const { date, gameId } of cbbGameTapeKeys(saved)) {
     const tape = buildCbbGameTape(saved, date, gameId);
     if (tape) put(cbbGameKey(date, gameId), tape);
+  }
+  for (const date of cbbSlateNights(saved)) {
+    put(cbbPropsKey(date), buildCbbPropsFile(saved, date));
+    put(cbbLeadersKey(date), buildCbbLeadersFile(saved, date));
   }
   return files;
 }

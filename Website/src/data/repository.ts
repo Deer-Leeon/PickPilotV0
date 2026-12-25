@@ -31,7 +31,7 @@ import { CBB } from "./fixtures/cbb/league";
 import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
 import { realSlateDates } from "./fixtures/nba/realSchedule";
 import { sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
-import { cbbStudioRevision, readCbbClub, readCbbGameTape, readCbbShared } from "./cbbStudioFiles/read";
+import { cbbStudioRevision, readCbbClub, readCbbGameTape, readCbbLeaders, readCbbProps, readCbbShared } from "./cbbStudioFiles/read";
 import type { CbbClubFile, CbbGameTape, CbbPollsFile } from "./cbbStudioFiles/build";
 import type { MatchupFile } from "./studioFiles/format";
 import { COMPUTED_VERSION, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, studioManifest, studioRevision, type PlayerNightRead } from "./studioFiles/read";
@@ -243,7 +243,14 @@ export async function getStandingConferences(leagueId: string): Promise<Record<s
 
 /** One night's player props that have a real sample and a price, with each player written once. */
 export async function getNightLeaders(leagueId: string, date: string): Promise<PackedLeaderBoard> {
+  if (leagueId === "cbb") return packLeaderBoard(date, (await readCbbLeaders(date)).rows);
   return packLeaderBoard(date, leagueId === "nba" ? await readNight("leaders", date) : []);
+}
+
+/** That night's packed college props. Any other league is an empty list. */
+export async function getCbbNightProps(leagueId: string, date: string) {
+  if (leagueId !== "cbb") return [];
+  return (await readCbbProps(date)).props;
 }
 
 export interface SeasonBoardCard {

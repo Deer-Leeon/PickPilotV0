@@ -6,6 +6,7 @@ import {
   getClubRecords,
   getLeague,
   getLeagues,
+  getNightLeaders,
   getPlayerNightView,
   getSearchIndex,
   getShellSeason,
@@ -46,5 +47,13 @@ describe("league", () => {
     for (const book of books) expect(contrastRatio(book.color, book.onColor), book.id).toBeGreaterThanOrEqual(4.5);
     expect(await getSportsbooks("cbb")).toEqual(books);
     expect(await getSportsbooks("nfl")).toEqual([]);
+  });
+
+  it("packs college Leaders from the seed props, and an empty night stays empty", async () => {
+    const lined = await getNightLeaders("cbb", "2026-12-22");
+    expect(lined.props.length).toBeGreaterThan(0);
+    expect(lined.players.some((player) => player[0] === "cbb-4711255")).toBe(true);
+    expect((await getNightLeaders("cbb", "2026-11-02")).props).toEqual([]);
+    expect((await getPlayerNightView("cbb", "2026-12-22", "cbb-4711255")).research).toEqual([]);
   });
 });

@@ -17,7 +17,7 @@ describe("college Studio files", () => {
     expect(shell.season.nights.length).toBeGreaterThan(0);
     expect(shell.season.teams.some((team) => team.id === "cbb-150" && team.fullName === "Duke Blue Devils")).toBe(true);
     expect(shell.records.length).toBeGreaterThan(0);
-    expect(shell.playerNights).toEqual([]);
+    expect(shell.playerNights).toEqual(["2026-12-22"]);
 
     const search = buildCbbSharedFile(saved, "search");
     expect(search.players.length).toBeGreaterThan(0);
@@ -83,6 +83,9 @@ describe("college Studio files", () => {
     expect(files.polls).toBeDefined();
     expect(Object.keys(files).some((key) => key.startsWith("club/"))).toBe(true);
     expect(Object.keys(files).some((key) => key.startsWith("game/"))).toBe(true);
+    expect(files["props/2026-12-22"]).toBeDefined();
+    expect(files["leaders/2026-12-22"]).toBeDefined();
+    expect(files["props/2026-11-02"]).toBeDefined();
     expect(new Set(names).size).toBe(names.length);
   });
 });

@@ -34,6 +34,8 @@ export interface CollegePlayerLogGame {
   id: string;
   date: string;
   opponentAbbr: string;
+  /** The opponent's logo, drawn on the college chart. */
+  opponentLogoKey?: string | null;
   isHome: boolean;
   min: number | null;
   pts: number | null;
@@ -151,6 +153,7 @@ export function collegePlayerLog(
       id: game.id,
       date: row.date,
       opponentAbbr: opponent.abbr,
+      opponentLogoKey: opponent.logoKey,
       isHome,
       min: row.min,
       pts: row.pts,

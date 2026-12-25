@@ -21,6 +21,7 @@ import { balldontlieDir, cbbDir, nbaDir, readSecret } from "../Website/src/data/
 import { cbbFilesReady } from "../Website/src/data/cbbPull.ts";
 import { readCbbSnapshot } from "../Website/src/data/cbbSnapshot.ts";
 import { CBB_SAVE_FILES, writeSavedCbbFiles } from "../Website/src/data/savedCbbFiles.ts";
+import { readSavedCbbFromFiles } from "../Website/src/data/savedCbbLoad.ts";
 import { keepLivePage, LIVE_KEEP_DAYS } from "../Website/src/data/livePages.ts";
 import { readNbaSnapshot } from "../Website/src/data/nbaSnapshot.ts";
 import { writeSavedNbaFiles } from "../Website/src/data/savedFiles.ts";
@@ -821,6 +822,8 @@ function refreshPlays(): void {
 }
 
 let collegePull: ChildProcess | null = null;
+let collegePropsPull: ChildProcess | null = null;
+let collegePropsAt = 0;
 
 /** College uses the NCAAB allowance in its own process, so NBA scores keep their turn. */
 function startCollegePull(full: boolean): void {
@@ -838,12 +841,34 @@ function startCollegePull(full: boolean): void {
     collegePull = null;
     collegeAt = Date.now();
     if (code !== 0) console.log(`College pull exited ${code ?? "missing"}.`);
+    else {
+      tablesBehind = true;
+      startCollegePropsPull();
+    }
+  });
+}
+
+/** Odds API college props, after the schedule is current. A missing key skips. */
+function startCollegePropsPull(): void {
+  if (!process.env.PICKPILOT_DATA || collegePull || collegePropsPull || !cbbFilesReady()) return;
+  if (!readSecret("ODDS_API_KEY")) return;
+  console.log("Pulling college player props.");
+  collegePropsPull = spawn(process.execPath, ["--no-warnings", "--experimental-strip-types", "--import", "./Website/scripts/node-ts.mjs", "scripts/pull-cbb-props.mts"], {
+    cwd: root,
+    stdio: "inherit",
+    timeout: 20 * 60_000,
+    env: process.env,
+  });
+  collegePropsPull.on("exit", (code) => {
+    collegePropsPull = null;
+    collegePropsAt = Date.now();
+    if (code !== 0) console.log(`College prop pull exited ${code ?? "missing"}.`);
     else tablesBehind = true;
   });
 }
 
 function publishCbb(): void {
-  if (!publishing || collegePull || !cbbFilesReady()) return;
+  if (!publishing || collegePull || collegePropsPull || !cbbFilesReady()) return;
   const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-cbb.mts"], { cwd: websiteDir, stdio: "inherit", timeout: 10 * 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
   if (result.status !== 0) console.log(`College publish exited ${result.status ?? "missing"}.`);
 }
@@ -912,7 +937,11 @@ async function recoverSave(): Promise<void> {
 async function recoverCbbSave(): Promise<void> {
   if (!process.env.PICKPILOT_DATA) return;
   mkdirSync(cbbDir(), { recursive: true });
-  if (CBB_SAVE_FILES.every((name) => existsSync(resolve(cbbDir(), name))) && cbbFilesReady()) return;
+  const files = CBB_SAVE_FILES.filter((name) => name !== "props.json");
+  if (files.every((name) => existsSync(resolve(cbbDir(), name))) && cbbFilesReady()) {
+    if (!existsSync(resolve(cbbDir(), "props.json"))) writeSavedCbbFiles(readSavedCbbFromFiles());
+    return;
+  }
   const client = supabaseWriter();
   const saved = client ? await readCbbSnapshot(client) : null;
   if (!saved) return;
@@ -1008,6 +1037,7 @@ while (true) {
   if (process.env.PICKPILOT_DATA) {
     if (!cbbFilesReady()) startCollegePull(true);
     else if (!collegePull && Date.now() - collegeAt > (quiet() ? 5 * 60_000 : 60_000)) startCollegePull(false);
+    else if (!collegePull && !collegePropsPull && Date.now() - collegePropsAt > 20 * 60_000) startCollegePropsPull();
   }
 
   if (publishing) {

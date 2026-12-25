@@ -9,11 +9,17 @@ import type { StudioManifest } from "../studioFiles/format";
 import {
   buildCbbClubFile,
   buildCbbGameTape,
+  buildCbbLeadersFile,
+  buildCbbPropsFile,
   buildCbbSharedFile,
   cbbClubKey,
   cbbGameKey,
+  cbbLeadersKey,
+  cbbPropsKey,
   type CbbClubFile,
   type CbbGameTape,
+  type CbbLeadersFile,
+  type CbbPropsFile,
   type CbbSharedFiles,
   type CbbSharedKey,
 } from "./build";
@@ -114,4 +120,26 @@ export async function readCbbGameTape(date: string, gameId: string): Promise<Cbb
   remember(saved.revision);
   if (!computed.has(key)) computed.set(key, buildCbbGameTape(saved, date, gameId));
   return (computed.get(key) as CbbGameTape | null) ?? null;
+}
+
+/** That night's matched college props. A night with none is an empty list. */
+export async function readCbbProps(date: string): Promise<CbbPropsFile> {
+  const key = cbbPropsKey(date);
+  const packed = await firstReadable(key, (name) => readCbbStudioFile<CbbPropsFile>(name));
+  if (packed) return packed;
+  const saved = await researchCbb();
+  remember(saved.revision);
+  if (!computed.has(key)) computed.set(key, buildCbbPropsFile(saved, date));
+  return computed.get(key) as CbbPropsFile;
+}
+
+/** That night's college Leaders rows. A night with none is an empty list. */
+export async function readCbbLeaders(date: string): Promise<CbbLeadersFile> {
+  const key = cbbLeadersKey(date);
+  const packed = await firstReadable(key, (name) => readCbbStudioFile<CbbLeadersFile>(name));
+  if (packed) return packed;
+  const saved = await researchCbb();
+  remember(saved.revision);
+  if (!computed.has(key)) computed.set(key, buildCbbLeadersFile(saved, date));
+  return computed.get(key) as CbbLeadersFile;
 }

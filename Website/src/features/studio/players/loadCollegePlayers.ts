@@ -1,5 +1,8 @@
 import type { Game, League, SlateDate, Team } from "@/data/types";
-import { getCbbClubBoxes, getLeague, getPlayersSlate, getRealGames, getSearchIndex } from "@/data/repository";
+import type { PlayerResearch } from "@/data/types";
+import type { CollegeProp } from "@/data/types";
+import { getCbbClubBoxes, getCbbNightProps, getLeague, getPlayersSlate, getRealGames, getSearchIndex } from "@/data/repository";
+import { collegePlayerResearch } from "@/lib/research/studio/collegePlayerResearch";
 import {
   collegeBoxedTeams,
   collegeDefaultGame,
@@ -36,6 +39,8 @@ export interface CollegePlayersData {
   team: Team | null;
   opponent: Team | null;
   log: CollegePlayerLogGame[];
+  props: CollegeProp[];
+  research: PlayerResearch | null;
 }
 
 function one(value: unknown): string | undefined {
@@ -114,10 +119,12 @@ export async function loadCollegePlayers(leagueId: string, query: CollegePlayers
       team: null,
       opponent: null,
       log: [],
+      props: [],
+      research: null,
     };
   }
 
-  const [awayLogs, homeLogs] = await Promise.all([clubLogs(game.away.team.id), clubLogs(game.home.team.id)]);
+  const [awayLogs, homeLogs, props] = await Promise.all([clubLogs(game.away.team.id), clubLogs(game.home.team.id), getCbbNightProps(league.id, nightDate)]);
   const roster = collegeGameRoster(game, awayLogs, homeLogs);
   const named = namedPlayer ? collegeFindPlayer(namedPlayer, game, awayLogs, homeLogs) : null;
   if (namedPlayer && !named) return null;
@@ -125,6 +132,11 @@ export async function loadCollegePlayers(leagueId: string, query: CollegePlayers
   const team = named?.team ?? (opened ? (opened.teamId === game.home.team.id ? game.home.team : game.away.team) : null);
   const logs = team?.id === game.home.team.id ? homeLogs : team?.id === game.away.team.id ? awayLogs : null;
   const log = opened && team ? collegePlayerLog(opened.id, team, logs, games) : [];
+  const opponent = team ? opponentOf(game, team) : null;
+  const research =
+    opened && team && opponent
+      ? collegePlayerResearch({ player: opened, team, opponent, game, log, props, roster })
+      : null;
 
   return {
     league,
@@ -138,7 +150,9 @@ export async function loadCollegePlayers(leagueId: string, query: CollegePlayers
     roster,
     player: opened,
     team,
-    opponent: team ? opponentOf(game, team) : null,
+    opponent,
     log,
+    props,
+    research,
   };
 }

@@ -515,6 +515,7 @@ export async function pullCbbSave(options: CbbPullOptions = {}): Promise<SavedCb
     polls: polls.length > 0 ? polls : previous?.polls ?? [],
     odds: previous ? mergeOdds(previous.odds, latest) : latest,
     openingOdds: previous ? mergeOdds(previous.openingOdds, opening) : opening,
+    props: readSavedCbbFromFiles().props,
     plays,
     teamIds: mapped.ids,
     gameIds,

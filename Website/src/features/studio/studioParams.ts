@@ -13,7 +13,8 @@ import { COMPARISON_VIEWS } from "@/lib/research/studio/teamLines";
 import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
 import { formatCollegeShows, parseCollegeShows, type CollegeShow } from "@/lib/research/studio/studioSlate";
 import type { SampleWindow } from "@/lib/research/sample";
-import { STUDIO_COLLEGE_PLAYER_DEFAULTS, STUDIO_COLLEGE_PLAYER_WINDOWS, STUDIO_GAMES_DEFAULTS, STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
+import { STUDIO_COLLEGE_LINED_WINDOWS, STUDIO_COLLEGE_PLAYER_DEFAULTS, STUDIO_COLLEGE_PLAYER_WINDOWS, STUDIO_GAMES_DEFAULTS, STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
+import { STAT_IDS } from "@/lib/research/stats";
 import { useHydrated } from "@/hooks/useHydrated";
 import { defaultSlateDate } from "@/lib/slateDate";
 
@@ -288,5 +289,24 @@ export function useCollegePlayersWindow() {
   return {
     window,
     setWindow: (next: SampleWindow) => void setWindow(next === STUDIO_COLLEGE_PLAYER_DEFAULTS.window ? null : next),
+  };
+}
+
+const collegeLinedParsers = {
+  stat: parseAsStringLiteral(STAT_IDS),
+  window: parseAsStringLiteral(STUDIO_COLLEGE_LINED_WINDOWS).withDefault("l10"),
+  filters: parseAsString,
+};
+
+/** A lined college player's market and sample. Last 10 and no market stay out of the URL. */
+export function useCollegeLinedParams() {
+  const [params, setParams] = useQueryStates(collegeLinedParsers, { history: "replace" });
+  return {
+    stat: params.stat,
+    window: params.window,
+    filters: params.filters,
+    setStat: (stat: (typeof STAT_IDS)[number] | null) => void setParams({ stat }),
+    setWindow: (window: (typeof STUDIO_COLLEGE_LINED_WINDOWS)[number] | null) => void setParams({ window }),
+    setFilters: (filters: string | null) => void setParams({ filters }),
   };
 }

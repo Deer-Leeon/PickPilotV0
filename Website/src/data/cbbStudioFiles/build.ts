@@ -3,9 +3,11 @@ import { packGames, packShellSeason, type PackedGames } from "@/lib/shellSeason"
 import { clubRecords } from "@/lib/slateTeams";
 import { cbbGameId, cbbGames, cbbTeam } from "../cbbSchedule";
 import type { SavedCbb } from "../savedCbbLoad";
-import type { SavedCbbPlayerGame, SavedCbbPlayGame, SavedCbbPoll } from "../fixtures/cbb/savedCbb";
+import type { SavedCbbPlayerGame, SavedCbbPlayGame, SavedCbbPoll, SavedCbbProp } from "../fixtures/cbb/savedCbb";
+import type { LeaderRow } from "../types";
 import type { SearchFile, ShellFile } from "../studioFiles/format";
 import { enrichCbbPlays } from "@/lib/research/studio/collegeTape";
+import { buildCollegeLeaders } from "@/lib/research/studio/collegeLeaders";
 
 /** The college pack a deploy carries, beside the NBA `.studio-files`. */
 export const CBB_STUDIO_PACK_DIR = ".studio-files-cbb";
@@ -32,6 +34,18 @@ export interface CbbGameTape {
   plays: SavedCbbPlayGame["plays"];
 }
 
+/** One night's matched college props. A night with none packs an empty list. */
+export interface CbbPropsFile {
+  date: string;
+  props: SavedCbbProp[];
+}
+
+/** One night's college Leaders rows. */
+export interface CbbLeadersFile {
+  date: string;
+  rows: LeaderRow[];
+}
+
 export interface CbbSharedFiles {
   shell: ShellFile;
   search: SearchFile;
@@ -45,6 +59,32 @@ export function cbbClubKey(teamId: string): string {
 
 export function cbbGameKey(date: string, gameId: string): string {
   return `game/${date}/${gameId}`;
+}
+
+export function cbbPropsKey(date: string): string {
+  return `props/${date}`;
+}
+
+export function cbbLeadersKey(date: string): string {
+  return `leaders/${date}`;
+}
+
+/** Nights that have at least one saved college prop. */
+export function cbbPlayerNights(saved: SavedCbb): string[] {
+  return [...new Set(saved.props.map((row) => row.date))].sort();
+}
+
+/** Every slate night, so a night with no props still packs an empty list. */
+export function cbbSlateNights(saved: SavedCbb): string[] {
+  return [...new Set(saved.games.map((game) => game.date))].sort();
+}
+
+export function buildCbbPropsFile(saved: SavedCbb, date: string): CbbPropsFile {
+  return { date, props: saved.props.filter((row) => row.date === date) };
+}
+
+export function buildCbbLeadersFile(saved: SavedCbb, date: string): CbbLeadersFile {
+  return { date, rows: buildCollegeLeaders(saved, date, gamesOf(saved)) };
 }
 
 function gamesOf(saved: SavedCbb) {
@@ -84,7 +124,7 @@ export function buildCbbSharedFile<K extends CbbSharedKey>(saved: SavedCbb, key:
           home: { id: game.home.team.id, score: game.home.score ?? null },
         })),
       ),
-      playerNights: [],
+      playerNights: cbbPlayerNights(saved),
     }),
     search: () => ({ players: searchPlayers(saved), trends: [] }),
     season: () => packGames(games),

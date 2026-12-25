@@ -3,7 +3,7 @@
  * files. The website reads them and does not call a vendor.
  */
 
-import type { BookId } from "../../types";
+import type { BookId, CollegeProp } from "../../types";
 
 export const CBB_SEASON = 2026;
 export const CBB_CAST_SIZE = 5;
@@ -96,6 +96,9 @@ export interface SavedCbbOdds {
   moneyline: { away: SavedCbbLineSide; home: SavedCbbLineSide };
   total: { over: SavedCbbLineSide; under: SavedCbbLineSide };
 }
+
+/** One posted college player prop. `playerId` is the box-score id, without the `cbb-` prefix. */
+export type SavedCbbProp = CollegeProp;
 
 export interface SavedCbbPlayGame {
   gameId: string;

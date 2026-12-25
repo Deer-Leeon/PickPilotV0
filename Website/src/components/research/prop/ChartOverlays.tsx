@@ -8,7 +8,6 @@ import { cn } from "@/lib/cn";
 import { explain } from "@/lib/glossary";
 import { STUDIO_TRENDS, TREND_LABELS, type StudioTrend } from "@/lib/research/chart";
 
-const OPTIONS = STUDIO_TRENDS.map((value) => ({ value, label: TREND_LABELS[value] }));
 
 function clearTrend(node: Element) {
   node.closest("[data-chart-trends]")?.querySelector<HTMLInputElement>("input[data-trend-clear]")?.click();
@@ -19,7 +18,17 @@ function clearTrend(node: Element) {
  * line. Pressing the lit one turns it off. The line is already drawn, so the
  * chart updates without loading the page again.
  */
-export function ChartOverlays({ trend, onChange }: { trend: StudioTrend | null; onChange: (trend: StudioTrend | null) => void }) {
+export function ChartOverlays({
+  trend,
+  onChange,
+  trends = STUDIO_TRENDS,
+}: {
+  trend: StudioTrend | null;
+  onChange: (trend: StudioTrend | null) => void;
+  /** Which overlays this chart can draw. College leaves usage and opponent defense off. */
+  trends?: readonly StudioTrend[];
+}) {
+  const OPTIONS = trends.map((value) => ({ value, label: TREND_LABELS[value] }));
   const name = useId().replace(/:/g, "");
   const root = useRef<HTMLDivElement>(null);
   const seen = useRef(trend);

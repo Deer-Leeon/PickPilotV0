@@ -38,6 +38,7 @@ export function PropLogChart({
   pinFilters = false,
   trend,
   onTrend,
+  trends,
 }: {
   prop: PlayerProp;
   log: readonly PlayerGameLogEntry[];
@@ -58,6 +59,7 @@ export function PropLogChart({
   pinFilters?: boolean;
   trend: StudioTrend | null;
   onTrend: (trend: StudioTrend | null) => void;
+  trends?: readonly StudioTrend[];
 }) {
   const lit = litWindow(choice, opponentAbbr);
   // The chart on screen updates with the click. The other windows catch up after the page has painted, so Clear all does not rebuild every copy before it can respond.
@@ -85,7 +87,8 @@ export function PropLogChart({
     window === lit ? choice : previewChoice(window, choice, opponentAbbr);
   const drawn = (window: (typeof PROP_WINDOWS)[number] | "custom") =>
     window === lit || window === "custom" ? choice : previewChoice(window, background, opponentAbbr);
-  const windows = PROP_WINDOWS.map((window) => {
+  const shownWindows = priorLog.length === 0 ? PROP_WINDOWS.filter((window) => window !== "prior") : PROP_WINDOWS;
+  const windows = shownWindows.map((window) => {
     const sample = applyLogFilters(log, priorLog, missedLog, rated(window));
     return {
       window,
@@ -99,14 +102,14 @@ export function PropLogChart({
   // A long log is most of the page's HTML. One that is not on screen is drawn once the page has started.
   const started = useStarted();
   const samples = [
-    ...PROP_WINDOWS.map((window) => ({ id: window, choice: drawn(window) })),
+    ...shownWindows.map((window) => ({ id: window, choice: drawn(window) })),
     ...(lit === null ? [{ id: "custom" as const, choice }] : []),
   ].filter((sample) => started || sample.id === lit || sample.id === "custom" || (windows.find((entry) => entry.window === sample.id)?.total ?? 0) <= LONG_WINDOW);
   return (
     <div {...flashKey(standOutTargets.chart)} data-prop-chart="" className="pt-3 pb-5 @md:px-5">
       <div data-chart-header className="flex items-center gap-4 px-3 @md:px-0">
         <div className="min-w-0 flex-1">
-          <ChartOverlays trend={trend} onChange={onTrend} />
+          {trends && trends.length === 0 ? null : <ChartOverlays trend={trend} onChange={onTrend} trends={trends} />}
         </div>
         {pinFilters || !filtersButton ? null : (
           <button

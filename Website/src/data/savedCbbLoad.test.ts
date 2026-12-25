@@ -9,5 +9,6 @@ describe("college saved files", () => {
     const loaded = await ensureSavedCbb();
     expect(loaded.games).toEqual(files.games);
     expect(loaded.revision).toBe(0);
+    expect(files.props.some((row) => row.playerId === "4711255" && row.date === "2026-12-22")).toBe(true);
   });
 });

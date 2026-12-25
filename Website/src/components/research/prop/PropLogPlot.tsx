@@ -1,7 +1,9 @@
 "use client";
 
 import type { CSSProperties, HTMLAttributes } from "react";
+import { teamLogoUrl } from "@/components/media/imageUrls";
 import { TeamLogo } from "@/components/media/TeamLogo";
+import { useImageStatus } from "@/components/media/useImageStatus";
 import { SideScroller } from "@/components/ui/SideScroller";
 import { cn } from "@/lib/cn";
 import { formatMonthDay } from "@/lib/format";
@@ -43,6 +45,36 @@ export interface LogColumn {
 
 function marked(bar: LogColumn, display: "flex" | "block"): HTMLAttributes<HTMLSpanElement> {
   return { ...bar.flags, style: { "--log-cell": display } as CSSProperties };
+}
+
+/**
+ * NBA phone columns fit a three-letter abbr. A college abbr can be four letters,
+ * so the phone chart draws the club logo. A missing image wraps the abbr.
+ */
+function ChartOpponentMark({ opponent, logoKey }: { opponent: string; logoKey: string | null }) {
+  if (logoKey?.startsWith("cbb:")) return <CollegeChartMark opponent={opponent} logoKey={logoKey} />;
+  return (
+    <>
+      <span className="relative hidden size-10 shrink-0 @md:block">
+        <TeamLogo bare team={{ abbr: opponent, logoKey }} className="size-full" />
+      </span>
+      <span className="max-w-full text-center text-caption leading-none tracking-tighter text-fg-muted @md:hidden">{opponent}</span>
+    </>
+  );
+}
+
+function CollegeChartMark({ opponent, logoKey }: { opponent: string; logoKey: string | null }) {
+  const src = teamLogoUrl(logoKey);
+  const { ref, failed, onError } = useImageStatus(src);
+  if (!src || failed) {
+    return <span className="max-w-full break-all text-center text-caption leading-none tracking-tighter text-fg-muted">{opponent}</span>;
+  }
+  return (
+    <span className="relative size-6 shrink-0 @md:size-10">
+      {/* eslint-disable-next-line @next/next/no-img-element -- remote college logos; next/image adds nothing for them */}
+      <img ref={ref} src={src} alt="" loading="eager" onError={onError} className="size-full object-contain" />
+    </span>
+  );
 }
 
 /** One overlay, already drawn. The checked radio shows it. */
@@ -152,10 +184,7 @@ export function PropLogPlot({
               className={cn(column, LABEL_SLOT, "flex flex-col items-center gap-1.5 text-center text-caption", bar.played ? "text-fg-muted" : "text-fg-subtle")}
             >
               <span aria-hidden className={cn("flex w-full min-w-0 justify-center", !bar.played && "opacity-40")}>
-                <span className="relative hidden size-10 shrink-0 @md:block">
-                  <TeamLogo bare team={{ abbr: bar.opponent, logoKey: bar.logoKey }} className="size-full" />
-                </span>
-                <span className="max-w-full text-center text-caption leading-none tracking-tighter text-fg-muted @md:hidden">{bar.opponent}</span>
+                <ChartOpponentMark opponent={bar.opponent} logoKey={bar.logoKey} />
               </span>
               <span aria-hidden className="flex w-full min-w-0 flex-col items-center gap-px leading-none tracking-tighter">
                 <span>{date.month}</span>
