@@ -8,6 +8,7 @@ import type { MockupLastFive } from "@/lib/research/studio/mockupLastFive";
 import type { MockupStandings } from "@/lib/research/studio/mockupStandings";
 import type { MockupOdds } from "@/lib/research/studio/mockupOdds";
 import type { MockupLive } from "@/lib/research/studio/mockupLive";
+import { nbaGameLive, nbaGameLiveLineupFromSource } from "@/lib/research/studio/nbaGameLive";
 import type { MockupWin } from "@/lib/research/studio/mockupWin";
 import type { MockupComparison } from "@/lib/research/studio/mockupComparison";
 import type { MockupInjuries } from "@/lib/research/studio/mockupInjuries";
@@ -230,6 +231,43 @@ export async function getCbbGameTape(date: string, gameId: string): Promise<CbbG
 /** One NBA live or final game's saved plays. Null for a scheduled game, or a live or final game with none. */
 export async function getNbaGameTape(date: string, gameId: string): Promise<NbaGameTape | null> {
   return readNbaGameTape(date, gameId);
+}
+
+/** One club's live or final score on the night strip. Null when that game has not started. */
+export interface LiveMatchupNightGame {
+  id: string;
+  status: Game["status"];
+  awayScore: number | null;
+  homeScore: number | null;
+}
+
+/** The night's scores and the opened game's tape, for an open live Matchup. */
+export interface LiveMatchup {
+  games: LiveMatchupNightGame[];
+  live: MockupLive | null;
+}
+
+function shownNightScore(status: Game["status"], score: number | null | undefined): number | null {
+  return (status === "live" || status === "final") && typeof score === "number" ? score : null;
+}
+
+/**
+ * The published night and the opened game's tape. Null when that game is not
+ * on the night. A scheduled game has no Game row.
+ */
+export async function getLiveMatchup(date: string, gameId: string): Promise<LiveMatchup | null> {
+  const games = (await getRealGames("nba")).filter((game) => game.date === date);
+  const opened = games.find((game) => game.id === gameId);
+  if (!opened) return null;
+  const night = games.map((game) => ({
+    id: game.id,
+    status: game.status,
+    awayScore: shownNightScore(game.status, game.away.score),
+    homeScore: shownNightScore(game.status, game.home.score),
+  }));
+  if (opened.status !== "live" && opened.status !== "final") return { games: night, live: null };
+  const [tape, sources] = await Promise.all([getNbaGameTape(opened.date, opened.id), getRealMatchupSources([opened])]);
+  return { games: night, live: nbaGameLive(opened, tape?.plays ?? null, nbaGameLiveLineupFromSource(sources[0] ?? null)) };
 }
 
 /** Both clubs' starters against bench before tip, for the last 10 and the season, per game in the same order. */

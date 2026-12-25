@@ -25,6 +25,7 @@ import {
   teamTotals,
   type ShotView,
 } from "@/lib/research/studio/mockupLive";
+import { possessionAt } from "@/lib/research/studio/livePossession";
 import type { MockupLive } from "@/lib/research/studio/mockupLive";
 import { GameBox } from "./game/GameBox";
 import { GameClubBars } from "./game/GameClubBars";
@@ -134,6 +135,7 @@ export function GameMock({
   const runs = scoringRuns(plays, head);
   const atLast = isFinalHead(plays, head);
   const final = gameCardFinal(row.status, plays, head);
+  const live = row.status === "live";
   const steps = adjacentScoring(plays, head);
   const minutes = { rosters: row.rosters, away: game.away.abbr, home: game.home.abbr, kind };
   return (
@@ -146,9 +148,11 @@ export function GameMock({
         clock={current?.clock ?? null}
         period={current?.period ?? null}
         kind={kind}
+        live={live}
+        possession={live ? possessionAt(plays, head, game.away.abbr, game.home.abbr) : null}
       />
       <GameScoringSummary game={game} summary={scoringSummary(periods, score)} period={current?.period ?? null} ends={ends} onPick={pick} />
-      <GamePlayheadBar prev={steps.prev} next={steps.next} atLast={atLast} live={row.status === "live"} onPick={pick} onFinal={() => state.onPlay(null)} />
+      <GamePlayheadBar prev={steps.prev} next={steps.next} atLast={atLast} live={live} onPick={pick} onFinal={() => state.onPlay(null)} />
       <GameLeadChart
         club={game[side]}
         opponent={game[other]}

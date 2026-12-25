@@ -10,6 +10,7 @@ import { ReturnToTonight } from "../shell/ReturnToTonight";
 import { StudioDateMenu } from "../shell/StudioDateMenu";
 import { StudioPanelButton } from "../shell/StudioPanelButtons";
 import { NeutralMark } from "../shared/NeutralMark";
+import { StudioLiveMark } from "../shared/StudioLiveMark";
 import { StudioMatchupPair } from "../shared/StudioMatchupPair";
 
 /** The matchup's top row from 640px: the date, the teams in the middle, and the tip once. */
@@ -44,10 +45,13 @@ export function StudioMatchupTop({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <StudioDateMenu dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} className="text-body font-semibold text-fg" />
           {game ? (
-            <p className="text-body font-semibold whitespace-nowrap text-fg tabular-nums">
-              {formatTipTime(game.startsAt)}
-              {statusText(game.status)}
-              {window ? <span className="block text-caption font-medium text-fg-subtle @xs:ml-2 @xs:inline @xs:text-body">{window}</span> : null}
+            <p className="flex flex-wrap items-center gap-x-2 text-body font-semibold whitespace-nowrap text-fg tabular-nums">
+              <span>
+                {formatTipTime(game.startsAt)}
+                {game.status === "live" ? null : statusText(game.status)}
+              </span>
+              {game.status === "live" ? <StudioLiveMark /> : null}
+              {window ? <span className="block text-caption font-medium text-fg-subtle @xs:inline @xs:text-body">{window}</span> : null}
             </p>
           ) : null}
           {game?.network ? <span className="rounded-full bg-tint px-2 py-0.5 text-caption font-semibold text-fg-muted">{game.network}</span> : null}
@@ -84,12 +88,15 @@ export function MatchupCrumbLabel({ game }: { game: Game }) {
   return (
     <span className="-my-1 flex flex-col items-start leading-tight">
       <span className="text-body font-semibold text-fg">{formatMatchup(game)}</span>
-      <span className="text-caption text-fg-muted tabular-nums">
-        {formatTipTime(game.startsAt)}
-        {statusText(game.status)}
-        {typeof game.away.score === "number" && typeof game.home.score === "number" ? ` · ${game.away.score}–${game.home.score}` : null}
-        {game.network ? ` · ${game.network}` : null}
-        {game.neutral === true ? " · Neutral" : null}
+      <span className="flex flex-wrap items-center gap-x-1 text-caption text-fg-muted tabular-nums">
+        <span>
+          {formatTipTime(game.startsAt)}
+          {game.status === "live" ? null : statusText(game.status)}
+          {typeof game.away.score === "number" && typeof game.home.score === "number" ? ` · ${game.away.score}–${game.home.score}` : null}
+          {game.network ? ` · ${game.network}` : null}
+          {game.neutral === true ? " · Neutral" : null}
+        </span>
+        {game.status === "live" ? <StudioLiveMark /> : null}
       </span>
     </span>
   );
@@ -98,7 +105,6 @@ export function MatchupCrumbLabel({ game }: { game: Game }) {
 function statusText(status: GameStatus): string {
   if (status === "final") return " · Final";
   if (status === "postponed") return " · Postponed";
-  if (status === "live") return " · Live";
   return "";
 }
 

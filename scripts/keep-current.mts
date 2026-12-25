@@ -32,7 +32,7 @@ import { holdUpdaterLock, releaseUpdaterLock } from "../Website/src/data/updater
 import { advancedRows, fanduelLines, fanduelProps, shotZones, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
 import { nextCursor, reduceGoat, scheduleGames, vendorTeamIds, type GoatPage, type SavedGameId } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
-import { checkKey, dueChecks, fitChecks, openGameIds, PUBLISH_EVERY_MS, unfinishedNights, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
+import { checkKey, dueChecks, fitChecks, openGameIds, publishEveryMs, unfinishedNights, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
 import { mergePrices, pricedGame, propGame, startedGames } from "../Website/src/data/closingPrices.ts";
 import { confirmGames, keepNights, NO_CHECKS, oldestCheck, readChecks, type DataChecks } from "../Website/src/data/dataChecks.ts";
 import { nextPropGame, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
@@ -252,9 +252,13 @@ function runPublish(extra: string[], timeout: number): boolean {
   return result.status === 0;
 }
 
+function nbaLiveNow(): boolean {
+  return readJson<ScheduleRow[]>("real-schedule.json").some((row) => row.status === "live");
+}
+
 /** Publish what changed. A failed run keeps its place, and the files stay marked as changed. */
 function publishNba(): void {
-  if (!publishing || !nbaDirty || Date.now() - publishedAt < Math.max(PUBLISH_EVERY_MS, publishWait(publishFailures))) return;
+  if (!publishing || !nbaDirty || Date.now() - publishedAt < Math.max(publishEveryMs(nbaLiveNow()), publishWait(publishFailures))) return;
   nbaDirty = !runPublish([], 5 * 60_000);
   checksSent = checks;
   checksSentAt = Date.now();

@@ -8,6 +8,7 @@ import {
   getClubRecords,
   getLeague,
   getLeagues,
+  getLiveMatchup,
   getNbaGameTape,
   getNightLeaders,
   getPlayerNightView,
@@ -68,6 +69,25 @@ describe("league", () => {
     if (!live || !scheduled) throw new Error("The seed has no live game without a tape, or no scheduled game.");
     expect(await getNbaGameTape(live.date, live.id)).toBeNull();
     expect(await getNbaGameTape(scheduled.date, scheduled.id)).toBeNull();
+  });
+
+  it("reads a final tape and an empty scheduled night for the live Matchup route", async () => {
+    const final = await getLiveMatchup("2026-12-23", "sas-bkn");
+    expect(final?.live?.status).toBe("final");
+    expect(final?.live?.plays?.length).toBeGreaterThan(0);
+    expect(final?.games.some((game) => game.id === "sas-bkn" && game.status === "final")).toBe(true);
+
+    const saved = new Set(readNbaPlayTapes().filter((row) => row.plays.length > 0).map((row) => `${row.date}|${row.away}|${row.home}`));
+    const live = loadRealGames().find((game) => game.status === "live" && !saved.has(`${game.date}|${game.away.team.abbr}|${game.home.team.abbr}`));
+    const scheduled = loadRealGames().find((game) => game.status === "scheduled");
+    if (!live || !scheduled) throw new Error("The seed has no live game without a tape, or no scheduled game.");
+    const empty = await getLiveMatchup(scheduled.date, scheduled.id);
+    expect(empty?.live).toBeNull();
+    expect(empty?.games.some((game) => game.id === scheduled.id && game.status === "scheduled")).toBe(true);
+    const open = await getLiveMatchup(live.date, live.id);
+    expect(open?.live?.status).toBe("live");
+    expect(open?.live?.missing).toBe("no-plays");
+    expect(await getLiveMatchup("2026-12-23", "not-a-game")).toBeNull();
   });
 
   it("packs college Leaders from the seed props, and an empty night stays empty", async () => {

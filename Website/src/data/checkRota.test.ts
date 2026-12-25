@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkKey, dueChecks, fitChecks, openGameIds, unfinishedNights, type CheckTry } from "./checkRota";
+import { checkKey, dueChecks, fitChecks, openGameIds, PUBLISH_EVERY_MS, PUBLISH_LIVE_MS, publishEveryMs, unfinishedNights, type CheckTry } from "./checkRota";
 import type { SavedGameId } from "./fixtures/nba/realGoat";
 import { nextPropGame, propChecks, type PropCheck } from "./propRota";
 
@@ -35,6 +35,13 @@ describe("fitChecks", () => {
     expect(fitChecks(all, 0).take).toHaveLength(1);
     expect(fitChecks(all, 500)).toEqual({ take: all, left: 494 });
     expect(fitChecks([], 0)).toEqual({ take: [], left: 1 });
+  });
+});
+
+describe("publishEveryMs", () => {
+  it("publishes at once while an NBA game is live, and waits otherwise", () => {
+    expect(publishEveryMs(true)).toBe(PUBLISH_LIVE_MS);
+    expect(publishEveryMs(false)).toBe(PUBLISH_EVERY_MS);
   });
 });
 

@@ -59,13 +59,23 @@ describe("mockupNight", () => {
 });
 
 describe("nightGames", () => {
-  it("keeps the same order as the night, and a score only on a final", () => {
+  it("keeps the same order as the night, and a score only on a live game or a final", () => {
     const final = game("bos-nyk", "2026-12-10", "2026-12-11T00:30:00.000Z", "final", [110, 104]);
     const later = game("mia-orl", "2026-12-10", "2026-12-11T01:00:00.000Z");
     const otherNight = game("lal-bos", "2026-12-12", "2026-12-13T03:30:00.000Z");
     const rows = nightGames("2026-12-10", [later, otherNight, final]);
     expect(rows.map((entry) => entry.id)).toEqual(gamesOnNight([later, otherNight, final], "2026-12-10").map((entry) => entry.id));
     expect(rows[0]?.away.score).toBe(110);
+    expect(rows[1]?.away.score).toBeNull();
+    expect(rows[1]?.home.score).toBeNull();
+  });
+
+  it("keeps a live score, including 0, and leaves a scheduled 0 out", () => {
+    const live = game("mia-bos", "2026-12-25", "2026-12-25T00:30:00.000Z", "live", [24, 0]);
+    const scheduled = { ...game("phi-lal", "2026-12-25", "2026-12-25T01:00:00.000Z"), away: { ...game("phi-lal", "", "").away, score: 0 } };
+    const rows = nightGames("2026-12-25", [live, scheduled]);
+    expect(rows[0]?.away.score).toBe(24);
+    expect(rows[0]?.home.score).toBe(0);
     expect(rows[1]?.away.score).toBeNull();
     expect(rows[1]?.home.score).toBeNull();
   });

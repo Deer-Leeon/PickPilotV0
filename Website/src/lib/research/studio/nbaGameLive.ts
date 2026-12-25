@@ -1,4 +1,4 @@
-import type { Game } from "@/data/types";
+import type { Game, GameRosters, RealMatchupSource } from "@/data/types";
 import type { LiveRosters } from "./liveSummary";
 import type { LivePlay, MockupLive } from "./mockupLive";
 import { namesInPlayText } from "./playTextNames";
@@ -61,6 +61,14 @@ function isFreeThrow(play: LivePlay): boolean {
 /** True only when a field goal kept both court coordinates. */
 function spotsSaved(plays: readonly LivePlay[]): boolean {
   return plays.some((play) => play.shooting && !isFreeThrow(play) && play.x !== null && play.y !== null);
+}
+
+/** The saved lineup as the Game card reads it. Null when none was saved. */
+export function nbaGameLiveLineupFromSource(source: Pick<RealMatchupSource, "lineupSource" | "rosters"> | null): NbaGameLiveLineup | null {
+  if (!source?.lineupSource) return null;
+  const entries = (roster: GameRosters["away"]) =>
+    [...roster.starters, ...roster.bench].map((entry) => ({ name: entry.player.name, starter: entry.player.role === "starter" }));
+  return { source: source.lineupSource, awayPlayers: entries(source.rosters.away), homePlayers: entries(source.rosters.home) };
 }
 
 function playedRosters(lineup: NbaGameLiveLineup | null): LiveRosters | null {

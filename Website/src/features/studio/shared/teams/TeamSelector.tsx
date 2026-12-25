@@ -7,6 +7,7 @@ import { SideScroller } from "@/components/ui/SideScroller";
 import { cn } from "@/lib/cn";
 import { formatTipTime } from "@/lib/format";
 import type { MockupNightGame } from "@/lib/research/studio/mockupNight";
+import { StudioLiveMark } from "../StudioLiveMark";
 
 /** Every game on one night, as logo pairs. The current game is filled, and the row scrolls it into view. */
 export function TeamSelector({
@@ -66,7 +67,14 @@ function Pair({ game, own, href }: { game: MockupNightGame; own: boolean; href: 
           <TeamLogo team={game.away.team} className="size-8!" />
           <TeamLogo team={game.home.team} className="size-8!" />
         </span>
-        <span className={cn("text-caption tabular-nums whitespace-nowrap", own ? "font-semibold text-fg" : "text-fg-muted")}>{detail}</span>
+        {game.status === "live" ? (
+          <span className={cn("flex items-center gap-1 text-caption tabular-nums whitespace-nowrap", own ? "font-semibold text-fg" : "text-fg-muted")}>
+            <StudioLiveMark />
+            {game.away.score !== null && game.home.score !== null ? `${game.away.score}–${game.home.score}` : null}
+          </span>
+        ) : (
+          <span className={cn("text-caption tabular-nums whitespace-nowrap", own ? "font-semibold text-fg" : "text-fg-muted")}>{detail}</span>
+        )}
       </Link>
     </li>
   );
@@ -77,6 +85,8 @@ function gameDetail(game: MockupNightGame): string {
     return game.away.score !== null && game.home.score !== null ? `Final ${game.away.score}–${game.home.score}` : "Final";
   }
   if (game.status === "postponed") return "Postponed";
-  if (game.status === "live") return "Live";
+  if (game.status === "live") {
+    return game.away.score !== null && game.home.score !== null ? `Live ${game.away.score}–${game.home.score}` : "Live";
+  }
   return formatTipTime(game.startsAt);
 }

@@ -12,6 +12,13 @@ const PAID = { odds: MINUTE, injuries: 4 * MINUTE };
 const CHECK_COST = 2;
 /** The shortest time between two publishes, so a large allowance does not publish without a pause. */
 export const PUBLISH_EVERY_MS = 45_000;
+/** While an NBA game is live, a changed tape or score goes up on the next round. */
+export const PUBLISH_LIVE_MS = 0;
+
+/** How long to wait between publishes. A live NBA game does not wait the usual pause. */
+export function publishEveryMs(nbaLive: boolean): number {
+  return nbaLive ? PUBLISH_LIVE_MS : PUBLISH_EVERY_MS;
+}
 
 export type Check = { kind: "odds"; date: string } | { kind: "injuries" };
 

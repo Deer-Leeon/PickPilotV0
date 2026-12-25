@@ -1,7 +1,7 @@
 import type { Game, GameStatus, Team } from "@/data/types";
 import { gamesOnNight } from "@/lib/slateTeams";
 
-/** One club in a pair. The score is null until the game is final, never 0. */
+/** One club in a pair. The score is null until the game is live or final, never 0. */
 export interface MockupNightSide {
   team: Team;
   score: number | null;
@@ -34,12 +34,12 @@ export interface MockupNight {
 function side(entry: Game["away"], status: GameStatus): MockupNightSide {
   return {
     team: entry.team,
-    score: status === "final" && typeof entry.score === "number" ? entry.score : null,
+    score: (status === "final" || status === "live") && typeof entry.score === "number" ? entry.score : null,
     ...(entry.rank != null ? { rank: entry.rank } : {}),
   };
 }
 
-/** Every game on `date`, as Team selector draws it: each a pair, earliest tip first, then by id. A score appears only on a final. */
+/** Every game on `date`, as Team selector draws it: each a pair, earliest tip first, then by id. A score appears on a live game or a final. */
 export function nightGames(date: string, games: readonly Game[]): MockupNightGame[] {
   return gamesOnNight(games, date).map((entry) => ({
     id: entry.id,

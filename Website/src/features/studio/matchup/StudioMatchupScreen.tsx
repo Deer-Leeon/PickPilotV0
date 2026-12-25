@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { Game, League, SlateDate } from "@/data/types";
 import { formatWeekdayDate } from "@/lib/format";
@@ -25,6 +25,8 @@ import { StudioMatchupPlayers } from "./StudioMatchupPlayers";
 import { StudioMatchupShare } from "./StudioMatchupShare";
 import { StudioCollegeMatchup } from "./StudioCollegeMatchup";
 import type { StudioMatchupBundle } from "./studioDuel";
+import type { LiveMatchup } from "@/data/repository";
+import { applyLiveNight, useLiveMatchup } from "./useLiveMatchup";
 
 /**
  * The game in the URL on one page: each section is its own card, under a
@@ -53,7 +55,15 @@ export function StudioMatchupScreen({
   /** The opened NBA live or final as the Game card reads it. Absent on a scheduled game, and on college. */
   live?: MockupLive | null;
 }) {
-  const { selectedDate, night, gameId, selectDate, selectGame } = useLoadedMatchup(dates, games);
+  const [seen, setSeen] = useState({ games, live });
+  const [overlay, setOverlay] = useState<LiveMatchup | null>(null);
+  if (seen.games !== games || seen.live !== live) {
+    setSeen({ games, live });
+    setOverlay(null);
+  }
+  const shownGames = overlay ? applyLiveNight(games, overlay.games) : games;
+  const shownLive = overlay ? overlay.live : live;
+  const { selectedDate, night, gameId, selectDate, selectGame } = useLoadedMatchup(dates, shownGames);
   const matchupView = useStudioMatchupView();
   const { sample, players, share, dist, bench, teamWindow, compare, attack, stat, rotation } = matchupView;
   const { setSample, setPlayers, setShare, setDist, setBench, setTeamWindow, setCompare, setAttack } = matchupView;
@@ -61,7 +71,16 @@ export function StudioMatchupScreen({
   const game = night.find((entry) => entry.id === gameId);
   const bundle = bundles.find((entry) => entry.gameId === gameId && entry.date === game?.date);
   const form = game ? forms[game.id] : undefined;
-  const selectorGames = useMemo(() => (game ? nightGames(game.date, games) : null), [game, games]);
+  const selectorGames = useMemo(() => (game ? nightGames(game.date, shownGames) : null), [game, shownGames]);
+  const onLiveMatchup = useCallback((payload: LiveMatchup) => {
+    setOverlay(payload);
+  }, []);
+  useLiveMatchup({
+    enabled: league.id === "nba" && game?.status === "live",
+    date: game?.date ?? "",
+    gameId: game?.id ?? "",
+    onUpdate: onLiveMatchup,
+  });
   const dated = dates.find((entry) => entry.date === selectedDate)?.isToday ? undefined : selectedDate;
   // Players can open on another night when this one has no roster, so player links name this matchup's night.
   const playerDate = selectedDate;
@@ -197,7 +216,7 @@ export function StudioMatchupScreen({
               />
               <StudioMatchupBench game={game} bundle={bundle} sample={bench} seasonLabel={seasonLabel} onSample={setBench} />
               <StudioMatchupInjuries league={league.id} game={game} bundle={bundle} date={playerDate} />
-              {matchupHasGame("nba", game.status) ? <StudioMatchupGame live={live ?? null} /> : null}
+              {matchupHasGame("nba", game.status) ? <StudioMatchupGame live={shownLive ?? null} /> : null}
             </div>
           )
         ) : (

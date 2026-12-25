@@ -297,6 +297,7 @@ export const dataRoutes = {
   search: (league: string, revision: number) => `/api/${league}/search?v=${revision}`,
   night: (league: string, date: string, version: string) => `/api/${league}/nights/${date}/${version}`,
   player: (league: string, date: string, version: string, playerId: string) => `/api/${league}/nights/${date}/${version}/${encodeURIComponent(playerId)}`,
+  liveMatchup: (date: string, gameId: string) => `/api/nba/live/matchup?date=${encodeURIComponent(date)}&game=${encodeURIComponent(gameId)}`,
 };
 
 /**

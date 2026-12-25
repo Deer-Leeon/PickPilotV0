@@ -109,6 +109,8 @@
   /* A sheet leaving, the reverse of sheet-up and fade-in. "both" holds it gone until it unmounts. */
   --animate-sheet-down: sheet-down 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
   --animate-fade-out: fade-out 180ms ease-in both;
+  /* The Live pill's dot, while a game is on. */
+  --animate-live-dot: live-dot 1.2s ease-in-out infinite;
 
   @keyframes nav-progress {
     from {
@@ -116,6 +118,15 @@
     }
     to {
       transform: translateX(300%);
+    }
+  }
+  @keyframes live-dot {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
     }
   }
   @keyframes sheet-down {
