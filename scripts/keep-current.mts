@@ -30,7 +30,7 @@ import { writeSavedNbaFiles } from "../Website/src/data/savedFiles.ts";
 import { supabaseWriter } from "../Website/src/data/supabaseClient.ts";
 import { holdUpdaterLock, releaseUpdaterLock } from "../Website/src/data/updaterLock.ts";
 import { advancedRows, fanduelLines, fanduelProps, shotZones, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
-import { nextCursor, reduceGoat, scheduleGames, vendorTeamIds, type GoatPage, type SavedGameId, type SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
+import { nextCursor, reduceGoat, scheduleGames, vendorTeamIds, type GoatPage, type SavedGameId } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
 import { checkKey, dueChecks, fitChecks, openGameIds, PUBLISH_EVERY_MS, unfinishedNights, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
 import { mergePrices, pricedGame, propGame, startedGames } from "../Website/src/data/closingPrices.ts";
@@ -38,7 +38,18 @@ import { confirmGames, keepNights, NO_CHECKS, oldestCheck, readChecks, type Data
 import { nextPropGame, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
 import { publishWait } from "../Website/src/data/studioFiles/publishWait.ts";
 import { syncWait } from "../Website/src/data/syncWait.ts";
-import { mockupCast, type CastLine } from "../Website/src/lib/research/studio/mockupCast.ts";
+import { nbaCheckpointKey, nbaFinalsMissingTape, nbaTapeFromCheckpoint, type NbaPlayFinal } from "../Website/src/data/nbaPlaysKeep.ts";
+import {
+  defaultNbaPlayGet,
+  fetchNbaBalldontliePlays,
+  fetchNbaEspnPlays,
+  fillNbaPlayTape,
+  loadNbaPlayCheckpoint,
+  readNbaPlayTapes,
+  saveNbaPlayTape,
+} from "../Website/src/data/nbaPlaysPull.ts";
+import type { SavedPlayGame } from "../Website/src/data/fixtures/nba/realPlays.ts";
+import type { RealScheduleRow } from "../Website/src/data/fixtures/nba/realSchedule.ts";
 
 console.log = (...parts: unknown[]) => {
   writeSync(1, `${parts.map(String).join(" ")}\n`);
@@ -110,6 +121,32 @@ async function call(url: string): Promise<unknown | null> {
     return response.json();
   }
   return null;
+}
+
+/** Same allowance as `call`, with the status kept so a closed plays key can fall back to ESPN. */
+async function callPlays(url: string): Promise<{ status: number; body: unknown }> {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    if (remaining <= 0 && resetAt > Date.now()) await sleep(resetAt - Date.now() + 250);
+    const response = await fetch(url, { headers: { Authorization: key }, signal: AbortSignal.timeout(60_000) });
+    noteLimit(response);
+    if (response.status === 429) {
+      remaining = 0;
+      if (resetAt <= Date.now()) resetAt = Date.now() + 60_000;
+      continue;
+    }
+    if (response.status >= 500 && attempt < 5) continue;
+    const text = await response.text();
+    let body: unknown = null;
+    try {
+      body = JSON.parse(text) as unknown;
+    } catch {
+      body = null;
+    }
+    if (response.ok) progressedAt = Date.now();
+    else console.log(`${response.status} ${new URL(url).pathname}`);
+    return { status: response.status, body };
+  }
+  return { status: 0, body: null };
 }
 
 function easternDay(offsetDays: number): string {
@@ -757,69 +794,83 @@ function upcomingProps(): SavedGameId[] {
     .sort((a, b) => a.date.localeCompare(b.date) || a.vendorId - b.vendorId);
 }
 
-function runScript(name: string): void {
-  remaining = 0;
-  resetAt = Date.now() + 90_000;
-  const result = spawnSync(process.execPath, ["--experimental-strip-types", resolve(root, "scripts", name)], { cwd: root, stdio: "inherit" });
-  if (result.status !== 0) console.log(`${name} exited ${result.status ?? "missing"}`);
-}
+const nbaTapeFailedAt = new Map<number, number>();
+const NBA_TAPE_RETRY_MS = 30 * 60_000;
+let nbaPlaysPreferEspn = false;
 
-function played(min: number | null): boolean {
-  return min !== null && min > 0;
-}
-
-/** The five gallery clubs, from the same season totals the mockups page uses. */
-function galleryClubs(): string[] {
-  const logs = readJson<SavedPlayerGame[]>("real-player-games.json");
-  const lines: CastLine[] = [];
-  for (const row of logs) {
-    if (row.season !== SEASON || !played(row.min)) continue;
-    lines.push({
-      id: String(row.playerId),
-      name: row.name,
-      team: row.team,
-      position: row.position,
-      date: row.date,
-      pts: row.pts,
-      reb: row.reb,
-      ast: row.ast,
-      fg3m: row.fg3m,
-      fga: row.fga,
-    });
-  }
-  return mockupCast(lines).map((club) => club.teamAbbr);
-}
-
-/** Each gallery club's latest final key, once. */
-function latestFinalKeys(): string[] {
-  const schedule = readJson<ScheduleRow[]>("real-schedule.json");
-  const keys: string[] = [];
-  const seen = new Set<string>();
-  for (const club of galleryClubs()) {
-    const finals = schedule
-      .filter((row) => (row.season ?? SEASON) === SEASON && row.status === "final" && (row.away === club || row.home === club))
-      .sort((a, b) => b.date.localeCompare(a.date) || b.startsAt.localeCompare(a.startsAt));
-    const game = finals[0];
-    if (!game) continue;
-    const key = `${game.date}|${game.away}|${game.home}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    keys.push(key);
-  }
-  return keys;
-}
-
-function refreshPlays(): void {
-  const tapes = new Map(
-    readJson<{ date: string; away: string; home: string; plays: unknown[] }[]>("real-plays.json").map((row) => [`${row.date}|${row.away}|${row.home}`, row]),
+function missingNbaTapes(): NbaPlayFinal[] {
+  return nbaFinalsMissingTape(
+    readJson<RealScheduleRow[]>("real-schedule.json"),
+    readJson<SavedGameId[]>("real-game-ids.json"),
+    readNbaPlayTapes(),
+    easternDay(-1),
+    easternDay(0),
   );
-  const missing = latestFinalKeys().some((key) => {
-    const tape = tapes.get(key);
-    return !tape || tape.plays.length === 0;
-  });
-  if (!missing) return;
-  console.log("Updating play-by-play.");
-  runScript("pull-plays.mts");
+}
+
+function writeNbaTape(tape: SavedPlayGame): void {
+  if (!saveNbaPlayTape(tape)) return;
+  nbaDirty = true;
+  console.log(`Saved plays for ${tape.away} @ ${tape.home} ${tape.date}.`);
+}
+
+/** Checkpoint hits rebuild with no vendor call. */
+function rebuildNbaTapesFromCheckpoint(): void {
+  const checkpoint = loadNbaPlayCheckpoint();
+  for (const game of missingNbaTapes()) {
+    const tape = nbaTapeFromCheckpoint(game, checkpoint.get(nbaCheckpointKey(game.vendorId)));
+    if (tape) writeNbaTape(tape);
+  }
+}
+
+function nextNbaTape(): NbaPlayFinal | null {
+  const now = Date.now();
+  return missingNbaTapes().find((game) => {
+    const failed = nbaTapeFailedAt.get(game.vendorId);
+    return failed === undefined || now - failed >= NBA_TAPE_RETRY_MS;
+  }) ?? null;
+}
+
+/** One missing final. BallDontLie uses this round's allowance headers. */
+async function refreshOneNbaTape(): Promise<boolean> {
+  const game = nextNbaTape();
+  if (!game) return false;
+  if (remaining <= 0 && resetAt > Date.now() && !nbaPlaysPreferEspn) return false;
+  try {
+    const result = await fillNbaPlayTape(
+      game,
+      loadNbaPlayCheckpoint(),
+      {
+        balldontlie: (vendorId) => fetchNbaBalldontliePlays(vendorId, callPlays, key),
+        espn: (row) => fetchNbaEspnPlays(row, defaultNbaPlayGet),
+      },
+      nbaPlaysPreferEspn,
+    );
+    if (result.source === "espn") nbaPlaysPreferEspn = true;
+    if (!result.tape) {
+      nbaTapeFailedAt.set(game.vendorId, Date.now());
+      console.log(`No plays for ${game.away} @ ${game.home} ${game.date}.`);
+      return result.asked;
+    }
+    writeNbaTape(result.tape);
+    nbaTapeFailedAt.delete(game.vendorId);
+    return true;
+  } catch (error) {
+    nbaTapeFailedAt.set(game.vendorId, Date.now());
+    console.log(`Plays for ${game.away} @ ${game.home} ${game.date} failed: ${(error as Error).message}`);
+    return true;
+  }
+}
+
+/** After the head jobs, take leftover allowance for tapes. Quiet hours may take more than one. */
+async function refreshNbaTapes(): Promise<void> {
+  rebuildNbaTapesFromCheckpoint();
+  const most = quiet() ? Number.POSITIVE_INFINITY : 1;
+  for (let taken = 0; taken < most; taken += 1) {
+    if (remaining <= 0 && resetAt > Date.now() && !nbaPlaysPreferEspn) break;
+    const moved = await refreshOneNbaTape();
+    if (!moved) break;
+  }
 }
 
 let collegePull: ChildProcess | null = null;
@@ -1114,10 +1165,11 @@ while (true) {
     if (index >= head.length) tailCursor += 1;
   }
 
+  await refreshNbaTapes();
+
   if (quiet()) {
     if (averagesFor !== today && finalsToday() > 0) await refreshAverages();
     if (statsNight()) await refreshNightStats();
-    if (!process.env.PICKPILOT_DATA) refreshPlays();
     publishDaily();
   }
 

@@ -810,8 +810,8 @@
 /*
  * Matchup section tabs. `sectionFollow` sets data-reading-section on <html>
  * from the scroll position and from a click, and the line sits under that
- * tab. The ids are sectionElementId: matchup- plus odds, court, lineups,
- * players, share, injuries.
+ * tab. The ids are sectionElementId: matchup- plus every Studio Matchup
+ * section.
  */
 html[data-reading-section] [data-section-nav] a {
   border-bottom-color: transparent;
@@ -826,7 +826,11 @@ html[data-reading-section="matchup-court"] [data-section-nav] a[href="#matchup-c
 html[data-reading-section="matchup-lineups"] [data-section-nav] a[href="#matchup-lineups"],
 html[data-reading-section="matchup-players"] [data-section-nav] a[href="#matchup-players"],
 html[data-reading-section="matchup-share"] [data-section-nav] a[href="#matchup-share"],
-html[data-reading-section="matchup-injuries"] [data-section-nav] a[href="#matchup-injuries"] {
+html[data-reading-section="matchup-top25"] [data-section-nav] a[href="#matchup-top25"],
+html[data-reading-section="matchup-splits"] [data-section-nav] a[href="#matchup-splits"],
+html[data-reading-section="matchup-bench"] [data-section-nav] a[href="#matchup-bench"],
+html[data-reading-section="matchup-injuries"] [data-section-nav] a[href="#matchup-injuries"],
+html[data-reading-section="matchup-game"] [data-section-nav] a[href="#matchup-game"] {
   border-bottom-color: var(--color-indicator);
   color: var(--color-fg);
   font-weight: 600;

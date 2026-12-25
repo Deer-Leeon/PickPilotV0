@@ -1,7 +1,8 @@
 /**
  * Copy the current NBA save onto this machine, then fetch the gallery's
- * play-by-play. Use it after the updater moves off this Mac, before tests or
- * a deploy. College copies the published snapshot and does not call a vendor.
+ * play-by-play. The live updater fills every final; this Mac copy asks only
+ * for the five mockup clubs. College copies the published snapshot and does
+ * not call a vendor.
  *
  *   node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/download-current.mts
  */
@@ -38,8 +39,12 @@ if (college && process.env.PICKPILOT_DATA) {
   console.log("College snapshot is not published yet.");
 }
 
-const plays = spawnSync(process.execPath, ["--experimental-strip-types", resolve(root, "scripts/pull-plays.mts")], {
-  cwd: root,
-  stdio: "inherit",
-});
+const plays = spawnSync(
+  process.execPath,
+  ["--experimental-strip-types", "--import", "./Website/scripts/node-ts.mjs", resolve(root, "scripts/pull-plays.mts"), "--gallery"],
+  {
+    cwd: root,
+    stdio: "inherit",
+  },
+);
 process.exit(plays.status ?? 1);

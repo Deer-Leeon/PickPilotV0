@@ -6,6 +6,7 @@ import type { Game, League, SlateDate } from "@/data/types";
 import { formatWeekdayDate } from "@/lib/format";
 import type { MatchupForm } from "@/lib/research/studio/matchupForm";
 import type { CollegeMatchupResearch } from "@/lib/research/studio/collegeMatchup";
+import type { MockupLive } from "@/lib/research/studio/mockupLive";
 import { SHARE_STATS, type ShareStat } from "@/lib/research/studio/scoringShare";
 import { nightGames } from "@/lib/research/studio/mockupNight";
 import { routes } from "@/lib/routes";
@@ -16,6 +17,7 @@ import { StudioMatchupBar } from "./StudioMatchupBar";
 import { StudioMatchupBench } from "./StudioMatchupBench";
 import { StudioMatchupCourt } from "./StudioMatchupCourt";
 import { MatchupCrumbLabel, StudioMatchupTop } from "./StudioMatchupTop";
+import { StudioMatchupGame } from "./StudioMatchupGame";
 import { StudioMatchupInjuries } from "./StudioMatchupInjuries";
 import { StudioMatchupLineups } from "./StudioMatchupLineups";
 import { StudioMatchupOdds } from "./StudioMatchupOdds";
@@ -37,6 +39,7 @@ export function StudioMatchupScreen({
   bundles,
   forms,
   college,
+  live,
 }: {
   league: League;
   dates: readonly SlateDate[];
@@ -47,6 +50,8 @@ export function StudioMatchupScreen({
   forms: Readonly<Record<string, MatchupForm>>;
   /** College research for the opened game. Absent on the NBA page. */
   college?: CollegeMatchupResearch | null;
+  /** The opened NBA final as the Game card reads it. Absent on a scheduled or live game, and on college. */
+  live?: MockupLive | null;
 }) {
   const { selectedDate, night, gameId, selectDate, selectGame } = useLoadedMatchup(dates, games);
   const matchupView = useStudioMatchupView();
@@ -192,6 +197,7 @@ export function StudioMatchupScreen({
               />
               <StudioMatchupBench game={game} bundle={bundle} sample={bench} seasonLabel={seasonLabel} onSample={setBench} />
               <StudioMatchupInjuries league={league.id} game={game} bundle={bundle} date={playerDate} />
+              {game.status === "final" ? <StudioMatchupGame live={live ?? null} /> : null}
             </div>
           )
         ) : (

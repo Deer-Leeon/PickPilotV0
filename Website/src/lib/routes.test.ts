@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routes, studioLinks, switchLeagueHref, withStudioSeason } from "./routes";
+import { matchupSectionsFor, routes, studioLinks, switchLeagueHref, withStudioSeason } from "./routes";
 
 describe("switchLeagueHref", () => {
   it("keeps the Studio page and the color, and drops what belongs to the league", () => {
@@ -85,6 +85,18 @@ describe("routes.studioMatchup", () => {
   it("keeps Scoring share's stat after its sample, and leaves points out", () => {
     expect(routes.studioMatchup("nba", "g1", undefined, { share: "l10", dist: "reb" })).toBe("/nba/studio/matchup?game=g1&share=l10&dist=reb");
     expect(routes.studioMatchup("nba", "g1", undefined, { dist: "pts" })).toBe("/nba/studio/matchup?game=g1");
+  });
+
+  it("writes Game as the Matchup section", () => {
+    expect(routes.studioMatchup("nba", "g1", undefined, { section: "game" })).toBe("/nba/studio/matchup?game=g1&section=game");
+  });
+});
+
+describe("matchupSectionsFor", () => {
+  it("keeps Game off a scheduled NBA game and last on a final", () => {
+    expect(matchupSectionsFor("nba")).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries"]);
+    expect(matchupSectionsFor("nba", false)).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries"]);
+    expect(matchupSectionsFor("nba", true)).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries", "game"]);
   });
 });
 

@@ -6,6 +6,7 @@ import {
   getCbbGameTape,
   getCbbPolls,
   getLeague,
+  getNbaGameTape,
   getRealMatchupSources,
   getRealSlateDates,
   getRealTeamProfiles,
@@ -13,10 +14,11 @@ import {
   getStandingConferences,
 } from "@/data/repository";
 import { StudioMatchupScreen } from "@/features/studio/matchup/StudioMatchupScreen";
-import { bundlesFor } from "@/features/studio/matchup/studioDuel";
+import { bundlesFor, nbaGameLiveLineup } from "@/features/studio/matchup/studioDuel";
 import { collegeMatchupResearch, type CollegeMatchupBox, type CollegeMatchupTape } from "@/lib/research/studio/collegeMatchup";
 import { matchupForm } from "@/lib/research/studio/matchupForm";
 import { conferencesFromGames } from "@/lib/research/studio/mockupStandings";
+import { nbaGameLive } from "@/lib/research/studio/nbaGameLive";
 import { seasonFromQuery } from "@/lib/season";
 import { defaultSlateDate } from "@/lib/slateDate";
 import type { Game } from "@/data/types";
@@ -114,5 +116,11 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
   });
 
   const forms = Object.fromEntries(night.map((game) => [game.id, matchupForm(game, games, conferences)]));
-  return <StudioMatchupScreen league={league} dates={dates} games={night} bundles={bundles} forms={forms} />;
+  let live = null;
+  if (opened?.status === "final") {
+    const tape = await getNbaGameTape(opened.date, opened.id);
+    const bundle = bundles.find((entry) => entry.gameId === opened.id && entry.date === opened.date);
+    live = nbaGameLive(opened, tape?.plays ?? null, bundle ? nbaGameLiveLineup(bundle) : null);
+  }
+  return <StudioMatchupScreen league={league} dates={dates} games={night} bundles={bundles} forms={forms} live={live} />;
 }

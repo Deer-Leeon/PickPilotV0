@@ -33,8 +33,8 @@ import { realSlateDates } from "./fixtures/nba/realSchedule";
 import { sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
 import { cbbStudioRevision, readCbbClub, readCbbGameTape, readCbbLeaders, readCbbProps, readCbbShared } from "./cbbStudioFiles/read";
 import type { CbbClubFile, CbbGameTape, CbbPollsFile } from "./cbbStudioFiles/build";
-import type { MatchupFile } from "./studioFiles/format";
-import { COMPUTED_VERSION, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, studioManifest, studioRevision, type PlayerNightRead } from "./studioFiles/read";
+import type { MatchupFile, NbaGameTape } from "./studioFiles/format";
+import { COMPUTED_VERSION, readNbaGameTape, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, studioManifest, studioRevision, type PlayerNightRead } from "./studioFiles/read";
 import { DEFAULT_SEASON, PRIOR_SEASON, type SeasonYear } from "@/lib/season";
 import type {
   ClubBenchDepth,
@@ -225,6 +225,11 @@ export async function getCbbClubBoxes(teamId: string): Promise<CbbClubFile | nul
 /** One final's halves and plays. Null for a scheduled game or a final with neither. */
 export async function getCbbGameTape(date: string, gameId: string): Promise<CbbGameTape | null> {
   return readCbbGameTape(date, gameId);
+}
+
+/** One NBA final's saved plays. Null for a scheduled game, a live game, or a final with none. */
+export async function getNbaGameTape(date: string, gameId: string): Promise<NbaGameTape | null> {
+  return readNbaGameTape(date, gameId);
 }
 
 /** Both clubs' starters against bench before tip, for the last 10 and the season, per game in the same order. */

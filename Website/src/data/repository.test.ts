@@ -6,6 +6,7 @@ import {
   getClubRecords,
   getLeague,
   getLeagues,
+  getNbaGameTape,
   getNightLeaders,
   getPlayerNightView,
   getSearchIndex,
@@ -47,6 +48,18 @@ describe("league", () => {
     for (const book of books) expect(contrastRatio(book.color, book.onColor), book.id).toBeGreaterThanOrEqual(4.5);
     expect(await getSportsbooks("cbb")).toEqual(books);
     expect(await getSportsbooks("nfl")).toEqual([]);
+  });
+
+  it("reads one NBA final's tape without the caller loading the league file", async () => {
+    const tape = await getNbaGameTape("2026-12-23", "sas-bkn");
+    expect(tape?.gameId).toBe("sas-bkn");
+    expect(tape?.date).toBe("2026-12-23");
+    expect(tape?.away).toBe("SAS");
+    expect(tape?.home).toBe("BKN");
+    expect(tape?.plays.length).toBeGreaterThan(0);
+    expect(await getNbaGameTape("2026-12-25", "mia-bos")).toBeNull();
+    expect(await getNbaGameTape("2026-12-25", "sas-nyk")).toBeNull();
+    expect(await getNbaGameTape("2026-10-20", "bos-det")).toBeNull();
   });
 
   it("packs college Leaders from the seed props, and an empty night stays empty", async () => {

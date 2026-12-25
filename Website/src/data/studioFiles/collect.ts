@@ -1,5 +1,5 @@
 import type { PlayerNightFile } from "@/lib/research/broadcast/playerFile";
-import { buildNightFile, buildPlayerNight, buildSharedFile, studioNights } from "./build";
+import { buildNbaGameTape, buildNightFile, buildPlayerNight, buildSharedFile, nbaGameKey, nbaGameTapeKeys, readNbaPlayTapes, studioNights } from "./build";
 import { SHARED_KEYS, encodeStudioFile, type EncodedFile, type StudioFileKey } from "./format";
 
 /** Receives each file as it is built, so a full season is never held in memory. */
@@ -36,7 +36,21 @@ export function collectNight(date: string, sink: StudioFileSink): Record<string,
   return files as Record<string, string>;
 }
 
+/** One file per final that saved plays. */
+export function collectTapes(sink: StudioFileSink): Record<string, string> {
+  const tapes = readNbaPlayTapes();
+  const files: Record<string, string> = {};
+  for (const { date, gameId } of nbaGameTapeKeys(tapes)) {
+    const tape = buildNbaGameTape(date, gameId, tapes);
+    if (!tape) continue;
+    const file = encodeStudioFile(tape);
+    sink(file);
+    files[nbaGameKey(date, gameId)] = file.hash;
+  }
+  return files;
+}
+
 /** Every file of the season. */
 export function collectSeason(sink: StudioFileSink): Record<string, string> {
-  return Object.assign(collectShared(sink), ...studioNights().map((date) => collectNight(date, sink)));
+  return Object.assign(collectShared(sink), ...studioNights().map((date) => collectNight(date, sink)), collectTapes(sink));
 }

@@ -8,8 +8,8 @@ import { boardRows, postedBoardProps } from "@/lib/research/broadcast/playerBoar
 import { broadcastPropBoard } from "@/lib/research/broadcast/broadcastProps";
 import { packGames, packShellSeason, shellGames, unpackGames } from "@/lib/shellSeason";
 import { loadRealGames } from "../fixtures/nba/realSchedule";
-import { buildPlayerNight, buildSharedFile, studioNights } from "./build";
-import { collectNight } from "./collect";
+import { buildNbaGameTape, buildPlayerNight, buildSharedFile, readNbaPlayTapes, studioNights } from "./build";
+import { collectNight, collectSeason, collectTapes } from "./collect";
 import { decodeStudioFile, encodeStudioFile, newerManifest, parseStudioManifest, SHARED_KEYS, STUDIO_FILES_FORMAT, type StudioManifest } from "./format";
 import { openStudioPack, writeStudioPack } from "./pack";
 
@@ -72,6 +72,38 @@ describe("shared files", () => {
     expect(shellGames(packShellSeason(games)).map((game) => [game.date, game.id, game.startsAt])).toEqual(games.map((game) => [game.date, game.id, game.startsAt]));
     expect(studioNights()).toContain(DATE);
   });
+});
+
+describe("one final's tape", () => {
+  it("returns the SAS–BKN seed tape, and null when the game is not a packed final", () => {
+    const tape = buildNbaGameTape("2026-12-23", "sas-bkn");
+    const seed = readNbaPlayTapes().find((row) => row.date === "2026-12-23" && row.away === "SAS" && row.home === "BKN");
+    expect(tape).toEqual({ gameId: "sas-bkn", date: "2026-12-23", away: "SAS", home: "BKN", plays: seed?.plays });
+    expect(tape?.plays.length).toBeGreaterThan(0);
+    expect(buildNbaGameTape("2026-12-25", "mia-bos")).toBeNull();
+    expect(buildNbaGameTape("2026-12-25", "sas-nyk")).toBeNull();
+    expect(buildNbaGameTape("2026-10-20", "bos-det")).toBeNull();
+  });
+
+  it("names one game file per seed tape, and leaves plays off the night files", () => {
+    const tapeFiles = collectTapes(() => {});
+    expect(Object.keys(tapeFiles).sort()).toEqual([
+      "game/2026-12-23/chi-mia",
+      "game/2026-12-23/den-lal",
+      "game/2026-12-23/ind-phx",
+      "game/2026-12-23/okc-nop",
+      "game/2026-12-23/sas-bkn",
+    ]);
+    const bodies = new Map<string, Buffer>();
+    const files = collectSeason((file) => bodies.set(file.hash, file.body));
+    expect(Object.keys(files).filter((key) => key.startsWith("game/")).sort()).toEqual(Object.keys(tapeFiles).sort());
+    const night = decodeStudioFile<Record<string, unknown>>(bodies.get(files["night/2026-12-23"]!)!);
+    const matchup = decodeStudioFile<Record<string, unknown>>(bodies.get(files["matchup/2026-12-23"]!)!);
+    expect(night).not.toHaveProperty("plays");
+    expect(matchup).not.toHaveProperty("plays");
+    const packed = decodeStudioFile<{ plays: unknown[] }>(bodies.get(files["game/2026-12-23/sas-bkn"]!)!);
+    expect(packed.plays.length).toBeGreaterThan(0);
+  }, 120_000);
 });
 
 describe("the manifest", () => {

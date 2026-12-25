@@ -8,7 +8,7 @@ import { phoneSavedFiles, readSupabaseEnv } from "../supabaseEnv";
 import type { DataChecks } from "../dataChecks";
 import type { PlayerResearch } from "../types";
 import type { BuiltNight } from "./build";
-import type { NightFiles, NightKind, SharedFiles, SharedKey, StudioFileKey, StudioManifest } from "./format";
+import type { NbaGameTape, NightFiles, NightKind, SharedFiles, SharedKey, StudioFileKey, StudioManifest } from "./format";
 import { checksFor, currentManifest, packedManifest, readStudioFile } from "./source";
 
 /** The name a night has when it was worked out here instead of read from a file. */
@@ -110,4 +110,12 @@ async function openNight(date: string, version: string, playerId: string | null)
 /** The night's board, and research for the named player. */
 export async function readPlayerNight(date: string, playerId: string | null): Promise<PlayerNightRead> {
   return (await firstReadable(`night/${date}`, (name) => openNight(date, name, playerId))) ?? openNight(date, COMPUTED_VERSION, playerId);
+}
+
+/** One final's saved plays. Null for a scheduled game, a live game, or a final with none. */
+export async function readNbaGameTape(date: string, gameId: string): Promise<NbaGameTape | null> {
+  const key = `game/${date}/${gameId}` as const;
+  const packed = await firstReadable(key, (name) => readStudioFile<NbaGameTape>(name));
+  if (packed) return packed;
+  return compute(key, (builders) => builders.buildNbaGameTape(date, gameId));
 }

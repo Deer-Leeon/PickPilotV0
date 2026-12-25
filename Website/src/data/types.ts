@@ -537,6 +537,8 @@ export interface RealMatchupSource {
   rosters: GameRosters;
   /** True once the current injury list has been saved. */
   injuriesSaved: boolean;
+  /** Whether the saved five actually played. Null when no lineup was saved. */
+  lineupSource: "actual" | "projected" | null;
 }
 
 /** One game with its players. */

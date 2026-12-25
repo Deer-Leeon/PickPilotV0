@@ -20,7 +20,11 @@ export const SECTION_FOLLOW_SCRIPT = `(function () {
     "matchup-lineups": 1,
     "matchup-players": 1,
     "matchup-share": 1,
-    "matchup-injuries": 1
+    "matchup-top25": 1,
+    "matchup-splits": 1,
+    "matchup-bench": 1,
+    "matchup-injuries": 1,
+    "matchup-game": 1
   };
   var current = "";
   var holdUntil = 0;

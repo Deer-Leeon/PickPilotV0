@@ -87,6 +87,10 @@ test("Matchup: the chosen tab is kept in view", async ({ page }) => {
   await expect(tabs.getByRole("link", { name: "Injuries", exact: true })).toHaveAttribute("aria-current", "location");
   await expect.poll(() => inRow("Injuries")).toBe(true);
 
+  await choose("Game");
+  await expect(tabs.getByRole("link", { name: "Game", exact: true })).toHaveAttribute("aria-current", "location");
+  await expect.poll(() => inRow("Game")).toBe(true);
+
   await choose("Odds");
   await expect(tabs.getByRole("link", { name: "Odds", exact: true })).toHaveAttribute("aria-current", "location");
   await expect.poll(() => inRow("Odds")).toBe(true);

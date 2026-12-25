@@ -1,4 +1,5 @@
 import type { ClubBenchDepth, Game, GameLineOffer, GameRoster, GameRosters, InjuryReportEntry, RealMatchupSource, RotationPlayer, Team, TeamProfile } from "@/data/types";
+import type { NbaGameLiveLineup } from "@/lib/research/studio/nbaGameLive";
 
 export interface StudioTeamSlice {
   profile: TeamProfile;
@@ -17,6 +18,8 @@ export interface StudioMatchupBundle {
   rosters: GameRosters;
   /** True once the current injury list has been saved. A final still carries none of it. */
   injuriesSaved: boolean;
+  /** Whether the saved five actually played. Null when no lineup was saved. */
+  lineupSource: "actual" | "projected" | null;
   awayInjuries: InjuryReportEntry[];
   homeInjuries: InjuryReportEntry[];
   awayStarters: StudioDuelist[];
@@ -46,6 +49,7 @@ export function emptyRealBundle(game: Game): StudioMatchupBundle {
     date: game.date,
     gameId: game.id,
     injuriesSaved: false,
+    lineupSource: null,
     rosters: { gameId: game.id, lineupStatus: "projected", away: roster(game.away.team), home: roster(game.home.team) },
     awayInjuries: [],
     homeInjuries: [],
@@ -68,6 +72,7 @@ export function bundleFromSource(game: Game, source: RealMatchupSource): StudioM
   return {
     ...emptyRealBundle(game),
     injuriesSaved: source.injuriesSaved,
+    lineupSource: source.lineupSource,
     rosters: source.rosters,
     awayInjuries: away.injuries,
     homeInjuries: home.injuries,
@@ -84,6 +89,18 @@ export function bundlesFor(games: readonly Game[], sources: readonly RealMatchup
     const source = sources[index];
     return source ? bundleFromSource(game, source) : emptyRealBundle(game);
   });
+}
+
+/** The saved lineup as the Game card reads it. Null when none was saved. */
+export function nbaGameLiveLineup(bundle: StudioMatchupBundle): NbaGameLiveLineup | null {
+  if (!bundle.lineupSource) return null;
+  const side = (starters: readonly StudioDuelist[], bench: readonly StudioDuelist[]) =>
+    [...starters, ...bench].map((entry) => ({ name: entry.player.player.name, starter: entry.player.player.role === "starter" }));
+  return {
+    source: bundle.lineupSource,
+    awayPlayers: side(bundle.awayStarters, bundle.awayBench),
+    homePlayers: side(bundle.homeStarters, bundle.homeBench),
+  };
 }
 
 /** Everyone in the game's rotation, so an injury note can be matched to the teammate it names. */

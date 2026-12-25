@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { changedNights, expiredFiles, mergeFiles, nextRevision, parsePublishState, NEW_STATE, type PublishInputs } from "./publish";
+import { ensureSavedNbaFromFiles } from "../savedNba";
+import { readNbaPlayTapes } from "./build";
+import { changedNights, expiredFiles, mergeFiles, nextRevision, parsePublishState, publishInputs, NEW_STATE, type PublishInputs } from "./publish";
 import { publishWait } from "./publishWait";
 
 const NIGHTS = ["2026-12-20", "2026-12-22", "2026-12-23", "2026-12-28", "2027-01-05"];
@@ -7,6 +9,7 @@ const TODAY = "2026-12-23";
 const inputs = (change: Partial<Record<string, { own?: string; played?: string }>> = {}, current = "c"): PublishInputs => ({
   nights: Object.fromEntries(NIGHTS.map((date) => [date, { own: "o", played: "p", ...change[date] }])),
   current,
+  plays: "tapes",
 });
 const due = (now: PublishInputs) => changedNights(inputs(), now, NIGHTS, TODAY);
 
@@ -34,6 +37,20 @@ describe("the manifest", () => {
     expect(mergeFiles({ shell: "a", "night/2026-12-20": "b", "night/2026-12-21": "c" }, { shell: "d" }, NIGHTS)).toEqual({ shell: "d", "night/2026-12-20": "b" });
   });
 
+  it("keeps a current game tape and drops one whose night left the season", () => {
+    expect(
+      mergeFiles(
+        { "game/2026-12-23/sas-bkn": "old", "game/2026-12-21/nyk-bos": "gone", "night/2026-12-20": "b" },
+        {},
+        NIGHTS,
+        false,
+      ),
+    ).toEqual({ "game/2026-12-23/sas-bkn": "old", "night/2026-12-20": "b" });
+    expect(mergeFiles({ "game/2026-12-23/sas-bkn": "old" }, { "game/2026-12-23/sas-bkn": "new" }, NIGHTS, true)).toEqual({
+      "game/2026-12-23/sas-bkn": "new",
+    });
+  });
+
   it("always moves the revision forward", () => {
     expect(nextRevision(null, 5_000)).toBe(5);
     expect(nextRevision({ format: 1, revision: 9, files: {} }, 5_000)).toBe(10);
@@ -42,6 +59,13 @@ describe("the manifest", () => {
 
 it("removes a file only after two full passes without a use", () => {
   expect(expiredFiles(["a", "b"], ["b", "c"])).toEqual(["b"]);
+});
+
+it("changes when the plays digest changes", () => {
+  const saved = ensureSavedNbaFromFiles();
+  const tapes = readNbaPlayTapes();
+  expect(publishInputs(saved, tapes).plays).not.toBe(publishInputs(saved, []).plays);
+  expect(publishInputs(saved, tapes).plays).toBe(publishInputs(saved, tapes).plays);
 });
 
 it("starts over when the state is unreadable or from another format", () => {

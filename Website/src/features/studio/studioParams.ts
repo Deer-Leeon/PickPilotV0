@@ -128,7 +128,7 @@ export function useStudioMatchup<T extends Pick<Game, "id" | "date" | "startsAt"
   const firstId = night[0]?.id ?? null;
   const gameId = game && night.some((entry) => entry.id === game) ? game : firstId;
   const selectGame = (next: string) => {
-    // College Matchup loads only the opened game's boxes and tape, so the game has to be asked for again.
+    // Matchup loads only the opened game's tape, and college also its boxes, so the game has to be asked for again.
     void setGame(next === firstId ? null : next, { shallow: false });
   };
   const chooseDate = (next: string) => {

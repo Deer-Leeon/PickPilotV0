@@ -80,6 +80,7 @@ describe("buildRealMatchupSource", () => {
   it("puts five starters in PG to C order", () => {
     const source = buildRealMatchupSource(game("final", "2026-12-08"), index([lineup], [], { savedAt: null, entries: [] }));
     expect(source.rosters.lineupStatus).toBe("confirmed");
+    expect(source.lineupSource).toBe("actual");
     expect(source.rosters.away.starters.map((entry) => entry.player.matchupPosition)).toEqual([...FIVE]);
     expect(source.rosters.home.starters).toHaveLength(5);
     expect(source.rosters.away.starters[0]?.player.headshotKey).toBeNull();
@@ -152,5 +153,12 @@ describe("buildRealMatchupSource", () => {
     expect(scheduled.rosters.away.injuries[0]?.impactNote).toBeNull();
     expect(scheduled.rosters.home.injuries).toEqual([]);
     expect(scheduled.rosters.lineupStatus).toBe("projected");
+    expect(final.lineupSource).toBe("actual");
+    expect(scheduled.lineupSource).toBe("projected");
+  });
+
+  it("leaves the lineup source empty when none was saved", () => {
+    const source = buildRealMatchupSource(game("final", "2026-12-08"), index([], [], { savedAt: null, entries: [] }));
+    expect(source.lineupSource).toBeNull();
   });
 });

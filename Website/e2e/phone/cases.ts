@@ -58,6 +58,7 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Matchup scoring share", path: `${MATCHUP}&section=share` },
   { name: "Matchup share rebounds", path: `${MATCHUP}&section=share&dist=reb` },
   { name: "Matchup injuries", path: `${MATCHUP}&section=injuries` },
+  { name: "Matchup game", path: "/nba/studio/matchup?date=2026-12-23&game=sas-bkn&section=game" },
   // A scheduled game still shows the saved injury report. A final keeps none.
   { name: "Matchup injuries report", path: injuriesMatchup().path },
   { name: "Matchup bench", path: "/nba/studio/matchup?date=2026-12-12&game=nyk-mia&section=bench" },

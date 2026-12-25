@@ -16,8 +16,8 @@ import { balldontlieDir } from "../src/data/dataPaths.ts";
 import { readChecks, type DataChecks } from "../src/data/dataChecks.ts";
 import { ensureBucket, writeNbaSnapshot } from "../src/data/nbaSnapshot.ts";
 import { ensureSavedNbaFromFiles } from "../src/data/savedNba.ts";
-import { studioNights } from "../src/data/studioFiles/build.ts";
-import { collectNight, collectShared } from "../src/data/studioFiles/collect.ts";
+import { readNbaPlayTapes, studioNights } from "../src/data/studioFiles/build.ts";
+import { collectNight, collectShared, collectTapes } from "../src/data/studioFiles/collect.ts";
 import { STUDIO_FILES_FORMAT, type EncodedFile, type StudioManifest } from "../src/data/studioFiles/format.ts";
 import { changedNights, expiredFiles, fullPassDue, mergeFiles, NEW_STATE, nextRevision, parsePublishState, publishInputs, snapshotDue, type PublishState } from "../src/data/studioFiles/publish.ts";
 import { listStudioFiles, removeStudioFiles, uploadManifest, uploadRevision, uploadStudioFile } from "../src/data/studioFiles/storage.ts";
@@ -97,10 +97,12 @@ const full = process.argv.includes("--full") || process.argv.includes("--daily")
 // Read before the prices, so a time is never newer than the price it is about.
 const checked = readChecked();
 const saved = ensureSavedNbaFromFiles();
-const inputs = publishInputs(saved);
+const tapes = readNbaPlayTapes();
+const inputs = publishInputs(saved, tapes);
 const nights = studioNights();
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(started);
 const due = full ? nights : changedNights(state.inputs, inputs, nights, today);
+const tapesChanged = full || !state.inputs || state.inputs.plays !== inputs.plays;
 
 const uploaded = new Set(state.uploaded);
 const reached = new Set<string>();
@@ -109,8 +111,13 @@ const sink = (file: EncodedFile) => {
   reached.add(file.hash);
   if (!uploaded.has(file.hash)) waiting.set(file.hash, file);
 };
-const built: Record<string, string> = Object.assign(collectShared(sink), ...due.map((date) => collectNight(date, sink)));
-const files = mergeFiles(state.manifest?.files ?? {}, built, nights);
+const built: Record<string, string> = Object.assign(collectShared(sink), ...due.map((date) => collectNight(date, sink)), tapesChanged ? collectTapes(sink) : {});
+if (!tapesChanged) {
+  for (const [key, hash] of Object.entries(state.manifest?.files ?? {})) {
+    if (key.startsWith("game/")) reached.add(hash);
+  }
+}
+const files = mergeFiles(state.manifest?.files ?? {}, built, nights, tapesChanged);
 const builtIn = Date.now() - started;
 
 /** What this run has finished, kept even when a later part fails. */

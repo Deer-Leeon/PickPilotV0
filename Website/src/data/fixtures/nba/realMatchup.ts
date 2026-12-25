@@ -53,6 +53,7 @@ export function buildRealMatchupSource(game: Game, index: GoatIndex): RealMatchu
       home: roster(game.home.team, lineup?.homePlayers ?? [], index, game.away.team.abbr, report, seasonOfDate(game.date)),
     },
     injuriesSaved: index.injuriesSaved,
+    lineupSource: lineup?.source ?? null,
   };
 }
 

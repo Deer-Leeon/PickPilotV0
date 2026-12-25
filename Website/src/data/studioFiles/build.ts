@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { latestTeamGames } from "@/lib/latestTeamGames";
 import { packBoardRows } from "@/lib/research/broadcast/boardRowPack";
 import { broadcastPropBoard } from "@/lib/research/broadcast/broadcastProps";
@@ -12,11 +14,13 @@ import { loadBenchDepth } from "../fixtures/nba/realBenchLoad";
 import { loadClubInjuries, loadRealMatchupSources, loadStandingConferences } from "../fixtures/nba/realMatchupLoad";
 import { loadRealLeaders, loadRealMatchups, loadRealProfiles, loadRealResearch, loadTeamBoxLines, savedPlayerNightDates } from "../fixtures/nba/realResearchLoad";
 import { loadRealGames } from "../fixtures/nba/realSchedule";
+import type { SavedPlayGame } from "../fixtures/nba/realPlays";
+import { nbaDir } from "../dataPaths";
 import { loadSearchPlayers } from "../fixtures/nba/searchPlayers";
 import { loadSearchTrends } from "../fixtures/nba/searchTrends";
 import { slimLog } from "../shareSeasonCards";
 import type { Game, GameMatchup, PlayerResearch } from "../types";
-import type { NightFiles, NightKind, SharedFiles, SharedKey } from "./format";
+import type { GameTapeKey, NbaGameTape, NightFiles, NightKind, SharedFiles, SharedKey } from "./format";
 
 /**
  * Every file the Studio pages read, worked out from the save already in
@@ -114,4 +118,49 @@ export function buildSharedFile<K extends SharedKey>(key: K): SharedFiles[K] {
 /** Every night of the season, in order. */
 export function studioNights(): string[] {
   return [...new Set(loadRealGames(DEFAULT_SEASON).map((game) => game.date))].sort();
+}
+
+export function nbaGameKey(date: string, gameId: string): GameTapeKey {
+  return `game/${date}/${gameId}`;
+}
+
+function nbaGameId(away: string, home: string): string {
+  return `${away.toLowerCase()}-${home.toLowerCase()}`;
+}
+
+/** Saved play-by-play. A missing file is no tapes, never a made-up empty game. */
+export function readNbaPlayTapes(): SavedPlayGame[] {
+  try {
+    const parsed = JSON.parse(readFileSync(resolve(nbaDir(), "real-plays.json"), "utf8")) as unknown;
+    return Array.isArray(parsed) ? (parsed as SavedPlayGame[]) : [];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+function tapeKey(game: { date: string; away: string; home: string }): string {
+  return `${game.date}|${game.away}|${game.home}`;
+}
+
+/** Finals that saved plays. A scheduled or live game is left out. */
+export function nbaGameTapeKeys(tapes: readonly SavedPlayGame[] = readNbaPlayTapes()): { date: string; gameId: string }[] {
+  const saved = new Map(tapes.filter((row) => row.plays.length > 0).map((row) => [tapeKey(row), row]));
+  const keys: { date: string; gameId: string }[] = [];
+  for (const game of loadRealGames(DEFAULT_SEASON)) {
+    if (game.status !== "final") continue;
+    const tape = saved.get(`${game.date}|${game.away.team.abbr}|${game.home.team.abbr}`);
+    if (!tape) continue;
+    keys.push({ date: game.date, gameId: game.id });
+  }
+  return keys;
+}
+
+/** One final's tape, or null when this game is not a packed final. */
+export function buildNbaGameTape(date: string, gameId: string, tapes: readonly SavedPlayGame[] = readNbaPlayTapes()): NbaGameTape | null {
+  const game = loadRealGames(DEFAULT_SEASON).find((row) => row.date === date && row.id === gameId);
+  if (!game || game.status !== "final") return null;
+  const tape = tapes.find((row) => row.date === date && nbaGameId(row.away, row.home) === gameId && row.plays.length > 0);
+  if (!tape) return null;
+  return { gameId, date, away: game.away.team.abbr, home: game.home.team.abbr, plays: tape.plays };
 }

@@ -22,7 +22,7 @@ function withQuery(path: string, values: Record<string, string | undefined>): st
   return query ? `${path}?${query}` : path;
 }
 
-/** NBA Studio Matchup's sections, in page order. */
+/** NBA Studio Matchup's sections, in page order. Game is added only when the opened game is a final. */
 export const NBA_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "bench", "injuries"] as const;
 
 /** College Studio Matchup's sections. Game is added only when the opened game is a final. */
@@ -48,7 +48,7 @@ export const STUDIO_MATCHUP_SECTION_LABELS: Record<StudioMatchupSection, string>
 /** The sections this league's Matchup page draws, in page order. */
 export function matchupSectionsFor(leagueId: string, isFinal = false): readonly StudioMatchupSection[] {
   if (leagueId === "cbb") return isFinal ? [...CBB_MATCHUP_SECTIONS, "game"] : CBB_MATCHUP_SECTIONS;
-  return NBA_MATCHUP_SECTIONS;
+  return isFinal ? [...NBA_MATCHUP_SECTIONS, "game"] : NBA_MATCHUP_SECTIONS;
 }
 
 /** True for a section Studio Matchup still draws. */

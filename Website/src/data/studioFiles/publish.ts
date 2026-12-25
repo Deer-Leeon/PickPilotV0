@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
+import type { SavedPlayGame } from "../fixtures/nba/realPlays";
 import type { SavedNba } from "../savedNba";
+import { readNbaPlayTapes } from "./build";
 import { NIGHT_KINDS, STUDIO_FILES_FORMAT, type StudioManifest } from "./format";
 
 /** Days after today that a new result, injury or average can change. */
@@ -17,6 +19,8 @@ export interface PublishInputs {
   nights: Record<string, NightInputs>;
   /** Injuries, averages and standings. They change the coming week. */
   current: string;
+  /** Saved play-by-play. A new tape rebuilds the game files. */
+  plays: string;
 }
 
 /** Kept on the machine that publishes. */
@@ -48,7 +52,12 @@ function digest(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
 }
 
-export function publishInputs(saved: SavedNba): PublishInputs {
+/** The saved tapes, named so a new or rewritten tape is noticed. */
+export function nbaPlaysDigest(tapes: readonly SavedPlayGame[]): string {
+  return digest(tapes);
+}
+
+export function publishInputs(saved: SavedNba, tapes: readonly SavedPlayGame[] = readNbaPlayTapes()): PublishInputs {
   const own = new Map<string, unknown[]>();
   const played = new Map<string, unknown[]>();
   const collect = (into: Map<string, unknown[]>, lists: readonly (readonly { date: string }[])[]) => {
@@ -66,6 +75,7 @@ export function publishInputs(saved: SavedNba): PublishInputs {
   return {
     nights: Object.fromEntries([...dates].map((date) => [date, { own: digest(own.get(date) ?? []), played: digest(played.get(date) ?? []) }])),
     current: digest([saved.injuries.entries, saved.averages, saved.standings]),
+    plays: nbaPlaysDigest(tapes),
   };
 }
 
@@ -89,10 +99,32 @@ export function changedNights(before: PublishInputs | null, now: PublishInputs, 
   });
 }
 
-/** The new names over the old ones. A night no longer in the season is dropped. */
-export function mergeFiles(before: Readonly<Record<string, string>>, built: Readonly<Record<string, string>>, nights: readonly string[]): Record<string, string> {
-  const kept = new Set(nights.flatMap((date) => NIGHT_KINDS.map((kind) => `${kind}/${date}`)));
-  return Object.fromEntries(Object.entries({ ...before, ...built }).filter(([key]) => !key.includes("/") || kept.has(key)));
+function gameTapeNight(key: string): string | null {
+  const parts = key.split("/");
+  return parts[0] === "game" && parts.length === 3 ? parts[1]! : null;
+}
+
+/**
+ * The new names over the old ones. A night no longer in the season is dropped.
+ * When tapes were not rebuilt, a current `game/` name from the last publish stays.
+ */
+export function mergeFiles(
+  before: Readonly<Record<string, string>>,
+  built: Readonly<Record<string, string>>,
+  nights: readonly string[],
+  tapesRebuilt = true,
+): Record<string, string> {
+  const season = new Set(nights);
+  const keptNights = new Set(nights.flatMap((date) => NIGHT_KINDS.map((kind) => `${kind}/${date}`)));
+  const prior = tapesRebuilt ? Object.fromEntries(Object.entries(before).filter(([key]) => gameTapeNight(key) === null)) : before;
+  return Object.fromEntries(
+    Object.entries({ ...prior, ...built }).filter(([key]) => {
+      if (!key.includes("/")) return true;
+      if (keptNights.has(key)) return true;
+      const night = gameTapeNight(key);
+      return night !== null && season.has(night);
+    }),
+  );
 }
 
 /** The next revision: the time, or one more than the last when the clock has not moved past it. */

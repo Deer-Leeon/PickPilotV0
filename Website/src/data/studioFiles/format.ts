@@ -8,13 +8,14 @@ import type { SearchTrendNight } from "@/lib/search/trending";
 import type { PackedGames, ShellSeason } from "@/lib/shellSeason";
 import type { ClubRecord } from "@/lib/slateTeams";
 import { readChecks, type DataChecks } from "../dataChecks";
+import type { SavedPlay } from "../fixtures/nba/realPlays";
 import type { ClubBenchDepth, InjuryReportEntry, LeaderRow, RealMatchupSource, TeamProfile } from "../types";
 
 /**
  * Raise this when a file's shape changes. A manifest in another format is
  * ignored, so a deploy never reads files an older publisher wrote.
  */
-export const STUDIO_FILES_FORMAT = 2;
+export const STUDIO_FILES_FORMAT = 4;
 
 /** The frame every page draws: nights, clubs, records, and the nights that have a roster or a prop. */
 export interface ShellFile {
@@ -64,10 +65,20 @@ export interface NightFiles {
   matchup: MatchupFile;
 }
 
+/** One final's saved plays. A scheduled or live game has no tape. */
+export interface NbaGameTape {
+  gameId: string;
+  date: string;
+  away: string;
+  home: string;
+  plays: SavedPlay[];
+}
+
 export type SharedKey = keyof SharedFiles;
 export type NightKind = keyof NightFiles;
 export type NightKey<K extends NightKind = NightKind> = `${K}/${string}`;
-export type StudioFileKey = SharedKey | NightKey;
+export type GameTapeKey = `game/${string}/${string}`;
+export type StudioFileKey = SharedKey | NightKey | GameTapeKey;
 
 export const SHARED_KEYS = ["shell", "search", "performers", "season", "injuries", "clubs", "history"] as const satisfies readonly SharedKey[];
 export const NIGHT_KINDS = ["night", "leaders", "matchup"] as const satisfies readonly NightKind[];
