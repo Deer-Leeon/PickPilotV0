@@ -18,7 +18,6 @@ export const CBB_PROP_MARKETS = [
 ] as const;
 
 export const CBB_PROP_REASK_MS = 20 * 60_000;
-export const CBB_PROP_HORIZON_DAYS = 2;
 
 const MARKET_STAT: Record<(typeof CBB_PROP_MARKETS)[number], SavedCbbProp["stat"]> = {
   player_points: "PTS",
@@ -85,13 +84,6 @@ export function cbbOddsDate(iso: string): string {
   }).format(new Date(iso));
 }
 
-/** Today through the next two Eastern days, as `YYYY-MM-DD`. */
-export function cbbPropHorizon(now: Date): { from: string; to: string } {
-  const from = cbbOddsDate(now.toISOString());
-  const later = new Date(now.getTime() + CBB_PROP_HORIZON_DAYS * 24 * 60 * 60_000);
-  return { from, to: cbbOddsDate(later.toISOString()) };
-}
-
 export function normalizeCbbName(value: string): string {
   return value
     .toLowerCase()
@@ -101,12 +93,21 @@ export function normalizeCbbName(value: string): string {
     .trim();
 }
 
+function clubKeys(team: SavedCbbTeam): string[] {
+  const names = [normalizeCbbName(team.fullName), normalizeCbbName(`${team.city} ${team.nickname}`)];
+  const keys = new Set<string>();
+  for (const name of names) {
+    if (!name) continue;
+    keys.add(name);
+    keys.add(name.replace(/\bstate\b/g, "st"));
+  }
+  return [...keys];
+}
+
 function clubMatches(oddsName: string, team: SavedCbbTeam): boolean {
   const want = normalizeCbbName(oddsName);
   if (!want) return false;
-  if (normalizeCbbName(team.fullName) === want) return true;
-  const cityNick = normalizeCbbName(`${team.city} ${team.nickname}`);
-  return cityNick === want;
+  return clubKeys(team).includes(want);
 }
 
 /** The saved game this Odds API event is, or null when the date or clubs do not match. */
@@ -235,10 +236,9 @@ export function cbbGameStarted(game: SavedCbbGame, now: Date): boolean {
   return Number.isFinite(tip) && tip <= now.getTime();
 }
 
+/** Ask every Odds API listed game that has not tipped. The events list is the posted slate. */
 export function cbbPropDue(game: SavedCbbGame, now: Date, checkedAt: number | undefined): boolean {
   if (game.status !== "scheduled") return false;
-  const { from, to } = cbbPropHorizon(now);
-  if (game.date < from || game.date > to) return false;
   if (cbbGameStarted(game, now)) return false;
   return checkedAt === undefined || now.getTime() - checkedAt >= CBB_PROP_REASK_MS;
 }

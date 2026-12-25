@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SavedCbbGame, SavedCbbPlayerGame, SavedCbbProp, SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 import {
   cbbGameStarted,
+  cbbPropDue,
   joinCbbPropName,
   matchCbbOddsEvent,
   mergeCbbProps,
@@ -76,6 +77,18 @@ describe("college Odds API props", () => {
     expect(matchCbbOddsEvent({ ...odds([]), home_team: "Michigan State Michigan St" }, [game], [msu, oak])?.id).toBe("401925759");
     expect(matchCbbOddsEvent({ ...odds([]), commence_time: "2026-12-23T23:00:00Z" }, [game], [msu, oak])).toBeNull();
     expect(matchCbbOddsEvent({ ...odds([]), home_team: "Unknown Club" }, [game], [msu, oak])).toBeNull();
+    const fsu: SavedCbbTeam = { id: "52", abbr: "FSU", city: "Florida State", nickname: "Seminoles", fullName: "Florida State Seminoles", color: "#782F40", conference: "ACC" };
+    const syr: SavedCbbTeam = { id: "183", abbr: "SYR", city: "Syracuse", nickname: "Orange", fullName: "Syracuse Orange", color: "#F76900", conference: "ACC" };
+    const fsuGame: SavedCbbGame = { ...game, id: "10885250", date: "2026-12-29", startsAt: "2026-12-29T23:00:00.000Z", away: "183", home: "52" };
+    expect(matchCbbOddsEvent({ id: "fsu", commence_time: "2026-12-29T23:00:00Z", home_team: "Florida St Seminoles", away_team: "Syracuse Orange" }, [fsuGame], [fsu, syr])?.id).toBe("10885250");
+  });
+
+  it("asks a listed game that has not tipped, even when it is more than two days out", () => {
+    const later = { ...game, date: "2026-12-29", startsAt: "2026-12-29T23:00:00.000Z" };
+    const now = new Date("2026-12-25T06:00:00.000Z");
+    expect(cbbPropDue(later, now, undefined)).toBe(true);
+    expect(cbbPropDue(later, now, now.getTime() - 5 * 60_000)).toBe(false);
+    expect(cbbPropDue({ ...later, status: "final" }, now, undefined)).toBe(false);
   });
 
   it("prefers FanDuel, then DraftKings, then BetMGM, then the first other book with both sides", () => {
