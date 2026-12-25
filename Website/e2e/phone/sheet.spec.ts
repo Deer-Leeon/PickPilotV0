@@ -16,6 +16,7 @@ const SHEETS: readonly PhoneCase[] = [
   STAND_OUTS,
   { name: "Games slip", path: "/nba/studio", click: '[data-panel-trigger="slip"]' },
   { name: "Players change player", path: "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl", open: "Change player" },
+  { name: "College Players change player", path: "/cbb/studio/players", open: "Change player" },
   { name: "Players all markets", path: "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl", open: "All markets" },
   { name: "Players filters", path: "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl", open: "Filters" },
   { name: "Games date menu", path: "/nba/studio", click: 'nav[aria-label="Context"] button' },

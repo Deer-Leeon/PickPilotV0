@@ -21,7 +21,7 @@ describe("league", () => {
     expect(await getLeague("nfl")).toBeNull();
   });
 
-  it("leaves a college Players night empty", async () => {
+  it("keeps the NBA Players night files off college", async () => {
     expect(await getPlayerNightView("cbb", "", null)).toEqual({ games: [], matchups: [], rows: [], version: "saved", research: [] });
   });
 

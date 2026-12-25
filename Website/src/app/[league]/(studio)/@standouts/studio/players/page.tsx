@@ -1,4 +1,7 @@
+import { StandOutList } from "@/components/ui/StandOutList";
 import { getPlayerNightView, getPlayersSlate } from "@/data/repository";
+import { CollegePlayersStandOuts } from "@/features/studio/players/CollegePlayersStandOuts";
+import { loadCollegePlayers } from "@/features/studio/players/loadCollegePlayers";
 import { PropsStandOuts } from "@/features/studio/players/PropsStandOuts";
 import { broadcastMarket, featuredStat, resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { PROP_WINDOWS } from "@/lib/research/propWindows";
@@ -19,10 +22,16 @@ export const instant = false;
  * Side panel for Studio's Players page. With no player in the address it names
  * the night's board. With a player, it names only the chart and the zones.
  * The first paint uses this list. A later player is read from the night the page already holds.
+ * College names the opened player's last-five scoring against his season.
  */
 export default async function StudioPlayersStandOutsSlot({ params, searchParams }: Props) {
   const { league } = await params;
   const query = await searchParams;
+  if (league === "cbb") {
+    const data = await loadCollegePlayers(league, query);
+    if (!data) return <StandOutList items={[]} />;
+    return <CollegePlayersStandOuts player={data.player} log={data.log} />;
+  }
   const season = seasonFromQuery(query.season);
   const { date, today } = await getPlayersSlate(league, query, season);
   const named = typeof query.player === "string" ? query.player : null;

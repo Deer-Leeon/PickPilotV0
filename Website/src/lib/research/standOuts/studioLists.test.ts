@@ -9,7 +9,9 @@ import { STUDIO_LEADERS_DEFAULTS, filterStudioLeaders, rankStudioLeaders } from 
 import { studioLinks } from "@/lib/routes";
 import { clubNights, type ScheduleNight } from "@/lib/research/team/teamLog";
 import { leaderStandOuts } from "./leaders";
+import { collegePlayerStandOuts } from "./collegePlayers";
 import { teamStandOuts } from "./team";
+import type { CollegePlayerLogGame, CollegeRosterPlayer } from "@/lib/research/studio/collegePlayers";
 import { STUDIO_PLAYER_SHOWS, playerMarketStandOuts } from "./playerMarket";
 import { slateStandOuts } from "./slate";
 import { FIGURE_MAX_LENGTH, MIN_STAND_OUT_SAMPLE, type StandOut } from "./standOut";
@@ -52,6 +54,23 @@ beforeAll(() => {
   const teamNights = clubNights("bos", teamFinals([120, 118, 115, 112, 111, 130]), []);
   lists.push({ page: "team season win", items: teamStandOuts(teamNights, "season", "win", null, null) });
   lists.push({ page: "team h2h win", items: teamStandOuts(teamNights, "h2h", "win", "nyk", "NYK") });
+
+  const fears: CollegeRosterPlayer = { id: "cbb-4711255", name: "Jeremy Fears Jr.", position: "G", teamId: "cbb-127", headshotKey: null };
+  const fearsLog: CollegePlayerLogGame[] = [10, 10, 10, 10, 10, 20, 20, 20, 20, 20].map((pts, index) => ({
+    id: `g${index}`,
+    date: `2026-11-${String(index + 2).padStart(2, "0")}`,
+    opponentAbbr: "OU",
+    isHome: true,
+    min: 30,
+    pts,
+    reb: 4,
+    ast: 5,
+    fg3m: 1,
+    fgm: 4,
+    fga: 9,
+    starter: true,
+  }));
+  lists.push({ page: "college players fears", items: collegePlayerStandOuts(fears, fearsLog) });
 });
 
 function teamFinals(scores: readonly number[]): ScheduleNight[] {
@@ -82,6 +101,7 @@ describe("Studio's Stand Outs", () => {
     expect(lists.some(({ page, items }) => page.startsWith("players") && items.length > 0)).toBe(true);
     expect(lists.some(({ page, items }) => page.startsWith("leaders") && items.length > 0)).toBe(true);
     expect(lists.some(({ page, items }) => page.startsWith("team") && items.length > 0)).toBe(true);
+    expect(lists.some(({ page, items }) => page.startsWith("college players") && items.length > 0)).toBe(true);
   });
 
   it("names the sample after every record, and never calls one out on a small sample", () => {

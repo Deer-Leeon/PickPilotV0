@@ -30,6 +30,10 @@ export const standOutTargets = {
   similar: "similar",
   /** The player page's header card. */
   hero: "hero",
+  /** College Players' sample averages. */
+  averages: "averages",
+  /** College Players' game log. */
+  log: "log",
   /** One zone, shot type or play type row of the matchup breakdown. */
   split: (kind: SplitKind, id: string) => `${SPLIT}:${kind}:${id}`,
 } as const;

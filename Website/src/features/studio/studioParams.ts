@@ -12,7 +12,8 @@ import { SHARE_STATS } from "@/lib/research/studio/scoringShare";
 import { COMPARISON_VIEWS } from "@/lib/research/studio/teamLines";
 import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
 import { formatCollegeShows, parseCollegeShows, type CollegeShow } from "@/lib/research/studio/studioSlate";
-import { STUDIO_GAMES_DEFAULTS, STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
+import type { SampleWindow } from "@/lib/research/sample";
+import { STUDIO_COLLEGE_PLAYER_DEFAULTS, STUDIO_COLLEGE_PLAYER_WINDOWS, STUDIO_GAMES_DEFAULTS, STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
 import { useHydrated } from "@/hooks/useHydrated";
 import { defaultSlateDate } from "@/lib/slateDate";
 
@@ -274,5 +275,18 @@ export function useStudioLeadersView() {
     setWindow: (window: typeof view.window) => void setView({ window }),
     setMarket: (market: typeof view.market) => void setView({ market }),
     setGradeA: (on: boolean) => void setView({ grade: on ? "A" : null }),
+  };
+}
+
+const collegePlayerWindowParser = parseAsStringLiteral(STUDIO_COLLEGE_PLAYER_WINDOWS)
+  .withDefault(STUDIO_COLLEGE_PLAYER_DEFAULTS.window)
+  .withOptions({ history: "replace" });
+
+/** College Players' last 5, last 10 or season. Last 10 stays out of the URL. */
+export function useCollegePlayersWindow() {
+  const [window, setWindow] = useQueryState("window", collegePlayerWindowParser);
+  return {
+    window,
+    setWindow: (next: SampleWindow) => void setWindow(next === STUDIO_COLLEGE_PLAYER_DEFAULTS.window ? null : next),
   };
 }

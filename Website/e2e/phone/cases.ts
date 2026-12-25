@@ -109,6 +109,8 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "College Matchup conference", path: "/cbb/studio/matchup?date=2026-12-01&game=cbb-88-cbb-2698", open: "Stand Outs", then: 'input[data-panel-pick][value="standings"]' },
   { name: "College Matchup no box", path: "/cbb/studio/matchup?date=2026-11-01&game=cbb-2335-cbb-2272&section=bench" },
   { name: "College Players", path: "/cbb/studio/players" },
+  { name: "College Players log", path: "/cbb/studio/players?player=cbb-4711255&date=2026-11-02&game=cbb-2514-cbb-127" },
+  { name: "College Players season", path: "/cbb/studio/players?player=cbb-4711255&date=2026-11-02&game=cbb-2514-cbb-127&window=season" },
   { name: "College Leaders", path: "/cbb/studio/leaders" },
   { name: "College Map", path: "/cbb/studio/map" },
   { name: "College Map busy night", path: "/cbb/studio/map?date=2026-11-02" },

@@ -144,6 +144,10 @@ export interface StudioPlayerView {
 
 export const STUDIO_PLAYER_DEFAULTS: StudioPlayerView = { stat: null, window: "l10", breakdown: "court", trend: null, filters: null };
 
+/** College Players' sample. Last 10 stays out of the URL. */
+export const STUDIO_COLLEGE_PLAYER_WINDOWS = ["l5", "l10", "season"] as const;
+export const STUDIO_COLLEGE_PLAYER_DEFAULTS = { window: "l10" } as const;
+
 /** Choices the Players address leaves out. Lineup order and every stat are the board's defaults. */
 const PLAYERS_OMIT: Record<string, string> = {
   sort: "slate",
