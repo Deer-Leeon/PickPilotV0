@@ -29,6 +29,16 @@ export const studioManifest = cache(async (): Promise<StudioManifest | null> => 
   return currentManifest(Number.isFinite(seen) ? seen : 0);
 });
 
+/**
+ * Ask Storage for the newest save before a live Matchup reads it. Other pages
+ * keep the short hold, so a live poll is the one that looks every time.
+ */
+export async function refreshStudioManifest(): Promise<void> {
+  if (!liveReads()) return;
+  await connection();
+  await currentManifest(Number.MAX_SAFE_INTEGER);
+}
+
 /** The save this request reads, with when its prices were last confirmed. */
 export async function studioRevision(): Promise<{ revision: number; checked: DataChecks | null }> {
   const manifest = await studioManifest();

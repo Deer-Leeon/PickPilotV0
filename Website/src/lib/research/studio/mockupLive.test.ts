@@ -8,6 +8,7 @@ import {
   latestPlays,
   playsToHead,
   leadSeries,
+  liveBoardScore,
   marginAt,
   namesMatch,
   blockOf,
@@ -17,7 +18,10 @@ import {
   elapsedAt,
   periodLabel,
   periodLine,
+  periodStarts,
   playerHasShots,
+  playShotPoints,
+  playShotResult,
   playerLine,
   playheadOrder,
   playsThrough,
@@ -203,6 +207,13 @@ describe("periodLine", () => {
     expect(elapsedAt(half, "halves")).toBe(20 * 60);
     expect(periodLine([half], 1, "halves").map((row) => row.label)).toEqual(["H1", "H2"]);
   });
+
+  it("marks each period that has begun", () => {
+    expect(periodStarts("quarters", 0).map((row) => row.label)).toEqual(["Q1"]);
+    expect(periodStarts("quarters", 12 * 60).map((row) => row.label)).toEqual(["Q1", "Q2"]);
+    expect(periodStarts("quarters", 48 * 60 + 10).map((row) => row.label)).toEqual(["Q1", "Q2", "Q3", "Q4", "OT"]);
+    expect(periodStarts("halves", 20 * 60).map((row) => row.label)).toEqual(["H1", "H2"]);
+  });
 });
 
 describe("scoringRuns", () => {
@@ -383,6 +394,16 @@ describe("namesMatch", () => {
   });
 });
 
+describe("liveBoardScore", () => {
+  it("keeps the later of the tape and the scoreboard, and leaves a missing score missing", () => {
+    expect(liveBoardScore({ away: 32, home: 44 }, { away: 29, home: 44 })).toEqual({ away: 32, home: 44 });
+    expect(liveBoardScore({ away: 29, home: 41 }, { away: 29, home: 44 })).toEqual({ away: 29, home: 44 });
+    expect(liveBoardScore({ away: null, home: null }, { away: 29, home: 44 })).toEqual({ away: 29, home: 44 });
+    expect(liveBoardScore({ away: 32, home: 44 }, { away: null, home: null })).toEqual({ away: 32, home: 44 });
+    expect(liveBoardScore({ away: null, home: null }, null)).toEqual({ away: null, home: null });
+  });
+});
+
 describe("leadSeries and marginAt", () => {
   it("records the margin after each scoring play and names the leader", () => {
     const series = leadSeries(TAPE, 4);
@@ -444,8 +465,29 @@ describe("shot filters and zones", () => {
     expect(shotsAt(TAPE, 11, "him", "Jayson Tatum").map((shot) => shot.order)).toEqual([2, 4]);
     expect(playerHasShots(TAPE, 11, "Jayson Tatum")).toBe(true);
     expect(playerHasShots(TAPE, 11, "Luka Doncic")).toBe(false);
-    expect(shotsAt(TAPE, 11, "makes").every((shot) => shot.made)).toBe(true);
-    expect(shotsAt(TAPE, 11, "makes").some((shot) => shot.order === 8)).toBe(false);
+    expect(shotsAt(TAPE, 11, "both", "", null, "makes").every((shot) => shot.made)).toBe(true);
+    expect(shotsAt(TAPE, 11, "both", "", null, "makes").some((shot) => shot.order === 8)).toBe(false);
+    expect(shotsAt(TAPE, 11, "both", "", null, "misses").every((shot) => !shot.made)).toBe(true);
+    expect(shotsAt(TAPE, 11, "both", "", null, "misses").map((shot) => shot.order)).toEqual([8]);
+  });
+
+  it("keeps one club's shots when the view names that club", () => {
+    const clubs = { away: "BOS", home: "ATL" };
+    expect(shotsAt(TAPE, 11, "away", "", clubs).every((shot) => shot.team === "BOS")).toBe(true);
+    expect(shotsAt(TAPE, 11, "home", "", clubs).map((shot) => shot.order)).toEqual([7, 8]);
+    expect(shotsAt(TAPE, 11, "away", "", clubs).some((shot) => shot.order === 7)).toBe(false);
+    expect(shotsAt(TAPE, 11, "home", "", clubs, "makes").map((shot) => shot.order)).toEqual([7]);
+  });
+
+  it("names a make, a miss, the points on a make, and a play that is not a shot", () => {
+    expect(playShotResult(TAPE[1]!)).toBe("make");
+    expect(playShotPoints(TAPE[1]!)).toBe(2);
+    expect(playShotPoints(TAPE[2]!)).toBe(3);
+    expect(playShotPoints(TAPE[10]!)).toBe(1);
+    expect(playShotResult(TAPE[7]!)).toBe("miss");
+    expect(playShotPoints(TAPE[7]!)).toBeNull();
+    expect(playShotResult(TAPE[0]!)).toBeNull();
+    expect(playShotPoints(TAPE[0]!)).toBeNull();
   });
 
   it("counts paint, mid-range, and threes from the spots on the chart", () => {

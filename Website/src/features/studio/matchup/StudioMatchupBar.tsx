@@ -1,36 +1,25 @@
 "use client";
 
-import type { RefObject } from "react";
-import { SectionNav } from "@/components/ui/SectionNav";
+import { ButtonTabs } from "@/components/ui/Tabs";
 import type { Game } from "@/data/types";
 import { formatRecord } from "@/lib/format";
-import type { StudioMatchupView } from "@/lib/routes";
-import { matchupHasGame, matchupSectionsFor } from "@/lib/routes";
-import { sectionElementId, sectionItems } from "./matchupOptions";
-import { useMatchupSections } from "./useMatchupSections";
+import { MATCHUP_PARENT_LABELS, type MatchupParent } from "@/lib/routes";
 
 /**
- * The section tabs in the Matchup header, above the scroll area. They span
- * the width, and the underline follows the section in view.
+ * The parent tabs in the Matchup header, above the scroll area. One tab fills
+ * the row. Two share it equally, and the underline marks the open parent.
  */
 export function StudioMatchupBar({
   game,
-  date,
-  view,
-  container,
-  league,
+  parents,
+  parent,
+  onParent,
 }: {
   game: Game;
-  /** The slate date in view, tonight included. */
-  date: string;
-  view: Omit<StudioMatchupView, "section">;
-  container: RefObject<HTMLElement | null>;
-  league: string;
+  parents: readonly MatchupParent[];
+  parent: MatchupParent;
+  onParent: (parent: MatchupParent) => void;
 }) {
-  const hasGame = matchupHasGame(league, game.status);
-  const sections = matchupSectionsFor(league, hasGame);
-  const { active, jump } = useMatchupSections({ container, gameId: game.id, date, view, sections });
-
   return (
     <div className="px-5 sm:px-8 sm:pt-1">
       <h1 className="sr-only">
@@ -40,14 +29,14 @@ export function StudioMatchupBar({
         {game.home.team.fullName} ({formatRecord(game.home.record)})
         {game.neutral === true ? ", Neutral" : ""}
       </h1>
-      <SectionNav
-        label="Matchup sections"
-        items={sectionItems(league, hasGame)}
-        active={active}
-        elementId={sectionElementId}
-        onSelect={jump}
+      <ButtonTabs
+        label="Matchup phases"
+        tabs={parents.map((value) => ({ value, label: MATCHUP_PARENT_LABELS[value] }))}
+        value={parent}
+        onChange={onParent}
         stretch
-        className="w-full"
+        size="md"
+        className="w-full [&_[role=tab]]:inline-flex [&_[role=tab]]:h-11 [&_[role=tab]]:items-center [&_[role=tab]]:justify-center"
       />
     </div>
   );

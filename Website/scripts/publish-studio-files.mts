@@ -7,6 +7,7 @@
  *   … publish-studio-files.mts --full    every night, then clear out unused files
  *   … publish-studio-files.mts --checked send only when the prices were last confirmed
  *   … publish-studio-files.mts --daily   the same, when the last one was over 20 hours ago
+ *   … publish-studio-files.mts --live    the season scores and the live tapes only
  *
  * Run --full once after deploying a change to a calculation.
  */
@@ -17,9 +18,9 @@ import { readChecks, type DataChecks } from "../src/data/dataChecks.ts";
 import { ensureBucket, writeNbaSnapshot } from "../src/data/nbaSnapshot.ts";
 import { ensureSavedNbaFromFiles } from "../src/data/savedNba.ts";
 import { readNbaPlayTapes, studioNights } from "../src/data/studioFiles/build.ts";
-import { collectNight, collectShared, collectTapes } from "../src/data/studioFiles/collect.ts";
+import { collectLive, collectNight, collectShared, collectTapes } from "../src/data/studioFiles/collect.ts";
 import { STUDIO_FILES_FORMAT, type EncodedFile, type StudioManifest } from "../src/data/studioFiles/format.ts";
-import { changedNights, expiredFiles, fullPassDue, mergeFiles, NEW_STATE, nextRevision, parsePublishState, publishInputs, snapshotDue, type PublishState } from "../src/data/studioFiles/publish.ts";
+import { changedNights, expiredFiles, fullPassDue, mergeFiles, nbaPlaysDigest, NEW_STATE, nextRevision, parsePublishState, publishInputs, snapshotDue, type PublishState } from "../src/data/studioFiles/publish.ts";
 import { listStudioFiles, removeStudioFiles, uploadManifest, uploadRevision, uploadStudioFile } from "../src/data/studioFiles/storage.ts";
 import { setDataRevision, supabaseWriter } from "../src/data/supabaseClient.ts";
 import { updaterHoldsLock } from "../src/data/updaterLock.ts";
@@ -93,16 +94,17 @@ if (process.argv.includes("--checked")) {
   process.exit(0);
 }
 const full = process.argv.includes("--full") || process.argv.includes("--daily");
+const live = process.argv.includes("--live") && Boolean(state.manifest && state.inputs);
 
 // Read before the prices, so a time is never newer than the price it is about.
 const checked = readChecked();
-const saved = ensureSavedNbaFromFiles();
+const saved = ensureSavedNbaFromFiles(live);
 const tapes = readNbaPlayTapes();
-const inputs = publishInputs(saved, tapes);
+const inputs = live && state.inputs ? { ...state.inputs, plays: nbaPlaysDigest(tapes) } : publishInputs(saved, tapes);
 const nights = studioNights();
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(started);
-const due = full ? nights : changedNights(state.inputs, inputs, nights, today);
-const tapesChanged = full || !state.inputs || state.inputs.plays !== inputs.plays;
+const due = live ? [] : full ? nights : changedNights(state.inputs, inputs, nights, today);
+const tapesChanged = live || full || !state.inputs || state.inputs.plays !== inputs.plays;
 
 const uploaded = new Set(state.uploaded);
 const reached = new Set<string>();
@@ -111,13 +113,15 @@ const sink = (file: EncodedFile) => {
   reached.add(file.hash);
   if (!uploaded.has(file.hash)) waiting.set(file.hash, file);
 };
-const built: Record<string, string> = Object.assign(collectShared(sink), ...due.map((date) => collectNight(date, sink)), tapesChanged ? collectTapes(sink) : {});
-if (!tapesChanged) {
+const built: Record<string, string> = live
+  ? collectLive(sink)
+  : Object.assign(collectShared(sink), ...due.map((date) => collectNight(date, sink)), tapesChanged ? collectTapes(sink) : {});
+if (!tapesChanged || live) {
   for (const [key, hash] of Object.entries(state.manifest?.files ?? {})) {
-    if (key.startsWith("game/")) reached.add(hash);
+    if (key.startsWith("game/") && (!(key in built))) reached.add(hash);
   }
 }
-const files = mergeFiles(state.manifest?.files ?? {}, built, nights, tapesChanged);
+const files = mergeFiles(state.manifest?.files ?? {}, built, nights, live ? false : tapesChanged);
 const builtIn = Date.now() - started;
 
 /** What this run has finished, kept even when a later part fails. */
@@ -152,7 +156,7 @@ try {
     await retry(15_000, () => uploadManifest(client, next));
     manifest = next;
   }
-  done = { inputs, manifest };
+  done = { inputs: live && state.inputs ? { ...state.inputs, plays: inputs.plays } : inputs, manifest };
   keep();
   const { revision } = manifest;
   await retry(15_000, () => uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }));
@@ -160,7 +164,7 @@ try {
 
   // The site is up to date from here. What follows can fail without holding it back.
   if (!same) await within(5_000, setDataRevision(client, manifest.revision)).catch((error: Error) => console.log(`data_revision not written: ${error.message}`));
-  if (snapshotDue(state, started)) {
+  if (!live && snapshotDue(state, started)) {
     await within(120_000, writeNbaSnapshot(client, { ...saved, revision: manifest.revision }))
       .then(() => {
         done = { ...done, snapshotAt: started };

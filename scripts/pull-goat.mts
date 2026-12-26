@@ -435,6 +435,10 @@ function writeSchedule(season: number): void {
     awayScore?: number | null;
     homeScore?: number | null;
     season?: number;
+    period?: number;
+    clock?: string;
+    gameStatus?: string;
+    clockAt?: string;
   }[];
   const incoming = new Map(rows.map((row) => [`${row.date}|${row.away}|${row.home}`, row]));
   let updated = 0;
@@ -443,17 +447,33 @@ function writeSchedule(season: number): void {
     if (!fresh) return row;
     const rowSeason = row.season ?? (row.date < "2026-08-01" ? 2025 : 2026);
     if (rowSeason !== season) return row;
+    const clockChanged = (row.period ?? null) !== (fresh.period ?? null) || (row.clock ?? null) !== (fresh.clock ?? null) || (row.gameStatus ?? null) !== (fresh.gameStatus ?? null);
     const same =
       row.startsAt === fresh.startsAt &&
       row.status === fresh.status &&
       (row.awayScore ?? null) === fresh.awayScore &&
-      (row.homeScore ?? null) === fresh.homeScore;
+      (row.homeScore ?? null) === fresh.homeScore &&
+      !clockChanged;
     if (same) return row;
     updated += 1;
-    return { ...row, startsAt: fresh.startsAt, status: fresh.status, awayScore: fresh.awayScore, homeScore: fresh.homeScore };
+    const next = { ...row, startsAt: fresh.startsAt, status: fresh.status, awayScore: fresh.awayScore, homeScore: fresh.homeScore };
+    if (fresh.status === "live" && fresh.clock) {
+      next.period = fresh.period;
+      next.clock = fresh.clock;
+      next.gameStatus = fresh.gameStatus;
+      next.clockAt = clockChanged || !row.clockAt ? new Date().toISOString() : row.clockAt;
+    } else {
+      delete next.period;
+      delete next.clock;
+      delete next.gameStatus;
+      delete next.clockAt;
+    }
+    return next;
   });
   const seen = new Set(refreshed.map((row) => `${row.date}|${row.away}|${row.home}`));
-  const added = rows.filter((row) => !seen.has(`${row.date}|${row.away}|${row.home}`));
+  const added = rows
+    .filter((row) => !seen.has(`${row.date}|${row.away}|${row.home}`))
+    .map((row) => (row.status === "live" && row.clock ? { ...row, clockAt: new Date().toISOString() } : row));
   if (updated === 0 && added.length === 0) {
     console.log(`Schedule already current for ${season}.`);
     return;

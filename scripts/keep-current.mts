@@ -3,7 +3,9 @@
  * The response headers set the pace. A GOAT trial allows 5 a minute; the paid
  * plan allows 600, and this loop speeds up on its own when the header does.
  *
- * A game in progress is written as live, with the score. Pages that change
+ * A game in progress is written as live, with the score and the clock. While a
+ * game is live, scores and the live tapes go first and are published before
+ * props. Pages that change
  * through the day are kept in vendor-samples/balldontlie/live.jsonl so a later
  * full pull does not put the old page back. When Supabase keys are in `.env`,
  * a change is published as the small files the pages read, and the tables get
@@ -38,17 +40,18 @@ import { confirmGames, keepNights, NO_CHECKS, oldestCheck, readChecks, type Data
 import { nextPropGame, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
 import { publishWait } from "../Website/src/data/studioFiles/publishWait.ts";
 import { syncWait } from "../Website/src/data/syncWait.ts";
-import { nbaCheckpointKey, nbaTapeFromCheckpoint, nbaTapeHeld, nbaTapeKey, nbaTapeNeedsVendor, nbaTapesDue, type NbaPlayDue } from "../Website/src/data/nbaPlaysKeep.ts";
+import { mergeNbaPlayTapes, nbaCheckpointKey, nbaTapeFromCheckpoint, nbaTapeHeld, nbaTapeKey, nbaTapeNeedsVendor, nbaTapesDue, type NbaPlayDue } from "../Website/src/data/nbaPlaysKeep.ts";
 import {
   defaultNbaPlayGet,
   fetchNbaBalldontliePlays,
   fetchNbaEspnPlays,
+  compactNbaPlayCheckpoint,
   fillNbaPlayTape,
   loadNbaPlayCheckpoint,
   readNbaPlayTapes,
-  saveNbaPlayTape,
+  writeNbaPlayTapes,
 } from "../Website/src/data/nbaPlaysPull.ts";
-import type { SavedPlayGame } from "../Website/src/data/fixtures/nba/realPlays.ts";
+import { clubAbbr, type SavedPlayGame } from "../Website/src/data/fixtures/nba/realPlays.ts";
 import type { RealScheduleRow } from "../Website/src/data/fixtures/nba/realSchedule.ts";
 
 console.log = (...parts: unknown[]) => {
@@ -259,7 +262,7 @@ function nbaLiveNow(): boolean {
 /** Publish what changed. A failed run keeps its place, and the files stay marked as changed. */
 function publishNba(): void {
   if (!publishing || !nbaDirty || Date.now() - publishedAt < Math.max(publishEveryMs(nbaLiveNow()), publishWait(publishFailures))) return;
-  nbaDirty = !runPublish([], 5 * 60_000);
+  nbaDirty = !runPublish(nbaLiveNow() ? ["--live"] : [], 5 * 60_000);
   checksSent = checks;
   checksSentAt = Date.now();
 }
@@ -426,6 +429,10 @@ interface ScheduleRow {
   awayScore?: number | null;
   homeScore?: number | null;
   season?: number;
+  period?: number;
+  clock?: string;
+  gameStatus?: string;
+  clockAt?: string;
 }
 
 function applySchedule(dates: readonly string[]): void {
@@ -438,9 +445,22 @@ function applySchedule(dates: readonly string[]): void {
   const next = existing.map((row) => {
     const fresh = byKey.get(`${row.date}|${row.away}|${row.home}`);
     if (!fresh || (row.season ?? SEASON) !== SEASON) return row;
-    if (row.startsAt === fresh.startsAt && row.status === fresh.status && (row.awayScore ?? null) === fresh.awayScore && (row.homeScore ?? null) === fresh.homeScore) return row;
+    const clockChanged = (row.period ?? null) !== (fresh.period ?? null) || (row.clock ?? null) !== (fresh.clock ?? null) || (row.gameStatus ?? null) !== (fresh.gameStatus ?? null);
+    if (row.startsAt === fresh.startsAt && row.status === fresh.status && (row.awayScore ?? null) === fresh.awayScore && (row.homeScore ?? null) === fresh.homeScore && !clockChanged) return row;
     changed += 1;
-    return { ...row, startsAt: fresh.startsAt, status: fresh.status, awayScore: fresh.awayScore, homeScore: fresh.homeScore };
+    const next = { ...row, startsAt: fresh.startsAt, status: fresh.status, awayScore: fresh.awayScore, homeScore: fresh.homeScore };
+    if (fresh.status === "live" && fresh.clock) {
+      next.period = fresh.period;
+      next.clock = fresh.clock;
+      next.gameStatus = fresh.gameStatus;
+      next.clockAt = clockChanged || !row.clockAt ? new Date().toISOString() : row.clockAt;
+    } else {
+      delete next.period;
+      delete next.clock;
+      delete next.gameStatus;
+      delete next.clockAt;
+    }
+    return next;
   });
   if (changed === 0) return;
   writeIfChanged("real-schedule.json", next);
@@ -563,6 +583,94 @@ async function refreshGames(date: string): Promise<void> {
   applySchedule([date]);
   applyIds(pages);
   console.log(`Games ${date}.`);
+}
+
+function espnRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function espnScore(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+/**
+ * ESPN's public scoreboard has the live clock and score without spending the
+ * BallDontLie allowance. Railway reads the web host, because the site host
+ * refuses it.
+ */
+async function refreshEspnLive(date: string): Promise<void> {
+  const day = date.replaceAll("-", "");
+  let body: unknown = null;
+  for (const host of ["https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba", "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"]) {
+    const result = await defaultNbaPlayGet(`${host}/scoreboard?dates=${day}`);
+    if (result.status === 200 && result.body) {
+      body = result.body;
+      break;
+    }
+  }
+  const events = Array.isArray(espnRecord(body)?.events) ? (espnRecord(body)!.events as unknown[]) : [];
+  if (events.length === 0) return;
+  const live = new Map<string, { state: "in" | "post"; period: number; clock: string; status: string; awayScore: number; homeScore: number }>();
+  for (const event of events) {
+    const row = espnRecord(event);
+    const competition = espnRecord(Array.isArray(row?.competitions) ? row.competitions[0] : null);
+    const status = espnRecord(competition?.status) ?? espnRecord(row?.status);
+    const state = espnRecord(status?.type)?.state;
+    if (state !== "in" && state !== "post") continue;
+    const competitors = Array.isArray(competition?.competitors) ? competition.competitors : [];
+    const side = (homeAway: string) => competitors.map(espnRecord).find((entry) => entry?.homeAway === homeAway);
+    const away = side("away");
+    const home = side("home");
+    const awayAbbr = typeof espnRecord(away?.team)?.abbreviation === "string" ? clubAbbr(String(espnRecord(away?.team)?.abbreviation)) : "";
+    const homeAbbr = typeof espnRecord(home?.team)?.abbreviation === "string" ? clubAbbr(String(espnRecord(home?.team)?.abbreviation)) : "";
+    const period = typeof status?.period === "number" ? status.period : null;
+    const clock = typeof status?.displayClock === "string" ? status.displayClock.trim() : "";
+    const gameStatus = typeof espnRecord(status?.type)?.detail === "string" ? String(espnRecord(status?.type)?.detail) : "";
+    const awayScore = espnScore(away?.score);
+    const homeScore = espnScore(home?.score);
+    if (!awayAbbr || !homeAbbr || awayScore === null || homeScore === null) continue;
+    if (typeof row?.id === "string" || typeof row?.id === "number") espnEventIds.set(`${date}|${awayAbbr}|${homeAbbr}`, String(row.id));
+    if (state === "in" && (period === null || period < 1 || !clock)) continue;
+    live.set(`${awayAbbr}|${homeAbbr}`, { state, period: period ?? 0, clock, status: gameStatus, awayScore, homeScore });
+  }
+  if (live.size === 0) return;
+  const existing = readJson<ScheduleRow[]>("real-schedule.json");
+  let changed = 0;
+  const next = existing.map((row) => {
+    if (row.date !== date || (row.season ?? SEASON) !== SEASON) return row;
+    const fresh = live.get(`${row.away}|${row.home}`);
+    if (!fresh) return row;
+    if (fresh.state === "post") {
+      if (row.status === "final" && (row.awayScore ?? null) === fresh.awayScore && (row.homeScore ?? null) === fresh.homeScore) return row;
+      changed += 1;
+      const done = { ...row, status: "final" as const, awayScore: fresh.awayScore, homeScore: fresh.homeScore };
+      delete done.period;
+      delete done.clock;
+      delete done.gameStatus;
+      delete done.clockAt;
+      return done;
+    }
+    const clockChanged = (row.period ?? null) !== fresh.period || (row.clock ?? null) !== fresh.clock || (row.gameStatus ?? null) !== fresh.status;
+    const scoreChanged = (row.awayScore ?? null) !== fresh.awayScore || (row.homeScore ?? null) !== fresh.homeScore || row.status !== "live";
+    if (!clockChanged && !scoreChanged) return row;
+    changed += 1;
+    return {
+      ...row,
+      status: "live" as const,
+      awayScore: fresh.awayScore,
+      homeScore: fresh.homeScore,
+      period: fresh.period,
+      clock: fresh.clock,
+      gameStatus: fresh.status,
+      clockAt: clockChanged || !row.clockAt ? new Date().toISOString() : row.clockAt,
+    };
+  });
+  if (changed === 0) return;
+  writeIfChanged("real-schedule.json", next);
+  nbaDirty = true;
+  console.log(`ESPN live ${changed}.`);
 }
 
 async function refreshBox(date: string): Promise<void> {
@@ -802,22 +910,32 @@ const nbaTapeFailedAt = new Map<number, number>();
 const NBA_TAPE_RETRY_MS = 30 * 60_000;
 let nbaPlaysPreferEspn = false;
 
+/** The saved tapes, held in memory so a live loop does not re-read the whole file on every ask. */
+let nbaTapeRows: SavedPlayGame[] | null = null;
+
+function currentNbaTapes(): SavedPlayGame[] {
+  nbaTapeRows ??= readNbaPlayTapes();
+  return nbaTapeRows;
+}
+
 function dueNbaTapes(): NbaPlayDue[] {
   return nbaTapesDue(
     readJson<RealScheduleRow[]>("real-schedule.json"),
     readJson<SavedGameId[]>("real-game-ids.json"),
-    readNbaPlayTapes(),
+    currentNbaTapes(),
     easternDay(-1),
     easternDay(0),
   );
 }
 
 function savedNbaTape(game: NbaPlayDue): SavedPlayGame | undefined {
-  return readNbaPlayTapes().find((row) => nbaTapeKey(row) === nbaTapeKey(game) && row.plays.length > 0);
+  return currentNbaTapes().find((row) => nbaTapeKey(row) === nbaTapeKey(game) && row.plays.length > 0);
 }
 
 function writeNbaTape(tape: SavedPlayGame): void {
-  if (!saveNbaPlayTape(tape)) return;
+  const next = mergeNbaPlayTapes(currentNbaTapes(), [tape]);
+  if (!writeNbaPlayTapes(next)) return;
+  nbaTapeRows = next;
   nbaDirty = true;
   console.log(`Saved plays for ${tape.away} @ ${tape.home} ${tape.date}.`);
 }
@@ -836,6 +954,8 @@ function rebuildNbaTapesFromCheckpoint(): void {
 }
 
 const nbaTapeLiveAt = new Map<number, number>();
+/** ESPN event ids from the latest scoreboard, so a live tape does not ask for the board again. */
+const espnEventIds = new Map<string, string>();
 
 function nextNbaTape(): NbaPlayDue | null {
   const now = Date.now();
@@ -854,20 +974,24 @@ function nextNbaTape(): NbaPlayDue | null {
 async function refreshOneNbaTape(): Promise<boolean> {
   const game = nextNbaTape();
   if (!game) return false;
-  if (remaining <= 0 && resetAt > Date.now() && !nbaPlaysPreferEspn) return false;
+  const preferEspn = nbaPlaysPreferEspn || game.status === "live";
+  if (remaining <= 0 && resetAt > Date.now() && !preferEspn) return false;
   const saved = savedNbaTape(game);
-  const checkpoint = loadNbaPlayCheckpoint();
+  const live = game.status === "live";
+  const checkpoint = live ? new Map() : loadNbaPlayCheckpoint();
   const forceVendor = nbaTapeNeedsVendor(game, checkpoint, saved);
   try {
     const result = await fillNbaPlayTape(
       game,
       checkpoint,
       {
-        balldontlie: (vendorId) => fetchNbaBalldontliePlays(vendorId, callPlays, key),
-        espn: (row) => fetchNbaEspnPlays(row, defaultNbaPlayGet),
+        balldontlie: (vendorId, startCursor) => fetchNbaBalldontliePlays(vendorId, callPlays, key, undefined, startCursor),
+        espn: (row) => fetchNbaEspnPlays(row, defaultNbaPlayGet, undefined, espnEventIds.get(`${row.date}|${row.away}|${row.home}`)),
       },
-      nbaPlaysPreferEspn,
+      preferEspn,
       forceVendor,
+      saved,
+      !live,
     );
     if (game.status === "live") nbaTapeLiveAt.set(game.vendorId, Date.now());
     if (result.source === "espn") nbaPlaysPreferEspn = true;
@@ -887,12 +1011,15 @@ async function refreshOneNbaTape(): Promise<boolean> {
   }
 }
 
-/** After the head jobs, take leftover allowance for tapes. Quiet hours may take more than one. */
-async function refreshNbaTapes(): Promise<void> {
-  rebuildNbaTapesFromCheckpoint();
-  const most = quiet() ? Number.POSITIVE_INFINITY : 1;
+/** After the head jobs, take leftover allowance for tapes. Quiet hours may take more than one. A live pass asks each live game once, so the publish is not held behind a tape that keeps growing. */
+async function refreshNbaTapes(liveOnly = false): Promise<void> {
+  if (!liveOnly) rebuildNbaTapesFromCheckpoint();
+  const liveCount = liveOnly ? dueNbaTapes().filter((game) => game.status === "live").length : 0;
+  const most = liveOnly ? liveCount : quiet() ? Number.POSITIVE_INFINITY : 1;
   for (let taken = 0; taken < most; taken += 1) {
-    if (remaining <= 0 && resetAt > Date.now() && !nbaPlaysPreferEspn) break;
+    const next = nextNbaTape();
+    if (!next || (liveOnly && next.status !== "live")) break;
+    if (remaining <= 0 && resetAt > Date.now() && !nbaPlaysPreferEspn && next.status !== "live") break;
     const moved = await refreshOneNbaTape();
     if (!moved) break;
   }
@@ -1124,6 +1251,7 @@ await recoverSave();
 await recoverCbbSave();
 loadPreTip();
 loadLive();
+compactNbaPlayCheckpoint();
 if (publishing) {
   const client = supabaseWriter();
   if (!client || !(await holdUpdaterLock(client, holder))) {
@@ -1140,7 +1268,21 @@ if (!process.env.PICKPILOT_DATA) {
 
 while (true) {
   const today = easternDay(0);
-  const head: Array<() => Promise<void>> = [() => refreshGames(today)];
+  await refreshEspnLive(today);
+  if (nbaLiveNow()) {
+    if (publishing) {
+      const client = supabaseWriter();
+      if (client && !(await holdUpdaterLock(client, holder))) {
+        console.log("Another updater holds the lock.");
+        process.exit(1);
+      }
+    }
+    await refreshNbaTapes(true);
+    publishNba();
+    continue;
+  }
+  await refreshGames(today);
+  const head: Array<() => Promise<void>> = [];
   const unfinished = unfinishedNights(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now(), nightTries);
   for (const date of unfinished) head.push(() => refreshNight(date));
   if (started(today)) head.push(() => refreshBox(today));
@@ -1148,7 +1290,7 @@ while (true) {
   const liveGames = inProgress(today);
   const lineup = liveGames[Math.floor(Date.now() / 60_000) % Math.max(1, liveGames.length)];
   if (lineup) head.push(() => refreshLineups(lineup));
-  for (let count = propChecks(limit, head.length); count > 0; count -= 1) head.push(refreshNextProp);
+  for (let count = propChecks(limit, head.length + 1); count > 0; count -= 1) head.push(refreshNextProp);
 
   const tail: Array<() => Promise<void>> = [];
   if (finalsToday() !== standingsFinals || Date.now() - standingsAt > 30 * 60_000) tail.push(() => refreshStandings());
@@ -1183,14 +1325,17 @@ while (true) {
   const extra: Array<() => Promise<void>> = [];
   for (let index = 0; index < Math.min(room, tail.length); index += 1) extra.push(tail[(tailCursor + index) % tail.length]!);
 
+  const liveTrial = nbaLiveNow() && limit < 60;
   for (const [index, job] of [...head, ...extra].entries()) {
     if (remaining <= 0 && resetAt > Date.now()) break;
+    // Leave two requests for the next live score and tape while the trial allowance is small.
+    if (liveTrial && remaining <= 2) break;
     await job();
     // A job the allowance did not reach keeps its turn.
     if (index >= head.length) tailCursor += 1;
   }
 
-  await refreshNbaTapes();
+  if (!nbaLiveNow()) await refreshNbaTapes();
 
   if (quiet()) {
     if (averagesFor !== today && finalsToday() > 0) await refreshAverages();
@@ -1207,6 +1352,7 @@ while (true) {
       process.exit(1);
     }
   }
+  if (nbaLiveNow()) await refreshEspnLive(today);
   publishNba();
   publishChecks();
   publishCbb();

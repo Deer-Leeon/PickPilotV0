@@ -15,13 +15,26 @@ Applies to every change to the website: Studio (`/nba/studio/...`) and the map (
 
 ## When the phone tests are required
 
-- They can be skipped only when every changed file is docs.
-- Everything else needs them: every file under `src/`, `scripts/page-check.js`, `e2e/`, `globals.css` and the config files among them.
-- If unsure, run them.
+Run `npm run verify` when any changed file is in one of these:
+
+- `Website/src/app/`
+- `Website/src/features/`
+- `Website/src/components/`
+- `Website/src/hooks/`
+- any CSS, including `Website/src/app/globals.css`
+- `Website/src/lib/routes.ts`
+- `Website/scripts/page-check.js`
+- `Website/e2e/`
+- site config that changes the built app: `Website/next.config.ts`, `Website/playwright.config.ts`, `Website/package.json`
+
+Stop at `npm run check` when every changed file is docs, a unit test, `Website/src/data/`, `Website/src/lib/research/`, or a script other than `page-check.js`.
+
+A mixed change that touches both lists still runs `verify`. A path on neither list still runs `verify`.
 
 ## Before finishing
 
-- `cd Website && npm run verify` passes. It runs `npm run check`, then the phone tests on a fresh production build. Let it finish.
+- `cd Website && npm run check` passes (type check, lint, tests).
+- When the phone tests are required, `cd Website && npm run verify` passes. It runs `npm run check`, then the phone tests on a fresh production build. Let it finish.
 - If a browser does not launch (WebKit runs 390 and 430), say which widths ran and which did not. That is not a pass.
 - Remove `playwright-report/` and `test-results/` afterwards; ESLint reads them.
 

@@ -38,6 +38,8 @@ interface StudioPageHeaderProps {
   onAllPlayers?: () => void;
   /** The board's address, so All players works before the handler attaches. */
   allPlayersHref?: string;
+  /** A control at the far right of the phone crumb row, after Stand Outs. */
+  crumbTrailing?: ReactNode;
 }
 
 /**
@@ -47,7 +49,7 @@ interface StudioPageHeaderProps {
  * the page's section tabs if it has any. Every control in it answers a
  * 44px tap.
  */
-export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, player, playerFrom, tabs, scroller, wideRow, overRow, underRow, onAllPlayers, allPlayersHref }: StudioPageHeaderProps) {
+export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, player, playerFrom, tabs, scroller, wideRow, overRow, underRow, onAllPlayers, allPlayersHref, crumbTrailing }: StudioPageHeaderProps) {
   const desktop = useMediaQuery(MEDIA.md);
   const collapsed = useCollapsingHeader(scroller, { enabled: !!tabs && !desktop, rowHeight: ROW_HEIGHT });
   const away = returnToSlate(dates, selectedDate);
@@ -80,6 +82,7 @@ export function StudioPageHeader({ dates, selectedDate, onSelectDate, game, play
           <StudioPanelButton view="standOuts" className="md:hidden">
             Stand Outs
           </StudioPanelButton>
+          {crumbTrailing}
         </span>
       }
     />

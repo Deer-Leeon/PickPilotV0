@@ -152,7 +152,57 @@ export function nbaTapeShouldReplace(saved: SavedPlayGame | undefined, incoming:
   const before = saved.plays[saved.plays.length - 1];
   const after = incoming.plays[incoming.plays.length - 1];
   if (before && after && lastPlayLater(before, after)) return true;
-  return incoming.held === "final";
+  if (incoming.held === "final") return true;
+  return incoming.pageCursor !== undefined && incoming.pageCursor !== saved.pageCursor;
+}
+
+function playOrder(row: unknown): number | null {
+  if (typeof row !== "object" || row === null) return null;
+  const order = (row as { order?: unknown }).order;
+  return typeof order === "number" && Number.isFinite(order) ? order : null;
+}
+
+function bodyPlays(body: unknown): unknown[] {
+  if (Array.isArray(body)) return body;
+  if (typeof body === "object" && body !== null && Array.isArray((body as { data?: unknown }).data)) {
+    return (body as { data: unknown[] }).data;
+  }
+  return [];
+}
+
+/** Cursor to start a live refresh. Missing means walk from the first page. */
+export function nbaLiveTapeStart(saved?: Pick<SavedPlayGame, "plays" | "pageCursor"> | null): number | undefined {
+  if (!saved || saved.plays.length === 0) return undefined;
+  return typeof saved.pageCursor === "number" && saved.pageCursor > 0 ? saved.pageCursor : undefined;
+}
+
+/** True when the incoming pages continue the saved tape, with no gap after the last play. */
+export function liveTapeTailFits(saved: readonly SavedPlay[], incoming: readonly SavedPlay[]): boolean {
+  if (incoming.length === 0) return false;
+  if (saved.length === 0) return true;
+  return incoming[0]!.order <= saved[saved.length - 1]!.order + 1;
+}
+
+/** Keep saved plays before the first incoming order, then the incoming tail. */
+export function mergeLiveTapeTail(saved: readonly SavedPlay[], incoming: readonly SavedPlay[]): SavedPlay[] {
+  if (incoming.length === 0) return [...saved];
+  if (saved.length === 0) return [...incoming];
+  const from = incoming[0]!.order;
+  return [...saved.filter((play) => play.order < from), ...incoming];
+}
+
+/** Join a live last-page answer onto the checkpoint body already saved. */
+export function mergeNbaPlayBodies(savedBody: unknown, incomingBody: unknown): unknown {
+  const incoming = bodyPlays(incomingBody);
+  if (incoming.length === 0) return savedBody ?? incomingBody;
+  const saved = bodyPlays(savedBody);
+  if (saved.length === 0) return incomingBody;
+  const from = playOrder(incoming[0]);
+  if (from === null) return incomingBody;
+  return { data: [...saved.filter((row) => {
+    const order = playOrder(row);
+    return order !== null && order < from;
+  }), ...incoming] };
 }
 
 /** Keep frozen tapes. A live tape is replaced when the incoming list grew or the game went final. */
@@ -177,6 +227,20 @@ export function nbaTapeFromCheckpoint(game: NbaPlayDue, page: NbaPlayPage | unde
   const plays = page.source === "espn" ? savedPlaysFromEspn(page.body) : savedPlaysFromResponse(page.body);
   if (plays.length === 0) return null;
   return { vendorId: game.vendorId, date: game.date, away: game.away, home: game.home, plays, held: game.status };
+}
+
+/** A tape built from plays already parsed, keeping the last-page cursor when there is one. */
+export function nbaTapeFromPlays(game: NbaPlayDue, plays: readonly SavedPlay[], pageCursor?: number): SavedPlayGame | null {
+  if (plays.length === 0) return null;
+  return {
+    vendorId: game.vendorId,
+    date: game.date,
+    away: game.away,
+    home: game.home,
+    plays: [...plays],
+    held: game.status,
+    ...(pageCursor !== undefined ? { pageCursor } : {}),
+  };
 }
 
 /**

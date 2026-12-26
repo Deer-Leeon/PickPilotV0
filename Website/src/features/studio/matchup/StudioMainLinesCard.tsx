@@ -7,6 +7,7 @@ import type { OddsLastEightDay } from "@/lib/research/studio/oddsLastEightDays";
 import { standingNote, type MockupStandingClub } from "@/lib/research/studio/mockupStandings";
 import type { WinPredictor } from "@/lib/research/studio/mockupWin";
 import type { MockupRestClub } from "@/lib/research/studio/teamRest";
+import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { restEdgeSentence } from "@/lib/research/studio/teamRest";
 import { RestMeter } from "../shared/health/RestPair";
 import { StudioSlateGrid } from "../shared/StudioSlateGrid";
@@ -67,10 +68,12 @@ export function StudioMainLinesCard({
             ) : (
               <>
                 <p className="mt-2 text-body text-fg-muted">No line was saved.</p>
-                <h3 className={`${fieldLabel} mt-4`}>Rest</h3>
-                <div className="mt-2 grid gap-3 @2xl:grid-cols-2">
-                  <RestMeter club={rest.away} />
-                  <RestMeter club={rest.home} />
+                <div {...flashKey(standOutTargets.rest)}>
+                  <h3 className={`${fieldLabel} mt-4`}>Rest</h3>
+                  <div className="mt-2 grid gap-3 @2xl:grid-cols-2">
+                    <RestMeter club={rest.away} />
+                    <RestMeter club={rest.home} />
+                  </div>
                 </div>
                 <p className="mt-2 text-caption text-fg-subtle">A filled day is a game.</p>
                 {edge ? <p className="mt-1 text-body font-medium text-fg">{edge}</p> : null}

@@ -135,7 +135,7 @@ let preferEspn = false;
 let saved = 0;
 
 const fetchers = {
-  balldontlie: (vendorId: number) => fetchNbaBalldontliePlays(vendorId, defaultNbaPlayGet, key, () => sleep(GAP_MS)),
+  balldontlie: (vendorId: number, startCursor?: number) => fetchNbaBalldontliePlays(vendorId, defaultNbaPlayGet, key, () => sleep(GAP_MS), startCursor),
   espn: (game: NbaPlayFinal) => fetchNbaEspnPlays(game, defaultNbaPlayGet, () => sleep(ESPN_GAP_MS)),
 };
 
@@ -143,7 +143,7 @@ for (const game of missing) {
   if (asked > 0) await sleep(preferEspn ? ESPN_GAP_MS : GAP_MS);
   try {
     const current = readNbaPlayTapes().find((row) => nbaTapeKey(row) === nbaTapeKey(game) && row.plays.length > 0);
-    const result = await fillNbaPlayTape(game, checkpoint, fetchers, preferEspn, nbaTapeNeedsVendor(game, checkpoint, current));
+    const result = await fillNbaPlayTape(game, checkpoint, fetchers, preferEspn, nbaTapeNeedsVendor(game, checkpoint, current), current);
     if (result.asked) asked += 1;
     if (result.source === "espn") preferEspn = true;
     if (!result.tape) {

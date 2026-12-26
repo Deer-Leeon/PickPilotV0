@@ -1,21 +1,27 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import type { Game, Team } from "@/data/types";
 import { SAMPLE_BRUNSON, SAMPLE_GAME, SAMPLE_LEADERS, SAMPLE_MATCHUP, SAMPLE_NIGHT, SAMPLE_TATUM } from "@/lib/research/knownGame";
 import { resolveBroadcastPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { LEADER_WINDOWS } from "@/lib/research/leaders";
 import { MATCHUP_SAMPLES } from "@/lib/research/matchupSamples";
 import { PROP_WINDOWS } from "@/lib/research/propWindows";
+import type { CollegePlayerLogGame, CollegeRosterPlayer } from "@/lib/research/studio/collegePlayers";
+import type { MockupTop25Club } from "@/lib/research/studio/mockupTop25";
 import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
 import { STUDIO_LEADERS_DEFAULTS, filterStudioLeaders, rankStudioLeaders } from "@/lib/research/studio/studioLeaders";
+import type { MockupRestClub } from "@/lib/research/studio/teamRest";
 import { studioLinks } from "@/lib/routes";
 import { clubNights, type ScheduleNight } from "@/lib/research/team/teamLog";
-import { leaderStandOuts } from "./leaders";
+import { collegeMatchupStandOuts } from "./collegeMatchup";
 import { collegePlayerStandOuts } from "./collegePlayers";
-import { teamStandOuts } from "./team";
-import type { CollegePlayerLogGame, CollegeRosterPlayer } from "@/lib/research/studio/collegePlayers";
+import { collegeSlateStandOuts } from "./collegeSlate";
+import { collegeTeamStandOuts } from "./collegeTeam";
+import { leaderStandOuts } from "./leaders";
 import { STUDIO_PLAYER_SHOWS, playerMarketStandOuts } from "./playerMarket";
 import { slateStandOuts } from "./slate";
-import { FIGURE_MAX_LENGTH, MIN_STAND_OUT_SAMPLE, type StandOut } from "./standOut";
+import { FIGURE_MAX_LENGTH, MIN_STAND_OUT_SAMPLE, pickStandOuts, type StandOut } from "./standOut";
 import { studioMatchupViews } from "./studio/matchup";
+import { teamStandOuts } from "./team";
 
 /** Every list Studio's side panel can show, built from the fixtures as its slots build them. */
 const lists: { page: string; items: StandOut[] }[] = [];
@@ -71,7 +77,55 @@ beforeAll(() => {
     starter: true,
   }));
   lists.push({ page: "college players fears", items: collegePlayerStandOuts(fears, fearsLog) });
+
+  const collegeLinks = studioLinks("cbb");
+  const oakland = collegeClub("cbb-2473", "Oakland", "OAK");
+  const michigan = collegeClub("cbb-127", "Michigan State", "MSU");
+  const collegeGame: Game = {
+    id: "cbb-2473-cbb-127",
+    leagueId: "cbb",
+    date: "2026-12-22",
+    startsAt: "2026-12-22T23:00:00Z",
+    status: "scheduled",
+    network: "",
+    venue: { name: "Arena", city: "Town" },
+    away: { team: oakland, record: { wins: 8, losses: 3 } },
+    home: { team: michigan, record: { wins: 9, losses: 2 }, rank: 5 },
+    markets: null,
+  };
+  lists.push({ page: "college games 2026-12-22", items: collegeSlateStandOuts([collegeGame], collegeLinks) });
+  lists.push({
+    page: "college matchup cbb-2473-cbb-127",
+    items: collegeMatchupStandOuts({
+      game: collegeGame,
+      rest: { away: collegeRest(oakland, 5), home: collegeRest(michigan, 2) },
+      top25: { away: collegeTop25(oakland, 0, 3), home: collegeTop25(michigan, 5, 1) },
+    }),
+  });
+  lists.push({
+    page: "college team michigan",
+    items: pickStandOuts([
+      teamStandOuts(clubNights("bos", teamFinals([120, 118, 115, 112, 111, 130]), []), "season", "win", null, null),
+      collegeTeamStandOuts({ rank: 5, top25: collegeTop25(michigan, 5, 1) }),
+    ]),
+  });
 });
+
+function collegeClub(id: string, nickname: string, abbr: string): Team {
+  return { id, leagueId: "cbb", abbr, city: nickname, nickname, fullName: nickname, color: "#000000", logoKey: null, venue: { name: "Arena", city: "Town" } };
+}
+
+function collegeRest(team: Team, restDays: number): MockupRestClub {
+  return { team, restDays, recent: 1, window: [] };
+}
+
+function collegeTop25(team: Team, wins: number, losses: number): MockupTop25Club {
+  return {
+    team,
+    tiles: { top25: { wins, losses }, unranked: null, overall: null, bestWin: null },
+    games: [],
+  };
+}
 
 function teamFinals(scores: readonly number[]): ScheduleNight[] {
   return scores.map((score, index) => ({
@@ -102,6 +156,9 @@ describe("Studio's Stand Outs", () => {
     expect(lists.some(({ page, items }) => page.startsWith("leaders") && items.length > 0)).toBe(true);
     expect(lists.some(({ page, items }) => page.startsWith("team") && items.length > 0)).toBe(true);
     expect(lists.some(({ page, items }) => page.startsWith("college players") && items.length > 0)).toBe(true);
+    expect(lists.some(({ page, items }) => page.startsWith("college games") && items.length > 0)).toBe(true);
+    expect(lists.some(({ page, items }) => page.startsWith("college matchup") && items.length > 0)).toBe(true);
+    expect(lists.some(({ page, items }) => page.startsWith("college team") && items.length > 0)).toBe(true);
   });
 
   it("names the sample after every record, and never calls one out on a small sample", () => {

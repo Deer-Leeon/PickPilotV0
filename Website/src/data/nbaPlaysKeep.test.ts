@@ -4,9 +4,13 @@ import type { SavedPlay, SavedPlayGame } from "./fixtures/nba/realPlays";
 import type { RealScheduleRow } from "./fixtures/nba/realSchedule";
 import {
   combineNbaPlayPages,
+  liveTapeTailFits,
+  mergeLiveTapeTail,
+  mergeNbaPlayBodies,
   mergeNbaPlayTapes,
   nbaCheckpointKey,
   nbaFinalsMissingTape,
+  nbaLiveTapeStart,
   nbaTapeFromCheckpoint,
   nbaTapeHeld,
   nbaTapeNeedsVendor,
@@ -196,6 +200,35 @@ describe("NBA tape merge", () => {
   it("does not drop a saved tape when the incoming list is empty", () => {
     const saved = [tape({ vendorId: 9, date: "2026-12-23", away: "MIA", home: "CHI" })];
     expect(mergeNbaPlayTapes(saved, [])).toEqual(saved);
+  });
+
+  it("writes a live tape again when only the last-page cursor is new", () => {
+    const saved = tape({ vendorId: 1, date: today, away: "SAS", home: "NYK", held: "live" }, 2);
+    const marked = { ...saved, pageCursor: 100 };
+    expect(nbaTapeShouldReplace(saved, marked)).toBe(true);
+    expect(mergeNbaPlayTapes([saved], [marked])[0]?.pageCursor).toBe(100);
+  });
+});
+
+describe("NBA live tape tail", () => {
+  it("starts a later refresh at the saved last-page cursor", () => {
+    const saved = { ...tape({ vendorId: 1, date: today, away: "MIA", home: "BOS", held: "live" }, 4), pageCursor: 300 };
+    expect(nbaLiveTapeStart(saved)).toBe(300);
+    expect(nbaLiveTapeStart(tape({ vendorId: 1, date: today, away: "MIA", home: "BOS", held: "live" }, 4))).toBeUndefined();
+  });
+
+  it("joins a last page onto the plays already saved, and rejects a gap", () => {
+    const saved = [play(1), play(2), play(3)];
+    const tail = [play(3, "11:40"), play(4)];
+    expect(liveTapeTailFits(saved, tail)).toBe(true);
+    expect(mergeLiveTapeTail(saved, tail).map((row) => row.order)).toEqual([1, 2, 3, 4]);
+    expect(mergeLiveTapeTail(saved, tail)[2]?.clock).toBe("11:40");
+    expect(liveTapeTailFits(saved, [play(6)])).toBe(false);
+  });
+
+  it("joins a last-page body onto the checkpoint already saved", () => {
+    const joined = mergeNbaPlayBodies({ data: [{ order: 1 }, { order: 2 }, { order: 3 }] }, { data: [{ order: 3, clock: "11:40" }, { order: 4 }] });
+    expect(joined).toEqual({ data: [{ order: 1 }, { order: 2 }, { order: 3, clock: "11:40" }, { order: 4 }] });
   });
 });
 

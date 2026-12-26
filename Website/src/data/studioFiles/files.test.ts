@@ -11,7 +11,7 @@ import type { SavedPlay, SavedPlayGame } from "../fixtures/nba/realPlays";
 import { loadRealGames } from "../fixtures/nba/realSchedule";
 import type { Game } from "../types";
 import { buildNbaGameTape, buildPlayerNight, buildSharedFile, nbaGameTapeKeys, readNbaPlayTapes, studioNights } from "./build";
-import { collectNight, collectSeason, collectTapes } from "./collect";
+import { collectLive, collectNight, collectSeason, collectTapes } from "./collect";
 import { decodeStudioFile, encodeStudioFile, newerManifest, parseStudioManifest, SHARED_KEYS, STUDIO_FILES_FORMAT, type StudioManifest } from "./format";
 import { openStudioPack, writeStudioPack } from "./pack";
 
@@ -168,6 +168,12 @@ describe("one game's tape", () => {
     const packed = decodeStudioFile<{ plays: unknown[] }>(bodies.get(files["game/2026-12-23/sas-bkn"]!)!);
     expect(packed.plays.length).toBeGreaterThan(0);
   }, 120_000);
+
+  it("packs the season and only the live tapes for a live publish", () => {
+    const files = collectLive(() => {});
+    expect(Object.keys(files).sort()).toEqual(["season"]);
+    expect(collectTapes(() => {}, true)).toEqual({});
+  });
 });
 
 describe("the manifest", () => {

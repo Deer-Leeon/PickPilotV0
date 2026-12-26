@@ -1,6 +1,6 @@
 import type { Game, GameRosters, RealMatchupSource } from "@/data/types";
 import type { LiveRosters } from "./liveSummary";
-import type { LivePlay, MockupLive } from "./mockupLive";
+import { liveBoardScore, scoreAt, type LivePlay, type MockupLive } from "./mockupLive";
 import { namesInPlayText } from "./playTextNames";
 
 /** One saved play. Extra tape fields, such as participant ids, are ignored. */
@@ -93,6 +93,8 @@ export function nbaGameLive(game: Game, plays: readonly NbaGameLivePlay[] | null
     headshots: [] as const,
     status: game.status,
     game: { date: game.date, away: game.away.team, home: game.home.team },
+    clock: game.status === "live" ? (game.liveClock ?? null) : null,
+    score: { away: game.away.score ?? null, home: game.home.score ?? null },
   };
   if (!plays || plays.length === 0) {
     return { ...base, plays: null, missing: "no-plays", spotsSaved: false, rosters: null };
@@ -100,5 +102,6 @@ export function nbaGameLive(game: Game, plays: readonly NbaGameLivePlay[] | null
   const rosters = playedRosters(lineup);
   const roster = rosters ? [...rosters.away, ...rosters.home].map((player) => player.name) : null;
   const live = plays.map((play) => toLivePlay(play, roster));
-  return { ...base, plays: live, missing: null, spotsSaved: spotsSaved(live), rosters };
+  const score = game.status === "live" ? liveBoardScore(scoreAt(live, null), base.score) : base.score;
+  return { ...base, score, plays: live, missing: null, spotsSaved: spotsSaved(live), rosters };
 }

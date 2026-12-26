@@ -1,7 +1,7 @@
 import { getLiveMatchup } from "@/data/repository";
 import { dataResponse } from "@/lib/dataResponse";
 
-/** The night's live scores and the opened NBA game's tape. An open live Matchup asks for this every few seconds. */
+/** The night's live scores and the opened NBA game's tape. An open live Matchup asks for this twice a second. */
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const date = url.searchParams.get("date");

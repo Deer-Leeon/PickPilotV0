@@ -4,6 +4,7 @@ import { TEAM_STATS_SHOWN, teamStatRows, type TeamStatRow } from "@/lib/research
 import { fieldLabel } from "../../../shared/styles";
 
 const FIGURE = "min-w-14 rounded-md px-2 py-0.5 text-body tabular-nums text-fg";
+const LEADER = "bg-saved font-semibold text-saved-fg";
 
 /** Both clubs' team stats from the plays, as of the playhead: two columns, the leader filled, the rows after six folded. */
 export function GameClubBars({ game, away, home }: { game: MockupLiveGame; away: LiveTeamTotals; home: LiveTeamTotals }) {
@@ -36,9 +37,9 @@ export function GameClubBars({ game, away, home }: { game: MockupLiveGame; away:
 function StatRow({ row }: { row: TeamStatRow }) {
   return (
     <>
-      <p className={cn(FIGURE, "justify-self-start", row.leader === "away" && "bg-tint font-semibold")}>{row.away}</p>
+      <p className={cn(FIGURE, "justify-self-start", row.leader === "away" && LEADER)}>{row.away}</p>
       <p className="px-3 text-center text-caption font-medium text-fg-muted">{row.label}</p>
-      <p className={cn(FIGURE, "justify-self-end text-right", row.leader === "home" && "bg-tint font-semibold")}>{row.home}</p>
+      <p className={cn(FIGURE, "justify-self-end text-right", row.leader === "home" && LEADER)}>{row.home}</p>
     </>
   );
 }

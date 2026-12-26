@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getNbaGameTape, getRealGames } from "@/data/repository";
 import { nbaGameLive } from "./nbaGameLive";
-import { possessionAt, type PossessionSide } from "./livePossession";
+import { possessionAfterBoard, possessionAt, type PossessionSide } from "./livePossession";
 import type { LivePlay } from "./mockupLive";
 
 function play(partial: Partial<LivePlay> & Pick<LivePlay, "order" | "text" | "type">): LivePlay {
@@ -63,6 +63,23 @@ describe("possessionAt", () => {
     expect(holder(plays, 5)).toBe("home");
   });
 
+  it("gives the ball away on a traveling call", () => {
+    const plays = [
+      play({ order: 1, type: "Jump Shot", text: "makes layup", team: "SAS", scoring: true, shooting: true, scoreValue: 2 }),
+      play({ order: 2, type: "Traveling", text: "Andrew Wiggins traveling turnover", team: "BKN" }),
+    ];
+    expect(holder(plays, 1)).toBe("home");
+    expect(holder(plays, 2)).toBe("away");
+  });
+
+  it("gives the ball away on a bad-pass turnover whose type is split across lines", () => {
+    const plays = [
+      play({ order: 1, type: "Jump Shot", text: "makes layup", team: "SAS", scoring: true, shooting: true, scoreValue: 2 }),
+      play({ order: 2, type: "Bad Pass\nTurnover", text: "bad pass turnover", team: "BKN" }),
+    ];
+    expect(holder(plays, 2)).toBe("away");
+  });
+
   it("stays unknown when the tape never names a club", () => {
     expect(holder([play({ order: 1, type: "End Period", text: "End of the 1st Quarter" })])).toBeNull();
   });
@@ -74,5 +91,46 @@ describe("possessionAt", () => {
     const row = nbaGameLive(game, tape.plays, null);
     const tip = row?.plays?.[0]?.order ?? null;
     expect(possessionAt(row?.plays ?? [], tip, "SAS", "BKN")).toBe("away");
+  });
+});
+
+describe("possessionAfterBoard", () => {
+  it("keeps the tape club when the scoreboard is not ahead", () => {
+    const plays = [
+      play({ order: 1, type: "Jump Shot", text: "makes layup", team: "SAS", scoring: true, shooting: true, scoreValue: 2, awayScore: 2, homeScore: 0 }),
+    ];
+    expect(possessionAfterBoard(plays, { away: 2, home: 0 }, "SAS", "BKN")).toBe("home");
+    expect(possessionAfterBoard(plays, { away: 2, home: 0 }, "SAS", "BKN")).toBe(possessionAt(plays, null, "SAS", "BKN"));
+  });
+
+  it("gives the ball to the other club when the board is ahead by a basket", () => {
+    const plays = [
+      play({ order: 1, type: "Jump Shot", text: "makes layup", team: "SAS", scoring: true, shooting: true, scoreValue: 2, awayScore: 2, homeScore: 0 }),
+    ];
+    expect(possessionAfterBoard(plays, { away: 2, home: 3 }, "SAS", "BKN")).toBe("away");
+    expect(possessionAfterBoard(plays, { away: 4, home: 0 }, "SAS", "BKN")).toBe("home");
+  });
+
+  it("keeps a one-point board gain with the club at the line, unless that point finished the trip", () => {
+    const plays = [
+      play({ order: 1, type: "Jump Shot", text: "makes layup", team: "SAS", scoring: true, shooting: true, scoreValue: 2, awayScore: 2, homeScore: 0 }),
+    ];
+    expect(possessionAfterBoard(plays, { away: 3, home: 0 }, "SAS", "BKN")).toBe("away");
+    const trip = [
+      play({ order: 1, type: "Jump Shot", text: "makes layup", team: "SAS", scoring: true, shooting: true, scoreValue: 2, awayScore: 2, homeScore: 0 }),
+      play({
+        order: 2,
+        type: "Free Throw - 1 of 2",
+        text: "makes free throw 1 of 2",
+        team: "BKN",
+        scoring: true,
+        shooting: true,
+        scoreValue: 1,
+        awayScore: 2,
+        homeScore: 1,
+      }),
+    ];
+    expect(possessionAfterBoard(trip, { away: 2, home: 1 }, "SAS", "BKN")).toBe("home");
+    expect(possessionAfterBoard(trip, { away: 2, home: 2 }, "SAS", "BKN")).toBe("away");
   });
 });

@@ -54,7 +54,13 @@ export interface LiveShot {
   names: string[];
 }
 
-export type ShotView = "him" | "both" | "makes";
+export type ShotView = "him" | "both" | "away" | "home";
+export type ShotResultView = "all" | "makes" | "misses";
+
+export interface ShotClubs {
+  away: string;
+  home: string;
+}
 
 export interface LiveLeadPoint {
   order: number;
@@ -160,6 +166,20 @@ function madeShot(play: LivePlay): boolean {
   return play.scoring || /\bmakes\b/i.test(play.text);
 }
 
+/** Make or miss for a shooting play, including a free throw. Null when the play is not a shot. */
+export function playShotResult(play: LivePlay): "make" | "miss" | null {
+  if (!play.shooting) return null;
+  return madeShot(play) ? "make" : "miss";
+}
+
+/** Points a make scored: 1 for a free throw, 2 or 3 for a field goal. Null when the play is not a make. */
+export function playShotPoints(play: LivePlay): number | null {
+  if (playShotResult(play) !== "make") return null;
+  if (play.scoreValue !== null && play.scoreValue > 0) return play.scoreValue;
+  if (isFreeThrow(play)) return 1;
+  return isThree(play) ? 3 : 2;
+}
+
 function isThree(play: LivePlay): boolean {
   return play.pointsAttempted === 3 || play.scoreValue === 3 || /\bthree\b/i.test(play.text);
 }
@@ -255,6 +275,21 @@ function lastScore(plays: readonly LivePlay[]): LiveScore {
 /** The score on the playhead. A missing side stays null. */
 export function scoreAt(plays: readonly LivePlay[], order: number | null): LiveScore {
   return lastScore(playsThrough(plays, order));
+}
+
+function scored(score: LiveScore | null | undefined): score is LiveScore & { away: number; home: number } {
+  return score != null && score.away !== null && score.home !== null;
+}
+
+/**
+ * The live score to show. The tape and the scoreboard can arrive at different
+ * times, so the one with more points is the later save. A missing score stays
+ * missing.
+ */
+export function liveBoardScore(tape: LiveScore, board: LiveScore | null | undefined): LiveScore {
+  if (scored(tape) && scored(board)) return tape.away + tape.home >= board.away + board.home ? tape : board;
+  if (scored(board)) return board;
+  return tape;
 }
 
 export function periodLabel(period: number, kind: PeriodKind = "quarters"): string {
@@ -354,12 +389,17 @@ export function shotsAt(
   order: number | null,
   view: ShotView = "both",
   playerName = "",
+  clubs: ShotClubs | null = null,
+  result: ShotResultView = "all",
 ): LiveShot[] {
   const head = playheadOrder(plays, order);
   return playsThrough(plays, order).flatMap((play) => {
     if (!isFieldGoal(play) || play.x === null || play.y === null) return [];
     if (view === "him" && !shooterIs(play, playerName)) return [];
-    if (view === "makes" && !madeShot(play)) return [];
+    if (result === "makes" && !madeShot(play)) return [];
+    if (result === "misses" && madeShot(play)) return [];
+    if (view === "away" && clubs && play.team !== clubs.away) return [];
+    if (view === "home" && clubs && play.team !== clubs.home) return [];
     return [
       {
         order: play.order,
@@ -427,6 +467,18 @@ function periodLength(period: number, kind: PeriodKind): number {
   return period <= 4 ? 12 * 60 : 5 * 60;
 }
 
+/** Elapsed seconds at the start of each period that has begun by `through`. */
+export function periodStarts(kind: PeriodKind, through: number): { elapsed: number; period: number; label: string }[] {
+  const starts: { elapsed: number; period: number; label: string }[] = [];
+  let elapsed = 0;
+  for (let period = 1; period <= 12; period += 1) {
+    if (elapsed > through) break;
+    starts.push({ elapsed, period, label: periodLabel(period, kind) });
+    elapsed += periodLength(period, kind);
+  }
+  return starts;
+}
+
 /** Seconds from tip. A missing clock falls back to the play order. */
 export function elapsedAt(play: LivePlay, kind: PeriodKind = "quarters"): number {
   const left = clockSeconds(play.clock);
@@ -455,14 +507,18 @@ export function leadSeries(plays: readonly LivePlay[], order: number | null, kin
   return points;
 }
 
-/** Who leads on the playhead, and the words for that margin. */
-export function marginAt(plays: readonly LivePlay[], order: number | null, away: string, home: string): LiveMargin {
-  const score = scoreAt(plays, order);
+/** Who leads on this score, and the words for that margin. */
+export function marginOf(score: LiveScore, away: string, home: string): LiveMargin {
   if (score.away === null || score.home === null) return { value: null, label: "—", leader: null };
   const value = score.away - score.home;
   if (value === 0) return { value: 0, label: "Tied", leader: null };
   if (value > 0) return { value, label: `${away} by ${value}`, leader: "away" };
   return { value, label: `${home} by ${-value}`, leader: "home" };
+}
+
+/** Who leads on the playhead, and the words for that margin. */
+export function marginAt(plays: readonly LivePlay[], order: number | null, away: string, home: string): LiveMargin {
+  return marginOf(scoreAt(plays, order), away, home);
 }
 
 /** The selected player's counting line, or null when he is not named on these plays. */
@@ -923,4 +979,8 @@ export interface MockupLive {
   rosters: LiveRosters | null;
   /** Each saved lineup name and his headshot key. Empty when none was saved, and for college. */
   headshots: readonly { name: string; headshotKey: string | null }[];
+  /** The saved game clock. Absent when the feed has not named one. */
+  clock?: { period: number; clock: string; status: string; sampledAt: number } | null;
+  /** The saved scoreboard. A live card uses this while the playhead is on the latest play. */
+  score?: LiveScore | null;
 }

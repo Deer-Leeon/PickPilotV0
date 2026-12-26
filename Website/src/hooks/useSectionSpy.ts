@@ -93,7 +93,7 @@ export function useSectionSpy<T extends string>({ container, header, ids, elemen
       box.removeEventListener("scroll", onScroll);
       resize.disconnect();
     };
-  }, [container]);
+  }, [container, ids]);
 
   /** Scrolls the section to just under the header. The first section goes back to the very top. */
   const scrollTo = (id: T, behavior: "smooth" | "auto" = "smooth") => {

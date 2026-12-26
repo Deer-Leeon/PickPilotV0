@@ -69,7 +69,11 @@ export function OddsClubPrices({
   side: ClubSide;
 }) {
   if (!game.markets) {
-    return <p className="mt-4 text-body text-fg-muted">No line was saved before tip.</p>;
+    return (
+      <p {...flashKey(standOutTargets.line(game.id))} className="mt-4 text-body text-fg-muted">
+        No line was saved before tip.
+      </p>
+    );
   }
   const total = side === "away" ? "over" : "under";
   const captions = path.captions;

@@ -6,33 +6,28 @@ import type { Game, League, SlateDate } from "@/data/types";
 import { formatWeekdayDate } from "@/lib/format";
 import type { MatchupForm } from "@/lib/research/studio/matchupForm";
 import type { CollegeMatchupResearch } from "@/lib/research/studio/collegeMatchup";
+import { liveHeader } from "@/lib/research/studio/liveHeader";
 import type { MockupLive } from "@/lib/research/studio/mockupLive";
-import { SHARE_STATS, type ShareStat } from "@/lib/research/studio/scoringShare";
 import { nightGames } from "@/lib/research/studio/mockupNight";
-import { matchupHasGame, routes } from "@/lib/routes";
+import { routes } from "@/lib/routes";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
-import { useLoadedMatchup, useStampStudio, useStudioMatchupSection, useStudioMatchupView } from "../studioParams";
-import { TeamSelector } from "../shared/teams/TeamSelector";
+import { useLoadedMatchup, useStampStudio, useStudioMatchupReplay, useStudioMatchupView } from "../studioParams";
+import { MatchupNightBar } from "./MatchupNightBar";
+import { NightStarButton } from "./NightStarButton";
 import { StudioMatchupBar } from "./StudioMatchupBar";
-import { StudioMatchupBench } from "./StudioMatchupBench";
-import { StudioMatchupCourt } from "./StudioMatchupCourt";
 import { MatchupCrumbLabel, StudioMatchupTop } from "./StudioMatchupTop";
-import { StudioMatchupGame } from "./StudioMatchupGame";
-import { StudioMatchupInjuries } from "./StudioMatchupInjuries";
-import { StudioMatchupLineups } from "./StudioMatchupLineups";
-import { StudioMatchupOdds } from "./StudioMatchupOdds";
-import { StudioMatchupPlayers } from "./StudioMatchupPlayers";
-import { StudioMatchupShare } from "./StudioMatchupShare";
 import { StudioCollegeMatchup } from "./StudioCollegeMatchup";
+import { StudioMatchupNba } from "./StudioMatchupNba";
 import type { StudioMatchupBundle } from "./studioDuel";
 import type { LiveMatchup } from "@/data/repository";
 import { applyLiveNight, useLiveMatchup } from "./useLiveMatchup";
+import { useMatchupSections } from "./useMatchupSections";
 
 /**
- * The game in the URL on one page: each section is its own card, under a
- * header that stays on screen. The night's games sit above the date and
- * matchup row, then the section tabs. On a phone the crumb row and those
- * games fold away on a scroll down, leaving the section tabs.
+ * The game in the URL on one page: parent tabs stay on screen, and only the
+ * open parent is drawn. The night's games sit above the date and matchup row,
+ * then Pre-game, Live and Post-game. On a phone the crumb row and those games
+ * fold away on a scroll down, leaving the parent tabs.
  */
 export function StudioMatchupScreen({
   league,
@@ -66,17 +61,20 @@ export function StudioMatchupScreen({
   const { selectedDate, night, gameId, selectDate, selectGame } = useLoadedMatchup(dates, shownGames);
   const matchupView = useStudioMatchupView();
   const { sample, players, share, dist, bench, teamWindow, compare, attack, stat, rotation } = matchupView;
+  const replay = useStudioMatchupReplay();
+  const headerLive = liveHeader(shownLive, shownLive?.status === "live" ? null : replay.play);
   const { setSample, setPlayers, setShare, setDist, setBench, setTeamWindow, setCompare, setAttack } = matchupView;
   const scroller = useRef<HTMLDivElement>(null);
   const game = night.find((entry) => entry.id === gameId);
   const bundle = bundles.find((entry) => entry.gameId === gameId && entry.date === game?.date);
   const form = game ? forms[game.id] : undefined;
   const selectorGames = useMemo(() => (game ? nightGames(game.date, shownGames) : null), [game, shownGames]);
+  const nightGame = selectorGames?.find((entry) => entry.id === gameId);
   const onLiveMatchup = useCallback((payload: LiveMatchup) => {
     setOverlay(payload);
   }, []);
   useLiveMatchup({
-    enabled: league.id === "nba" && game?.status === "live",
+    enabled: league.id === "nba" && (game?.status === "scheduled" || game?.status === "live"),
     date: game?.date ?? "",
     gameId: game?.id ?? "",
     onUpdate: onLiveMatchup,
@@ -86,24 +84,26 @@ export function StudioMatchupScreen({
   const playerDate = selectedDate;
   const seasonLabel = league.seasonShortLabel;
   const stamp = useStampStudio();
-  const [section] = useStudioMatchupSection();
+  const view = { window: sample, players, share, dist, bench, team: teamWindow, compare, attack, stat, rotation };
+  const sections = useMatchupSections({
+    container: scroller,
+    gameId: game?.id ?? "",
+    date: selectedDate,
+    league: league.id,
+    status: game?.status ?? "scheduled",
+    view,
+  });
   const firstId = night[0]?.id ?? null;
-  const gameHref = (id: string) =>
-    stamp(
+  const gameHref = (id: string) => {
+    const target = night.find((entry) => entry.id === id);
+    return stamp(
       routes.studioMatchup(league.id, id === firstId ? undefined : id, dated, {
-        window: sample,
-        players,
-        share,
-        dist,
-        bench,
-        team: teamWindow,
-        compare,
-        attack,
-        stat,
-        rotation,
-        section,
+        ...view,
+        section: sections.current,
+        status: target?.status,
       }),
     );
+  };
 
   return (
     <>
@@ -125,13 +125,16 @@ export function StudioMatchupScreen({
         }
         scroller={scroller}
         overRow={
-          game && selectorGames ? (
-            <div data-header-games="" className="px-5 pt-2 sm:px-8">
-              <TeamSelector
+          game && selectorGames && nightGame ? (
+            <div data-header-games="" className="px-2 pt-2 sm:px-8">
+              <MatchupNightBar
+                league={league.id}
+                date={game.date}
                 games={selectorGames}
-                currentId={game.id}
+                current={nightGame}
                 hrefFor={(entry) => gameHref(entry.id)}
                 label={`Games on ${formatWeekdayDate(game.date)}`}
+                live={headerLive}
               />
             </div>
           ) : undefined
@@ -151,8 +154,11 @@ export function StudioMatchupScreen({
         }
         tabs={
           game && bundle ? (
-            <StudioMatchupBar league={league.id} game={game} date={selectedDate} view={{ window: sample, players, share, dist, bench, team: teamWindow, compare, attack, stat, rotation }} container={scroller} />
+            <StudioMatchupBar game={game} parents={sections.parents} parent={sections.parent} onParent={sections.selectParent} />
           ) : undefined
+        }
+        crumbTrailing={
+          game ? <NightStarButton league={league.id} date={game.date} gameId={game.id} awayAbbr={game.away.team.abbr} homeAbbr={game.home.team.abbr} /> : undefined
         }
       />
       <div ref={scroller} data-page-scroller className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-8 sm:px-8">
@@ -170,54 +176,42 @@ export function StudioMatchupScreen({
                 sample={sample}
                 seasonLabel={seasonLabel}
                 onSample={setSample}
+                parent={sections.parent}
+                active={sections.active}
+                onJump={sections.jump}
               />
             ) : (
               <p className="mt-5 text-body text-fg-muted">This game&apos;s research is opening.</p>
             )
           ) : (
-            <div className="flex flex-col">
-              <StudioMatchupOdds league={league.id} game={game} bundle={bundle} {...form} />
-              <StudioMatchupCourt league={league.id} game={game} bundle={bundle} date={playerDate} />
-              <StudioMatchupLineups
-                league={league.id}
-                game={game}
-                bundle={bundle}
-                date={playerDate}
-                sample={sample}
-                seasonLabel={seasonLabel}
-                onSample={setSample}
-                teamWindow={teamWindow}
-                onTeamWindow={setTeamWindow}
-                compare={compare}
-                onCompare={setCompare}
-                attack={attack}
-                onAttack={setAttack}
-              />
-              <StudioMatchupPlayers
-                key={`${game.id}-${players}`}
-                league={league.id}
-                game={game}
-                date={playerDate}
-                sample={players}
-                seasonLabel={seasonLabel}
-                onSample={setPlayers}
-                players={[...bundle.awayStarters, ...bundle.homeStarters, ...bundle.awayBench, ...bundle.homeBench]}
-              />
-              <StudioMatchupShare
-                gameAway={game.away}
-                gameHome={game.home}
-                away={[...bundle.awayStarters, ...bundle.awayBench]}
-                home={[...bundle.homeStarters, ...bundle.homeBench]}
-                sample={share}
-                seasonLabel={seasonLabel}
-                onSample={setShare}
-                stat={(SHARE_STATS as readonly string[]).includes(dist) ? (dist as ShareStat) : "pts"}
-                onStat={setDist}
-              />
-              <StudioMatchupBench game={game} bundle={bundle} sample={bench} seasonLabel={seasonLabel} onSample={setBench} />
-              <StudioMatchupInjuries league={league.id} game={game} bundle={bundle} date={playerDate} />
-              {matchupHasGame("nba", game.status) ? <StudioMatchupGame live={shownLive ?? null} /> : null}
-            </div>
+            <StudioMatchupNba
+              league={league.id}
+              game={game}
+              bundle={bundle}
+              form={form}
+              live={shownLive ?? null}
+              parent={sections.parent}
+              date={playerDate}
+              sample={sample}
+              players={players}
+              share={share}
+              dist={dist}
+              bench={bench}
+              teamWindow={teamWindow}
+              compare={compare}
+              attack={attack}
+              seasonLabel={seasonLabel}
+              active={sections.active}
+              onJump={sections.jump}
+              onSample={setSample}
+              onPlayers={setPlayers}
+              onShare={setShare}
+              onDist={setDist}
+              onBench={setBench}
+              onTeamWindow={setTeamWindow}
+              onCompare={setCompare}
+              onAttack={setAttack}
+            />
           )
         ) : (
           <EmptyState className="mt-3 rounded-xl bg-card" title="No games posted" description="The matchup opens once a game is on the slate." />

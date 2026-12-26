@@ -14,5 +14,5 @@ export default async function StudioTeamStandOutsSlot({ params, searchParams }: 
   const data = await loadStudioTeam(leagueId, query.team, query.season);
   // The page owns the not-found state. Calling it here would leave Studio's frame.
   if (!data) return <StandOutList items={[]} />;
-  return <TeamStandOuts teamId={data.team.id} dates={data.dates} dated={data.dated} nights={data.nights} abbr={data.abbr} />;
+  return <TeamStandOuts teamId={data.team.id} dates={data.dates} dated={data.dated} nights={data.nights} abbr={data.abbr} college={data.college} />;
 }

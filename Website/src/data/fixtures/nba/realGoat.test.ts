@@ -95,8 +95,11 @@ describe("scheduleGames", () => {
         id: 4,
         date: "2026-12-21",
         season: 2026,
-        status: "2026-12-22T00:00:00.000Z",
+        datetime: "2026-12-22T00:00:00.000Z",
         status_state: "in_progress",
+        status: "2nd Qtr",
+        period: 2,
+        time: "6:37",
         visitor_team_score: 28,
         home_team_score: 31,
         visitor_team: { abbreviation: "NYK" },
@@ -113,6 +116,9 @@ describe("scheduleGames", () => {
         awayScore: 28,
         homeScore: 31,
         season: 2026,
+        period: 2,
+        clock: "6:37",
+        gameStatus: "2nd Qtr",
       },
     ]);
     expect(reduceGoat([early, live], null).ids.find((game) => game.vendorId === 4)?.state).toBe("in_progress");

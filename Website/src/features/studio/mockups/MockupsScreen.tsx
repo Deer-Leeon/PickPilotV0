@@ -98,7 +98,7 @@ export function MockupsScreen({
   const view = useMockupView(nbaIds, collegeIds);
   const { group, widget, playerId, dist, selectGroup, selectWidget, selectPlayer, selectDist } = view;
   const compareState = { view: view.compare, attack: view.attack, window: view.team, onView: view.selectCompare, onAttack: view.selectAttack, onWindow: view.selectTeam };
-  const liveState = { play: view.play, shots: view.shots, boxOther: view.boxOther, onPlay: view.selectPlay, onShots: view.selectShots, onBoxOther: view.selectBox };
+  const liveState = { play: view.play, shots: view.shots, result: view.result, boxOther: view.boxOther, onPlay: view.selectPlay, onShots: view.selectShots, onResult: view.selectResult, onBoxOther: view.selectBox };
   const fiveState = { other: view.fiveOther, onOther: view.selectFive };
   const board = group === "college" ? college : { cast, rest, lines, lastFive, standings, odds, live, bench: [], top25: [], splits: [], startingFive: [], usage: [] };
   const castIds = board.cast.map((player) => player.id);

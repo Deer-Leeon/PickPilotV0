@@ -64,6 +64,33 @@ describe("real schedule", () => {
     expect(next?.markets).toBeNull();
   });
 
+  it("keeps the saved live clock on a game in progress", () => {
+    const games = buildRealGames(
+      [
+        {
+          date: "2026-12-25",
+          startsAt: "2026-12-26T00:30:00.000Z",
+          status: "live",
+          away: "MIA",
+          home: "BOS",
+          awayScore: 59,
+          homeScore: 93,
+          period: 3,
+          clock: "0.0",
+          gameStatus: "3rd Qtr",
+          clockAt: "2026-12-25T21:36:00.000Z",
+        },
+      ],
+      NBA_TEAMS,
+    );
+    expect(games[0]?.liveClock).toEqual({
+      period: 3,
+      clock: "0.0",
+      status: "3rd Qtr",
+      sampledAt: Date.parse("2026-12-25T21:36:00.000Z"),
+    });
+  });
+
   it("opens on the next night when 9 Dec 2026 has no games, and does not call that night today", () => {
     const games = loadRealGames();
     const dates = realSlateDates(games, REAL_SLATE_PIN);

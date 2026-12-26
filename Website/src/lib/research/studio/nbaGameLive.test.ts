@@ -139,7 +139,7 @@ describe("nbaGameLive", () => {
     expect(cut).toBeGreaterThan(20);
     const kept = tape.plays.slice(0, cut + 1);
     const last = kept[kept.length - 1]!;
-    const liveGame = { ...game, status: "live" as const };
+    const liveGame = { ...game, status: "live" as const, away: { ...game.away, score: last.awayScore }, home: { ...game.home, score: last.homeScore } };
     const row = nbaGameLive(liveGame, kept, lineup);
     expect(row?.status).toBe("live");
     expect(row?.missing).toBeNull();
@@ -149,6 +149,25 @@ describe("nbaGameLive", () => {
     expect(plays[plays.length - 1]?.clock).toBe(last.clock);
     expect(plays[plays.length - 1]?.period).toBe(last.period);
     expect(gameCardFinal(row!.status, plays, null)).toBe(false);
+    expect(row?.score).toEqual({ away: last.awayScore, home: last.homeScore });
+  });
+
+  it("keeps the later of a live tape and the saved scoreboard", async () => {
+    const { game, tape, lineup } = await sasBkn();
+    const kept = tape.plays.slice(0, 40);
+    const last = kept[kept.length - 1]!;
+    const behind = nbaGameLive(
+      { ...game, status: "live", away: { ...game.away, score: (last.awayScore ?? 0) + 3 }, home: { ...game.home, score: last.homeScore } },
+      kept,
+      lineup,
+    );
+    expect(behind?.score).toEqual({ away: (last.awayScore ?? 0) + 3, home: last.homeScore });
+    const ahead = nbaGameLive(
+      { ...game, status: "live", away: { ...game.away, score: 0 }, home: { ...game.home, score: 0 } },
+      kept,
+      lineup,
+    );
+    expect(ahead?.score).toEqual({ away: last.awayScore, home: last.homeScore });
   });
 
   it("keeps a missing period score null on a live tape", async () => {

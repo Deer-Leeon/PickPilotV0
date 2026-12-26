@@ -84,6 +84,8 @@
   --text-title--line-height: 24px;
   --text-headline: 28px;
   --text-headline--line-height: 32px;
+  --text-score: 64px;
+  --text-score--line-height: 64px;
 
   --font-display: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
 
@@ -426,6 +428,8 @@
     --text-label--line-height: 18px;
     --text-title: 22px;
     --text-title--line-height: 26px;
+    --text-score: 64px;
+    --text-score--line-height: 64px;
 
     --font-display: var(--font-studio-display), ui-sans-serif, system-ui, sans-serif;
 
@@ -894,6 +898,14 @@ html[data-reading-section="matchup-game"] [data-section-nav] a[href="#matchup-ga
 [data-prop-markets]:has(input[data-markets-open]:checked) [data-markets-chevron] {
   rotate: 180deg;
 }
+/* Phone Matchup keeps the previous score size so the headline, logos, and previous/next still fit. */
+@media (width < 40rem) {
+  .theme-studio {
+    --text-score: 52px;
+    --text-score--line-height: 52px;
+  }
+}
+
 @media (width >= 40rem) {
   [data-prop-markets]:has(input[data-markets-open]:checked) [data-markets-panel] {
     display: block;

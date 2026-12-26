@@ -23,7 +23,7 @@ export function StudioTipMark({
         {easternClock(startsAt)} <span className="font-medium text-fg-muted">ET</span>
       </p>
       {status === "live" ? <StudioLiveMark /> : label ? <p className="text-caption font-semibold text-fg-muted">{label}</p> : null}
-      {!brief && window ? <p className="text-caption text-fg-subtle">{window}</p> : null}
+      {!brief && (!status || status === "scheduled") && window ? <p className="text-caption text-fg-subtle">{window}</p> : null}
       {!brief && network ? <span className="rounded-full bg-tint px-2 py-0.5 text-caption font-semibold text-fg-muted">{network}</span> : null}
     </div>
   );

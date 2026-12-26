@@ -32,6 +32,8 @@ export interface SavedPlayGame {
   plays: SavedPlay[];
   /** `"live"` while the game is on. Missing or `"final"` means the tape is frozen. */
   held?: "live" | "final";
+  /** Cursor used to fetch the last BallDontLie page. A live refresh starts there. */
+  pageCursor?: number;
 }
 
 /** ESPN abbreviations that differ from the ones on the saved schedule. */

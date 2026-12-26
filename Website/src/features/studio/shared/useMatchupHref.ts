@@ -17,8 +17,9 @@ export function useMatchupHref(league: string) {
   const last = useRecentStore((state) => state.lastMatchup);
   const stamp = useStampStudio();
   /** `date` is the URL's date, left out for tonight. The night's first game leaves `game` out too. */
-  return (game: Pick<Game, "id" | "date">, date?: string, firstGameId?: string) => {
-    const view = hydrated && last && last.gameId === game.id && last.date === game.date ? last : undefined;
+  return (game: Pick<Game, "id" | "date" | "status">, date?: string, firstGameId?: string) => {
+    const remembered = hydrated && last && last.gameId === game.id && last.date === game.date ? last : undefined;
+    const view = remembered ? { ...remembered, status: game.status } : { status: game.status };
     return stamp(routes.studioMatchup(league, game.id === firstGameId ? undefined : game.id, date, view));
   };
 }

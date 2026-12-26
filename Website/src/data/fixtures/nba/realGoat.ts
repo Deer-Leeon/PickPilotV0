@@ -387,6 +387,12 @@ export interface SavedScheduleGame {
   awayScore: number | null;
   homeScore: number | null;
   season: number;
+  /** Live period. Absent unless the game is in progress and the feed named one. */
+  period?: number;
+  /** Live clock, such as "6:37" or "53.4". Absent when the feed left it blank. */
+  clock?: string;
+  /** Live status text, such as "4th Qtr" or "Halftime". */
+  gameStatus?: string;
 }
 
 /**
@@ -415,6 +421,9 @@ export function scheduleGames(pages: readonly GoatPage[], season: number): Saved
       const homeScore = finite(game.home_team_score);
       if (state === "final" && (awayScore === null || homeScore === null)) continue;
       const live = state === "in_progress";
+      const period = integer(game.period);
+      const clock = typeof game.time === "string" ? game.time.trim() : "";
+      const gameStatus = typeof game.status === "string" && !game.status.includes("T") ? game.status.trim() : "";
       games.set(`${date}|${away}|${home}`, {
         date,
         startsAt,
@@ -424,6 +433,9 @@ export function scheduleGames(pages: readonly GoatPage[], season: number): Saved
         awayScore: state === "final" || live ? awayScore : null,
         homeScore: state === "final" || live ? homeScore : null,
         season,
+        ...(live && period !== null && period > 0 ? { period } : {}),
+        ...(live && clock && clock !== "Final" ? { clock } : {}),
+        ...(live && gameStatus ? { gameStatus } : {}),
       });
     }
   }

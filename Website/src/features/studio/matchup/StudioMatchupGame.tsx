@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import type { MockupLive } from "@/lib/research/studio/mockupLive";
 import { GameMock } from "../mockups/widgets/GameMock";
 import { StudioLiveMark } from "../shared/StudioLiveMark";
@@ -8,9 +9,12 @@ import { MatchupSection } from "./MatchupSection";
 
 /** The opened NBA live or final as the saved tape. */
 export function StudioMatchupGame({ live }: { live: MockupLive | null }) {
-  const replay = useStudioMatchupReplay();
+  const { play, setPlay, shots, result, boxOther, setShots, setResult, setBoxOther } = useStudioMatchupReplay();
   const liveGame = live?.status === "live";
   const beside = liveGame ? "As of the last saved play" : "Replay of the saved tape";
+  useEffect(() => {
+    if (liveGame && play !== null) setPlay(null);
+  }, [liveGame, play, setPlay]);
   return (
     <MatchupSection
       section="game"
@@ -24,13 +28,16 @@ export function StudioMatchupGame({ live }: { live: MockupLive | null }) {
       <GameMock
         row={live ?? undefined}
         headshotKey={null}
+        scoreMeta={live?.status !== "live"}
         state={{
-          play: replay.play,
-          shots: replay.shots,
-          boxOther: replay.boxOther,
-          onPlay: replay.setPlay,
-          onShots: replay.setShots,
-          onBoxOther: replay.setBoxOther,
+          play: liveGame ? null : play,
+          shots,
+          result,
+          boxOther,
+          onPlay: liveGame ? () => undefined : setPlay,
+          onShots: setShots,
+          onResult: setResult,
+          onBoxOther: setBoxOther,
         }}
       />
     </MatchupSection>

@@ -23,10 +23,9 @@ const UNPOSTED = unpostedMatchup();
 const PROJECTED_GAME = projectedMatchup("court");
 const PROJECTED: PhoneCase = { name: "Matchup expected court", path: PROJECTED_GAME.path };
 const SHARE: PhoneCase = { name: "Matchup empty share", path: unpostedMatchup("share").path };
-const COURT: PhoneCase = { name: "Matchup court", path: `${PINNED_FINAL.path}&section=court` };
+const COURT: PhoneCase = { name: "Matchup court", path: projectedMatchup("court").path };
 const EMPTY_COURT: PhoneCase = { name: "Matchup empty court", path: unpostedMatchup("court").path };
-const FINAL_COURT: PhoneCase = { name: "Matchup final court", path: "/nba/studio/matchup?date=2026-12-08&game=bos-atl&section=court" };
-const FINAL_SHARE: PhoneCase = { name: "Matchup final share", path: "/nba/studio/matchup?date=2026-12-08&game=bos-atl&section=share" };
+const SCHEDULED_SHARE: PhoneCase = { name: "Matchup scoring share", path: projectedMatchup("share").path };
 /** A scheduled game still shows the saved injury report. */
 const INJURY_GAME = injuriesMatchup();
 const INJURIES: PhoneCase = { name: "Matchup injuries report", path: INJURY_GAME.path };
@@ -74,13 +73,11 @@ test("an expected lineup names itself, and the words are not cut off", async ({ 
   }
 });
 
-test("a finished lineup is not labeled as still expected", async ({ page }) => {
-  // Dec 10 was the projected Chicago lineup. It is final now, and no saved night is still projected.
-  expect(await openCase(page, COURT)).toEqual([]);
-  await expect(page.locator("[data-matchup-court]")).toBeVisible();
-  await expect(page.getByText("The court appears once both teams are posted.")).toHaveCount(0);
-  await expect(page.getByText("Expected starters", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Not locked in", { exact: true })).toHaveCount(0);
+test("a final Matchup opens Post-game and leaves the court off", async ({ page }) => {
+  expect(await openCase(page, { name: "Matchup", path: PINNED_FINAL.path })).toEqual([]);
+  await expect(page.getByRole("tab", { name: "Post-game" })).toBeVisible();
+  await expect(page.locator("[data-matchup-court]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Game" })).toBeVisible();
 });
 
 test("each injury report shows its three players with the most minutes and folds the rest", async ({ page }) => {
@@ -110,14 +107,13 @@ test("each injury report shows its three players with the most minutes and folds
   await expect(shortCard.getByRole("button", { name: /Show/ })).toHaveCount(0);
 });
 
-test("a played game draws both starting fives", async ({ page }) => {
-  expect(await openCase(page, FINAL_COURT)).toEqual([]);
+test("a scheduled game with a posted five draws both starting fives", async ({ page }) => {
+  expect(await openCase(page, COURT)).toEqual([]);
   await expect(page.locator("[data-matchup-court]")).toBeVisible();
   const duels = page.getByRole("list", { name: "Starting duels" });
   await expect(duels).toBeVisible();
   await expect(duels.locator("[data-duel]")).toHaveCount(5);
   await expect(page.getByText("The court appears once both teams are posted.")).toHaveCount(0);
-  await expect(page.getByText("Expected starters")).toHaveCount(0);
 });
 
 test("the scoring share says when a team has no games in the sample", async ({ page }) => {
@@ -130,15 +126,17 @@ test("the scoring share says when a team has no games in the sample", async ({ p
   }
 });
 
-test("a played game names each team's scoring share", async ({ page }) => {
-  expect(await openCase(page, FINAL_SHARE)).toEqual([]);
-  await expect(page.getByText("BOS has no games in this sample.")).toHaveCount(0);
-  await expect(page.getByText("ATL has no games in this sample.")).toHaveCount(0);
+test("a scheduled game names each team's scoring share", async ({ page }) => {
+  expect(await openCase(page, SCHEDULED_SHARE)).toEqual([]);
+  const game = projectedMatchup("share");
+  await expect(page.getByText(`${game.away} has no games in this sample.`)).toHaveCount(0);
+  await expect(page.getByText(`${game.home} has no games in this sample.`)).toHaveCount(0);
   await expect(page.getByText(/\d+%/).filter({ visible: true }).first()).toBeVisible();
 });
 
-/** Dec 12 New York at Miami is a final with a saved actual five. */
-const DUELS: PhoneCase = { name: "Matchup duels", path: "/nba/studio/matchup?date=2026-12-12&game=nyk-mia&section=lineups" };
+/** A scheduled game with a projected five, so Pre-game still draws the duels. */
+const DUELS_GAME = projectedMatchup("lineups");
+const DUELS: PhoneCase = { name: "Matchup duels", path: DUELS_GAME.path };
 const EXPECTED_DUELS: PhoneCase = { name: "Matchup expected duels", path: projectedMatchup("lineups").path };
 const QUESTIONABLE_GAME = questionableMatchup();
 const QUESTIONABLE: PhoneCase = { name: "Matchup questionable starter", path: QUESTIONABLE_GAME.path };
@@ -146,8 +144,8 @@ const QUESTIONABLE: PhoneCase = { name: "Matchup questionable starter", path: QU
 test("the duels name the lineup and keep every surname whole", async ({ page }) => {
   expect(await openCase(page, DUELS)).toEqual([]);
   const duels = page.locator("[data-duels]").filter({ visible: true });
-  await expect(duels.getByText("Confirmed starters", { exact: true })).toBeVisible();
-  await expect(duels.getByText("Not locked in", { exact: true })).toHaveCount(0);
+  await expect(duels.getByText("Expected starters", { exact: true })).toBeVisible();
+  await expect(duels.getByText("Not locked in", { exact: true })).toBeVisible();
   const split = await duels.evaluate((el) =>
     [...el.querySelectorAll<HTMLElement>("span.break-words")]
       .filter((name) => {
@@ -177,16 +175,13 @@ test("each starter carries his status from tonight's injury report", async ({ pa
   expect(cut).toBe(0);
 });
 
-test("a played game's starters carry no status", async ({ page }) => {
-  expect(await openCase(page, { name: "Matchup lineups", path: `${PINNED_FINAL.path}&section=lineups` })).toEqual([]);
-  const duels = page.locator("[data-duels]").filter({ visible: true });
-  await expect(duels).toBeVisible();
-  for (const words of ["Active", "Out", "Doubtful", "Questionable", "Probable"]) {
-    await expect(duels.getByText(words, { exact: true })).toHaveCount(0);
-  }
+test("a final Matchup leaves the lineup duels off", async ({ page }) => {
+  expect(await openCase(page, { name: "Matchup", path: PINNED_FINAL.path })).toEqual([]);
+  await expect(page.locator("[data-duels]")).toHaveCount(0);
 });
 
-const BENCH: PhoneCase = { name: "Matchup bench", path: "/nba/studio/matchup?date=2026-12-12&game=nyk-mia&section=bench" };
+const BENCH_GAME = projectedMatchup("bench");
+const BENCH: PhoneCase = { name: "Matchup bench", path: BENCH_GAME.path };
 
 test("each club's bench shows a ring, bench points and two bars, whole, in either sample", async ({ page }) => {
   for (const [path, games] of [
@@ -194,7 +189,7 @@ test("each club's bench shows a ring, bench points and two bars, whole, in eithe
     [`${BENCH.path}&bench=l10`, /^L10 · 10 games$/],
   ] as const) {
     expect(await openCase(page, { ...BENCH, path })).toEqual([]);
-    for (const abbr of ["NYK", "MIA"]) {
+    for (const abbr of [BENCH_GAME.away, BENCH_GAME.home]) {
       const club = page.locator(`[data-bench-club="${abbr}"]`).filter({ visible: true });
       await expect(club).toHaveCount(1);
       await expect(club.getByRole("img", { name: /starters play \d+% of the minutes/ })).toBeVisible();
@@ -287,7 +282,7 @@ for (const phoneCase of PAGES) {
 }
 
 test("recent form stays folded until opened, then Last 5 Games drops the days off", async ({ page }) => {
-  expect(await openCase(page, { name: "Matchup win and health", path: `${PINNED_FINAL.path}&section=odds` })).toEqual([]);
+  expect(await openCase(page, { name: "Matchup win and health", path: `${projectedMatchup().path}&section=odds` })).toEqual([]);
   const form = page.locator("[data-odds-form]").filter({ visible: true }).first();
   await expect(form).toBeVisible();
   await expect(form).toHaveAttribute("aria-expanded", "false");

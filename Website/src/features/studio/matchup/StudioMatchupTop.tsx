@@ -12,6 +12,7 @@ import { StudioPanelButton } from "../shell/StudioPanelButtons";
 import { NeutralMark } from "../shared/NeutralMark";
 import { StudioLiveMark } from "../shared/StudioLiveMark";
 import { StudioMatchupPair } from "../shared/StudioMatchupPair";
+import { NightStarButton } from "./NightStarButton";
 
 /** The matchup's top row from 640px: the date, the teams in the middle, and the tip once. */
 export function StudioMatchupTop({
@@ -37,10 +38,10 @@ export function StudioMatchupTop({
   /** The matchup night, kept on player links so Players opens this game. */
   date?: string;
 }) {
-  const window = game ? tipWindow(game.startsAt) : null;
+  const window = game?.status === "scheduled" ? tipWindow(game.startsAt) : null;
   const stamp = useStampStudio();
   return (
-    <div className="grid grid-cols-1 items-center gap-y-2 px-3 pt-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-x-4 sm:px-5">
+    <div className="grid grid-cols-1 items-center gap-y-2 px-3 pt-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-x-4 sm:px-5">
       <div className="@container min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <StudioDateMenu dates={dates} selectedDate={selectedDate} onSelectDate={onSelectDate} className="text-body font-semibold text-fg" />
@@ -67,7 +68,7 @@ export function StudioMatchupTop({
             lead={{ label: "Players in this game", href: stamp(routes.studioPlayers(league, undefined, date, game.id)) }}
             options={night.map((entry) => ({ value: entry.id, label: formatMatchup(entry), detail: formatTipTime(entry.startsAt), href: hrefFor?.(entry.id) }))}
           >
-            <StudioMatchupPair game={game} />
+            <StudioMatchupPair game={game} score={false} />
           </ChoiceMenu>
         </div>
       ) : (
@@ -78,6 +79,7 @@ export function StudioMatchupTop({
         <StudioPanelButton view="standOuts" className="md:hidden">
           Stand Outs
         </StudioPanelButton>
+        {game ? <NightStarButton league={league} date={game.date} gameId={game.id} awayAbbr={game.away.team.abbr} homeAbbr={game.home.team.abbr} /> : null}
       </div>
     </div>
   );
@@ -92,7 +94,6 @@ export function MatchupCrumbLabel({ game }: { game: Game }) {
         <span>
           {formatTipTime(game.startsAt)}
           {game.status === "live" ? null : statusText(game.status)}
-          {typeof game.away.score === "number" && typeof game.home.score === "number" ? ` · ${game.away.score}–${game.home.score}` : null}
           {game.network ? ` · ${game.network}` : null}
           {game.neutral === true ? " · Neutral" : null}
         </span>

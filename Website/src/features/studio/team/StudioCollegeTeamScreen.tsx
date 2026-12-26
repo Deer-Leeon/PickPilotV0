@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { COLLEGE_LINEUP_SAMPLES } from "@/lib/research/matchupSamples";
+import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import type { CollegeTeamView } from "@/lib/research/studio/collegeTeam";
 import { teamSample, teamStreak } from "@/lib/research/team/teamLog";
 import { LastFiveClub } from "../shared/LastFiveLists";
@@ -54,7 +55,7 @@ export function StudioCollegeTeamScreen({ league, team, record, dates, dated, ni
           <div className="rounded-xl bg-card p-4">
             <TeamFigures figures={college.figures} />
           </div>
-          <section className="@container flex flex-col gap-3 rounded-xl bg-card p-4">
+          <section {...flashKey(standOutTargets.top25)} className="@container flex flex-col gap-3 rounded-xl bg-card p-4">
             <h2 className={sectionTitle}>Top 25</h2>
             <Top25Club club={college.top25} named={false} />
           </section>

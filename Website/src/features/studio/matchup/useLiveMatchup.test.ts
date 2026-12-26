@@ -37,6 +37,14 @@ describe("applyLiveNight", () => {
     expect(next[1]).toBe(games[1]);
   });
 
+  it("turns a scheduled game live when the published night says so", () => {
+    const games = [game("den-gsw", "scheduled", [null, null])];
+    const next = applyLiveNight(games, [{ id: "den-gsw", status: "live", awayScore: 0, homeScore: 0 }]);
+    expect(next[0]?.status).toBe("live");
+    expect(next[0]?.away.score).toBe(0);
+    expect(next[0]?.home.score).toBe(0);
+  });
+
   it("turns a live game final when the published night says so", () => {
     const games = [game("mia-bos", "live", [100, 98])];
     const next = applyLiveNight(games, [{ id: "mia-bos", status: "final", awayScore: 102, homeScore: 99 }]);

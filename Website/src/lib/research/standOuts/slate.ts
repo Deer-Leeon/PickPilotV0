@@ -19,7 +19,10 @@ export interface SlateBoardGame {
 export function slateStandOuts(games: readonly SlateBoardGame[], links: ResearchLinks): StandOut[] {
   const records = lineRecordStandOuts(
     games.flatMap(({ game, lines }) => (lines ? [{ game, offers: [...lines.spread, ...lines.moneyline, ...lines.total] }] : [])),
-    { named: true, href: (gameId) => links.game(gameId, "odds") },
+    {
+      named: true,
+      href: (gameId) => links.game(gameId, "odds", games.find((entry) => entry.game.id === gameId)?.game.status),
+    },
   );
   // The board marks only the players ruled out.
   const outs = games.flatMap(({ game, rosters }) =>
@@ -27,6 +30,9 @@ export function slateStandOuts(games: readonly SlateBoardGame[], links: Research
       roster.injuries.filter((entry) => entry.status === "OUT").map((entry) => ({ game, entry, teamAbbr: roster.team.abbr })),
     ),
   );
-  const [out, gains] = absenceStandOuts(outs, { named: true, href: (gameId) => links.game(gameId, "injuries") });
+  const [out, gains] = absenceStandOuts(outs, {
+    named: true,
+    href: (gameId) => links.game(gameId, "injuries", games.find((entry) => entry.game.id === gameId)?.game.status),
+  });
   return pickStandOuts([records, out, gains]);
 }

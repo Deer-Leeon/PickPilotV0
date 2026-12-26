@@ -35,7 +35,7 @@ import { sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
 import { cbbStudioRevision, readCbbClub, readCbbGameTape, readCbbLeaders, readCbbProps, readCbbShared } from "./cbbStudioFiles/read";
 import type { CbbClubFile, CbbGameTape, CbbPollsFile } from "./cbbStudioFiles/build";
 import type { MatchupFile, NbaGameTape } from "./studioFiles/format";
-import { COMPUTED_VERSION, readNbaGameTape, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, studioManifest, studioRevision, type PlayerNightRead } from "./studioFiles/read";
+import { COMPUTED_VERSION, readNbaGameTape, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, refreshStudioManifest, studioManifest, studioRevision, type PlayerNightRead } from "./studioFiles/read";
 import { DEFAULT_SEASON, PRIOR_SEASON, type SeasonYear } from "@/lib/season";
 import type {
   ClubBenchDepth,
@@ -256,6 +256,7 @@ function shownNightScore(status: Game["status"], score: number | null | undefine
  * on the night. A scheduled game has no Game row.
  */
 export async function getLiveMatchup(date: string, gameId: string): Promise<LiveMatchup | null> {
+  await refreshStudioManifest();
   const games = (await getRealGames("nba")).filter((game) => game.date === date);
   const opened = games.find((game) => game.id === gameId);
   if (!opened) return null;
@@ -267,7 +268,13 @@ export async function getLiveMatchup(date: string, gameId: string): Promise<Live
   }));
   if (opened.status !== "live" && opened.status !== "final") return { games: night, live: null };
   const [tape, sources] = await Promise.all([getNbaGameTape(opened.date, opened.id), getRealMatchupSources([opened])]);
-  return { games: night, live: nbaGameLive(opened, tape?.plays ?? null, nbaGameLiveLineupFromSource(sources[0] ?? null)) };
+  const live = nbaGameLive(opened, tape?.plays ?? null, nbaGameLiveLineupFromSource(sources[0] ?? null));
+  const board = live?.status === "live" ? live.score : null;
+  const shown =
+    board && board.away !== null && board.home !== null
+      ? night.map((game) => (game.id === opened.id ? { ...game, awayScore: board.away, homeScore: board.home } : game))
+      : night;
+  return { games: shown, live };
 }
 
 /** Both clubs' starters against bench before tip, for the last 10 and the season, per game in the same order. */

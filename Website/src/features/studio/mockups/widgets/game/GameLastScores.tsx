@@ -1,90 +1,96 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { cn } from "@/lib/cn";
-import type { LivePlay } from "@/lib/research/studio/mockupLive";
+import { SideScroller } from "@/components/ui/SideScroller";
+import type { Team } from "@/data/types";
+import { filterPlayLog, playMatchesView, type PlayLogKind } from "@/lib/research/studio/playLogSearch";
+import type { LivePlay, ShotView } from "@/lib/research/studio/mockupLive";
+import { StudioSearchField } from "../../../shared/StudioSearchField";
 import { fieldLabel } from "../../../shared/styles";
+import { GamePlayRow } from "./GamePlayRow";
 
-type PlayListView = "latest" | "all";
+const KINDS: { value: PlayLogKind; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "makes", label: "Makes" },
+  { value: "misses", label: "Misses" },
+  { value: "scoring", label: "Scoring" },
+  { value: "rebounds", label: "Rebounds" },
+];
 
-function scoreOf(play: LivePlay): string {
-  if (play.awayScore === null && play.homeScore === null) return "";
-  return `${play.awayScore ?? "—"}–${play.homeScore ?? "—"}`;
+function clubLabel(view: ShotView, away: string, home: string, playerName: string): string | null {
+  if (view === "away") return away;
+  if (view === "home") return home;
+  if (view === "him") return playerName || "Him";
+  return null;
 }
 
-function PlayRow({
-  play,
-  selected,
-  onPick,
-}: {
-  play: LivePlay;
-  selected: boolean;
-  onPick: (order: number) => void;
-}) {
-  const score = scoreOf(play);
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onPick(play.order)}
-        className={cn(
-          "tap-target flex w-full max-sm:min-h-11 items-start gap-2 rounded-lg px-2 py-1.5 text-left",
-          selected ? "bg-selected text-selected-fg" : "bg-raised text-fg hover:bg-tint active:bg-tint",
-        )}
-      >
-        <span data-fit className="w-12 shrink-0 text-caption tabular-nums text-fg-muted">
-          {play.clock ?? "—"}
-        </span>
-        <span data-fit className="w-10 shrink-0 text-caption font-medium">
-          {play.team ?? "—"}
-        </span>
-        <span className="min-w-0 flex-1 wrap-break-word text-body">{play.text}</span>
-        {score ? (
-          <span data-fit className="shrink-0 text-caption tabular-nums text-fg-muted">
-            {score}
-          </span>
-        ) : null}
-      </button>
-    </li>
-  );
+function emptyText(kind: PlayLogKind, query: string, club: string | null): string {
+  if (query.trim()) return "No plays match that search.";
+  const who = club ? `${club} ` : "";
+  if (kind === "makes") return `No ${who}makes yet.`;
+  if (kind === "misses") return `No ${who}misses yet.`;
+  if (kind === "scoring") return `No ${who}scoring plays yet.`;
+  if (kind === "rebounds") return `No ${who}rebounds yet.`;
+  return club ? `No ${club} plays yet.` : "No plays yet.";
 }
 
-/** The last plays of every kind, newest first. All plays lists every play up to the playhead. Choosing one moves the playhead. */
+/** Every play up to the playhead, newest first. The shot-chart club, kind and search can narrow the list. The column fills the shot chart and the zones beside it. */
 export function GameLastScores({
-  latest,
   all,
+  away,
+  home,
+  view,
+  playerName,
   playhead,
+  focus,
+  live = false,
   onPick,
 }: {
-  latest: readonly LivePlay[];
   all: readonly LivePlay[];
+  away: Team;
+  home: Team;
+  view: ShotView;
+  playerName: string;
   playhead: number | null;
+  /** The shot being read. On a final the list scrolls to that play. */
+  focus: number | null;
+  /** A live game keeps the newest plays in view while a highlight stays. */
+  live?: boolean;
   onPick: (order: number) => void;
 }) {
-  const [view, setView] = useState<PlayListView>("latest");
-  const plays = view === "all" ? all : latest;
+  const [kind, setKind] = useState<PlayLogKind>("all");
+  const [query, setQuery] = useState("");
+  const list = useRef<HTMLOListElement>(null);
+  const mark = focus ?? playhead;
+  const clubs = { away: away.abbr, home: home.abbr };
+  const club = clubLabel(view, away.abbr, home.abbr, playerName);
+  const plays = filterPlayLog(
+    all.filter((play) => playMatchesView(play, view, playerName, clubs)),
+    kind,
+    query,
+  );
+  useEffect(() => {
+    if (live || focus === null) return;
+    list.current?.querySelector(`[data-play="${focus}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [focus, live]);
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={fieldLabel}>Latest plays</p>
-        <SegmentedControl
-          label="Play list"
-          options={[
-            { value: "latest", label: "Latest" },
-            { value: "all", label: "All plays" },
-          ]}
-          value={view}
-          onChange={setView}
-          size="sm"
-        />
+    <div className="flex h-full min-h-0 flex-col overflow-hidden @3xl:absolute @3xl:inset-0">
+      <div className="flex flex-col gap-2">
+        <p className={fieldLabel}>{club ? `${club} plays` : "All plays"}</p>
+        <StudioSearchField value={query} onChange={setQuery} label="Player, team, or play" />
+        <SideScroller className="w-full min-w-0">
+          <SegmentedControl label="Play kind" font="sans" value={kind} onChange={setKind} options={KINDS} />
+        </SideScroller>
       </div>
       {plays.length === 0 ? (
-        <p className="mt-2 text-body text-fg-muted">No plays yet.</p>
+        <p className="mt-2 text-body text-fg-muted">{emptyText(kind, query, club)}</p>
       ) : (
-        <ol className={cn("mt-2 flex flex-col gap-1", view === "all" && "max-h-80 overflow-y-auto")}>
+        <ol ref={list} className="mt-2 flex min-h-0 flex-1 flex-col gap-1 @3xl:overflow-y-auto">
           {plays.map((play) => (
-            <PlayRow key={play.order} play={play} selected={play.order === playhead} onPick={onPick} />
+            <li key={play.order}>
+              <GamePlayRow play={play} away={away} home={home} selected={play.order === mark} onPick={onPick} />
+            </li>
           ))}
         </ol>
       )}

@@ -16,7 +16,9 @@ const distParser = parseAsStringLiteral(["reb", "ast", "fg3", "fga"] as const).w
 /** The last play stays out of the address. */
 const playParser = parseAsInteger.withOptions({ history: "replace" });
 /** Him stays out of the address. */
-const shotsParser = parseAsStringLiteral(["both", "makes"] as const).withOptions({ history: "replace" });
+const shotsParser = parseAsStringLiteral(["both", "away", "home", "makes"] as const).withOptions({ history: "replace" });
+/** All shots stay out of the address. */
+const resultParser = parseAsStringLiteral(["makes", "misses"] as const).withOptions({ history: "replace" });
 /** Radar stays out of the address. */
 const compareParser = parseAsStringLiteral(["lines"] as const).withOptions({ history: "replace" });
 /** The away offense first stays out of the address. */
@@ -31,7 +33,8 @@ const boxParser = parseAsStringLiteral(["other"] as const).withOptions({ history
 const fiveParser = parseAsStringLiteral(["other"] as const).withOptions({ history: "replace" });
 
 export type MockupDist = "pts" | "reb" | "ast" | "fg3" | "fga";
-export type MockupShots = "him" | "both" | "makes";
+export type MockupShots = "him" | "both" | "away" | "home";
+export type MockupShotResult = "all" | "makes" | "misses";
 
 /**
  * The group, the widget, the player, the counting stat, the playhead, the shot view, the box score's club, the starting five's club, Team comparison's view, offense and sample, and Lineups' sample.
@@ -46,6 +49,7 @@ export function useMockupView(nbaIds: readonly string[], collegeIds: readonly st
       dist: distParser,
       play: playParser,
       shots: shotsParser,
+      result: resultParser,
       box: boxParser,
       five: fiveParser,
       compare: compareParser,
@@ -60,7 +64,8 @@ export function useMockupView(nbaIds: readonly string[], collegeIds: readonly st
   const widget = mockupWidgetIn(group, view.widget);
   const playerId = view.player !== null && castIds.includes(view.player) ? view.player : (castIds[0] ?? "");
   const dist: MockupDist = view.dist ?? "pts";
-  const shots: MockupShots = view.shots ?? "him";
+  const shots: MockupShots = view.shots === "makes" || view.shots === null ? (view.shots === "makes" ? "both" : "him") : view.shots;
+  const result: MockupShotResult = view.shots === "makes" ? "makes" : (view.result ?? "all");
   const compare: ComparisonView = view.compare ?? "radar";
   const attack: "away" | "home" = view.attack ?? "away";
   const team: ComparisonWindow = view.team ?? "season";
@@ -69,14 +74,14 @@ export function useMockupView(nbaIds: readonly string[], collegeIds: readonly st
     if (view.player !== null && !castIds.includes(view.player)) void setView({ player: null });
   }, [view.player, castIds, setView]);
   const selectGroup = (next: MockupGroup) => {
-    void setView({ group: next === "pregame" ? null : next, widget: null, play: null, shots: null, box: null, five: null });
+    void setView({ group: next === "pregame" ? null : next, widget: null, play: null, shots: null, result: null, box: null, five: null });
   };
   const selectWidget = (id: MockupWidgetId) => {
     const first = widgetsIn(group)[0]?.id;
-    void setView({ widget: id === first ? null : id, play: null, shots: null, box: null, five: null });
+    void setView({ widget: id === first ? null : id, play: null, shots: null, result: null, box: null, five: null });
   };
   const selectPlayer = (id: string) => {
-    void setView({ player: id === castIds[0] ? null : id, play: null, shots: null, box: null, five: null });
+    void setView({ player: id === castIds[0] ? null : id, play: null, shots: null, result: null, box: null, five: null });
   };
   const selectBox = (other: boolean) => {
     void setView({ box: other ? "other" : null });
@@ -91,7 +96,13 @@ export function useMockupView(nbaIds: readonly string[], collegeIds: readonly st
     void setView({ play: order });
   };
   const selectShots = (next: MockupShots) => {
-    void setView({ shots: next === "him" ? null : next });
+    void setView({
+      shots: next === "him" ? null : next,
+      result: view.shots === "makes" ? "makes" : view.result,
+    });
+  };
+  const selectResult = (next: MockupShotResult) => {
+    void setView({ result: next === "all" ? null : next, shots: view.shots === "makes" ? "both" : view.shots });
   };
   const selectCompare = (next: ComparisonView) => {
     void setView({ compare: next === "radar" ? null : next });
@@ -112,6 +123,7 @@ export function useMockupView(nbaIds: readonly string[], collegeIds: readonly st
     dist,
     play: view.play,
     shots,
+    result,
     /** True when the box score shows the other club. */
     boxOther: view.box === "other",
     /** True when College Lineups shows the other club's five. */
@@ -126,6 +138,7 @@ export function useMockupView(nbaIds: readonly string[], collegeIds: readonly st
     selectDist,
     selectPlay,
     selectShots,
+    selectResult,
     selectBox,
     selectFive,
     selectCompare,

@@ -34,6 +34,12 @@ export const standOutTargets = {
   averages: "averages",
   /** College Players' game log. */
   log: "log",
+  /** The missing-line sentence on one game's card. */
+  line: (gameId: string) => `line:${gameId}`,
+  /** The Matchup rest meters. */
+  rest: "rest",
+  /** The Top 25 card on Matchup or Team. */
+  top25: "top25",
   /** One zone, shot type or play type row of the matchup breakdown. */
   split: (kind: SplitKind, id: string) => `${SPLIT}:${kind}:${id}`,
 } as const;

@@ -1,5 +1,6 @@
 import { getNightCards, getRealSlateDates } from "@/data/repository";
 import { StudioStandOuts } from "@/features/studio/shell/StudioStandOuts";
+import { collegeSlateStandOuts } from "@/lib/research/standOuts/collegeSlate";
 import { packStandOuts } from "@/lib/research/standOuts/packStandOuts";
 import { slateStandOuts } from "@/lib/research/standOuts/slate";
 import { studioLinks } from "@/lib/routes";
@@ -21,20 +22,27 @@ export default async function StudioGamesStandOutsSlot({ params, searchParams }:
   const requested = typeof query.date === "string" ? query.date : undefined;
   const date = requested && dates.some((entry) => entry.date === requested) ? requested : today;
   const cards = await getNightCards(league, date);
+  const links = studioLinks(league, date === today ? undefined : date, date);
   const lists = packStandOuts({
-    [date]: slateStandOuts(
-      cards.map((card) => ({
-        game: card.game,
-        lines: null,
-        rosters: {
-          gameId: card.game.id,
-          lineupStatus: "projected" as const,
-          away: { team: card.game.away.team, starters: [], bench: [], injuries: card.awayInjuries },
-          home: { team: card.game.home.team, starters: [], bench: [], injuries: card.homeInjuries },
-        },
-      })),
-      studioLinks(league, date === today ? undefined : date, date),
-    ),
+    [date]:
+      league === "cbb"
+        ? collegeSlateStandOuts(
+            cards.map((card) => card.game),
+            links,
+          )
+        : slateStandOuts(
+            cards.map((card) => ({
+              game: card.game,
+              lines: null,
+              rosters: {
+                gameId: card.game.id,
+                lineupStatus: "projected" as const,
+                away: { team: card.game.away.team, starters: [], bench: [], injuries: card.awayInjuries },
+                home: { team: card.game.home.team, starters: [], bench: [], injuries: card.homeInjuries },
+              },
+            })),
+            links,
+          ),
   });
   return <StudioStandOuts dates={dates} games={[]} by="date" lists={lists} />;
 }

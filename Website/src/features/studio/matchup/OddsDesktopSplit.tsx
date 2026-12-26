@@ -5,6 +5,7 @@ import type { Game, InjuryReportEntry } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { linePath } from "@/lib/research/linePath";
 import { formatWinPercent } from "@/lib/research/odds";
+import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import type { MockupLastFiveClub } from "@/lib/research/studio/mockupLastFive";
 import type { OddsLastEightDay } from "@/lib/research/studio/oddsLastEightDays";
 import { standingNote, type MockupStandingClub } from "@/lib/research/studio/mockupStandings";
@@ -80,7 +81,9 @@ export function OddsDesktopSplit({
         <div className="grid grid-cols-2 gap-x-3 pb-3">
           <div className="min-w-0 px-2">
             <OddsClubPrices league={league} game={game} path={path} side="away" />
-            <OddsClubForm rest={rest.away} days={lastEightDays.away} games={lastFive.away.games} />
+            <div {...flashKey(standOutTargets.rest)}>
+              <OddsClubForm rest={rest.away} days={lastEightDays.away} games={lastFive.away.games} />
+            </div>
           </div>
           <div className="min-w-0 px-2">
             <OddsClubPrices league={league} game={game} path={path} side="home" />
@@ -91,7 +94,11 @@ export function OddsDesktopSplit({
       {path.note || !win ? (
         <div className="relative z-10 mt-3 flex flex-col gap-1 px-4">
           {game.markets ? <LinePathNote text={path.note} /> : null}
-          {win ? null : <p className="text-body text-fg-muted">No line was saved.</p>}
+          {win ? null : (
+            <p {...flashKey(standOutTargets.line(game.id))} className="text-body text-fg-muted">
+              No line was saved.
+            </p>
+          )}
         </div>
       ) : null}
     </section>

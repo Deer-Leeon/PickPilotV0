@@ -6,7 +6,7 @@ import type { LiveMatchup } from "@/data/repository";
 import { dataRoutes } from "@/lib/routes";
 
 /** How often an open live Matchup asks for the newest published tape. */
-export const LIVE_MATCHUP_POLL_MS = 2_000;
+export const LIVE_MATCHUP_POLL_MS = 500;
 
 function scoreOf(value: number | null | undefined): number | null {
   return typeof value === "number" ? value : null;
@@ -39,9 +39,9 @@ async function readLiveMatchup(date: string, gameId: string): Promise<LiveMatchu
 }
 
 /**
- * While the opened NBA game is live, ask for the published tape every two
- * seconds. A failed look leaves the last tape on screen. Polling stops when
- * the game is no longer live.
+ * While the opened NBA game is scheduled or live, ask for the published night
+ * twice a second, so tip is seen as soon as it is saved. A failed look leaves
+ * the last tape on screen. Polling stops when the game is final.
  */
 export function useLiveMatchup({
   enabled,

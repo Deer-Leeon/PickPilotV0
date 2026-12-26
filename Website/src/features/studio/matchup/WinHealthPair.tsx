@@ -1,4 +1,5 @@
 import { formatWinPercent } from "@/lib/research/odds";
+import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import type { WinPredictor } from "@/lib/research/studio/mockupWin";
 import type { MockupRestClub } from "@/lib/research/studio/teamRest";
 import { RestMeter } from "../shared/health/RestPair";
@@ -39,7 +40,7 @@ export function WinHealthPair({
         <Club side={reading.home} venue={neutral ? undefined : "Home"} selected={false} onRaised />
       </div>
       <p className="mt-3 text-caption text-fg-subtle">Win chance from the moneyline, with the vig taken out.</p>
-      <div className="mt-5">
+      <div {...flashKey(standOutTargets.rest)} className="mt-5">
         <p className={fieldLabel}>Rest</p>
         <div className="mt-2 grid gap-3 @2xl:grid-cols-2">
           <RestMeter club={rest[0]} />

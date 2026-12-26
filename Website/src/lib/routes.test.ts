@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { matchupHasGame, matchupSectionsFor, routes, studioLinks, switchLeagueHref, withStudioSeason } from "./routes";
+import {
+  matchupDefaultSection,
+  matchupOpensLiveAtTip,
+  matchupHasGame,
+  matchupParentFor,
+  matchupParentsFor,
+  matchupSectionShown,
+  matchupSectionsFor,
+  matchupSectionsForParent,
+  routes,
+  studioLinks,
+  switchLeagueHref,
+  withStudioSeason,
+} from "./routes";
 
 describe("switchLeagueHref", () => {
   it("keeps the Studio page and the color, and drops what belongs to the league", () => {
@@ -87,27 +100,95 @@ describe("routes.studioMatchup", () => {
     expect(routes.studioMatchup("nba", "g1", undefined, { dist: "pts" })).toBe("/nba/studio/matchup?game=g1");
   });
 
-  it("writes Game as the Matchup section", () => {
+  it("writes Game as the Matchup section when the game's status is unknown", () => {
     expect(routes.studioMatchup("nba", "g1", undefined, { section: "game" })).toBe("/nba/studio/matchup?game=g1&section=game");
+  });
+
+  it("leaves a live NBA game's Game default out, and writes Odds so Pre-game stays open", () => {
+    expect(routes.studioMatchup("nba", "g1", undefined, { section: "game", status: "live" })).toBe("/nba/studio/matchup?game=g1");
+    expect(routes.studioMatchup("nba", "g1", undefined, { section: "odds", status: "live" })).toBe("/nba/studio/matchup?game=g1&section=odds");
+    expect(routes.studioMatchup("nba", "g1", undefined, { section: "injuries", status: "live" })).toBe("/nba/studio/matchup?game=g1&section=injuries");
+  });
+
+  it("leaves a final's Game default out, and sends a Pre-game section to that default", () => {
+    expect(routes.studioMatchup("nba", "g1", undefined, { section: "game", status: "final" })).toBe("/nba/studio/matchup?game=g1");
+    expect(routes.studioMatchup("nba", "g1", undefined, { section: "odds", status: "final" })).toBe("/nba/studio/matchup?game=g1");
+    expect(routes.studioMatchup("cbb", "g1", undefined, { section: "odds", status: "final" })).toBe("/cbb/studio/matchup?game=g1");
+  });
+});
+
+describe("matchup parents", () => {
+  it("shows Pre-game before tip, Pre-game and Live while an NBA game is on, and Post-game when it is over", () => {
+    expect(matchupParentsFor("nba", "scheduled")).toEqual(["pre"]);
+    expect(matchupParentsFor("nba", "live")).toEqual(["pre", "live"]);
+    expect(matchupParentsFor("nba", "final")).toEqual(["post"]);
+    expect(matchupParentsFor("nba", "postponed")).toEqual(["pre"]);
+  });
+
+  it("keeps an unfinished college game on Pre-game and a final on Post-game", () => {
+    expect(matchupParentsFor("cbb", "scheduled")).toEqual(["pre"]);
+    expect(matchupParentsFor("cbb", "live")).toEqual(["pre"]);
+    expect(matchupParentsFor("cbb", "final")).toEqual(["post"]);
+  });
+
+  it("opens Live on a live NBA game, Post-game on a final, and Odds otherwise", () => {
+    expect(matchupDefaultSection("nba", "scheduled")).toBe("odds");
+    expect(matchupDefaultSection("nba", "live")).toBe("game");
+    expect(matchupDefaultSection("nba", "final")).toBe("game");
+    expect(matchupDefaultSection("cbb", "live")).toBe("odds");
+    expect(matchupDefaultSection("cbb", "final")).toBe("game");
+  });
+
+  it("puts Game on Live or Post-game, and every other section on Pre-game", () => {
+    expect(matchupParentFor("nba", "live", "game")).toBe("live");
+    expect(matchupParentFor("nba", "live", "odds")).toBe("pre");
+    expect(matchupParentFor("nba", "live", "injuries")).toBe("pre");
+    expect(matchupParentFor("nba", "final", "game")).toBe("post");
+    expect(matchupParentFor("nba", "final", "odds")).toBe("post");
+    expect(matchupParentFor("nba", "scheduled", "court")).toBe("pre");
+    expect(matchupParentFor("cbb", "live", "game")).toBe("pre");
+    expect(matchupParentFor("cbb", "final", "game")).toBe("post");
+  });
+
+  it("opens Live when an NBA game tips, and leaves a later Pre-game visit alone", () => {
+    expect(matchupOpensLiveAtTip("nba", "scheduled", "live")).toBe(true);
+    expect(matchupOpensLiveAtTip("nba", "live", "live")).toBe(false);
+    expect(matchupOpensLiveAtTip("nba", "scheduled", "scheduled")).toBe(false);
+    expect(matchupOpensLiveAtTip("nba", "live", "final")).toBe(false);
+    expect(matchupOpensLiveAtTip("cbb", "scheduled", "live")).toBe(false);
+  });
+
+  it("keeps a live Odds link on Pre-game, and a final Odds link on Post-game", () => {
+    expect(matchupSectionShown("nba", "live", null)).toBe("game");
+    expect(matchupSectionShown("nba", "live", "odds")).toBe("odds");
+    expect(matchupSectionShown("nba", "live", "game")).toBe("game");
+    expect(matchupSectionShown("nba", "final", "odds")).toBe("game");
+    expect(matchupSectionShown("nba", "final", null)).toBe("game");
+    expect(matchupSectionShown("nba", "scheduled", "game")).toBe("odds");
+    expect(matchupSectionShown("nba", "scheduled", null)).toBe("odds");
+    expect(matchupSectionShown("cbb", "live", "game")).toBe("odds");
+    expect(matchupSectionShown("cbb", "final", "share")).toBe("game");
   });
 });
 
 describe("matchupSectionsFor", () => {
-  it("keeps Game off a scheduled NBA game and last on a live game or a final", () => {
+  it("keeps Game off the Pre-game sections", () => {
     expect(matchupHasGame("nba", "scheduled")).toBe(false);
     expect(matchupHasGame("nba", "live")).toBe(true);
     expect(matchupHasGame("nba", "final")).toBe(true);
     expect(matchupSectionsFor("nba")).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries"]);
-    expect(matchupSectionsFor("nba", false)).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries"]);
-    expect(matchupSectionsFor("nba", true)).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries", "game"]);
+    expect(matchupSectionsForParent("nba", "live", "pre")).toEqual(["odds", "court", "lineups", "players", "share", "bench", "injuries"]);
+    expect(matchupSectionsForParent("nba", "live", "live")).toEqual(["game"]);
+    expect(matchupSectionsForParent("nba", "final", "post")).toEqual(["game"]);
   });
 
-  it("keeps Game off a live college game and last on a final", () => {
+  it("keeps Game off a live college game and on a final's Post-game", () => {
     expect(matchupHasGame("cbb", "scheduled")).toBe(false);
     expect(matchupHasGame("cbb", "live")).toBe(false);
     expect(matchupHasGame("cbb", "final")).toBe(true);
-    expect(matchupSectionsFor("cbb", false)).toEqual(["odds", "share", "top25", "splits", "bench", "lineups"]);
-    expect(matchupSectionsFor("cbb", true)).toEqual(["odds", "share", "top25", "splits", "bench", "lineups", "game"]);
+    expect(matchupSectionsFor("cbb")).toEqual(["odds", "share", "top25", "splits", "bench", "lineups"]);
+    expect(matchupSectionsForParent("cbb", "live", "pre")).toEqual(["odds", "share", "top25", "splits", "bench", "lineups"]);
+    expect(matchupSectionsForParent("cbb", "final", "post")).toEqual(["game"]);
   });
 });
 
@@ -191,6 +272,8 @@ describe("studioLinks.game", () => {
     expect(links.game("g1", "injuries")).toBe("/nba/studio/matchup?game=g1&date=2026-11-14&section=injuries");
     expect(studioLinks("nba", "2026-06-13").player("jalen-brunson")).toBe("/nba/studio/players?player=jalen-brunson&date=2026-06-13");
     expect(studioLinks("nba").game("nyk-sas", "odds")).toBe("/nba/studio/matchup?game=nyk-sas");
+    expect(studioLinks("nba").game("nyk-sas", "odds", "live")).toBe("/nba/studio/matchup?game=nyk-sas&section=odds");
+    expect(studioLinks("nba").game("nyk-sas", "odds", "final")).toBe("/nba/studio/matchup?game=nyk-sas");
     expect(withStudioSeason("/nba/studio?date=2026-06-13&season=2025")).toBe("/nba/studio?date=2026-06-13");
     expect(withStudioSeason("/nba/studio")).toBe("/nba/studio");
   });

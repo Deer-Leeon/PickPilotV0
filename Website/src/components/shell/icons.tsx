@@ -62,3 +62,18 @@ export const CheckIcon = (props: IconProps) => (
     <path d="M5 13l4 4L19 7" />
   </Icon>
 );
+
+export const StarIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 3.2l2.4 5.7 6.2.6-4.7 4.1 1.4 6.1L12 16.8 6.7 19.7l1.4-6.1-4.7-4.1 6.2-.6L12 3.2z" />
+  </Icon>
+);
+
+export const BasketballIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 3v18M3 12h18" />
+    <path d="M5.6 6.4c2.2 1.7 3.5 3.9 3.5 5.6s-1.3 3.9-3.5 5.6" />
+    <path d="M18.4 6.4c-2.2 1.7-3.5 3.9-3.5 5.6s1.3 3.9 3.5 5.6" />
+  </Icon>
+);

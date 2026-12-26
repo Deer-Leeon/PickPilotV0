@@ -22,10 +22,10 @@ function withQuery(path: string, values: Record<string, string | undefined>): st
   return query ? `${path}?${query}` : path;
 }
 
-/** NBA Studio Matchup's sections, in page order. Game is added when the opened game is live or final. */
+/** NBA Studio Matchup's Pre-game sections, in page order. */
 export const NBA_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "bench", "injuries"] as const;
 
-/** College Studio Matchup's sections. Game is added only when the opened game is a final. */
+/** College Studio Matchup's Pre-game sections. */
 export const CBB_MATCHUP_SECTIONS = ["odds", "share", "top25", "splits", "bench", "lineups"] as const;
 
 /** Every Matchup section either league can draw. */
@@ -45,16 +45,68 @@ export const STUDIO_MATCHUP_SECTION_LABELS: Record<StudioMatchupSection, string>
   game: "Game",
 };
 
-/** True when this league's Matchup page draws a Game section for the opened game. */
+/** True when this league's Matchup page draws a Game card for the opened game. */
 export function matchupHasGame(leagueId: string, status: GameStatus): boolean {
   if (leagueId === "cbb") return status === "final";
   return status === "live" || status === "final";
 }
 
-/** The sections this league's Matchup page draws, in page order. */
-export function matchupSectionsFor(leagueId: string, hasGame = false): readonly StudioMatchupSection[] {
-  if (leagueId === "cbb") return hasGame ? [...CBB_MATCHUP_SECTIONS, "game"] : CBB_MATCHUP_SECTIONS;
-  return hasGame ? [...NBA_MATCHUP_SECTIONS, "game"] : NBA_MATCHUP_SECTIONS;
+/** The parent tabs Matchup may show, following the game. */
+export const MATCHUP_PARENTS = ["pre", "live", "post"] as const;
+export type MatchupParent = (typeof MATCHUP_PARENTS)[number];
+
+export const MATCHUP_PARENT_LABELS: Record<MatchupParent, string> = {
+  pre: "Pre-game",
+  live: "Live",
+  post: "Post-game",
+};
+
+/** Pre-game before tip, Pre-game and Live while an NBA game is on, Post-game when it is over. College has no live Game card. */
+export function matchupParentsFor(leagueId: string, status: GameStatus): readonly MatchupParent[] {
+  if (status === "final") return ["post"];
+  if (leagueId !== "cbb" && status === "live") return ["pre", "live"];
+  return ["pre"];
+}
+
+/** The Pre-game sections this league draws. */
+export function matchupSectionsFor(leagueId: string): readonly StudioMatchupSection[] {
+  return leagueId === "cbb" ? CBB_MATCHUP_SECTIONS : NBA_MATCHUP_SECTIONS;
+}
+
+/** The sections on one parent. Live and Post-game are the Game card. */
+export function matchupSectionsForParent(leagueId: string, status: GameStatus, parent: MatchupParent): readonly StudioMatchupSection[] {
+  if (parent === "pre") return matchupSectionsFor(leagueId);
+  return matchupHasGame(leagueId, status) ? ["game"] : [];
+}
+
+/** The section a Matchup page opens when the URL names none. */
+export function matchupDefaultSection(leagueId: string, status: GameStatus): StudioMatchupSection {
+  if (status === "final") return "game";
+  if (leagueId !== "cbb" && status === "live") return "game";
+  return "odds";
+}
+
+/** The parent a section belongs to on this game. A section the page no longer draws falls back to the open parent. */
+export function matchupParentFor(leagueId: string, status: GameStatus, section: StudioMatchupSection): MatchupParent {
+  const parents = matchupParentsFor(leagueId, status);
+  if (section === "game") {
+    if (parents.includes("live")) return "live";
+    if (parents.includes("post")) return "post";
+  }
+  return parents.includes("pre") ? "pre" : parents[0]!;
+}
+
+/** True when an open NBA Matchup should leave Pre-game and open Live because the game just tipped. */
+export function matchupOpensLiveAtTip(leagueId: string, previous: GameStatus, next: GameStatus): boolean {
+  return leagueId !== "cbb" && previous === "scheduled" && next === "live";
+}
+
+/** The section the page actually opens, so an old Odds link on a final lands on Post-game. */
+export function matchupSectionShown(leagueId: string, status: GameStatus, requested: StudioMatchupSection | null | undefined): StudioMatchupSection {
+  const fallback = matchupDefaultSection(leagueId, status);
+  if (!requested) return fallback;
+  const parent = matchupParentFor(leagueId, status, requested);
+  return matchupSectionsForParent(leagueId, status, parent).includes(requested) ? requested : fallback;
 }
 
 /** True for a section Studio Matchup still draws. */
@@ -189,7 +241,7 @@ export const routes = {
   },
   /** The full-page map. Tonight and that date's first game are left out by the page, not here. */
   studioMap: (league: string, date?: string, gameId?: string) => withQuery(`/${league}/studio/map`, { date, game: gameId }),
-  studioMatchup: (league: string, gameId?: string, date?: string, view?: Partial<StudioMatchupView>) => {
+  studioMatchup: (league: string, gameId?: string, date?: string, view?: Partial<StudioMatchupView> & { status?: GameStatus }) => {
     const params = new URLSearchParams();
     if (gameId) params.set("game", gameId);
     if (date) params.set("date", date);
@@ -197,10 +249,11 @@ export const routes = {
       const value = view?.[key];
       if (value && value !== STUDIO_MATCHUP_DEFAULTS[key]) params.set(key, value);
     }
-    // A remembered Team comparison link has nowhere to land, so it opens on Odds.
-    if (view?.section && isStudioMatchupSection(view.section) && view.section !== STUDIO_MATCHUP_DEFAULTS.section) {
-      params.set("section", view.section);
-    }
+    // Defaults stay out of the URL: Odds before tip, Game on a live NBA game or a final.
+    const requested = view?.section && isStudioMatchupSection(view.section) ? view.section : undefined;
+    const section = view?.status ? matchupSectionShown(league, view.status, requested ?? null) : requested;
+    const fallback = view?.status ? matchupDefaultSection(league, view.status) : STUDIO_MATCHUP_DEFAULTS.section;
+    if (section && section !== fallback) params.set("section", section);
     const query = params.toString();
     return query ? `/${league}/studio/matchup?${query}` : `/${league}/studio/matchup`;
   },
@@ -261,7 +314,7 @@ export const routes = {
    */
   studioMockups: (
     league: string,
-    view?: { group?: MockupGroup; widget?: MockupWidgetId; player?: string; dist?: "reb" | "ast" | "fg3"; play?: number; shots?: "both" | "makes" },
+    view?: { group?: MockupGroup; widget?: MockupWidgetId; player?: string; dist?: "reb" | "ast" | "fg3"; play?: number; shots?: "both" | "away" | "home" | "makes"; result?: "makes" | "misses" },
   ) => {
     const group = view?.group;
     const widget = view?.widget;
@@ -273,6 +326,7 @@ export const routes = {
       dist: view?.dist,
       play: view?.play !== undefined ? String(view.play) : undefined,
       shots: view?.shots,
+      result: view?.result,
     });
   },
   /** One club. The team id is required. Win, this season and the season ranks are left out. */
@@ -306,7 +360,7 @@ export const dataRoutes = {
  */
 export interface ResearchLinks {
   player: (playerId: string, stat?: StatId) => string;
-  game: (gameId: string, section: StudioMatchupSection) => string;
+  game: (gameId: string, section: StudioMatchupSection, status?: GameStatus) => string;
 }
 
 /** Studio's pages for the slate date in view. A game link opens the Matchup section it names. Player links can keep the night when Matchup leaves tonight out. */
@@ -314,6 +368,6 @@ export function studioLinks(league: string, date?: string, playerDate: string | 
   const stamp = (href: string) => withStudioSeason(href);
   return {
     player: (playerId, stat) => stamp(routes.studioPlayers(league, playerId, playerDate, undefined, { stat })),
-    game: (gameId, section) => stamp(routes.studioMatchup(league, gameId, date, { section })),
+    game: (gameId, section, status) => stamp(routes.studioMatchup(league, gameId, date, { section, status })),
   };
 }

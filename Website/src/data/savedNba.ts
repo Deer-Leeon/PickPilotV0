@@ -59,6 +59,25 @@ export function readSavedNbaFromFiles(): SavedNba {
   };
 }
 
+/** Schedule and prices only. A live publish builds the season scores from these. */
+export function readSavedNbaLiveFromFiles(): SavedNba {
+  return {
+    revision: 0,
+    schedule: readJson("real-schedule.json"),
+    lines: readJson("real-lines.json"),
+    bdlLines: readJson("real-bdl-lines.json"),
+    logs: [],
+    lineups: [],
+    injuries: { savedAt: null, entries: [] },
+    props: [],
+    zones: [],
+    averages: [],
+    advanced: [],
+    standings: [],
+    gameIds: [],
+  };
+}
+
 function supabaseReady(): boolean {
   return readSupabaseEnv() !== null;
 }
@@ -129,8 +148,8 @@ export async function ensureSavedNba(): Promise<SavedNba> {
 }
 
 /** Load the saved JSON whatever keys this machine has. The publisher and the build work from the files, never from Storage. */
-export function ensureSavedNbaFromFiles(): SavedNba {
-  snapshot = readSavedNbaFromFiles();
+export function ensureSavedNbaFromFiles(live = false): SavedNba {
+  snapshot = live ? readSavedNbaLiveFromFiles() : readSavedNbaFromFiles();
   return snapshot;
 }
 

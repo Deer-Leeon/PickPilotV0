@@ -53,12 +53,12 @@ export function TeamNextGame({
   dated: readonly DatedGame[];
   today: string;
   abbr: Readonly<Record<string, string>>;
-  href: (game: { id: string; date: string }, date?: string, firstGameId?: string) => string;
+  href: (game: { id: string; date: string; status: GameStatus }, date?: string, firstGameId?: string) => string;
 }) {
   const first = dated.filter((game) => game.date === night.date).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]?.id;
   return (
     <Link
-      href={href({ id: night.id, date: night.date }, night.date === today ? undefined : night.date, first)}
+      href={href({ id: night.id, date: night.date, status: night.status }, night.date === today ? undefined : night.date, first)}
       className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-card px-4 py-2 hover:bg-raised active:bg-tint"
     >
       <span className="min-w-0">

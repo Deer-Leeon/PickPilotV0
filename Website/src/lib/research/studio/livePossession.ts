@@ -1,4 +1,4 @@
-import { playheadOrder, playsThrough, type LivePlay } from "./mockupLive";
+import { playheadOrder, playsThrough, scoreAt, type LivePlay, type LiveScore } from "./mockupLive";
 
 export type PossessionSide = "away" | "home";
 
@@ -32,7 +32,12 @@ function lastFreeThrow(play: LivePlay): boolean {
 }
 
 function turnover(play: LivePlay): boolean {
-  return /turnover/i.test(play.type) || play.type === "Offensive Foul" || play.type === "Offensive Charge";
+  return (
+    /turnover|traveling|bad pass|lost ball|shot clock|out of bounds|offensive goaltending/i.test(play.type) ||
+    /turnover|traveling/i.test(play.text) ||
+    play.type === "Offensive Foul" ||
+    play.type === "Offensive Charge"
+  );
 }
 
 function gainerName(play: LivePlay): string | null {
@@ -81,5 +86,49 @@ export function possessionAt(plays: readonly LivePlay[], order: number | null, a
   if (head === null) return null;
   let holder: PossessionSide | null = null;
   for (const play of playsThrough(plays, head)) holder = apply(play, holder, away, home, plays);
+  return holder;
+}
+
+function scored(score: LiveScore | null | undefined): score is LiveScore & { away: number; home: number } {
+  return score != null && score.away !== null && score.home !== null;
+}
+
+function freeThrowTrip(play: LivePlay): { n: number; m: number } | null {
+  if (!isFreeThrow(play) || technicalFreeThrow(play)) return null;
+  const match = /(\d+)\s+of\s+(\d+)/i.exec(`${play.type} ${play.text}`);
+  return match ? { n: Number(match[1]), m: Number(match[2]) } : null;
+}
+
+/** After one board point, the scoring club is at the line unless that point finished the trip. */
+function afterOnePoint(scorer: PossessionSide, plays: readonly LivePlay[]): PossessionSide {
+  const last = plays[plays.length - 1];
+  const trip = last ? freeThrowTrip(last) : null;
+  if (trip && trip.n < trip.m && trip.n + 1 === trip.m) return other(scorer);
+  return scorer;
+}
+
+/**
+ * Who has the ball for the headline. The scoreboard can arrive before the
+ * tape, so a board that is ahead of the last saved play moves possession with
+ * that score: a basket of 2 or 3 gives the ball to the other club, and a
+ * single point keeps the scoring club at the line unless it finished the trip.
+ */
+export function possessionAfterBoard(
+  plays: readonly LivePlay[],
+  board: LiveScore | null | undefined,
+  away: string,
+  home: string,
+): PossessionSide | null {
+  const holder = possessionAt(plays, null, away, home);
+  const tape = scoreAt(plays, null);
+  if (!scored(tape) || !scored(board)) return holder;
+  const awayGain = board.away - tape.away;
+  const homeGain = board.home - tape.home;
+  if (awayGain <= 0 && homeGain <= 0) return holder;
+  if (awayGain > 0 && homeGain > 0) return holder;
+  if (awayGain >= 2) return "home";
+  if (homeGain >= 2) return "away";
+  if (awayGain === 1) return afterOnePoint("away", plays);
+  if (homeGain === 1) return afterOnePoint("home", plays);
   return holder;
 }

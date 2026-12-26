@@ -13,6 +13,7 @@ import { COMPARISON_VIEWS } from "@/lib/research/studio/teamLines";
 import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
 import { formatCollegeShows, parseCollegeShows, type CollegeShow } from "@/lib/research/studio/studioSlate";
 import type { SampleWindow } from "@/lib/research/sample";
+import type { ShotResultView, ShotView } from "@/lib/research/studio/mockupLive";
 import { STUDIO_COLLEGE_LINED_WINDOWS, STUDIO_COLLEGE_PLAYER_DEFAULTS, STUDIO_COLLEGE_PLAYER_WINDOWS, STUDIO_GAMES_DEFAULTS, STUDIO_MATCHUP_SECTIONS, ROTATIONS, STUDIO_MATCHUP_DEFAULTS, withStudioSeason } from "@/lib/routes";
 import { STAT_IDS } from "@/lib/research/stats";
 import { useHydrated } from "@/hooks/useHydrated";
@@ -207,9 +208,10 @@ export function useStudioMatchupView() {
 }
 
 const playParser = parseAsInteger.withOptions({ history: "replace" });
-const shotsParser = parseAsStringLiteral(["him", "both", "makes"] as const)
+const shotsParser = parseAsStringLiteral(["him", "both", "away", "home", "makes"] as const)
   .withDefault("him")
   .withOptions({ history: "replace" });
+const resultParser = parseAsStringLiteral(["makes", "misses"] as const).withOptions({ history: "replace" });
 const boxParser = parseAsStringLiteral(["other"] as const).withOptions({ history: "replace" });
 const fiveParser = parseAsStringLiteral(["other"] as const).withOptions({ history: "replace" });
 
@@ -217,23 +219,32 @@ const fiveParser = parseAsStringLiteral(["other"] as const).withOptions({ histor
 export function useStudioMatchupReplay() {
   const [play, setPlay] = useQueryState("play", playParser);
   const [shots, setShots] = useQueryState("shots", shotsParser);
+  const [result, setResult] = useQueryState("result", resultParser);
   const [box, setBox] = useQueryState("box", boxParser);
   const [five, setFive] = useQueryState("five", fiveParser);
+  const team: ShotView = shots === "makes" ? "both" : shots;
+  const shotResult: ShotResultView = shots === "makes" ? "makes" : (result ?? "all");
   return {
     play,
-    shots,
+    shots: team,
+    result: shotResult,
     boxOther: box === "other",
     fiveOther: five === "other",
     setPlay: (order: number | null) => void setPlay(order),
-    setShots: (next: "him" | "both" | "makes") => void setShots(next === "him" ? null : next),
+    setShots: (next: ShotView) => {
+      void setShots(next === "him" ? null : next);
+      if (shots === "makes") void setResult("makes");
+    },
+    setResult: (next: ShotResultView) => {
+      void setResult(next === "all" ? null : next);
+      if (shots === "makes") void setShots("both");
+    },
     setBoxOther: (other: boolean) => void setBox(other ? "other" : null),
     setFiveOther: (other: boolean) => void setFive(other ? "other" : null),
   };
 }
 
-const sectionParser = parseAsStringLiteral(STUDIO_MATCHUP_SECTIONS)
-  .withDefault(STUDIO_MATCHUP_DEFAULTS.section)
-  .withOptions({ history: "replace", limitUrlUpdates: throttle(400) });
+const sectionParser = parseAsStringLiteral(STUDIO_MATCHUP_SECTIONS).withOptions({ history: "replace", limitUrlUpdates: throttle(400) });
 
 /** The Matchup section being read. Scrolling rewrites it, so the URL updates are throttled. */
 export function useStudioMatchupSection() {

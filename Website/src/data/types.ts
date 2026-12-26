@@ -161,6 +161,8 @@ export interface Game {
   lineLive?: true;
   /** Saved college neutral flag. True or false when posted. Absent when the feed left it blank. */
   neutral?: boolean;
+  /** The saved live clock. Absent unless the game is on and the feed named one. */
+  liveClock?: { period: number; clock: string; status: string; sampledAt: number };
 }
 
 /** The rail and the slip only need who plays, and when. Scores and prices stay on the page. */

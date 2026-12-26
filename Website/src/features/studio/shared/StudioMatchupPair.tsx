@@ -8,19 +8,19 @@ import { formatRecord } from "@/lib/format";
 import { RankedName } from "./RankedName";
 
 /** The closed matchup shared by the Matchup header and the Players game: logo, abbreviation, record, and the score once there is one. */
-export function StudioMatchupPair({ game, open = false }: { game: Game; open?: boolean }) {
+export function StudioMatchupPair({ game, open = false, score = true }: { game: Game; open?: boolean; score?: boolean }) {
   return (
     <span className={cn("flex items-center", open ? "gap-3 max-sm:gap-1.5" : "gap-2")}>
-      <MatchupTeam team={game.away} open={open} />
+      <MatchupTeam team={game.away} open={open} score={score} />
       <span aria-hidden="true" className="text-body font-medium text-fg-subtle">
         {game.neutral === true ? "vs" : "@"}
       </span>
-      <MatchupTeam team={game.home} open={open} />
+      <MatchupTeam team={game.home} open={open} score={score} />
     </span>
   );
 }
 
-function MatchupTeam({ team, open }: { team: GameTeam; open: boolean }) {
+function MatchupTeam({ team, open, score }: { team: GameTeam; open: boolean; score: boolean }) {
   return (
     <span className={cn("relative z-0 flex items-center", open ? "gap-2 max-sm:gap-1 sm:gap-2.5" : "gap-2")}>
       <TeamWash color={team.team.color} hint />
@@ -29,7 +29,7 @@ function MatchupTeam({ team, open }: { team: GameTeam; open: boolean }) {
         <RankedName rank={team.rank} name={team.team.abbr} />
       </span>
       <span className="text-label text-fg-muted tabular-nums">{formatRecord(team.record)}</span>
-      {typeof team.score === "number" ? <span className="text-label font-semibold text-fg tabular-nums">{team.score}</span> : null}
+      {score && typeof team.score === "number" ? <span className="text-label font-semibold text-fg tabular-nums">{team.score}</span> : null}
     </span>
   );
 }

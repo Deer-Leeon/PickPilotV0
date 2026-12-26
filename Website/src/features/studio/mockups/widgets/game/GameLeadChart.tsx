@@ -1,17 +1,20 @@
 import { useId, type MouseEvent } from "react";
 import type { Team } from "@/data/types";
 import { nearestPoint } from "@/lib/research/studio/liveSummary";
-import { periodLabel, type LiveLeadPoint, type LiveRun, type PeriodKind } from "@/lib/research/studio/mockupLive";
+import { periodLabel, periodStarts, type LiveLeadPoint, type LiveRun, type PeriodKind } from "@/lib/research/studio/mockupLive";
+import { matchupAccents } from "../../../shared/teamAccent";
 import { fieldLabel } from "../../../shared/styles";
+import { BasketballMarkAt } from "./BasketballMark";
 
 const WIDTH = 640;
-const HEIGHT = 208;
-const PAD_X = 12;
+const HEIGHT = 220;
+const PAD_X = 16;
 /** Room over the plot for the biggest run's label. */
-const PAD_TOP = 46;
-const PAD_BOTTOM = 14;
+const PAD_TOP = 42;
+const PAD_BOTTOM = 28;
 const MID = PAD_TOP + (HEIGHT - PAD_TOP - PAD_BOTTOM) / 2;
 const HALF = MID - PAD_TOP;
+const BALL = 10;
 
 function fixed(value: number): number {
   return Math.round(value * 100) / 100;
@@ -19,13 +22,16 @@ function fixed(value: number): number {
 
 /**
  * The lead from the selected player's club's side, from the tip to the
- * playhead: green above the tie line while his club leads, red below while
- * the other club leads. Only the playhead keeps a dot. The biggest run is
- * banded and labelled. A click picks the scoring play nearest in time.
+ * playhead. The fill uses the same pair of colours as Odds: when the two
+ * clubs are too alike, the home club turns grey. A basketball marks the
+ * playhead. The biggest run is banded and labelled. A click picks the
+ * scoring play nearest in time.
  */
 export function GameLeadChart({
   club,
   opponent,
+  away,
+  home,
   points,
   run,
   playhead,
@@ -34,6 +40,8 @@ export function GameLeadChart({
 }: {
   club: Team;
   opponent: Team;
+  away: Team;
+  home: Team;
   /** Positive while his club leads. */
   points: readonly LiveLeadPoint[];
   run: LiveRun | null;
@@ -52,6 +60,11 @@ export function GameLeadChart({
   const head = points.find((point) => point.order === playhead) ?? last;
   const runStart = run ? points.find((point) => point.order === run.startOrder) : undefined;
   const runEnd = run ? points.find((point) => point.order === run.endOrder) : undefined;
+  const colors = matchupAccents(away, home);
+  const clubColor = club.abbr === away.abbr ? colors.away : colors.home;
+  const opponentColor = opponent.abbr === away.abbr ? colors.away : colors.home;
+  const ballColor = !head || head.margin === 0 ? "#E87722" : head.margin > 0 ? clubColor : opponentColor;
+  const marks = periodStarts(kind, maxElapsed);
   const pick = (event: MouseEvent<SVGRectElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     if (box.width === 0) return;
@@ -69,7 +82,7 @@ export function GameLeadChart({
           {runStart && runEnd && run ? (
             <RunLabel x1={xOf(runStart.elapsed)} x2={xOf(runEnd.elapsed)} label={`${run.team} ${run.label} · ${periodLabel(run.period, kind)}`} />
           ) : null}
-          <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="aspect-[640/208] w-full" role="img" aria-label={`Lead chart, ${club.abbr} above the line`}>
+          <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="aspect-[640/220] w-full text-fg" role="img" aria-label={`Lead chart, ${club.abbr} above the line`}>
             <defs>
               <clipPath id={`${clip}-above`}>
                 <rect x="0" y="0" width={WIDTH} height={MID} />
@@ -78,6 +91,21 @@ export function GameLeadChart({
                 <rect x="0" y={MID} width={WIDTH} height={HEIGHT - MID} />
               </clipPath>
             </defs>
+            {marks.map((mark) =>
+              mark.elapsed === 0 ? null : (
+                <line
+                  key={mark.period}
+                  x1={xOf(mark.elapsed)}
+                  y1={PAD_TOP}
+                  x2={xOf(mark.elapsed)}
+                  y2={HEIGHT - PAD_BOTTOM}
+                  className="text-fg-faint"
+                  stroke="currentColor"
+                  strokeWidth="1"
+                  strokeOpacity="0.55"
+                />
+              ),
+            )}
             {runStart && runEnd ? (
               <rect
                 x={xOf(runStart.elapsed)}
@@ -87,20 +115,48 @@ export function GameLeadChart({
                 className="fill-tint"
               />
             ) : null}
-            <polygon points={area} clipPath={`url(#${clip}-above)`} className="fill-good" fillOpacity="0.28" />
-            <polygon points={area} clipPath={`url(#${clip}-below)`} className="fill-bad" fillOpacity="0.28" />
-            <line x1={PAD_X} y1={MID} x2={WIDTH - PAD_X} y2={MID} stroke="#4b5563" strokeWidth="1.5" />
-            <polyline points={line} fill="none" stroke="#f8fafc" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            <polygon points={area} clipPath={`url(#${clip}-above)`} fill={clubColor} fillOpacity="0.5" />
+            <polygon points={area} clipPath={`url(#${clip}-below)`} fill={opponentColor} fillOpacity="0.5" />
+            <line x1={PAD_X} y1={MID} x2={WIDTH - PAD_X} y2={MID} className="text-fg-faint" stroke="currentColor" strokeWidth="1.25" />
+            <polyline points={line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
             {head ? (
               <>
-                <line x1={xOf(head.elapsed)} y1={PAD_TOP} x2={xOf(head.elapsed)} y2={HEIGHT - PAD_BOTTOM} stroke="#f8fafc" strokeWidth="1.5" strokeDasharray="4 4" />
-                <circle cx={xOf(head.elapsed)} cy={yOf(head.margin)} r="6" className={head.margin >= 0 ? "fill-good" : "fill-bad"} stroke="#f8fafc" strokeWidth="2" />
+                <line
+                  x1={xOf(head.elapsed)}
+                  y1={PAD_TOP}
+                  x2={xOf(head.elapsed)}
+                  y2={HEIGHT - PAD_BOTTOM}
+                  stroke="currentColor"
+                  strokeWidth="1.25"
+                  strokeDasharray="3 4"
+                  strokeOpacity="0.55"
+                />
+                <BasketballMarkAt x={xOf(head.elapsed)} y={yOf(head.margin)} r={BALL} color={ballColor} />
               </>
             ) : null}
+            {marks.map((mark) => (
+              <text
+                key={`label-${mark.period}`}
+                x={xOf(mark.elapsed)}
+                y={HEIGHT - 8}
+                textAnchor={mark.elapsed === 0 ? "start" : mark.elapsed >= maxElapsed - 1 ? "end" : "middle"}
+                className="fill-fg-muted"
+                fontSize="11"
+              >
+                {mark.label}
+              </text>
+            ))}
             <rect x={PAD_X} y={PAD_TOP} width={WIDTH - PAD_X * 2} height={HEIGHT - PAD_TOP - PAD_BOTTOM} fill="transparent" className="cursor-pointer" onClick={pick} />
           </svg>
-          <p className="mt-1 text-caption text-fg-muted">
-            Above the line, {club.abbr} leads. Below, {opponent.abbr} leads.
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-fg-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: clubColor }} />
+              Above the line, {club.abbr} leads
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: opponentColor }} />
+              Below, {opponent.abbr} leads
+            </span>
           </p>
         </div>
       )}

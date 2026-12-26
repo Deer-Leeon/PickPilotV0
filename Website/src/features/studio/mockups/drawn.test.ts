@@ -32,7 +32,7 @@ function props(id: ComponentProps<typeof MockupDrawing>["id"]): ComponentProps<t
     top25: undefined,
     splits: undefined,
     preview: null,
-    liveState: { play: null, shots: "him", boxOther: false, onPlay: noop, onShots: noop, onBoxOther: noop },
+    liveState: { play: null, shots: "him", result: "all", boxOther: false, onPlay: noop, onShots: noop, onResult: noop, onBoxOther: noop },
     startingFive: undefined,
     fiveState: { other: false, onOther: noop },
     usage: undefined,

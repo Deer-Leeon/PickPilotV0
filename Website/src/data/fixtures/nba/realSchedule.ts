@@ -17,6 +17,22 @@ export interface RealScheduleRow {
   homeScore: number | null;
   /** Absent on the original 2026-27 rows. 2025-26 rows carry 2025. */
   season?: number;
+  /** Live period, saved while the game is in progress. */
+  period?: number;
+  /** Live clock, saved while the game is in progress. */
+  clock?: string;
+  /** Live status text, such as "4th Qtr" or "Halftime". */
+  gameStatus?: string;
+  /** When that live clock was read, as an ISO time. */
+  clockAt?: string;
+}
+
+/** The saved live clock, when the row has a period, a clock and the time it was read. */
+function liveClockOf(row: RealScheduleRow): Pick<Game, "liveClock"> {
+  if (row.status !== "live" || !row.clock || !row.period || !row.clockAt) return {};
+  const sampledAt = Date.parse(row.clockAt);
+  if (!Number.isFinite(sampledAt)) return {};
+  return { liveClock: { period: row.period, clock: row.clock, status: row.gameStatus ?? "", sampledAt } };
 }
 
 /** A scheduled or postponed row keeps no score, including a vendor's 0–0. A final or live 0 stays. */
@@ -68,6 +84,7 @@ export function buildRealGames(
           openMarkets: opening ? marketsFromSaved(opening) : null,
           ...(saved ? { lineFeed: odds ? ("odds" as const) : ("bdl" as const) } : {}),
           ...(opening?.live ? { lineLive: true as const } : {}),
+          ...liveClockOf(row),
         },
       ];
     }),

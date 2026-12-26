@@ -3,7 +3,10 @@
 import { Suspense } from "react";
 import { StandOutList } from "@/components/ui/StandOutList";
 import type { MatchupSample, SlateDate } from "@/data/types";
+import { collegeTeamStandOuts } from "@/lib/research/standOuts/collegeTeam";
+import { pickStandOuts } from "@/lib/research/standOuts/standOut";
 import { teamStandOuts } from "@/lib/research/standOuts/team";
+import type { CollegeTeamView } from "@/lib/research/studio/collegeTeam";
 import type { TeamNight, TeamResultMarket } from "@/lib/research/team/teamLog";
 import { STUDIO_TEAM_DEFAULTS } from "@/lib/routes";
 import type { DatedGame } from "@/lib/search/destination";
@@ -18,6 +21,7 @@ interface TeamStandOutsProps {
   dated: readonly DatedGame[];
   nights: readonly TeamNight[];
   abbr: Readonly<Record<string, string>>;
+  college: CollegeTeamView | null;
 }
 
 /**
@@ -44,15 +48,13 @@ function List({
   dated,
   nights,
   abbr,
+  college,
   date,
   market,
   window,
 }: TeamStandOutsProps & { date: string; market: TeamResultMarket; window: MatchupSample }) {
   const next = linkedNight(teamId, nights, dated, date);
   const opponentId = next?.opponentId ?? null;
-  return (
-    <StandOutList
-      items={teamStandOuts(nights, window, market, opponentId, opponentId ? (abbr[opponentId] ?? opponentId.toUpperCase()) : null)}
-    />
-  );
+  const items = teamStandOuts(nights, window, market, opponentId, opponentId ? (abbr[opponentId] ?? opponentId.toUpperCase()) : null);
+  return <StandOutList items={college ? pickStandOuts([items, collegeTeamStandOuts(college)]) : items} />;
 }

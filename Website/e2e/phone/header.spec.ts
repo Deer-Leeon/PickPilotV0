@@ -2,15 +2,17 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./phoneTest";
 import { openCase } from "./audit";
 import type { PhoneCase } from "./cases";
+import { projectedMatchup } from "./savedMatchups";
 
 /**
  * The Studio page header on a phone: one 44px crumb row on every page, and on
- * Matchup the night's games above that row and the section tabs under it.
+ * Matchup the night's games above that row and the parent tabs under it.
  * The games and the crumb row fold on a scroll down and come back on a scroll
  * up, so the bars that stay put keep within rule 1 of `docs/PHONE.md`.
  */
 const ROW = 44;
 const MATCHUP: PhoneCase = { name: "Matchup", path: "/nba/studio/matchup?date=2026-12-10&game=chi-orl" };
+const PREGAME: PhoneCase = { name: "Matchup pre-game", path: projectedMatchup().path };
 
 const PAGES: readonly PhoneCase[] = [
   { name: "Games", path: "/nba/studio" },
@@ -24,7 +26,7 @@ function readHeader(page: Page) {
   return page.evaluate(() => {
     const shown = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0);
     const box = (el: Element | undefined) => (el ? el.getBoundingClientRect().toJSON() : null);
-    const tabs = shown('nav[aria-label="Matchup sections"]');
+    const tabs = shown('[aria-label="Matchup phases"]');
     return {
       topBar: box(shown("header")),
       games: box(shown("[data-header-games]")),
@@ -54,11 +56,15 @@ for (const phoneCase of PAGES) {
 }
 
 test("Matchup: the crumb row folds on a scroll down and comes back on a scroll up", async ({ page }) => {
-  expect(await openCase(page, MATCHUP)).toEqual([]);
+  // A final with no saved plays is too short to scroll. Pre-game research is the long Matchup page.
+  expect(await openCase(page, PREGAME)).toEqual([]);
   const open = await readHeader(page);
   expect(open.games, "the night's games").not.toBeNull();
   expect(open.games!.bottom, "the games sit above the crumbs").toBeLessThanOrEqual(open.crumbs!.top + 1);
   expect(open.tabs!.bottom - open.topBar!.bottom, "the header under the top bar").toBeLessThanOrEqual(open.games!.height + 2 * ROW + 1);
+  await expect(page.locator("[data-night-score]").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Next game" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Previous game" })).toBeVisible();
 
   await scrollPage(page, 400);
   await expect.poll(async () => (await readHeader(page)).folded).toBe(true);
@@ -71,9 +77,27 @@ test("Matchup: the crumb row folds on a scroll down and comes back on a scroll u
   await expect.poll(async () => (await readHeader(page)).folded).toBe(false);
 });
 
+test("Matchup: a final opens Post-game, with no Odds row", async ({ page }) => {
+  expect(await openCase(page, MATCHUP)).toEqual([]);
+  await expect(page.getByRole("tab", { name: "Post-game" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Pre-game" })).toHaveCount(0);
+  await expect(page.locator('nav[aria-label="Matchup sections"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Odds", exact: true })).toHaveCount(0);
+});
+
+test("Matchup: a scheduled game opens Pre-game, and Game is not on the shortcut row", async ({ page }) => {
+  expect(await openCase(page, PREGAME)).toEqual([]);
+  await expect(page.getByRole("tab", { name: "Pre-game" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Live" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Post-game" })).toHaveCount(0);
+  const tabs = page.locator('nav[aria-label="Matchup sections"]');
+  await expect(tabs.getByRole("link", { name: "Game", exact: true })).toHaveCount(0);
+  await expect(tabs.getByRole("link", { name: "Odds", exact: true })).toBeVisible();
+});
+
 test("Matchup: the chosen tab is kept in view", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await openCase(page, MATCHUP)).toEqual([]);
+  expect(await openCase(page, PREGAME)).toEqual([]);
   const tabs = page.locator('nav[aria-label="Matchup sections"]');
   const inRow = async (name: string) => {
     const [row, tab] = await Promise.all([tabs.boundingBox(), tabs.getByRole("link", { name, exact: true }).boundingBox()]);
@@ -86,10 +110,6 @@ test("Matchup: the chosen tab is kept in view", async ({ page }) => {
   await choose("Injuries");
   await expect(tabs.getByRole("link", { name: "Injuries", exact: true })).toHaveAttribute("aria-current", "location");
   await expect.poll(() => inRow("Injuries")).toBe(true);
-
-  await choose("Game");
-  await expect(tabs.getByRole("link", { name: "Game", exact: true })).toHaveAttribute("aria-current", "location");
-  await expect.poll(() => inRow("Game")).toBe(true);
 
   await choose("Odds");
   await expect(tabs.getByRole("link", { name: "Odds", exact: true })).toHaveAttribute("aria-current", "location");

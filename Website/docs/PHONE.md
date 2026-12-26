@@ -32,9 +32,11 @@ A phone is anything below 640px, the same cut `useSheetSide` uses to make sheets
 
 ## Before a change is done
 
-A change outside the docs is done when `npm run verify` passes. It runs `npm run check`, then the phone tests on a production build it makes itself, so it never tests an older build left running on port 3220 (a server there stops it instead; `npm run test:phone` reuses one for quick reruns). That build and the test server read the saved JSON files even when this machine has Supabase keys, so a page load never waits on the live snapshot or the revision socket. The Playwright run is capped at five minutes; the production build sits outside that. Stop, Ctrl-C, and a timed-out run shut the test server down and free the port.
+Every website change is done when `npm run check` passes. `npm run verify` is also required when a changed file can affect what a page draws or how it lays out: `src/app/`, `src/features/`, `src/components/`, `src/hooks/`, any CSS, `src/lib/routes.ts`, `scripts/page-check.js`, `e2e/`, or site config (`next.config.ts`, `playwright.config.ts`, `package.json`). Data, research calculations, other scripts, unit tests, and docs stop at `check`. A mixed change, or a path on neither list, still runs `verify`.
 
-Only a change to docs alone skips the phone tests; every other file in the site reaches Studio or the map. If a browser does not launch, the report names the widths that ran and the ones that did not; a width that did not run has not passed. `.cursor/rules/mobile.mdc` holds agents to this.
+`verify` runs `npm run check`, then the phone tests on a production build it makes itself, so it never tests an older build left running on port 3220 (a server there stops it instead; `npm run test:phone` reuses one for quick reruns). That build and the test server read the saved JSON files even when this machine has Supabase keys, so a page load never waits on the live snapshot or the revision socket. The Playwright run is capped at five minutes; the production build sits outside that. Stop, Ctrl-C, and a timed-out run shut the test server down and free the port.
+
+If a browser does not launch, the report names the widths that ran and the ones that did not; a width that did not run has not passed. `.cursor/rules/mobile.mdc` holds agents to this.
 
 ## How the tests use these rules
 

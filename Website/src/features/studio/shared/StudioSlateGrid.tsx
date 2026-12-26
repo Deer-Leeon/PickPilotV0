@@ -129,7 +129,9 @@ export function StudioSlateGrid({
         {teams.map(({ team, injuries, side, note }) => (
           <TeamLine key={side} team={team} injuries={injuries} note={card ? note : null} />
         ))}
-        <p className="text-body text-fg-muted">No line was saved before tip.</p>
+        <p {...flashKey(standOutTargets.line(game.id))} className="text-body text-fg-muted">
+          No line was saved before tip.
+        </p>
         {footer}
       </div>
     );
