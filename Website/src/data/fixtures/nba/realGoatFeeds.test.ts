@@ -62,6 +62,26 @@ describe("reduceFeeds", () => {
     expect(fanduelLines([page("odds:live:2026-12-10:0", "odds", [{ ...prices, total_value: null }])], [GAME])).toEqual([]);
   });
 
+  it("writes no line when a moneyline is missing, and writes one when both moneylines are posted", () => {
+    const prices = {
+      vendor: "fanduel",
+      game_id: 11,
+      spread_away_value: "8.5",
+      spread_away_odds: -112,
+      spread_home_value: "-8.5",
+      spread_home_odds: -108,
+      moneyline_away_odds: 188,
+      moneyline_home_odds: -225,
+      total_value: "223.5",
+      total_over_odds: -105,
+      total_under_odds: -115,
+    };
+    expect(fanduelLines([page("odds:live:2026-12-10:0", "odds", [{ ...prices, moneyline_home_odds: null }])], [GAME])).toEqual([]);
+    expect(fanduelLines([page("odds:live:2026-12-10:0", "odds", [prices])], [GAME])[0]).toMatchObject({
+      moneyline: { away: { price: 188 }, home: { price: -225 } },
+    });
+  });
+
   it("uses DraftKings, then BetMGM, when FanDuel did not post the full line", () => {
     const prices = {
       game_id: 11,

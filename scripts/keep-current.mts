@@ -34,7 +34,7 @@ import { holdUpdaterLock, releaseUpdaterLock } from "../Website/src/data/updater
 import { advancedRows, fanduelLines, fanduelProps, shotZones, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
 import { nextCursor, reduceGoat, scheduleGames, vendorTeamIds, type GoatPage, type SavedGameId } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
-import { checkKey, dueChecks, fitChecks, openGameIds, publishEveryMs, unfinishedNights, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
+import { checkKey, dueChecks, espnScoreboardDates, fitChecks, liveOddsChecks, nbaLiveNow as nbaScheduleLive, nextOddsNight, openGameIds, publishEveryMs, unfilledOddsNights, unfinishedNights, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
 import { mergePrices, pricedGame, propGame, startedGames } from "../Website/src/data/closingPrices.ts";
 import { confirmGames, keepNights, NO_CHECKS, oldestCheck, readChecks, type DataChecks } from "../Website/src/data/dataChecks.ts";
 import { nextPropGame, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
@@ -256,7 +256,7 @@ function runPublish(extra: string[], timeout: number): boolean {
 }
 
 function nbaLiveNow(): boolean {
-  return readJson<ScheduleRow[]>("real-schedule.json").some((row) => row.status === "live");
+  return nbaScheduleLive(readJson<ScheduleRow[]>("real-schedule.json"), easternDay(0), easternDay(-1));
 }
 
 /** Publish what changed. A failed run keeps its place, and the files stay marked as changed. */
@@ -673,6 +673,12 @@ async function refreshEspnLive(date: string): Promise<void> {
   console.log(`ESPN live ${changed}.`);
 }
 
+/** Today, then every unfinished night of the last week. A leftover live row is closed when ESPN says the game is over. */
+async function refreshEspnScoreboards(today: string): Promise<void> {
+  const unfinished = unfinishedNights(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now(), new Map());
+  for (const date of espnScoreboardDates(today, unfinished)) await refreshEspnLive(date);
+}
+
 async function refreshBox(date: string): Promise<void> {
   const body = await call(boxUrl(date));
   if (body === null) return;
@@ -702,6 +708,37 @@ async function refreshOdds(date: string): Promise<boolean> {
   const confirmed = applyLines(date, pages, readJson<SavedGameId[]>("real-game-ids.json"));
   if (confirmed.length > 0) confirmPrices(date, confirmed, "odds");
   return true;
+}
+
+/** Odds for games that have not tipped. Live score and tape have already gone first. */
+async function refreshLiveOdds(today: string): Promise<void> {
+  const liveTrial = limit < 60;
+  const canAsk = () => remaining >= 2 && !(liveTrial && remaining <= 2);
+  const projectedDates = scheduledHorizonDates();
+  const nextNight = projectedDates.find((date) => date > today) ?? null;
+  const laterNights = projectedDates.filter((date) => nextNight !== null && date > nextNight);
+  const tonight = openGameIds(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now()).size > 0 ? today : null;
+  for (const check of liveOddsChecks({ now: Date.now(), limit, tonight, nextNight, tries })) {
+    if (!canAsk()) break;
+    await runCheck(check);
+  }
+  const oddsDate = laterOddsNight(laterNights);
+  if (oddsDate && canAsk()) {
+    await refreshOdds(oddsDate);
+    oddsCursor += 1;
+  }
+}
+
+/** Later horizon night whose open games still lack both moneylines, otherwise the usual cycle. */
+function laterOddsNight(laterNights: readonly string[]): string | null {
+  const unfilled = unfilledOddsNights(
+    readJson<ScheduleRow[]>("real-schedule.json"),
+    readJson<{ date: string; id: string; moneyline?: { away?: { price?: number }; home?: { price?: number } } }[]>("real-lines.json"),
+    readJson<{ date: string; id: string; moneyline?: { away?: { price?: number }; home?: { price?: number } } }[]>("real-bdl-lines.json"),
+    laterNights,
+    Date.now(),
+  );
+  return nextOddsNight(laterNights, unfilled, oddsCursor);
 }
 
 /** One check of tonight's odds, the next night's or the injury list. */
@@ -1268,7 +1305,7 @@ if (!process.env.PICKPILOT_DATA) {
 
 while (true) {
   const today = easternDay(0);
-  await refreshEspnLive(today);
+  await refreshEspnScoreboards(today);
   if (nbaLiveNow()) {
     if (publishing) {
       const client = supabaseWriter();
@@ -1278,6 +1315,8 @@ while (true) {
       }
     }
     await refreshNbaTapes(true);
+    publishNba();
+    await refreshLiveOdds(today);
     publishNba();
     continue;
   }
@@ -1297,7 +1336,7 @@ while (true) {
   const projectedDates = scheduledHorizonDates();
   const nextNight = projectedDates.find((date) => date > today) ?? null;
   const laterNights = projectedDates.filter((date) => nextNight !== null && date > nextNight);
-  const oddsDate = laterNights[oddsCursor % Math.max(1, laterNights.length)];
+  const oddsDate = laterOddsNight(laterNights);
   if (oddsDate) {
     tail.push(async () => {
       await refreshOdds(oddsDate);
@@ -1352,7 +1391,7 @@ while (true) {
       process.exit(1);
     }
   }
-  if (nbaLiveNow()) await refreshEspnLive(today);
+  if (nbaLiveNow()) await refreshEspnScoreboards(today);
   publishNba();
   publishChecks();
   publishCbb();

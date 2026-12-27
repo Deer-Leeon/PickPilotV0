@@ -54,6 +54,17 @@ export function dueChecks({ now, limit, tonight, nextNight, tries }: {
   return checks.filter(([check, every]) => due(check, every)).map(([check]) => check);
 }
 
+/** Tonight's odds and the next night's odds. Injuries stay off a live round. */
+export function liveOddsChecks(args: {
+  now: number;
+  limit: number;
+  tonight: string | null;
+  nextNight: string | null;
+  tries: ReadonlyMap<string, CheckTry>;
+}): Check[] {
+  return dueChecks(args).filter((check) => check.kind === "odds");
+}
+
 /** The due checks this round has room for, always at least one, and the requests left for everything else. */
 export function fitChecks(due: readonly Check[], room: number): { take: Check[]; left: number } {
   const take = due.slice(0, Math.max(1, Math.floor(room / CHECK_COST)));
@@ -89,4 +100,51 @@ export function unfinishedNights(rows: readonly NightGame[], today: string, now:
   const open = rows.filter((row) => row.date < today && row.date >= back(UNFINISHED_DAYS) && (row.status === "live" || row.status === "scheduled"));
   const playing = new Set(open.filter((row) => row.status === "live" && row.date === back(1)).map((row) => row.date));
   return [...new Set(open.map((row) => row.date))].sort().filter((date) => playing.has(date) || now - (tries.get(date) ?? -Infinity) >= UNFINISHED_EVERY);
+}
+
+/** Today first, then each unfinished past night, with no date twice. ESPN is asked for these scoreboards. */
+export function espnScoreboardDates(today: string, unfinished: readonly string[]): string[] {
+  return [today, ...unfinished.filter((date) => date !== today)];
+}
+
+const NBA_LIVE_SEASON = 2026;
+
+/**
+ * True when a 2026-27 game is still in progress today, or last night after midnight.
+ * A leftover live row from an earlier night does not count.
+ */
+export function nbaLiveNow(rows: readonly (NightGame & { season?: number })[], today: string, lastNight: string): boolean {
+  return rows.some((row) => (row.season ?? NBA_LIVE_SEASON) === NBA_LIVE_SEASON && row.status === "live" && (row.date === today || row.date === lastNight));
+}
+
+/** Both moneyline prices are present and not 0. */
+export function bothMoneylines(line: { moneyline?: { away?: { price?: number | null }; home?: { price?: number | null } } } | undefined): boolean {
+  const away = line?.moneyline?.away?.price;
+  const home = line?.moneyline?.home?.price;
+  return typeof away === "number" && Number.isFinite(away) && away !== 0 && typeof home === "number" && Number.isFinite(home) && home !== 0;
+}
+
+/** Horizon nights that still have an open game with no saved pair of moneylines. Odds API rows count first. */
+export function unfilledOddsNights(
+  rows: readonly NightGame[],
+  odds: readonly { date: string; id: string; moneyline?: { away?: { price?: number | null }; home?: { price?: number | null } } }[],
+  bdl: readonly { date: string; id: string; moneyline?: { away?: { price?: number | null }; home?: { price?: number | null } } }[],
+  dates: readonly string[],
+  now: number,
+): string[] {
+  const filled = new Set(
+    [...bdl, ...odds].filter((line) => bothMoneylines(line)).map((line) => `${line.date}|${line.id}`),
+  );
+  return dates.filter((date) => [...openGameIds(rows, date, now)].some((id) => !filled.has(`${date}|${id}`)));
+}
+
+/**
+ * The next later night to ask for odds. An unfilled night goes first.
+ * When every later night is filled, the cursor still cycles so a later posted line can arrive.
+ */
+export function nextOddsNight(laterNights: readonly string[], unfilled: readonly string[], cursor: number): string | null {
+  if (laterNights.length === 0) return null;
+  const missing = laterNights.filter((date) => unfilled.includes(date));
+  const pool = missing.length > 0 ? missing : laterNights;
+  return pool[cursor % pool.length] ?? null;
 }

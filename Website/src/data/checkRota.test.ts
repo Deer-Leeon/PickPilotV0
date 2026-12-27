@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkKey, dueChecks, fitChecks, openGameIds, PUBLISH_EVERY_MS, PUBLISH_LIVE_MS, publishEveryMs, unfinishedNights, type CheckTry } from "./checkRota";
+import { checkKey, dueChecks, espnScoreboardDates, fitChecks, liveOddsChecks, nbaLiveNow, nextOddsNight, openGameIds, PUBLISH_EVERY_MS, PUBLISH_LIVE_MS, publishEveryMs, unfinishedNights, type CheckTry } from "./checkRota";
 import type { SavedGameId } from "./fixtures/nba/realGoat";
 import { nextPropGame, propChecks, type PropCheck } from "./propRota";
 
@@ -25,6 +25,25 @@ describe("dueChecks", () => {
 
   it("tries a failed check again after a minute", () => {
     expect(due([[`odds:${tonight}`, ago(1, false)], ["injuries", ago(1)], [`odds:${nextNight}`, ago(1)]])).toEqual([`odds:${tonight}`]);
+  });
+});
+
+describe("liveOddsChecks", () => {
+  const liveDue = (tries: [string, CheckTry][], limit = 5, night: string | null = tonight) =>
+    liveOddsChecks({ now, limit, tonight: night, nextNight, tries: new Map(tries) }).map(checkKey);
+
+  it("asks for tonight's odds, then the next night, and leaves injuries out", () => {
+    expect(liveDue([])).toEqual([`odds:${tonight}`, `odds:${nextNight}`]);
+    expect(liveDue([])).not.toContain("injuries");
+  });
+
+  it("leaves tonight out when no game is still open", () => {
+    expect(liveDue([], 5, null)).toEqual([`odds:${nextNight}`]);
+  });
+
+  it("asks tonight every minute on the paid allowance, and the next night every 30 minutes", () => {
+    expect(liveDue([[`odds:${tonight}`, ago(1)], [`odds:${nextNight}`, ago(5)]], 600)).toEqual([`odds:${tonight}`]);
+    expect(liveDue([[`odds:${tonight}`, ago(1)], [`odds:${nextNight}`, ago(30)]], 600)).toEqual([`odds:${tonight}`, `odds:${nextNight}`]);
   });
 });
 
@@ -67,6 +86,79 @@ describe("unfinishedNights", () => {
     const tried = (minutes: number) => new Map(rows.map((entry) => [entry.date, now - minutes * MINUTE]));
     expect(unfinishedNights(rows, today, now, tried(1))).toEqual(["2026-12-22"]);
     expect(unfinishedNights(rows, today, now, tried(10))).toEqual(["2026-12-21", "2026-12-22"]);
+  });
+});
+
+describe("espnScoreboardDates", () => {
+  const today = "2026-12-27";
+  const row = (date: string, status: string) => ({ date, away: "DEN", home: "GSW", status, startsAt: `${date}T03:30:00Z` });
+
+  it("asks ESPN for today and for stuck live nights in the last week", () => {
+    const rows = [row("2026-12-19", "live"), row("2026-12-25", "live"), row("2026-12-26", "live"), row(today, "live")];
+    const unfinished = unfinishedNights(rows, today, now, new Map());
+    expect(unfinished).toEqual(["2026-12-25", "2026-12-26"]);
+    expect(espnScoreboardDates(today, unfinished)).toEqual(["2026-12-27", "2026-12-25", "2026-12-26"]);
+  });
+
+  it("always includes today, even when no past night is unfinished", () => {
+    expect(espnScoreboardDates(today, [])).toEqual([today]);
+  });
+
+  it("leaves out a night older than 7 days, matching unfinishedNights", () => {
+    const unfinished = unfinishedNights([row("2026-12-19", "live"), row("2026-12-20", "live")], today, now, new Map());
+    expect(unfinished).toEqual(["2026-12-20"]);
+    expect(espnScoreboardDates(today, unfinished)).toEqual(["2026-12-27", "2026-12-20"]);
+    expect(espnScoreboardDates(today, unfinished)).not.toContain("2026-12-19");
+  });
+});
+
+describe("nbaLiveNow", () => {
+  const today = "2026-12-27";
+  const lastNight = "2026-12-26";
+  const row = (date: string, status: string, season?: number) => ({
+    date,
+    away: "DEN",
+    home: "GSW",
+    status,
+    startsAt: `${date}T03:30:00Z`,
+    ...(season === undefined ? {} : { season }),
+  });
+
+  it("does not count a Dec 25 live row as NBA live on Dec 27", () => {
+    expect(nbaLiveNow([row("2026-12-25", "live")], today, lastNight)).toBe(false);
+  });
+
+  it("counts a live game today", () => {
+    expect(nbaLiveNow([row(today, "live")], today, lastNight)).toBe(true);
+  });
+
+  it("counts a live game last night, because that game can still be on after midnight", () => {
+    expect(nbaLiveNow([row(lastNight, "live")], today, lastNight)).toBe(true);
+  });
+
+  it("does not count a Dec 25 final", () => {
+    expect(nbaLiveNow([row("2026-12-25", "final")], today, lastNight)).toBe(false);
+  });
+
+  it("does not count a 2025-26 live row", () => {
+    expect(nbaLiveNow([row(today, "live", 2025)], today, lastNight)).toBe(false);
+  });
+});
+
+describe("nextOddsNight", () => {
+  const later = ["2026-12-29", "2026-12-30"];
+
+  it("picks the unfilled later night before a filled one", () => {
+    expect(nextOddsNight(later, ["2026-12-30"], 0)).toBe("2026-12-30");
+  });
+
+  it("cycles filled later nights so a later posted line can still arrive", () => {
+    expect(nextOddsNight(later, [], 0)).toBe("2026-12-29");
+    expect(nextOddsNight(later, [], 1)).toBe("2026-12-30");
+  });
+
+  it("returns null when there is no later night", () => {
+    expect(nextOddsNight([], ["2026-12-29"], 0)).toBeNull();
   });
 });
 
