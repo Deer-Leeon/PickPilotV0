@@ -90,9 +90,11 @@ function readKey(): string {
 const key = readKey();
 const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 
-let remaining = 1;
+let remaining = 5;
 let resetAt = 0;
 let limit = 5;
+/** False until a BallDontLie response names the allowance. ESPN live reads do not. */
+let allowanceNoted = false;
 /** Last successful request or finished round. Ten minutes without one stops the process. */
 let progressedAt = Date.now();
 
@@ -101,7 +103,10 @@ function noteLimit(response: Response): void {
   const left = Number(response.headers.get("x-ratelimit-remaining"));
   const reset = Number(response.headers.get("x-ratelimit-reset"));
   if (Number.isFinite(cap) && cap > 0) limit = cap;
-  if (Number.isFinite(left)) remaining = left;
+  if (Number.isFinite(left)) {
+    remaining = left;
+    allowanceNoted = true;
+  }
   if (Number.isFinite(reset) && reset > 0) resetAt = reset < 1e12 ? reset * 1000 : reset;
 }
 
@@ -713,7 +718,7 @@ async function refreshOdds(date: string): Promise<boolean> {
 /** Odds for games that have not tipped. Live score and tape have already gone first. */
 async function refreshLiveOdds(today: string): Promise<void> {
   const liveTrial = limit < 60;
-  const canAsk = () => remaining >= 2 && !(liveTrial && remaining <= 2);
+  const canAsk = () => !allowanceNoted || (remaining >= 2 && !(liveTrial && remaining <= 2));
   const projectedDates = scheduledHorizonDates();
   const nextNight = projectedDates.find((date) => date > today) ?? null;
   const laterNights = projectedDates.filter((date) => nextNight !== null && date > nextNight);
