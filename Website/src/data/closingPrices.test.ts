@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mergePrices, moveTime, startedGames } from "./closingPrices";
+import { lineGame, mergePrices, moveTime, startedGames } from "./closingPrices";
+import type { SavedGameLine } from "./fixtures/nba/realLines";
 
 interface Row {
   game: string;
@@ -37,6 +38,25 @@ describe("mergePrices", () => {
   it("takes an opening price for a started game that has nothing better", () => {
     expect(merge([], [opening("a", 2)], ["a"])).toEqual([opening("a", 2)]);
     expect(merge([opening("a", 1)], [opening("a", 2)], ["a"])).toEqual([opening("a", 2)]);
+  });
+
+  it("keeps a started game's pre-tip moneyline, and takes nothing from the in-play feed when none was saved", () => {
+    const side = (price: number) => ({ line: null, price });
+    const line = (away: number, home: number): SavedGameLine => ({
+      id: "bkn-nyk",
+      date: "2026-12-27",
+      book: "FD",
+      spread: { away: { line: 11.5, price: -115 }, home: { line: -11.5, price: -105 } },
+      moneyline: { away: side(away), home: side(home) },
+      total: { over: { line: 212.5, price: -112 }, under: { line: 212.5, price: -108 } },
+      live: true,
+    });
+    const saved = line(350, -460);
+    const inPlay = line(280, -360);
+    const started = new Set([lineGame(saved)]);
+    expect(mergePrices([saved], [inPlay], lineGame, started)).toEqual([saved]);
+    expect(mergePrices([saved], [inPlay], lineGame, started)[0]?.moneyline).toEqual({ away: side(350), home: side(-460) });
+    expect(mergePrices([], [inPlay], lineGame, started)).toEqual([]);
   });
 });
 
