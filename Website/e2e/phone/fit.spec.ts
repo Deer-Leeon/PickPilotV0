@@ -17,12 +17,12 @@ const PAGES: readonly PhoneCase[] = [
 ];
 
 const PLAYERS = PAGES[2];
-/** A scheduled game with no placed five, so the court and the share are still empty. */
+/** A scheduled game with no placed five. The court stays empty. Scoring share still draws from the club's boxes. */
 const UNPOSTED = unpostedMatchup();
 /** A scheduled game whose saved five is still projected, so the court names it as expected. */
 const PROJECTED_GAME = projectedMatchup("court");
 const PROJECTED: PhoneCase = { name: "Matchup expected court", path: PROJECTED_GAME.path };
-const SHARE: PhoneCase = { name: "Matchup empty share", path: unpostedMatchup("share").path };
+const SHARE: PhoneCase = { name: "Matchup unposted share", path: unpostedMatchup("share").path };
 const COURT: PhoneCase = { name: "Matchup court", path: projectedMatchup("court").path };
 const EMPTY_COURT: PhoneCase = { name: "Matchup empty court", path: unpostedMatchup("court").path };
 const SCHEDULED_SHARE: PhoneCase = { name: "Matchup scoring share", path: projectedMatchup("share").path };
@@ -116,14 +116,13 @@ test("a scheduled game with a posted five draws both starting fives", async ({ p
   await expect(page.getByText("The court appears once both teams are posted.")).toHaveCount(0);
 });
 
-test("the scoring share says when a team has no games in the sample", async ({ page }) => {
+test("an unposted five still names each team's scoring share", async ({ page }) => {
   expect(await openCase(page, SHARE)).toEqual([]);
   for (const abbr of [UNPOSTED.away, UNPOSTED.home]) {
-    const notice = page.getByText(`${abbr} has no games in this sample.`).filter({ visible: true });
-    await expect(notice).toHaveCount(1);
-    const cut = await notice.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-    expect(cut).toBe(false);
+    await expect(page.getByText(`${abbr} has no games in this sample.`)).toHaveCount(0);
   }
+  await expect(page.getByText("The rest").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/\d+%/).filter({ visible: true }).first()).toBeVisible();
 });
 
 test("a scheduled game names each team's scoring share", async ({ page }) => {

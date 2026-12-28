@@ -1,4 +1,4 @@
-import type { ClubBenchDepth, Game, GameLineOffer, GameRoster, GameRosters, InjuryReportEntry, RealMatchupSource, RotationPlayer, Team, TeamProfile } from "@/data/types";
+import type { ClubBenchDepth, ClubShare, Game, GameLineOffer, GameRoster, GameRosters, InjuryReportEntry, RealMatchupSource, RotationPlayer, Team, TeamProfile } from "@/data/types";
 import type { NbaGameLiveLineup } from "@/lib/research/studio/nbaGameLive";
 
 export interface StudioTeamSlice {
@@ -30,6 +30,8 @@ export interface StudioMatchupBundle {
   homeTeam: StudioTeamSlice | null;
   /** Each club's starters against bench before tip. Null when none was loaded. */
   depth: { away: ClubBenchDepth; home: ClubBenchDepth } | null;
+  /** Each club's Scoring share from boxes before tip. Null when none was loaded. */
+  share: { away: ClubShare; home: ClubShare } | null;
   spread: GameLineOffer[];
   total: GameLineOffer[];
   derivatives: GameLineOffer[];
@@ -60,6 +62,7 @@ export function emptyRealBundle(game: Game): StudioMatchupBundle {
     awayTeam: null,
     homeTeam: null,
     depth: null,
+    share: null,
     spread: [],
     total: [],
     derivatives: [],

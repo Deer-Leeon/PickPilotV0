@@ -126,7 +126,7 @@ export interface StudioMatchupView {
   players: MatchupSample;
   /** Scoring share, on its own. */
   share: MatchupSample;
-  /** The stat Scoring share splits: points, rebounds or assists. */
+  /** The stat Scoring share splits: points, rebounds, assists or threes. College also takes attempts. */
   dist: ShareStat | DistStat;
   /** Bench's sample: the last 10 games or the season. */
   bench: BenchSample;

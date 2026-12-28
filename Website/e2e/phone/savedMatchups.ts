@@ -192,7 +192,7 @@ export function upcomingMatchupPath(abbr: string): string {
   return query ? `/nba/studio/matchup?${query}` : "/nba/studio/matchup";
 }
 
-/** A scheduled game with no placed five, so the court and the share stay empty. */
+/** A scheduled game with no placed five. The court stays empty. Scoring share still draws from the club's boxes. */
 export function unpostedMatchup(section?: string): SavedMatchup {
   const lineups = lineupsByGame();
   const game = seasonGames().find((row) => row.status === "scheduled" && !placedFive(lineups.get(`${row.date}|${row.away}|${row.home}`)));

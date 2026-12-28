@@ -107,8 +107,8 @@ export function StudioMatchupNba({
       <StudioMatchupShare
         gameAway={game.away}
         gameHome={game.home}
-        away={[...bundle.awayStarters, ...bundle.awayBench]}
-        home={[...bundle.homeStarters, ...bundle.homeBench]}
+        away={bundle.share?.away ?? null}
+        home={bundle.share?.home ?? null}
         sample={share}
         seasonLabel={seasonLabel}
         onSample={onShare}

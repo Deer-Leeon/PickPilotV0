@@ -535,6 +535,26 @@ export type BenchSample = Extract<MatchupSample, "l10" | "season">;
 /** A club's bench depth in each sample. Null when the sample has no qualifying games. */
 export type ClubBenchDepth = Record<BenchSample, BenchDepth | null>;
 
+/** One player's totals in a club's Scoring share sample. */
+export interface ClubSharePlayer {
+  id: string;
+  name: string;
+  pts: number;
+  reb: number;
+  ast: number;
+  /** Null when none of his boxes in the sample recorded a three. A made zero is 0. */
+  fg3m: number | null;
+}
+
+/** A club's played games in one sample, and each player who logged minutes. */
+export interface ClubShareSample {
+  games: number;
+  players: ClubSharePlayer[];
+}
+
+/** A club's Scoring share in each matchup sample. Null when the sample has no played games. */
+export type ClubShare = Record<MatchupSample, ClubShareSample | null>;
+
 export interface RealMatchupSource {
   rosters: GameRosters;
   /** True once the current injury list has been saved. */

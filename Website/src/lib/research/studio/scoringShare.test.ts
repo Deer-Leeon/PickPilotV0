@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sampleTotals, scoringShare, shareBreakdown } from "./scoringShare";
+import { clubShareSplit, sampleTotals, scoringShare, shareBreakdown, threesUnrecorded } from "./scoringShare";
 
 const players = [
   { id: "a", name: "Alpha", points: 28 },
@@ -84,6 +84,63 @@ describe("sampleTotals", () => {
         "pts",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("clubShareSplit", () => {
+  const packed = [
+    { id: "a", name: "Ann", pts: 20, reb: 4, ast: 2, fg3m: 3 },
+    { id: "b", name: "Ben", pts: 8, reb: 2, ast: 1, fg3m: 0 },
+    { id: "c", name: "Cal", pts: 6, reb: 1, ast: 0, fg3m: null },
+  ];
+
+  it("leaves a missing three out of the split and keeps a made zero", () => {
+    expect(clubShareSplit(packed, "fg3")).toEqual([
+      { id: "a", name: "Ann", points: 3 },
+      { id: "b", name: "Ben", points: 0 },
+    ]);
+    expect(threesUnrecorded(packed)).toBe(false);
+    expect(threesUnrecorded(packed.map((player) => ({ ...player, fg3m: null })))).toBe(true);
+  });
+
+  it("cannot draw a 0% row for a player who is absent from the packed sample", () => {
+    const rows = shareBreakdown(clubShareSplit(packed, "pts"));
+    expect(rows.map((row) => row.id)).not.toContain("missed");
+    expect(rows.every((row) => row.share > 0)).toBe(true);
+    expect(rows.find((row) => row.name === "Missed")).toBeUndefined();
+  });
+
+  const club = [
+    { id: "a", name: "Ann", pts: 60, reb: 1, ast: 1, fg3m: 12 },
+    { id: "b", name: "Ben", pts: 50, reb: 1, ast: 1, fg3m: 10 },
+    { id: "c", name: "Cal", pts: 40, reb: 1, ast: 1, fg3m: 8 },
+    { id: "d", name: "Dee", pts: 30, reb: 1, ast: 1, fg3m: 6 },
+    { id: "e", name: "Eve", pts: 20, reb: 1, ast: 1, fg3m: 4 },
+    { id: "f", name: "Fay", pts: 10, reb: 1, ast: 1, fg3m: 2 },
+    { id: "g", name: "Gus", pts: 8, reb: 1, ast: 1, fg3m: null },
+    { id: "h", name: "Hal", pts: 6, reb: 1, ast: 1, fg3m: 0 },
+  ];
+
+  it("names the five biggest point shares and folds everyone else into The rest", () => {
+    const rows = shareBreakdown(clubShareSplit(club, "pts"));
+    expect(rows.map((row) => row.name)).toEqual(["Ann", "Ben", "Cal", "Dee", "Eve", "The rest"]);
+    expect(rows.find((row) => row.id === null)?.total).toBe(10 + 8 + 6);
+    expect(rows.reduce((sum, row) => sum + row.share, 0)).toBe(100);
+  });
+
+  it("draws 3PM from saved makes, leaves a missing three and a made zero out, and folds the sixth maker into The rest", () => {
+    const rows = shareBreakdown(clubShareSplit(club, "fg3"));
+    expect(rows.map((row) => row.name)).toEqual(["Ann", "Ben", "Cal", "Dee", "Eve", "The rest"]);
+    expect(rows.find((row) => row.id === null)?.total).toBe(2);
+    expect(rows.map((row) => row.id)).not.toContain("g");
+    expect(rows.map((row) => row.id)).not.toContain("h");
+    expect(rows.reduce((sum, row) => sum + row.share, 0)).toBe(100);
+  });
+
+  it("leaves the 3PM split empty when no box recorded a three", () => {
+    const blank = club.map((player) => ({ ...player, fg3m: null }));
+    expect(threesUnrecorded(blank)).toBe(true);
+    expect(clubShareSplit(blank, "fg3")).toEqual([]);
   });
 });
 

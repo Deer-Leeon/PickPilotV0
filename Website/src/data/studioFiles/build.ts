@@ -11,6 +11,7 @@ import { DEFAULT_SEASON, PRIOR_SEASON } from "@/lib/season";
 import { packGames, packShellSeason } from "@/lib/shellSeason";
 import { clubRecords } from "@/lib/slateTeams";
 import { loadBenchDepth } from "../fixtures/nba/realBenchLoad";
+import { loadClubShare } from "../fixtures/nba/realShareLoad";
 import { loadClubInjuries, loadRealMatchupSources, loadStandingConferences } from "../fixtures/nba/realMatchupLoad";
 import { loadRealLeaders, loadRealMatchups, loadRealProfiles, loadRealResearch, loadTeamBoxLines, savedPlayerNightDates } from "../fixtures/nba/realResearchLoad";
 import { loadRealGames } from "../fixtures/nba/realSchedule";
@@ -74,7 +75,7 @@ const nightBuilders: { [K in Exclude<NightKind, "night">]: (date: string) => Nig
   leaders: (date) => loadRealLeaders(gamesOn(date)),
   matchup: (date) => {
     const games = gamesOn(date);
-    return { sources: loadRealMatchupSources(games), depth: loadBenchDepth(games) };
+    return { sources: loadRealMatchupSources(games), depth: loadBenchDepth(games), share: loadClubShare(games) };
   },
 };
 

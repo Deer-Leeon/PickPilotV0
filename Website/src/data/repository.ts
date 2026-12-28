@@ -25,6 +25,7 @@ import type { PlayerFile, PlayerNightBoard } from "@/lib/research/broadcast/play
 import type { SearchIndex } from "@/lib/search/trending";
 import { shellGames, slateDatesFor, unpackGames, type PackedGames, type ShellSeason } from "@/lib/shellSeason";
 import { packLeaderBoard, type PackedLeaderBoard } from "@/lib/research/studio/leaderBoard";
+import { EMPTY_CLUB_SHARE } from "@/lib/research/studio/clubShare";
 import { defaultSlateDate, easternSlateDay, nightForGameId, playerNightRequest, playerSlate } from "@/lib/slateDate";
 import type { ClubRecord } from "@/lib/slateTeams";
 import type { DataPulse } from "./dataChecks";
@@ -39,6 +40,7 @@ import { COMPUTED_VERSION, readNbaGameTape, readNight, readNightBoard, readPlaye
 import { DEFAULT_SEASON, PRIOR_SEASON, type SeasonYear } from "@/lib/season";
 import type {
   ClubBenchDepth,
+  ClubShare,
   Game,
   InjuryReportEntry,
   League,
@@ -284,6 +286,18 @@ export async function getBenchDepth(leagueId: string, games: readonly Game[]): P
 }
 
 const EMPTY_BENCH: ClubBenchDepth = { l10: null, season: null };
+
+const EMPTY_SHARE_PAIR = { away: EMPTY_CLUB_SHARE, home: EMPTY_CLUB_SHARE };
+
+/** Both clubs' Scoring share from boxes before tip, per game in the same order. Missing share stays blank. */
+export async function getClubShare(leagueId: string, games: readonly Game[]): Promise<{ away: ClubShare; home: ClubShare }[]> {
+  if (leagueId !== "nba" || games.length === 0) return games.map(() => EMPTY_SHARE_PAIR);
+  const places = await matchupPlaces(games);
+  return games.map((_, order) => {
+    const place = places[order];
+    return place ? (place.file.share[place.index] ?? EMPTY_SHARE_PAIR) : EMPTY_SHARE_PAIR;
+  });
+}
 
 /** Each club's conference from the saved standings. Any other league is an empty map. */
 export async function getStandingConferences(leagueId: string): Promise<Record<string, string>> {

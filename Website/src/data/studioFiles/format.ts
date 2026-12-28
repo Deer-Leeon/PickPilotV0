@@ -9,13 +9,13 @@ import type { PackedGames, ShellSeason } from "@/lib/shellSeason";
 import type { ClubRecord } from "@/lib/slateTeams";
 import { readChecks, type DataChecks } from "../dataChecks";
 import type { SavedPlay } from "../fixtures/nba/realPlays";
-import type { ClubBenchDepth, InjuryReportEntry, LeaderRow, RealMatchupSource, TeamProfile } from "../types";
+import type { ClubBenchDepth, ClubShare, InjuryReportEntry, LeaderRow, RealMatchupSource, TeamProfile } from "../types";
 
 /**
  * Raise this when a file's shape changes. A manifest in another format is
  * ignored, so a deploy never reads files an older publisher wrote.
  */
-export const STUDIO_FILES_FORMAT = 4;
+export const STUDIO_FILES_FORMAT = 6;
 
 /** The frame every page draws: nights, clubs, records, and the nights that have a roster or a prop. */
 export interface ShellFile {
@@ -44,6 +44,7 @@ export interface HistoryFile {
 export interface MatchupFile {
   sources: RealMatchupSource[];
   depth: { away: ClubBenchDepth; home: ClubBenchDepth }[];
+  share: { away: ClubShare; home: ClubShare }[];
 }
 
 /** One file per league-wide list. */

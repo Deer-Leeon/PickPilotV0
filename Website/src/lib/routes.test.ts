@@ -97,6 +97,7 @@ describe("routes.studioMatchup", () => {
 
   it("keeps Scoring share's stat after its sample, and leaves points out", () => {
     expect(routes.studioMatchup("nba", "g1", undefined, { share: "l10", dist: "reb" })).toBe("/nba/studio/matchup?game=g1&share=l10&dist=reb");
+    expect(routes.studioMatchup("nba", "g1", undefined, { dist: "fg3" })).toBe("/nba/studio/matchup?game=g1&dist=fg3");
     expect(routes.studioMatchup("nba", "g1", undefined, { dist: "pts" })).toBe("/nba/studio/matchup?game=g1");
   });
 

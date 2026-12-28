@@ -1,20 +1,26 @@
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import type { GameTeam, MatchupSample } from "@/data/types";
+import type { ClubShare, GameTeam, MatchupSample } from "@/data/types";
 import { MATCHUP_SAMPLES, matchupSampleOptions } from "@/lib/research/matchupSamples";
-import { SHARE_STAT_LABELS, SHARE_STATS, sampleTotals, shareBreakdown, type ShareStat } from "@/lib/research/studio/scoringShare";
+import {
+  clubShareSplit,
+  SHARE_STAT_LABELS,
+  SHARE_STATS,
+  shareBreakdown,
+  threesUnrecorded,
+  type ShareStat,
+} from "@/lib/research/studio/scoringShare";
 import { SampleViews } from "../shared/SampleViews";
 import { ShareFigure } from "../shared/share/ShareFigure";
 import { nested } from "../shared/styles";
 import { SampleControl } from "../shared/SampleControl";
 import { MatchupSection } from "./MatchupSection";
-import type { StudioDuelist } from "./studioDuel";
 
 const STAT_OPTIONS = SHARE_STATS.map((stat) => ({ value: stat, label: SHARE_STAT_LABELS[stat].option }));
 
 /**
- * Both teams' share of points, rebounds or assists in the sample, each a donut
- * with the table beside it. Every sample and stat is drawn, so both switches
- * work before the page's scripts attach.
+ * Both teams' share of points, rebounds, assists or threes in the sample, each a
+ * donut with the table beside it. Every sample and stat is drawn, so both
+ * switches work before the page's scripts attach.
  */
 export function StudioMatchupShare({
   gameAway,
@@ -29,8 +35,8 @@ export function StudioMatchupShare({
 }: {
   gameAway: GameTeam;
   gameHome: GameTeam;
-  away: readonly StudioDuelist[];
-  home: readonly StudioDuelist[];
+  away: ClubShare | null;
+  home: ClubShare | null;
   sample: MatchupSample;
   seasonLabel: string;
   onSample: (sample: MatchupSample) => void;
@@ -60,8 +66,8 @@ export function StudioMatchupShare({
                 {(shown) => (
                   <div className="@container">
                     <div className="grid items-start gap-4 @3xl:grid-cols-2">
-                      <TeamShare team={gameAway} players={away} sample={window} stat={shown} sampleLabel={sampleLabels.get(window) ?? window} />
-                      <TeamShare team={gameHome} players={home} sample={window} stat={shown} sampleLabel={sampleLabels.get(window) ?? window} />
+                      <TeamShare team={gameAway} share={away} sample={window} stat={shown} sampleLabel={sampleLabels.get(window) ?? window} />
+                      <TeamShare team={gameHome} share={home} sample={window} stat={shown} sampleLabel={sampleLabels.get(window) ?? window} />
                     </div>
                   </div>
                 )}
@@ -76,26 +82,26 @@ export function StudioMatchupShare({
 
 function TeamShare({
   team,
-  players,
+  share,
   sample,
   stat,
   sampleLabel,
 }: {
   team: GameTeam;
-  players: readonly StudioDuelist[];
+  share: ClubShare | null;
   sample: MatchupSample;
   stat: ShareStat;
   sampleLabel: string;
 }) {
   const labels = SHARE_STAT_LABELS[stat];
-  const totals = sampleTotals(
-    players.map((entry) => ({ id: entry.player.player.id, name: entry.player.player.name, line: entry.player.samples[sample] })),
-    stat,
-  );
-  if (totals.length === 0) {
+  const packed = share?.[sample] ?? null;
+  if (!packed) {
     return <p className={`${nested} p-5 text-body text-fg-muted`}>{team.team.abbr} has no games in this sample.</p>;
   }
-  const rows = shareBreakdown(totals);
+  if (stat === "fg3" && threesUnrecorded(packed.players)) {
+    return <p className={`${nested} p-5 text-body text-fg-muted`}>Threes were not in the saved box scores.</p>;
+  }
+  const rows = shareBreakdown(clubShareSplit(packed.players, stat));
   if (rows.length === 0) {
     return (
       <p className={`${nested} p-5 text-body text-fg-muted`}>

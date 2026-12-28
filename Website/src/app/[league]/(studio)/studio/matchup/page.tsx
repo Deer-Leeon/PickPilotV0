@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import {
   getBenchDepth,
+  getClubShare,
   getCbbClubBoxes,
   getCbbGameTape,
   getCbbPolls,
@@ -107,12 +108,17 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
     return <StudioMatchupScreen league={league} dates={dates} games={night} bundles={bundles} forms={forms} college={college} />;
   }
 
-  const [profiles, sources, depth] = await Promise.all([getRealTeamProfiles(league.id), getRealMatchupSources(night), getBenchDepth(league.id, night)]);
+  const [profiles, sources, depth, share] = await Promise.all([
+    getRealTeamProfiles(league.id),
+    getRealMatchupSources(night),
+    getBenchDepth(league.id, night),
+    getClubShare(league.id, night),
+  ]);
   const bundles = bundlesFor(night, sources).map((bundle, index) => {
     const game = night.find((entry) => entry.id === bundle.gameId);
     const away = game ? profiles.get(game.away.team.abbr) : undefined;
     const home = game ? profiles.get(game.home.team.abbr) : undefined;
-    const withDepth = { ...bundle, depth: depth[index] ?? null };
+    const withDepth = { ...bundle, depth: depth[index] ?? null, share: share[index] ?? null };
     return away && home ? { ...withDepth, awayTeam: { profile: away }, homeTeam: { profile: home } } : withDepth;
   });
 

@@ -1,4 +1,4 @@
-import type { SampleLine } from "@/data/types";
+import type { ClubSharePlayer, SampleLine } from "@/data/types";
 
 export interface SharePlayer {
   id: string;
@@ -14,8 +14,8 @@ export interface ShareRow {
   share: number;
 }
 
-/** The counting stats Matchup's share can split. Its samples store no threes. */
-export const SHARE_STATS = ["pts", "reb", "ast"] as const;
+/** The counting stats Matchup's share can split. */
+export const SHARE_STATS = ["pts", "reb", "ast", "fg3"] as const;
 export type ShareStat = (typeof SHARE_STATS)[number];
 
 /** The switch's word, the table's column head, and the noun in a sentence. */
@@ -23,7 +23,11 @@ export const SHARE_STAT_LABELS: Record<ShareStat, { option: string; head: string
   pts: { option: "Points", head: "PTS", noun: "points" },
   reb: { option: "Rebounds", head: "REB", noun: "rebounds" },
   ast: { option: "Assists", head: "AST", noun: "assists" },
+  fg3: { option: "3PM", head: "3PM", noun: "threes" },
 };
+
+/** Lineup samples still store no threes, so `sampleTotals` stays on these three. */
+export type SampleShareStat = Exclude<ShareStat, "fg3">;
 
 /** How many players keep their own bar. Everyone else is one bar. */
 export const NAMED_SHARES = 5;
@@ -76,12 +80,29 @@ function wholePercents(exact: readonly number[]): number[] {
  * played, so a player who appeared twice weighs less than a regular. A player
  * with no average or no games in the sample is left out.
  */
-export function sampleTotals(players: readonly { id: string; name: string; line: SampleLine }[], stat: ShareStat): SharePlayer[] {
+export function sampleTotals(players: readonly { id: string; name: string; line: SampleLine }[], stat: SampleShareStat): SharePlayer[] {
   return players.flatMap((player) => {
     const average = player.line.averages?.[stat];
     if (average === undefined || player.line.games <= 0) return [];
     return [{ id: player.id, name: player.name, points: Math.round(average * player.line.games) }];
   });
+}
+
+/**
+ * Packed club totals for one stat. A missing three stays out of the split,
+ * never drawn as 0. Points, rebounds and assists are always recorded.
+ */
+export function clubShareSplit(players: readonly ClubSharePlayer[], stat: ShareStat): SharePlayer[] {
+  return players.flatMap((player) => {
+    const points = stat === "fg3" ? player.fg3m : player[stat];
+    if (points === null) return [];
+    return [{ id: player.id, name: player.name, points }];
+  });
+}
+
+/** True when the club played, but no box in the sample recorded a three. */
+export function threesUnrecorded(players: readonly ClubSharePlayer[]): boolean {
+  return players.length > 0 && players.every((player) => player.fg3m === null);
 }
 
 /** A share row with the total behind it. "The rest" carries the sum of everyone folded into it. */
