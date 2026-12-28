@@ -1197,9 +1197,13 @@ function publishCbb(): void {
   if (!publishing || collegePull || collegePropsPull || !cbbFilesReady()) return;
   const extra = collegeDirty ? [] : ["--checked"];
   if (!collegeDirty && Date.now() - collegeChecksAt < 55_000) return;
+  const started = Date.now();
   const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-cbb.mts", ...extra], { cwd: websiteDir, stdio: "inherit", timeout: 10 * 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
-  if (result.status !== 0) console.log(`College publish exited ${result.status ?? "missing"}.`);
-  else {
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  if (result.status !== 0) {
+    const timedOut = result.error && "code" in result.error && result.error.code === "ETIMEDOUT";
+    console.log(`College publish exited ${timedOut ? "timeout" : (result.status ?? "missing")} after ${seconds}s.`);
+  } else {
     collegeDirty = false;
     collegeChecksAt = Date.now();
   }

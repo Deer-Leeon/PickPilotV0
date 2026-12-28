@@ -1,7 +1,7 @@
 /**
  * Publish the college snapshot and the small Studio files the pages read.
  * Studio college pages open from `cbb-read/studio/`. The snapshot stays the
- * whole-save copy.
+ * whole-save copy. Only new files are uploaded, and a stopped run carries on.
  *
  *   node --experimental-strip-types --import ./scripts/node-ts.mjs scripts/publish-cbb.mts
  *   node --experimental-strip-types --import ./scripts/node-ts.mjs scripts/publish-cbb.mts --checked
@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { collectCbbShared } from "../src/data/cbbStudioFiles/collect.ts";
+import { cbbFilesToUpload, parseCbbPublishState, sameCbbFiles, type CbbPublishState } from "../src/data/cbbStudioFiles/publish.ts";
 import { CBB_SNAPSHOT_BUCKET, writeCbbSnapshot } from "../src/data/cbbSnapshot.ts";
 import { cbbVendorDir } from "../src/data/dataPaths.ts";
 import { readChecks, type DataChecks } from "../src/data/dataChecks.ts";
@@ -21,23 +22,15 @@ import { updaterHoldsLock } from "../src/data/updaterLock.ts";
 const stateFile = resolve(cbbVendorDir(), "snapshot-publish.json");
 const checksFile = resolve(cbbVendorDir(), "checked.json");
 const SNAPSHOT_EVERY_MS = 30 * 60_000;
-function sameFiles(have: Record<string, string> | undefined, next: Record<string, string>): boolean {
-  if (!have) return false;
-  const keys = new Set([...Object.keys(have), ...Object.keys(next)]);
-  return [...keys].every((key) => have[key] === next[key]);
-}
+/** Every upload also writes a row in the database, so a large backfill goes gently. */
+const UPLOADS_AT_ONCE = 6;
+const TRIES = 3;
 
-interface PublishState {
-  snapshotAt?: number;
-  revision?: number;
-  files?: Record<string, string>;
-}
-
-function readState(): PublishState {
+function readState(): CbbPublishState {
   try {
-    return JSON.parse(readFileSync(stateFile, "utf8")) as PublishState;
+    return parseCbbPublishState(readFileSync(stateFile, "utf8"));
   } catch {
-    return {};
+    return parseCbbPublishState("");
   }
 }
 
@@ -49,10 +42,33 @@ function readChecked(): DataChecks | null {
   }
 }
 
-function saveState(state: PublishState): void {
+function saveState(state: CbbPublishState): void {
   mkdirSync(dirname(stateFile), { recursive: true });
   writeFileSync(`${stateFile}.part`, JSON.stringify(state));
   renameSync(`${stateFile}.part`, stateFile);
+}
+
+/** Storage can accept a request and never answer it, so every call has a limit. */
+async function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer in ${ms / 1000}s.`)), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function retry<T>(ms: number, work: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await within(ms, work());
+    } catch (error) {
+      if (attempt === TRIES) throw error;
+    }
+  }
 }
 
 const writer = supabaseWriter();
@@ -85,42 +101,86 @@ async function publishedRevision(): Promise<number | null> {
 if (process.argv.includes("--checked")) {
   const revision = await publishedRevision();
   if (!revision) process.exit(0);
-  await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }, CBB_SNAPSHOT_BUCKET);
+  await retry(15_000, () => uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }, CBB_SNAPSHOT_BUCKET));
   if (state.revision !== revision) saveState({ ...state, revision });
   process.exit(0);
 }
 
 const built: EncodedFile[] = [];
 const files = collectCbbShared(saved, (file) => built.push(file));
-const unchanged = sameFiles(state.files, files);
+const builtIn = Date.now() - started;
+const unchanged = sameCbbFiles(state.files, files);
 const snapshotDue = started - (state.snapshotAt ?? 0) >= SNAPSHOT_EVERY_MS || process.argv.includes("--force");
 
 if (unchanged && !snapshotDue) {
   const revision = await publishedRevision();
-  if (revision) await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }, CBB_SNAPSHOT_BUCKET);
-  if (revision && state.revision !== revision) saveState({ ...state, revision });
+  if (revision) await retry(15_000, () => uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }, CBB_SNAPSHOT_BUCKET));
+  if (revision) saveState({ ...state, revision, files: state.files ?? files, uploaded: state.uploaded });
   process.exit(0);
 }
 
-const revision = Math.floor(started / 1000);
-if (!unchanged) {
-  for (const file of built) await uploadStudioFile(client, file, CBB_SNAPSHOT_BUCKET);
-  const manifest: StudioManifest = { format: STUDIO_FILES_FORMAT, revision, files };
-  await uploadManifest(client, manifest, CBB_SNAPSHOT_BUCKET);
-  await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }, CBB_SNAPSHOT_BUCKET);
-  console.log(`Published college Studio files at revision ${revision}.`);
-}
+const uploaded = new Set(state.uploaded);
+const waiting = cbbFilesToUpload(built, uploaded);
+let writing = Promise.resolve();
+const keep = () => {
+  const next = { ...state, uploaded: [...uploaded] };
+  writing = writing.then(() => saveState(next));
+  return writing;
+};
 
-const published = unchanged ? await publishedRevision() : revision;
-const held = published ?? (unchanged ? (state.revision ?? revision) : revision);
-if (unchanged && published) await uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision: published, checked }, CBB_SNAPSHOT_BUCKET);
-if (snapshotDue) {
-  await writeCbbSnapshot(client, { ...saved, revision: held });
-  console.log(`Published college revision ${held}: ${saved.teams.length} teams, ${saved.games.length} games.`);
-}
+try {
+  const queue = [...waiting];
+  const count = queue.length;
+  await Promise.all(
+    Array.from({ length: UPLOADS_AT_ONCE }, async () => {
+      for (let file = queue.shift(); file; file = queue.shift()) {
+        const next = file;
+        try {
+          await retry(15_000, () => uploadStudioFile(client, next, CBB_SNAPSHOT_BUCKET));
+        } catch (error) {
+          queue.length = 0;
+          throw error;
+        }
+        uploaded.add(next.hash);
+        await keep();
+      }
+    }),
+  );
+  await writing;
 
-saveState({
-  snapshotAt: snapshotDue ? started : state.snapshotAt,
-  revision: published ?? held,
-  files,
-});
+  let revision: number;
+  if (!unchanged) {
+    revision = Math.floor(started / 1000);
+    const manifest: StudioManifest = { format: STUDIO_FILES_FORMAT, revision, files };
+    await retry(15_000, () => uploadManifest(client, manifest, CBB_SNAPSHOT_BUCKET));
+    await retry(15_000, () => uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision, checked }, CBB_SNAPSHOT_BUCKET));
+    console.log(`Published college Studio files at revision ${revision}: ${count} new files. Built in ${(builtIn / 1000).toFixed(1)}s, ${((Date.now() - started) / 1000).toFixed(1)}s in all.`);
+  } else {
+    const published = await publishedRevision();
+    revision = published ?? state.revision ?? Math.floor(started / 1000);
+    if (published) await retry(15_000, () => uploadRevision(client, { format: STUDIO_FILES_FORMAT, revision: published, checked }, CBB_SNAPSHOT_BUCKET));
+  }
+
+  // The site is up to date from here. The snapshot can fail without holding it back.
+  let snapshotAt = state.snapshotAt;
+  if (snapshotDue) {
+    try {
+      await within(120_000, writeCbbSnapshot(client, { ...saved, revision }));
+      snapshotAt = started;
+      console.log(`Published college revision ${revision}: ${saved.teams.length} teams, ${saved.games.length} games.`);
+    } catch (error) {
+      console.log(`College fallback save not written: ${(error as Error).message}`);
+    }
+  }
+
+  saveState({
+    snapshotAt,
+    revision,
+    files,
+    uploaded: [...uploaded],
+  });
+} catch (error) {
+  await keep();
+  console.log(`College publish stopped: ${(error as Error).message}. ${waiting.length} files were waiting.`);
+  process.exit(1);
+}
