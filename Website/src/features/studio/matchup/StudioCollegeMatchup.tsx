@@ -90,28 +90,13 @@ export function StudioCollegeMatchup({
     <div className="flex flex-col">
       <StudioMatchupShortcuts league={league} active={active} onSelect={onJump} />
       <StudioMatchupOdds league={league} game={game} bundle={bundle} {...form} />
-      <div data-sample-root="dist">
-        <MatchupSection
-          section="share"
-          controls={
-            <div data-sample-controls="">
-              <SegmentedControl label="Share stat" options={DIST_OPTIONS} value={shown} onChange={onDist} font="sans" scope="dist" />
-            </div>
-          }
-        >
-          <ScoringShareMock player={BLANK_PLAYER} seasonLabel={seasonLabel} usage={research.usage} />
-        </MatchupSection>
-      </div>
       <div {...flashKey(standOutTargets.top25)}>
         <MatchupSection section="top25">
-          <Top25Mock row={research.top25} />
+          <Top25Mock row={research.top25} matchup />
         </MatchupSection>
       </div>
       <MatchupSection section="splits">
-        <SplitsMock row={research.splits} />
-      </MatchupSection>
-      <MatchupSection section="bench">
-        <BenchMock row={research.bench} />
+        <SplitsMock row={research.splits} matchup />
       </MatchupSection>
       <MatchupSection section="lineups">
         <StudioCollegeLineups
@@ -123,6 +108,21 @@ export function StudioCollegeMatchup({
           seasonLabel={seasonLabel}
           onSample={onSample}
         />
+      </MatchupSection>
+      <div data-sample-root="dist">
+        <MatchupSection
+          section="share"
+          controls={
+            <div data-sample-controls="">
+              <SegmentedControl label="Share stat" options={DIST_OPTIONS} value={shown} onChange={onDist} font="sans" scope="dist" />
+            </div>
+          }
+        >
+          <ScoringShareMock player={BLANK_PLAYER} seasonLabel={seasonLabel} usage={research.usage} matchup />
+        </MatchupSection>
+      </div>
+      <MatchupSection section="bench">
+        <BenchMock row={research.bench} />
       </MatchupSection>
     </div>
   );

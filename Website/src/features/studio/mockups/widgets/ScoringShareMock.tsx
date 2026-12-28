@@ -14,13 +14,23 @@ const STAT_HEAD: Record<DistStat, string> = { pts: "PTS", reb: "REB", ast: "AST"
  * His club's season distribution, one pre-drawn view per counting stat. With
  * `usage` (College) both clubs in his next game sit side by side.
  */
-export function ScoringShareMock({ player, seasonLabel, usage }: { player: MockupCastPlayer; seasonLabel: string; usage?: MockupUsage }) {
+export function ScoringShareMock({
+  player,
+  seasonLabel,
+  usage,
+  matchup = false,
+}: {
+  player: MockupCastPlayer;
+  seasonLabel: string;
+  usage?: MockupUsage;
+  matchup?: boolean;
+}) {
   return (
     <>
       {DIST_STATS.map((stat) => (
-        <div key={stat} data-sample-for="dist" data-sample-view={stat} className="mt-5">
+        <div key={stat} data-sample-for="dist" data-sample-view={stat} className={matchup ? undefined : "mt-5"}>
           {usage ? (
-            <BothClubs usage={usage} stat={stat} selectedId={player.id} seasonLabel={seasonLabel} />
+            <BothClubs usage={usage} stat={stat} selectedId={player.id} seasonLabel={seasonLabel} matchup={matchup} />
           ) : (
             <StatShare mates={player.mates} abbr={player.teamAbbr} teamName={player.teamName} stat={stat} selectedId={player.id} caption={seasonLabel} />
           )}
@@ -30,7 +40,19 @@ export function ScoringShareMock({ player, seasonLabel, usage }: { player: Mocku
   );
 }
 
-function BothClubs({ usage, stat, selectedId, seasonLabel }: { usage: MockupUsage; stat: DistStat; selectedId: string; seasonLabel: string }) {
+function BothClubs({
+  usage,
+  stat,
+  selectedId,
+  seasonLabel,
+  matchup,
+}: {
+  usage: MockupUsage;
+  stat: DistStat;
+  selectedId: string;
+  seasonLabel: string;
+  matchup: boolean;
+}) {
   if (!usage.away || !usage.home || !usage.gameDate) return <Empty>No saved game for this club.</Empty>;
   const club = (row: MockupUsageClub) => (
     <div className="@container min-w-0">
@@ -57,9 +79,11 @@ function BothClubs({ usage, stat, selectedId, seasonLabel }: { usage: MockupUsag
         {club(usage.away)}
         {club(usage.home)}
       </div>
-      <p className="mt-4 text-caption text-fg-faint">
-        {usage.away.team.abbr} @ {usage.home.team.abbr} · {formatWeekdayDate(usage.gameDate)}
-      </p>
+      {matchup ? null : (
+        <p className="mt-4 text-caption text-fg-faint">
+          {usage.away.team.abbr} @ {usage.home.team.abbr} · {formatWeekdayDate(usage.gameDate)}
+        </p>
+      )}
     </div>
   );
 }

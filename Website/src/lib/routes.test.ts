@@ -187,8 +187,8 @@ describe("matchupSectionsFor", () => {
     expect(matchupHasGame("cbb", "scheduled")).toBe(false);
     expect(matchupHasGame("cbb", "live")).toBe(false);
     expect(matchupHasGame("cbb", "final")).toBe(true);
-    expect(matchupSectionsFor("cbb")).toEqual(["odds", "share", "top25", "splits", "bench", "lineups"]);
-    expect(matchupSectionsForParent("cbb", "live", "pre")).toEqual(["odds", "share", "top25", "splits", "bench", "lineups"]);
+    expect(matchupSectionsFor("cbb")).toEqual(["odds", "top25", "splits", "lineups", "share", "bench"]);
+    expect(matchupSectionsForParent("cbb", "live", "pre")).toEqual(["odds", "top25", "splits", "lineups", "share", "bench"]);
     expect(matchupSectionsForParent("cbb", "final", "post")).toEqual(["game"]);
   });
 });

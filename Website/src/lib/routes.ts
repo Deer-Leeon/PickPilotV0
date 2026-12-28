@@ -25,8 +25,8 @@ function withQuery(path: string, values: Record<string, string | undefined>): st
 /** NBA Studio Matchup's Pre-game sections, in page order. */
 export const NBA_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "bench", "injuries"] as const;
 
-/** College Studio Matchup's Pre-game sections. */
-export const CBB_MATCHUP_SECTIONS = ["odds", "share", "top25", "splits", "bench", "lineups"] as const;
+/** College Studio Matchup's Pre-game sections, in page order. */
+export const CBB_MATCHUP_SECTIONS = ["odds", "top25", "splits", "lineups", "share", "bench"] as const;
 
 /** Every Matchup section either league can draw. */
 export const STUDIO_MATCHUP_SECTIONS = ["odds", "court", "lineups", "players", "share", "top25", "splits", "bench", "injuries", "game"] as const;
