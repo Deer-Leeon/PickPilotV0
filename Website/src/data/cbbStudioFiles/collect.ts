@@ -18,7 +18,8 @@ import {
 
 /**
  * Every college Studio file. Shell, search and season are built from a save
- * that has dropped plays. Polls, club boxes and game tapes come from the full save.
+ * that has dropped plays. Polls, club-game totals, club boxes and game tapes
+ * come from the full save.
  */
 export function collectCbbShared(saved: SavedCbb, sink: (file: EncodedFile) => void): Record<string, string> {
   const studio = savedCbbForStudio(saved);
@@ -29,7 +30,7 @@ export function collectCbbShared(saved: SavedCbb, sink: (file: EncodedFile) => v
     files[key] = file.hash;
   };
   for (const key of CBB_SHARED_KEYS) {
-    put(key, buildCbbSharedFile(key === "polls" ? saved : studio, key));
+    put(key, buildCbbSharedFile(key === "polls" || key === "club-totals" ? saved : studio, key));
   }
   for (const teamId of cbbClubIds(saved)) {
     const club = buildCbbClubFile(saved, teamId);

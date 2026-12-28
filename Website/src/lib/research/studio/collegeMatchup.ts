@@ -2,15 +2,18 @@ import type { Game, Team } from "@/data/types";
 import type { CastLine } from "./mockupCast";
 import {
   clubFigures,
+  clubFigureSamples,
   collegeStarters,
   openingFloor,
   starterSamples,
   type CollegeBoxRow,
-  type CollegeFinal,
+  type CollegeClubGame,
+  type CollegeClubGameTotal,
   type CollegeLineupClub,
   type CollegeStarterGame,
   type MockupCbbLineups,
 } from "./collegeLineups";
+import { clubRankSamples } from "./collegeRanks";
 import { benchSplit, type BenchLine, type MockupBench, type MockupBenchClub } from "./mockupBench";
 import type { LivePlay, MockupLive } from "./mockupLive";
 import {
@@ -155,6 +158,7 @@ function lineupClub(
   logs: readonly CollegeMatchupBox[] | null,
   tape: CollegeMatchupTape | null,
   schedule: readonly Game[],
+  totals: readonly CollegeClubGameTotal[],
 ): CollegeLineupClub | null {
   if (!logs) return null;
   const rows = logs.filter((row) => row.team === collegeEspn(team)).map(asBox);
@@ -164,19 +168,20 @@ function lineupClub(
   const playedFinals = collegeClubFinals(team, schedule, game);
   // clubFigures keys box rows by saved game id. Map each earlier final's date onto those ids.
   const byDate = new Map(logs.filter((row) => row.team === collegeEspn(team)).map((row) => [row.date, row.gameId]));
-  const keyedFinals: CollegeFinal[] = playedFinals.map((row) => {
+  const keyedFinals: CollegeClubGame[] = playedFinals.map((row) => {
     const atHome = row.home.team.id === team.id;
     return {
       gameId: byDate.get(row.date) ?? row.id,
       startsAt: row.startsAt,
       score: atHome ? row.home.score! : row.away.score!,
       opponentScore: atHome ? row.away.score! : row.home.score!,
+      opponentAbbr: (atHome ? row.away.team : row.home.team).abbr,
     };
   });
-  const starterGames: CollegeStarterGame[] = playedFinals.map((row) => ({
-    gameId: byDate.get(row.date) ?? row.id,
+  const starterGames: CollegeStarterGame[] = keyedFinals.map((row) => ({
+    gameId: row.gameId,
     startsAt: row.startsAt,
-    opponentAbbr: (row.home.team.id === team.id ? row.away.team : row.home.team).abbr,
+    opponentAbbr: row.opponentAbbr,
   }));
   return {
     team,
@@ -185,6 +190,8 @@ function lineupClub(
       samples: starterSamples(starter.player.id.replace(/^cbb-/, ""), rows, starterGames, game.startsAt, opponent.abbr),
     })),
     figures: clubFigures(keyedFinals, rows, game.startsAt),
+    figureSamples: clubFigureSamples(keyedFinals, rows, game.startsAt, opponent.abbr),
+    rankSamples: clubRankSamples(team.id, totals, game.startsAt),
     startersFrom: named?.from ?? null,
   };
 }
@@ -252,8 +259,10 @@ export function collegeMatchupResearch(input: {
   awayTape: CollegeMatchupTape | null;
   homeTape: CollegeMatchupTape | null;
   polls: readonly Top25Poll[];
+  clubTotals?: readonly CollegeClubGameTotal[];
 }): CollegeMatchupResearch {
   const { game, schedule, awayLogs, homeLogs, polls } = input;
+  const clubTotals = input.clubTotals ?? [];
   const rosterOn = (date: string) => [...(awayLogs ?? []), ...(homeLogs ?? [])].filter((row) => row.date === date).map((row) => row.name);
   const filled = (tape: CollegeMatchupTape | null) => (tape ? { ...tape, plays: enrichCbbPlays(tape.plays, rosterOn(tape.date)) } : null);
   const tape = filled(input.tape);
@@ -298,8 +307,8 @@ export function collegeMatchupResearch(input: {
     },
     lineups: {
       playerId: "",
-      away: awayBenchGame ? lineupClub(game.away.team, game.home.team, awayBenchGame, awayLogs, awayBenchGame.id === game.id ? tape : awayTape, schedule) : null,
-      home: homeBenchGame ? lineupClub(game.home.team, game.away.team, homeBenchGame, homeLogs, homeBenchGame.id === game.id ? tape : homeTape, schedule) : null,
+      away: awayBenchGame ? lineupClub(game.away.team, game.home.team, awayBenchGame, awayLogs, awayBenchGame.id === game.id ? tape : awayTape, schedule, clubTotals) : null,
+      home: homeBenchGame ? lineupClub(game.home.team, game.away.team, homeBenchGame, homeLogs, homeBenchGame.id === game.id ? tape : homeTape, schedule, clubTotals) : null,
       side: "away",
       gameDate: lineupDate,
     },

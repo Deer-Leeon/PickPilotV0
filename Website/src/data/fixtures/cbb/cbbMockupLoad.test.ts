@@ -139,6 +139,10 @@ describe("college mockup loaders", () => {
       const mine = row.side === "away" ? row.away : row.home;
       expect(mine?.figures.pts.games).toBeGreaterThanOrEqual(3);
       expect(mine?.figures.reb.value).not.toBeNull();
+      expect(row.away?.figureSamples).toBeUndefined();
+      expect(row.home?.figureSamples).toBeUndefined();
+      expect(row.away?.rankSamples).toBeUndefined();
+      expect(row.home?.rankSamples).toBeUndefined();
       for (const club of [row.away, row.home]) {
         for (const figure of Object.values(club?.figures ?? {})) {
           if (figure.games < 3) expect(figure.value).toBeNull();

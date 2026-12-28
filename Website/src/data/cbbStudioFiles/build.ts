@@ -8,15 +8,22 @@ import type { LeaderRow } from "../types";
 import type { SearchFile, ShellFile } from "../studioFiles/format";
 import { enrichCbbPlays } from "@/lib/research/studio/collegeTape";
 import { buildCollegeLeaders } from "@/lib/research/studio/collegeLeaders";
+import { collegeScored } from "@/lib/research/studio/collegeClub";
+import { collegeGameTotal, type CollegeBoxRow, type CollegeClubGameTotal } from "@/lib/research/studio/collegeLineups";
 
 /** The college pack a deploy carries, beside the NBA `.studio-files`. */
 export const CBB_STUDIO_PACK_DIR = ".studio-files-cbb";
 
-export const CBB_SHARED_KEYS = ["shell", "search", "season", "polls"] as const;
+export const CBB_SHARED_KEYS = ["shell", "search", "season", "polls", "club-totals"] as const;
 export type CbbSharedKey = (typeof CBB_SHARED_KEYS)[number];
 
 export interface CbbPollsFile {
   polls: SavedCbbPoll[];
+}
+
+/** Every scored D-I club-game: scores, and box totals when that club saved a box. */
+export interface CbbClubTotalsFile {
+  games: CollegeClubGameTotal[];
 }
 
 /** One club's saved box rows. A club with no saved box is absent from the pack. */
@@ -51,6 +58,7 @@ export interface CbbSharedFiles {
   search: SearchFile;
   season: PackedGames;
   polls: CbbPollsFile;
+  "club-totals": CbbClubTotalsFile;
 }
 
 export function cbbClubKey(teamId: string): string {
@@ -129,8 +137,61 @@ export function buildCbbSharedFile<K extends CbbSharedKey>(saved: SavedCbb, key:
     search: () => ({ players: searchPlayers(saved), trends: [] }),
     season: () => packGames(games),
     polls: () => ({ polls: saved.polls }),
+    "club-totals": () => buildCbbClubTotals(saved),
   };
   return builders[key]();
+}
+
+function asBox(row: SavedCbbPlayerGame): CollegeBoxRow {
+  return {
+    gameId: row.gameId,
+    playerId: row.playerId,
+    name: row.name,
+    position: row.position,
+    min: row.min,
+    pts: row.pts,
+    reb: row.reb,
+    ast: row.ast,
+    fg3m: row.fg3m,
+    starter: row.starter,
+  };
+}
+
+/**
+ * Club-game totals for every scored D-I final. Scores come from the save.
+ * Rebounds, assists and threes stay null when that club has no usable box
+ * on that date.
+ */
+export function buildCbbClubTotals(saved: SavedCbb): CbbClubTotalsFile {
+  const byClubDate = new Map<string, CollegeBoxRow[]>();
+  for (const row of saved.logs) {
+    const key = `${row.team}|${row.date}`;
+    const list = byClubDate.get(key);
+    if (list) list.push(asBox(row));
+    else byClubDate.set(key, [asBox(row)]);
+  }
+  const games: CollegeClubGameTotal[] = [];
+  for (const game of gamesOf(saved)) {
+    if (!collegeScored(game)) continue;
+    for (const side of ["away", "home"] as const) {
+      const team = game[side].team;
+      const opponent = game[side === "away" ? "home" : "away"];
+      const box = byClubDate.get(`${team.id.replace(/^cbb-/, "")}|${game.date}`) ?? [];
+      games.push({
+        teamId: team.id,
+        gameId: game.id,
+        date: game.date,
+        startsAt: game.startsAt,
+        opponentAbbr: opponent.team.abbr,
+        score: game[side].score,
+        opponentScore: opponent.score,
+        reb: collegeGameTotal(box, "reb"),
+        ast: collegeGameTotal(box, "ast"),
+        fg3m: collegeGameTotal(box, "fg3m"),
+      });
+    }
+  }
+  return { games };
 }
 
 /** Studio team ids that have at least one saved box row. */

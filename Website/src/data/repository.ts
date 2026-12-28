@@ -34,7 +34,7 @@ import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
 import { realSlateDates } from "./fixtures/nba/realSchedule";
 import { sharePlayerNight, shareSeasonCards } from "./shareSeasonCards";
 import { cbbStudioRevision, readCbbClub, readCbbGameTape, readCbbLeaders, readCbbProps, readCbbShared } from "./cbbStudioFiles/read";
-import type { CbbClubFile, CbbGameTape, CbbPollsFile } from "./cbbStudioFiles/build";
+import type { CbbClubFile, CbbClubTotalsFile, CbbGameTape, CbbPollsFile } from "./cbbStudioFiles/build";
 import type { MatchupFile, NbaGameTape } from "./studioFiles/format";
 import { COMPUTED_VERSION, readNbaGameTape, readNight, readNightBoard, readPlayerFiles, readPlayerNight, readShared, refreshStudioManifest, studioManifest, studioRevision, type PlayerNightRead } from "./studioFiles/read";
 import { DEFAULT_SEASON, PRIOR_SEASON, type SeasonYear } from "@/lib/season";
@@ -223,6 +223,11 @@ export async function getCbbPolls(): Promise<CbbPollsFile["polls"]> {
 /** One club's saved box rows. Null when that club has no saved box. */
 export async function getCbbClubBoxes(teamId: string): Promise<CbbClubFile | null> {
   return readCbbClub(teamId);
+}
+
+/** Every scored D-I club-game, with box totals when that club saved a box. */
+export async function getCbbClubTotals(): Promise<CbbClubTotalsFile["games"]> {
+  return (await readCbbShared("club-totals")).games;
 }
 
 /** One final's halves and plays. Null for a scheduled game or a final with neither. */

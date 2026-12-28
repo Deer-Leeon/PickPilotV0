@@ -6,12 +6,12 @@ import { DIST_OPTIONS, type DistStat } from "@/lib/research/studio/collegeDist";
 import type { CollegeMatchupResearch } from "@/lib/research/studio/collegeMatchup";
 import type { MockupCastPlayer } from "@/lib/research/studio/mockupCast";
 import { BenchMock } from "../mockups/widgets/BenchMock";
-import { CollegeLineupsMock } from "../mockups/widgets/CollegeLineupsMock";
 import { GameMock } from "../mockups/widgets/GameMock";
 import { ScoringShareMock } from "../mockups/widgets/ScoringShareMock";
 import { SplitsMock } from "../mockups/widgets/SplitsMock";
 import { Top25Mock } from "../mockups/widgets/Top25Mock";
 import { MatchupSection } from "./MatchupSection";
+import { StudioCollegeLineups } from "./StudioCollegeLineups";
 import { StudioMatchupOdds } from "./StudioMatchupOdds";
 import { StudioMatchupShortcuts } from "./StudioMatchupShortcuts";
 import type { StudioMatchupBundle } from "./studioDuel";
@@ -114,10 +114,11 @@ export function StudioCollegeMatchup({
         <BenchMock row={research.bench} />
       </MatchupSection>
       <MatchupSection section="lineups">
-        <CollegeLineupsMock
+        <StudioCollegeLineups
           row={research.lineups}
           playerId=""
-          state={{ other: replay.fiveOther, onOther: replay.setFiveOther }}
+          other={replay.fiveOther}
+          onOther={replay.setFiveOther}
           sample={sample}
           seasonLabel={seasonLabel}
           onSample={onSample}

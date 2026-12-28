@@ -43,7 +43,7 @@ export function CompareRow({
   return (
     <div className={`${ROW} gap-y-1 text-body tabular-nums @sm:gap-y-0`}>
       <span className="col-span-3 text-label text-fg-muted @sm:col-span-1">{label}</span>
-      <span className="text-right whitespace-nowrap text-fg">{left}</span>
+      <span className="text-right whitespace-normal text-fg">{left}</span>
       <div className="relative h-2 rounded-full bg-inset">
         {edge ? (
           <span
@@ -56,7 +56,7 @@ export function CompareRow({
           />
         ) : null}
       </div>
-      <span className="whitespace-nowrap text-fg">{right}</span>
+      <span className="whitespace-normal text-fg">{right}</span>
     </div>
   );
 }

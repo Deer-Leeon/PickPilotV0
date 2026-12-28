@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readSavedCbbFromFiles, savedCbbForStudio } from "../savedCbbLoad";
-import { buildCbbClubFile, buildCbbGameTape, buildCbbSharedFile, cbbClubIds, cbbGameTapeKeys } from "./build";
+import { buildCbbClubFile, buildCbbClubTotals, buildCbbGameTape, buildCbbSharedFile, cbbClubIds, cbbGameTapeKeys } from "./build";
 import { collectCbbShared } from "./collect";
 
 describe("college Studio files", () => {
@@ -74,6 +74,22 @@ describe("college Studio files", () => {
     expect(buildCbbClubFile(full, missing!)).toBeNull();
   });
 
+  it("packs club-game totals, and leaves box figures null when a club has no boxes", () => {
+    const totals = buildCbbClubTotals(full);
+    expect(totals.games.length).toBeGreaterThan(0);
+    const seattle = totals.games.filter((row) => row.teamId === "cbb-2547");
+    expect(seattle.length).toBeGreaterThan(0);
+    expect(seattle.some((row) => row.reb !== null && row.ast !== null && row.fg3m !== null)).toBe(true);
+    const boxed = new Set(cbbClubIds(full));
+    const unboxed = totals.games.find((row) => !boxed.has(row.teamId));
+    expect(unboxed).toBeDefined();
+    expect(unboxed?.score).toBeGreaterThan(0);
+    expect(unboxed?.reb).toBeNull();
+    expect(unboxed?.ast).toBeNull();
+    expect(unboxed?.fg3m).toBeNull();
+    expect(buildCbbSharedFile(full, "club-totals").games).toEqual(totals.games);
+  });
+
   it("names each shared file once, and packs club and game files from the full save", () => {
     const names: string[] = [];
     const files = collectCbbShared(full, (file) => names.push(file.hash));
@@ -81,6 +97,7 @@ describe("college Studio files", () => {
     expect(files.search).toBeDefined();
     expect(files.season).toBeDefined();
     expect(files.polls).toBeDefined();
+    expect(files["club-totals"]).toBeDefined();
     expect(Object.keys(files).some((key) => key.startsWith("club/"))).toBe(true);
     expect(Object.keys(files).some((key) => key.startsWith("game/"))).toBe(true);
     expect(files["props/2026-12-22"]).toBeDefined();

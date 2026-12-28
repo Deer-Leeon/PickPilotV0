@@ -1,17 +1,26 @@
 import { describe, expect, it } from "vitest";
+import type { SampleLine } from "@/data/types";
 import {
   clubFigures,
+  clubFigureSamples,
+  clubSampleFromTotals,
+  collegeGameTotal,
   collegeStarters,
   compareRows,
   compareSummary,
   openingFloor,
+  pairCollegeFives,
   starterSamples,
   startersOf,
   type CollegeBoxRow,
   type CollegeClubFigures,
+  type CollegeClubGame,
+  type CollegeClubGameTotal,
   type CollegeFinal,
+  type CollegeStarter,
   type CollegeStarterGame,
 } from "./collegeLineups";
+import { clubRankSamples, rankCollegeFigures } from "./collegeRanks";
 
 function final(gameId: string, day: number, score: number, opponentScore: number): CollegeFinal {
   return { gameId, startsAt: `2026-12-${String(day).padStart(2, "0")}T00:00Z`, score, opponentScore };
@@ -55,6 +64,181 @@ describe("clubFigures", () => {
     const result = clubFigures(finals.slice(0, 2), [], "2026-12-09T00:00Z");
     expect(result.pts).toEqual({ value: null, games: 2 });
     expect(result.reb).toEqual({ value: null, games: 0 });
+  });
+});
+
+describe("clubFigureSamples", () => {
+  const game = (gameId: string, day: number, score: number, opponentScore: number, opponentAbbr: string): CollegeClubGame => ({
+    gameId,
+    startsAt: `2026-12-${String(day).padStart(2, "0")}T00:00Z`,
+    score,
+    opponentScore,
+    opponentAbbr,
+  });
+  const games = [
+    game("a", 1, 60, 70, "UNC"),
+    game("b", 2, 70, 65, "PITT"),
+    game("c", 3, 80, 60, "UNC"),
+    game("d", 4, 90, 50, "DUKE"),
+    game("e", 5, 100, 40, "SYR"),
+    game("f", 6, 50, 80, "MIA"),
+    game("g", 9, 110, 40, "FSU"),
+  ];
+  const rows = games.flatMap((entry) => [
+    row(entry.gameId, "1", { reb: 10, ast: 4, fg3m: 2 }),
+    row(entry.gameId, "2", { reb: 8, ast: 3, fg3m: 1 }),
+  ]);
+
+  it("averages L5 from the last five earlier finals and leaves the naming final out", () => {
+    const samples = clubFigureSamples(games, rows, "2026-12-09T00:00Z", "FSU");
+    expect(samples.l5.pts).toEqual({ value: (70 + 80 + 90 + 100 + 50) / 5, games: 5 });
+    expect(samples.l5.allowed).toEqual({ value: (65 + 60 + 50 + 40 + 80) / 5, games: 5 });
+    expect(samples.l5.reb).toEqual({ value: 18, games: 5 });
+    expect(samples.season.pts).toEqual({ value: (60 + 70 + 80 + 90 + 100 + 50) / 6, games: 6 });
+  });
+
+  it("keeps H2H to earlier meetings with tonight's opponent", () => {
+    const samples = clubFigureSamples(games, rows, "2026-12-09T00:00Z", "UNC");
+    expect(samples.h2h.pts).toEqual({ value: null, games: 2 });
+    expect(samples.h2h.pts.value).toBeNull();
+  });
+
+  it("leaves H2H blank with no meetings, never 0", () => {
+    const samples = clubFigureSamples(games, rows, "2026-12-09T00:00Z", "FSU");
+    expect(samples.h2h.pts).toEqual({ value: null, games: 0 });
+    expect(samples.h2h.reb).toEqual({ value: null, games: 0 });
+    expect(samples.prior.pts).toEqual({ value: null, games: 0 });
+  });
+
+  it("stays blank under three games in a short window", () => {
+    const samples = clubFigureSamples(games.slice(0, 2), [], "2026-12-09T00:00Z", "UNC");
+    expect(samples.season.pts).toEqual({ value: null, games: 2 });
+    expect(samples.l5.pts).toEqual({ value: null, games: 2 });
+    expect(samples.season.reb).toEqual({ value: null, games: 0 });
+  });
+
+  it("matches packed club totals to the figures on the card", () => {
+    const packed: CollegeClubGameTotal[] = games.map((entry) => {
+      const box = rows.filter((line) => line.gameId === entry.gameId);
+      return {
+        teamId: "a",
+        gameId: entry.gameId,
+        date: entry.startsAt.slice(0, 10),
+        startsAt: entry.startsAt,
+        score: entry.score,
+        opponentScore: entry.opponentScore,
+        opponentAbbr: entry.opponentAbbr,
+        reb: collegeGameTotal(box, "reb"),
+        ast: collegeGameTotal(box, "ast"),
+        fg3m: collegeGameTotal(box, "fg3m"),
+      };
+    });
+    const samples = clubFigureSamples(games, rows, "2026-12-09T00:00Z", "UNC");
+    for (const sample of ["h2h", "l5", "l10", "l20", "season", "prior"] as const) {
+      expect(clubSampleFromTotals(packed, sample, "2026-12-09T00:00Z", "UNC")).toEqual(samples[sample]);
+    }
+  });
+});
+
+describe("rankCollegeFigures", () => {
+  const total = (
+    teamId: string,
+    gameId: string,
+    day: number,
+    score: number,
+    opponentScore: number,
+    box: { reb: number; ast: number; fg3m: number } | null,
+    opponentAbbr = "OPP",
+  ): CollegeClubGameTotal => ({
+    teamId,
+    gameId,
+    date: `2026-12-${String(day).padStart(2, "0")}`,
+    startsAt: `2026-12-${String(day).padStart(2, "0")}T00:00Z`,
+    score,
+    opponentScore,
+    opponentAbbr,
+    reb: box?.reb ?? null,
+    ast: box?.ast ?? null,
+    fg3m: box?.fg3m ?? null,
+  });
+  const boxed = { reb: 30, ast: 12, fg3m: 6 };
+  const club = (teamId: string, scores: readonly [number, number][], box: typeof boxed | null, startDay = 1) =>
+    scores.map(([score, allowed], index) => total(teamId, `${teamId}-${index}`, startDay + index, score, allowed, box));
+
+  it("ranks most points, fewest allowed, and best margin as 1st", () => {
+    const totals = [
+      ...club("a", [[90, 60], [88, 62], [92, 58]], boxed),
+      ...club("b", [[70, 80], [72, 78], [68, 82]], boxed),
+      ...club("c", [[80, 70], [81, 69], [79, 71]], boxed),
+    ];
+    const ranks = rankCollegeFigures(totals, "season", "2026-12-09T00:00Z");
+    expect(ranks.a?.pts).toBe(1);
+    expect(ranks.a?.allowed).toBe(1);
+    expect(ranks.a?.margin).toBe(1);
+    expect(ranks.b?.pts).toBe(3);
+    expect(ranks.c?.allowed).toBe(2);
+  });
+
+  it("shares a rank on a tie, and the next club is 3rd", () => {
+    const totals = [
+      ...club("a", [[80, 70], [80, 70], [80, 70]], boxed),
+      ...club("b", [[80, 70], [80, 70], [80, 70]], boxed),
+      ...club("c", [[70, 80], [70, 80], [70, 80]], boxed),
+    ];
+    const ranks = rankCollegeFigures(totals, "season", "2026-12-09T00:00Z");
+    expect(ranks.a?.pts).toBe(1);
+    expect(ranks.b?.pts).toBe(1);
+    expect(ranks.c?.pts).toBe(3);
+  });
+
+  it("keeps a blank figure out of that rank, and leaves the blank club unranked", () => {
+    const totals = [
+      ...club("a", [[90, 60], [88, 62], [92, 58]], boxed),
+      ...club("short", [[99, 50], [98, 51]], boxed),
+    ];
+    const ranks = rankCollegeFigures(totals, "season", "2026-12-09T00:00Z");
+    expect(ranks.short?.pts).toBeNull();
+    expect(ranks.a?.pts).toBe(1);
+  });
+
+  it("stays unranked under three games", () => {
+    const totals = club("short", [[80, 70], [81, 69]], boxed);
+    expect(rankCollegeFigures(totals, "season", "2026-12-09T00:00Z").short).toEqual({
+      pts: null,
+      allowed: null,
+      margin: null,
+      reb: null,
+      ast: null,
+      fg3m: null,
+    });
+  });
+
+  it("ranks L5 from the last five earlier finals and leaves the naming final out", () => {
+    const totals = [
+      ...club("a", [[50, 90], [80, 60], [80, 60], [80, 60], [80, 60], [80, 60], [10, 99]], boxed),
+      ...club("b", [[78, 70], [78, 70], [78, 70], [78, 70], [78, 70], [78, 70]], boxed),
+    ];
+    const ranks = rankCollegeFigures(totals, "l5", "2026-12-07T00:00Z");
+    expect(ranks.a?.pts).toBe(1);
+    expect(ranks.b?.pts).toBe(2);
+  });
+
+  it("ranks a club with scores and no boxes on points, and leaves rebounds unranked", () => {
+    const totals = [
+      ...club("boxed", [[80, 70], [81, 69], [79, 71]], boxed),
+      ...club("scores", [[90, 60], [88, 62], [92, 58]], null),
+    ];
+    const ranks = rankCollegeFigures(totals, "season", "2026-12-09T00:00Z");
+    expect(ranks.scores?.pts).toBe(1);
+    expect(ranks.scores?.reb).toBeNull();
+    expect(ranks.boxed?.reb).toBe(1);
+  });
+
+  it("leaves H2H ranks empty", () => {
+    const totals = club("a", [[90, 60], [88, 62], [92, 58]], boxed);
+    expect(rankCollegeFigures(totals, "h2h", "2026-12-09T00:00Z")).toEqual({});
+    expect(clubRankSamples("a", totals, "2026-12-09T00:00Z").h2h.pts).toBeNull();
+    expect(clubRankSamples("a", totals, "2026-12-09T00:00Z").season.pts).toBe(1);
   });
 });
 
@@ -218,5 +402,53 @@ describe("starterSamples", () => {
     const samples = starterSamples("1", [row("d", "1", { pts: 40 })], games, "2026-12-09T00:00Z", "MEM");
     expect(samples.season).toEqual({ averages: null, games: 0 });
     expect(samples.h2h).toEqual({ averages: null, games: 0 });
+  });
+});
+
+describe("pairCollegeFives", () => {
+  const blank: SampleLine = { averages: null, games: 0 };
+  const starter = (id: string, position: string): CollegeStarter => ({
+    player: { id, name: id, position, headshotKey: null },
+    samples: { h2h: blank, l5: blank, l10: blank, l20: blank, season: blank, prior: blank },
+  });
+
+  it("pairs equal G, F and C counts in saved order", () => {
+    const rows = pairCollegeFives(
+      [starter("a1", "G"), starter("a2", "G"), starter("a3", "F"), starter("a4", "F"), starter("a5", "C")],
+      [starter("h1", "G"), starter("h2", "G"), starter("h3", "F"), starter("h4", "F"), starter("h5", "C")],
+    );
+    expect(rows.map((row) => [row.letter, row.away?.player.id ?? null, row.home?.player.id ?? null])).toEqual([
+      ["G", "a1", "h1"],
+      ["G", "a2", "h2"],
+      ["F", "a3", "h3"],
+      ["F", "a4", "h4"],
+      ["C", "a5", "h5"],
+    ]);
+  });
+
+  it("keeps an extra guard on his side with a blank opposite", () => {
+    const rows = pairCollegeFives(
+      [starter("a1", "G"), starter("a2", "F"), starter("a3", "C")],
+      [starter("h1", "G"), starter("h2", "G"), starter("h3", "F"), starter("h4", "C")],
+    );
+    expect(rows.map((row) => [row.letter, row.away?.player.id ?? null, row.home?.player.id ?? null])).toEqual([
+      ["G", "a1", "h1"],
+      ["G", null, "h2"],
+      ["F", "a2", "h3"],
+      ["C", "a3", "h4"],
+    ]);
+  });
+
+  it("keeps an extra forward on his side with his letter in the middle", () => {
+    const rows = pairCollegeFives(
+      [starter("a1", "G"), starter("a2", "F"), starter("a3", "F"), starter("a4", "C")],
+      [starter("h1", "G"), starter("h2", "F"), starter("h3", "C")],
+    );
+    expect(rows.map((row) => [row.letter, row.away?.player.id ?? null, row.home?.player.id ?? null])).toEqual([
+      ["G", "a1", "h1"],
+      ["F", "a2", "h2"],
+      ["F", "a3", null],
+      ["C", "a4", "h3"],
+    ]);
   });
 });

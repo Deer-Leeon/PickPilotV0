@@ -63,7 +63,7 @@ async function studioCbb(): Promise<SavedCbb> {
   return studioSave;
 }
 
-/** The full college save, including plays. Club boxes, tapes and polls are built from this. */
+/** The full college save, including plays. Club boxes, tapes, polls and club-game totals are built from this. */
 async function researchCbb(): Promise<SavedCbb> {
   if (!liveReads()) return readSavedCbbFromFiles();
   fullSave = await ensureSavedCbb();
@@ -79,7 +79,7 @@ function remember(revision: number): void {
 
 /** Work a file out from the college save. The last resort with keys, and the only path without them. */
 async function compute<K extends CbbSharedKey>(key: K): Promise<CbbSharedFiles[K]> {
-  const saved = key === "polls" ? await researchCbb() : await studioCbb();
+  const saved = key === "polls" || key === "club-totals" ? await researchCbb() : await studioCbb();
   remember(saved.revision);
   if (!computed.has(key)) computed.set(key, buildCbbSharedFile(saved, key));
   return computed.get(key) as CbbSharedFiles[K];

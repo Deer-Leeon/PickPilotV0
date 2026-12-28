@@ -4,6 +4,7 @@ import {
   getBenchDepth,
   getClubShare,
   getCbbClubBoxes,
+  getCbbClubTotals,
   getCbbGameTape,
   getCbbPolls,
   getLeague,
@@ -86,13 +87,14 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
     if (opened) {
       const awayLatest = latestFinalBefore(opened.away.team.id, games, opened);
       const homeLatest = latestFinalBefore(opened.home.team.id, games, opened);
-      const [awayFile, homeFile, tape, awayTape, homeTape, polls] = await Promise.all([
+      const [awayFile, homeFile, tape, awayTape, homeTape, polls, clubTotals] = await Promise.all([
         getCbbClubBoxes(opened.away.team.id),
         getCbbClubBoxes(opened.home.team.id),
         tapeOf(opened.status === "final" ? opened : null),
         tapeOf(awayLatest),
         tapeOf(homeLatest),
         getCbbPolls(),
+        getCbbClubTotals(),
       ]);
       college = collegeMatchupResearch({
         game: opened,
@@ -103,6 +105,7 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
         awayTape,
         homeTape,
         polls,
+        clubTotals,
       });
     }
     return <StudioMatchupScreen league={league} dates={dates} games={night} bundles={bundles} forms={forms} college={college} />;

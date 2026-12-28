@@ -13,6 +13,20 @@ export interface CollegeFinal {
   opponentScore: number;
 }
 
+/** One finished game with the opponent, for a club's sample window. */
+export interface CollegeClubGame extends CollegeFinal {
+  opponentAbbr: string;
+}
+
+/** One club-game from the packed D-I totals. Box totals stay null when that game has no usable box. */
+export interface CollegeClubGameTotal extends CollegeClubGame {
+  teamId: string;
+  date: string;
+  reb: number | null;
+  ast: number | null;
+  fg3m: number | null;
+}
+
 /** One saved college box-score row. A missing figure stays null. */
 export interface CollegeBoxRow {
   gameId: string;
@@ -35,6 +49,8 @@ export interface CollegeFigure {
 
 export type CollegeStatKey = "pts" | "allowed" | "margin" | "reb" | "ast" | "fg3m";
 export type CollegeClubFigures = Record<CollegeStatKey, CollegeFigure>;
+/** A club's national rank on each comparison row. Null when that figure is blank. */
+export type CollegeClubRanks = Record<CollegeStatKey, number | null>;
 
 /** The comparison's rows. `scale` is the gap that fills a half bar. Points allowed is better lower. */
 export const COLLEGE_STATS: readonly { key: CollegeStatKey; label: string; scale: number; lowerBetter: boolean }[] = [
@@ -65,7 +81,12 @@ export type StarterSource = "flag" | "tape" | "minutes";
 export interface CollegeLineupClub {
   team: Team;
   starters: CollegeStarter[];
+  /** Season figures from every earlier final. The gallery comparison reads these. */
   figures: CollegeClubFigures;
+  /** H2H, L5, L10, L20 and season figures. Absent on the gallery, which stays on `figures`. */
+  figureSamples?: Record<MatchupSample, CollegeClubFigures>;
+  /** National ranks for L5, L10, L20 and season. H2H stays empty. Absent on the gallery. */
+  rankSamples?: Record<MatchupSample, CollegeClubRanks>;
   /** How the five were named. Absent when the gallery used flags only. */
   startersFrom?: StarterSource | null;
 }
@@ -93,7 +114,7 @@ function played(row: CollegeBoxRow): boolean {
 }
 
 /** The club's total for one game, or null when a player who played has no figure for it. */
-function gameTotal(rows: readonly CollegeBoxRow[], key: "reb" | "ast" | "fg3m"): number | null {
+export function collegeGameTotal(rows: readonly CollegeBoxRow[], key: "reb" | "ast" | "fg3m"): number | null {
   const lines = rows.filter(played);
   if (lines.length === 0) return null;
   let total = 0;
@@ -105,14 +126,7 @@ function gameTotal(rows: readonly CollegeBoxRow[], key: "reb" | "ast" | "fg3m"):
   return total;
 }
 
-/**
- * Per-game figures over the club's finals that tipped before `beforeStartsAt`.
- * Points, allowed and margin come from the finals. Rebounds, assists and threes
- * are club totals from the box rows of those finals; a game with no rows, or a
- * player who played with a blank figure, is left out of that figure.
- */
-export function clubFigures(finals: readonly CollegeFinal[], rows: readonly CollegeBoxRow[], beforeStartsAt: string): CollegeClubFigures {
-  const earlier = finals.filter((game) => game.startsAt < beforeStartsAt);
+function figuresFromGames(games: readonly CollegeFinal[], rows: readonly CollegeBoxRow[]): CollegeClubFigures {
   const byGame = new Map<string, CollegeBoxRow[]>();
   for (const row of rows) {
     const list = byGame.get(row.gameId);
@@ -121,19 +135,90 @@ export function clubFigures(finals: readonly CollegeFinal[], rows: readonly Coll
   }
   const box = (key: "reb" | "ast" | "fg3m") =>
     figure(
-      earlier.flatMap((game) => {
-        const total = gameTotal(byGame.get(game.gameId) ?? [], key);
+      games.flatMap((game) => {
+        const total = collegeGameTotal(byGame.get(game.gameId) ?? [], key);
         return total === null ? [] : [total];
       }),
     );
   return {
-    pts: figure(earlier.map((game) => game.score)),
-    allowed: figure(earlier.map((game) => game.opponentScore)),
-    margin: figure(earlier.map((game) => game.score - game.opponentScore)),
+    pts: figure(games.map((game) => game.score)),
+    allowed: figure(games.map((game) => game.opponentScore)),
+    margin: figure(games.map((game) => game.score - game.opponentScore)),
     reb: box("reb"),
     ast: box("ast"),
     fg3m: box("fg3m"),
   };
+}
+
+/**
+ * Per-game figures over the club's finals that tipped before `beforeStartsAt`.
+ * Points, allowed and margin come from the finals. Rebounds, assists and threes
+ * are club totals from the box rows of those finals; a game with no rows, or a
+ * player who played with a blank figure, is left out of that figure.
+ */
+export function clubFigures(finals: readonly CollegeFinal[], rows: readonly CollegeBoxRow[], beforeStartsAt: string): CollegeClubFigures {
+  return figuresFromGames(
+    finals.filter((game) => game.startsAt < beforeStartsAt),
+    rows,
+  );
+}
+
+/**
+ * Club figures on the same H2H / L5 / L10 / L20 / season windows as the five.
+ * The cutoff is the final that named the five. L5, L10 and L20 are the club's
+ * last games, not each starter's. H2H keeps earlier meetings with tonight's
+ * opponent. `prior` stays empty: college Lineups has no last-season switch.
+ */
+export function clubFigureSamples(
+  games: readonly CollegeClubGame[],
+  rows: readonly CollegeBoxRow[],
+  beforeStartsAt: string,
+  opponentAbbr: string,
+): Record<MatchupSample, CollegeClubFigures> {
+  const earlier = [...games].filter((game) => game.startsAt < beforeStartsAt).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  return {
+    h2h: figuresFromGames(
+      earlier.filter((game) => game.opponentAbbr === opponentAbbr),
+      rows,
+    ),
+    l5: figuresFromGames(earlier.slice(-5), rows),
+    l10: figuresFromGames(earlier.slice(-10), rows),
+    l20: figuresFromGames(earlier.slice(-20), rows),
+    season: figuresFromGames(earlier, rows),
+    prior: figuresFromGames([], rows),
+  };
+}
+
+function figuresFromTotals(games: readonly CollegeClubGameTotal[]): CollegeClubFigures {
+  const box = (key: "reb" | "ast" | "fg3m") =>
+    figure(games.flatMap((game) => (game[key] === null ? [] : [game[key]!])));
+  return {
+    pts: figure(games.map((game) => game.score)),
+    allowed: figure(games.map((game) => game.opponentScore)),
+    margin: figure(games.map((game) => game.score - game.opponentScore)),
+    reb: box("reb"),
+    ast: box("ast"),
+    fg3m: box("fg3m"),
+  };
+}
+
+/**
+ * Club figures from packed club-game totals, on the same windows as
+ * `clubFigureSamples`. A missing box total stays out of that stat.
+ */
+export function clubSampleFromTotals(
+  games: readonly CollegeClubGameTotal[],
+  sample: MatchupSample,
+  beforeStartsAt: string,
+  opponentAbbr = "",
+): CollegeClubFigures {
+  const earlier = [...games].filter((game) => game.startsAt < beforeStartsAt).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  if (sample === "h2h") return figuresFromTotals(earlier.filter((game) => game.opponentAbbr === opponentAbbr));
+  if (sample === "l5") return figuresFromTotals(earlier.slice(-5));
+  if (sample === "l10") return figuresFromTotals(earlier.slice(-10));
+  if (sample === "l20") return figuresFromTotals(earlier.slice(-20));
+  if (sample === "prior") return figuresFromTotals([]);
+  return figuresFromTotals(earlier);
 }
 
 export interface CollegeCompareRow {
@@ -179,6 +264,60 @@ export function compareSummary(awayAbbr: string, homeAbbr: string, rows: readonl
 function positionOrder(position: string): number {
   const first = position.trim().toUpperCase()[0];
   return first === "G" ? 0 : first === "F" ? 1 : first === "C" ? 2 : 3;
+}
+
+/** The saved G / F / C letter, or the saved position when it is none of those. */
+export function collegePositionLetter(position: string): string {
+  const trimmed = position.trim();
+  const first = trimmed.toUpperCase()[0];
+  return first === "G" || first === "F" || first === "C" ? first : trimmed;
+}
+
+const PAIR_LETTERS = ["G", "F", "C", "other"] as const;
+
+/** One paired row: away left, home right. A leftover keeps his letter and a blank opposite. */
+export interface CollegeFivePair {
+  key: string;
+  letter: string;
+  away: CollegeStarter | null;
+  home: CollegeStarter | null;
+}
+
+function pairGroup(position: string): (typeof PAIR_LETTERS)[number] {
+  const letter = collegePositionLetter(position);
+  return letter === "G" || letter === "F" || letter === "C" ? letter : "other";
+}
+
+/**
+ * Pair both fives by saved G, then F, then C, in each club's saved order.
+ * A leftover starter stays on his side with a blank opposite.
+ */
+export function pairCollegeFives(away: readonly CollegeStarter[], home: readonly CollegeStarter[]): CollegeFivePair[] {
+  const grouped = (starters: readonly CollegeStarter[]) => {
+    const groups = new Map<(typeof PAIR_LETTERS)[number], CollegeStarter[]>(PAIR_LETTERS.map((letter) => [letter, []]));
+    for (const starter of starters) groups.get(pairGroup(starter.player.position))!.push(starter);
+    return groups;
+  };
+  const awayGroups = grouped(away);
+  const homeGroups = grouped(home);
+  const rows: CollegeFivePair[] = [];
+  for (const group of PAIR_LETTERS) {
+    const left = awayGroups.get(group)!;
+    const right = homeGroups.get(group)!;
+    const count = Math.max(left.length, right.length);
+    for (let index = 0; index < count; index += 1) {
+      const awayStarter = left[index] ?? null;
+      const homeStarter = right[index] ?? null;
+      const shown = awayStarter ?? homeStarter;
+      rows.push({
+        key: `${group}-${index}-${awayStarter?.player.id ?? "blank"}-${homeStarter?.player.id ?? "blank"}`,
+        letter: shown ? collegePositionLetter(shown.player.position) : group === "other" ? "" : group,
+        away: awayStarter,
+        home: homeStarter,
+      });
+    }
+  }
+  return rows;
 }
 
 /**
