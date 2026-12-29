@@ -42,7 +42,7 @@ function SportFace({ id, name }: { id: string; name: string }) {
   );
 }
 
-const sportClass = "tap-target inline-flex h-7 max-sm:h-11 shrink-0 items-center gap-1 rounded-full px-1.5 text-caption font-medium";
+const sportClass = "tap-target inline-flex h-7 max-sm:h-11 max-sm:min-w-11 max-sm:justify-center shrink-0 items-center gap-1 rounded-full px-1.5 text-caption font-medium";
 
 /** The sports beside the wordmark. NBA and CBB open that league. The other chips stay on the bar and do not open a page. */
 export function StudioSports({

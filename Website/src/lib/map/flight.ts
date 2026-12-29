@@ -88,9 +88,11 @@ export function flightLine(start: [number, number], end: [number, number], liftF
   const x = Number(tip[0].toFixed(1));
   const y = Number(tip[1].toFixed(1));
   const place = (n: number) => n.toFixed(1);
+  // One decimal, like x and y, so the server and the browser draw the same rotate().
+  const degrees = Number(((Math.atan2(tangent[1], tangent[0]) * 180) / Math.PI).toFixed(1));
   return {
     path: `M ${place(start[0])} ${place(start[1])} Q ${place(handle[0])} ${place(handle[1])} ${place(x)} ${place(y)}`,
-    arrow: { x, y, degrees: (Math.atan2(tangent[1], tangent[0]) * 180) / Math.PI },
+    arrow: { x, y, degrees },
   };
 }
 

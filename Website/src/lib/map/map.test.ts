@@ -33,6 +33,10 @@ describe("flight geometry", () => {
     expect(Math.cos((west.degrees * Math.PI) / 180)).toBeLessThan(-0.7);
     const line = flightLine([0, 10], [100, 10]);
     expect(line.path.endsWith(`${line.arrow.x.toFixed(1)} ${line.arrow.y.toFixed(1)}`));
+    expect(line.arrow.degrees).toBe(Number(line.arrow.degrees.toFixed(1)));
+    expect(east.degrees).toBe(Number(east.degrees.toFixed(1)));
+    expect(hop.degrees).toBe(Number(hop.degrees.toFixed(1)));
+    expect(west.degrees).toBe(Number(west.degrees.toFixed(1)));
     const clear = Math.hypot(100 - line.arrow.x, 10 - line.arrow.y);
     expect(clear).toBeGreaterThan(15);
     expect(clear).toBeLessThan(18);
