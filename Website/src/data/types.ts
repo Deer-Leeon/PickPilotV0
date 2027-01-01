@@ -364,6 +364,8 @@ export interface PlayerGameLogEntry {
   ranks?: string;
   /** L5, L10 and L15 entering ranks. All stays on `oppRanks.dvp`, `def` and `ranks`. */
   rankWindows?: RankWindows;
+  /** The opponent's whole-season ranks by play type, packed by `playTypeRanks`. They never follow the ranking window. */
+  playRanks?: string;
   /** True for a playoff game. Absent when the schedule did not say. */
   postseason?: boolean;
   /** His team's final score. Null when the schedule had none. */
@@ -405,6 +407,10 @@ export interface UpcomingGameContext {
   ranks?: string;
   /** L5, L10 and L15 entering ranks. All stays on `oppRanks.dvp`, `def` and `ranks`. */
   rankWindows?: RankWindows;
+  /** The opponent's whole-season ranks by play type, packed by `playTypeRanks`. */
+  playRanks?: string;
+  /** The day those ranks were read, "2027-01-01". */
+  playRanksAsOf?: string;
   teammatesOut: string[];
 }
 

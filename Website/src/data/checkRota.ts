@@ -102,6 +102,58 @@ export function unfinishedNights(rows: readonly NightGame[], today: string, now:
   return [...new Set(open.map((row) => row.date))].sort().filter((date) => playing.has(date) || now - (tries.get(date) ?? -Infinity) >= UNFINISHED_EVERY);
 }
 
+const RECENT_GAP_DAYS = 7;
+const OLD_GAP_EVERY = 6 * 60 * MINUTE;
+
+interface NightGap {
+  /** Today in Eastern time. Tonight's games are still being filled, so they never count. */
+  today: string;
+  now: number;
+  /** The last try at each night. */
+  tries: ReadonlyMap<string, number>;
+}
+
+const clubKey = (date: string, team: string) => `${date}|${team}`;
+
+/**
+ * Nights whose turn it is, newest first. A night of the last week is due every
+ * ten minutes. An older one is due every six hours, because what the provider
+ * never recorded will not arrive.
+ */
+function dueNights(nights: Iterable<string>, { today, now, tries }: NightGap): string[] {
+  const recent = new Date(Date.parse(today) - RECENT_GAP_DAYS * DAY).toISOString().slice(0, 10);
+  return [...new Set(nights)]
+    .filter((date) => date < today && now - (tries.get(date) ?? -Infinity) >= (date >= recent ? UNFINISHED_EVERY : OLD_GAP_EVERY))
+    .sort((a, b) => b.localeCompare(a));
+}
+
+/** The nights of finished games that lack a row for either club. */
+function unfilledNights(games: readonly NightGame[], have: ReadonlySet<string>): string[] {
+  return games.filter((game) => game.status === "final" && !(have.has(clubKey(game.date, game.away)) && have.has(clubKey(game.date, game.home)))).map((game) => game.date);
+}
+
+/** Past nights with a finished game where either club has no player who played. */
+export function missingBoxNights(games: readonly NightGame[], box: readonly { date: string; team: string; min: number | null }[], gap: NightGap): string[] {
+  const have = new Set(box.filter((row) => (row.min ?? 0) > 0).map((row) => clubKey(row.date, row.team)));
+  return dueNights(unfilledNights(games, have), gap);
+}
+
+/** Past nights with a finished game where either club has no tracking row. */
+export function missingTrackingNights(games: readonly NightGame[], tracking: readonly { date: string; team: string }[], gap: NightGap): string[] {
+  const have = new Set(tracking.map((row) => clubKey(row.date, row.team)));
+  return dueNights(unfilledNights(games, have), gap);
+}
+
+/** Past nights where someone who played has no defensive rating. */
+export function missingRatingNights(
+  box: readonly { date: string; team: string; playerId: number; min: number | null }[],
+  advanced: readonly { date: string; team: string; playerId: number; defRating?: number | null }[],
+  gap: NightGap,
+): string[] {
+  const have = new Set(advanced.filter((row) => typeof row.defRating === "number").map((row) => `${clubKey(row.date, row.team)}|${row.playerId}`));
+  return dueNights(box.filter((row) => (row.min ?? 0) > 0 && !have.has(`${clubKey(row.date, row.team)}|${row.playerId}`)).map((row) => row.date), gap);
+}
+
 /** Today first, then each unfinished past night, with no date twice. ESPN is asked for these scoreboards. */
 export function espnScoreboardDates(today: string, unfinished: readonly string[]): string[] {
   return [today, ...unfinished.filter((date) => date !== today)];
@@ -147,4 +199,20 @@ export function nextOddsNight(laterNights: readonly string[], unfilled: readonly
   const missing = laterNights.filter((date) => unfilled.includes(date));
   const pool = missing.length > 0 ? missing : laterNights;
   return pool[cursor % pool.length] ?? null;
+}
+
+const NIGHT_STATS_RETRY_MS = 30 * 60_000;
+const TIP_SOON_MS = 2 * 60 * 60_000;
+
+/**
+ * Whether to read a finished night's pace, usage and shot zones now. It takes a
+ * few minutes, so it waits while a tip is within two hours, and half an hour
+ * after a try that came back short. Games later today do not hold it back.
+ */
+export function nightStatsDue(games: readonly { startsAt: string; status?: string }[], { now, triedAt }: { now: number; triedAt: number }): boolean {
+  if (now - triedAt < NIGHT_STATS_RETRY_MS) return false;
+  return !games.some((game) => {
+    const wait = Date.parse(game.startsAt) - now;
+    return game.status === "scheduled" && wait > 0 && wait < TIP_SOON_MS;
+  });
 }

@@ -17,7 +17,7 @@ export interface TableChanges {
 }
 
 const EMPTY: SavedNba = {
-  revision: 0, schedule: [], lines: [], bdlLines: [], logs: [], lineups: [], injuries: { savedAt: null, entries: [] }, props: [], zones: [], averages: [], advanced: [], tracking: [], standings: [], gameIds: [], rosters: [],
+  revision: 0, schedule: [], lines: [], bdlLines: [], logs: [], lineups: [], injuries: { savedAt: null, entries: [] }, props: [], zones: [], averages: [], advanced: [], tracking: [], standings: [], gameIds: [], rosters: [], playTypes: [],
 };
 
 function newRows<T>(before: readonly T[], now: readonly T[]): T[] {

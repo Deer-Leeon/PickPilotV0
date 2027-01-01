@@ -19,6 +19,8 @@ const NONE = "-";
 const MIN_RANK_GAMES = 5;
 /** A shorter league is not ranked. */
 const MIN_RANKED_TEAMS = 15;
+/** Averages closer than this are the same figure, added up in a different order. */
+const TIE = 1e-9;
 
 export interface TeamNight {
   date: string;
@@ -38,22 +40,32 @@ export const EMPTY_FILTER_RANKS: FilterRanks = {
   ra: null,
 };
 
-/** One character a rank. */
+/** One character a rank, in the order of the keys. */
+export function packRanks<K extends string>(keys: readonly K[], ranks: Partial<Record<K, number | null>>): string {
+  return keys
+    .map((key) => {
+      const rank = ranks[key];
+      return rank ? (ALPHABET[rank] ?? NONE) : NONE;
+    })
+    .join("");
+}
+
+/** One rank from a pack. A missing pack, or a mark that is not a rank, is null. */
+export function rankAt<K extends string>(keys: readonly K[], packed: string | undefined, key: K): number | null {
+  const rank = ALPHABET.indexOf(packed?.[keys.indexOf(key)] ?? NONE);
+  return rank > 0 ? rank : null;
+}
+
+export function unpackRanks<K extends string>(keys: readonly K[], packed: string | undefined): Record<K, number | null> {
+  return Object.fromEntries(keys.map((key) => [key, rankAt(keys, packed, key)])) as Record<K, number | null>;
+}
+
 export function packFilterRanks(ranks: FilterRanks): string {
-  return FILTER_RANK_KEYS.map((key) => {
-    const rank = ranks[key];
-    return rank ? (ALPHABET[rank] ?? NONE) : NONE;
-  }).join("");
+  return packRanks(FILTER_RANK_KEYS, ranks);
 }
 
 export function unpackFilterRanks(packed: string | undefined): FilterRanks {
-  const ranks = { ...EMPTY_FILTER_RANKS };
-  if (!packed) return ranks;
-  FILTER_RANK_KEYS.forEach((key, index) => {
-    const rank = ALPHABET.indexOf(packed[index] ?? NONE);
-    ranks[key] = rank > 0 ? rank : null;
-  });
-  return ranks;
+  return unpackRanks(FILTER_RANK_KEYS, packed);
 }
 
 export function rankWindowSize(window: RankWindow): number | undefined {
@@ -70,7 +82,7 @@ function sampleOf(values: readonly number[], recent: number | undefined, minGame
 function rankQualified(qualified: readonly { team: string; mean: number }[], team: string): number | null {
   const mine = qualified.find((row) => row.team === team);
   if (!mine) return null;
-  return qualified.filter((row) => row.mean < mine.mean).length + 1;
+  return qualified.filter((row) => mine.mean - row.mean > TIE).length + 1;
 }
 
 /**
@@ -115,9 +127,14 @@ export function enteringValueRanks(
 
 const WINDOW_RECENT: Record<RankWindow, number | undefined> = { all: undefined, l5: 5, l10: 10, l15: 15 };
 
-/** All, L5, L10 and L15 ranks from one walk of the nights. */
+/**
+ * All, L5, L10 and L15 ranks from one walk of the nights. `games` names every
+ * club-night to rank, so a club keeps its rank on a night it has no figure of
+ * its own, such as one with no mid-range shots against it.
+ */
 export function enteringValueRankWindows(
   nights: readonly TeamNight[],
+  games: readonly { date: string; team: string }[] = [],
   minGames = MIN_RANK_GAMES,
   minTeams = MIN_RANKED_TEAMS,
 ): Record<RankWindow, Map<string, number>> {
@@ -127,9 +144,11 @@ export function enteringValueRankWindows(
     if (list) list.push(night);
     else byDate.set(night.date, [night]);
   }
+  const asked = new Map<string, Set<string>>();
+  for (const { date, team } of [...nights, ...games]) asked.set(date, (asked.get(date) ?? new Set()).add(team));
   const history = new Map<string, number[]>();
   const ranks = { all: new Map<string, number>(), l5: new Map<string, number>(), l10: new Map<string, number>(), l15: new Map<string, number>() };
-  for (const date of [...byDate.keys()].sort()) {
+  for (const date of [...asked.keys()].sort()) {
     for (const window of RANK_WINDOWS) {
       const recent = WINDOW_RECENT[window];
       const qualified: { team: string; mean: number }[] = [];
@@ -138,9 +157,9 @@ export function enteringValueRankWindows(
         if (mean !== null) qualified.push({ team, mean });
       }
       if (qualified.length >= minTeams) {
-        for (const night of byDate.get(date) ?? []) {
-          const rank = rankQualified(qualified, night.team);
-          if (rank !== null) ranks[window].set(`${date}|${night.team}`, rank);
+        for (const team of asked.get(date) ?? []) {
+          const rank = rankQualified(qualified, team);
+          if (rank !== null) ranks[window].set(`${date}|${team}`, rank);
         }
       }
     }

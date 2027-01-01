@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkKey, dueChecks, espnScoreboardDates, fitChecks, liveOddsChecks, nbaLiveNow, nextOddsNight, openGameIds, PUBLISH_EVERY_MS, PUBLISH_LIVE_MS, publishEveryMs, unfinishedNights, type CheckTry } from "./checkRota";
+import { checkKey, dueChecks, espnScoreboardDates, fitChecks, liveOddsChecks, missingBoxNights, missingRatingNights, missingTrackingNights, nbaLiveNow, nextOddsNight, openGameIds, PUBLISH_EVERY_MS, PUBLISH_LIVE_MS, publishEveryMs, unfinishedNights, type CheckTry, nightStatsDue } from "./checkRota";
 import type { SavedGameId } from "./fixtures/nba/realGoat";
 import { nextPropGame, propChecks, type PropCheck } from "./propRota";
 
@@ -256,5 +256,46 @@ describe("a night with 15 games", () => {
       expect(oldest.props).toBeLessThanOrEqual(2);
       expect(oldest.injuries).toBeLessThanOrEqual(5);
     }
+  });
+});
+
+describe("past nights that lack data", () => {
+  const today = "2026-12-31";
+  const final = (date: string, away: string, home: string, status = "final") => ({ date, startsAt: `${date}T23:00:00Z`, status, away, home });
+  const gap = (tries: [string, number][] = []) => ({ today, now, tries: new Map(tries) });
+  const played = (date: string, team: string, playerId = 1, min: number | null = 30) => ({ date, team, playerId, min });
+
+  it("finds finals where either club has nobody who played, newest first", () => {
+    const games = [final("2026-12-20", "BOS", "MIA"), final("2026-12-26", "CHA", "ATL"), final("2026-12-28", "CLE", "BOS"), final("2026-12-29", "LAC", "IND", "live"), final(today, "LAL", "NOP")];
+    const box = [played("2026-12-20", "BOS"), played("2026-12-20", "MIA"), played("2026-12-26", "CHA"), played("2026-12-28", "CLE"), played("2026-12-28", "BOS", 2, 0)];
+    expect(missingBoxNights(games, box, gap())).toEqual(["2026-12-28", "2026-12-26"]);
+  });
+
+  it("waits ten minutes for a recent night and six hours for an older one", () => {
+    const games = [final("2026-11-07", "DEN", "IND"), final("2026-12-28", "CLE", "BOS")];
+    expect(missingTrackingNights(games, [], gap([["2026-11-07", now - 20 * MINUTE], ["2026-12-28", now - 9 * MINUTE]]))).toEqual([]);
+    expect(missingTrackingNights(games, [], gap([["2026-11-07", now - 361 * MINUTE], ["2026-12-28", now - 10 * MINUTE]]))).toEqual(["2026-12-28", "2026-11-07"]);
+    expect(missingTrackingNights(games, [{ date: "2026-12-28", team: "CLE" }, { date: "2026-12-28", team: "BOS" }], gap())).toEqual(["2026-11-07"]);
+  });
+
+  it("finds a player who played with no defensive rating", () => {
+    const box = [played("2026-12-20", "BOS"), played("2026-12-21", "BOS"), played("2026-12-22", "BOS", 1, 0)];
+    expect(missingRatingNights(box, [{ date: "2026-12-20", team: "BOS", playerId: 1, defRating: 101 }, { date: "2026-12-21", team: "BOS", playerId: 1, defRating: null }], gap())).toEqual(["2026-12-21"]);
+  });
+});
+
+describe("nightStatsDue", () => {
+  const now = Date.parse("2027-01-01T18:00:00Z");
+  const tip = (startsAt: string, status = "scheduled") => ({ startsAt, status });
+
+  it("reads last night's figures in the daytime, with tonight's games still to come", () => {
+    expect(nightStatsDue([tip("2027-01-01T03:00:00Z", "final"), tip("2027-01-02T00:00:00Z")], { now, triedAt: 0 })).toBe(true);
+  });
+  it("waits when a game tips within two hours", () => {
+    expect(nightStatsDue([tip("2027-01-01T19:30:00Z")], { now, triedAt: 0 })).toBe(false);
+  });
+  it("waits half an hour after a try", () => {
+    expect(nightStatsDue([], { now, triedAt: now - 29 * 60_000 })).toBe(false);
+    expect(nightStatsDue([], { now, triedAt: now - 30 * 60_000 })).toBe(true);
   });
 });

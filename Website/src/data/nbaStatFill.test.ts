@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SavedPlayerGame } from "./fixtures/nba/realGoat";
-import { fetchNightStats, fillStats, keepFilledStats, needsFullStats, nightsToFill, statRows } from "./nbaStatFill";
+import { fetchNightStats, fillStats, keepFilledStats, mergeNightBox, needsFullStats, nightsToFill, statRows } from "./nbaStatFill";
 import { gameStats, statRows as definitions } from "./statRows";
 
 const DATE = "2026-12-08";
@@ -62,4 +62,11 @@ describe("table rows", () => {
     expect(definitions().find((row) => row.code === "3PM")?.components).toEqual(["fg3m"]);
     expect(definitions().find((row) => row.code === "DD")?.kind).toBe("yes_no");
   });
+});
+
+it("keeps a saved game that a new answer left out", () => {
+  const other = { ...saved(9, "NYK"), away: "NYK", home: "UTA" };
+  const merged = mergeNightBox([...box, other], [saved(1, "ATL", { pts: 30 })]);
+  expect(merged).toContainEqual(other);
+  expect(merged.filter((row) => row.home === "ATL")).toEqual([saved(1, "ATL", { pts: 30 })]);
 });

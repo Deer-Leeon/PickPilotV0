@@ -16,8 +16,6 @@ import {
   exactWindow,
   filteredRate,
   litWindow,
-  matchChips,
-  matchTeammates,
   parseLogFilters,
   previewChoice,
   CHALLENGING_RANGE,
@@ -34,6 +32,7 @@ import {
   type LogGame,
   type MissedNight,
 } from "./logFilters";
+import { matchChips, matchTeammates } from "./filterSearch";
 
 type Played = LogGame & { pts: number; reb: number; ast: number; threes: number; fgm: number };
 
@@ -266,9 +265,9 @@ describe("log filters", () => {
     const soft = applyLogFilters(games, [], missed, { scope: [2026], count: "all", chips: ["dvp:21~30"] });
     expect(soft.games.map((game) => game.id)).toEqual(["soft"]);
     expect(soft.missed).toEqual([]);
-    const on = toggleChip({ scope: [2026], count: "all", chips: [] }, "dvp", games);
-    expect(on.chips).toEqual(["dvp:1~30"]);
-    expect(activeChipLabel(on.chips[0]!, availableChips(games))).toBe("Def vs Position #1–#30");
+    const on = toggleChip({ scope: [2026], count: "all", chips: [] }, "dvp");
+    expect(on.chips).toEqual(["dvp:~"]);
+    expect(activeChipLabel(on.chips[0]!, availableChips(games))).toBe("Def vs Position");
     const narrowed = setChipRange(on, "dvp", 1, 10);
     expect(applyLogFilters(games, [], missed, narrowed).games.map((game) => game.id)).toEqual(["tough"]);
     expect(availableChips(games).filter((chip) => chip.group === "ranks").map((chip) => chip.id)).toEqual(["dvp"]);

@@ -11,13 +11,13 @@ export const WINDOW_DAYS = 7;
 export interface NightInputs {
   /** Prices, props and lineups. They only change their own night. */
   own: string;
-  /** Results, logs and shots. They also change the nights after. */
+  /** Results, logs, shots and tracking. They also change the nights after. */
   played: string;
 }
 
 export interface PublishInputs {
   nights: Record<string, NightInputs>;
-  /** Injuries, averages and standings. They change the coming week. */
+  /** Injuries, averages, standings and play-type defense. They change the coming week. */
   current: string;
   /** Saved play-by-play. A new tape rebuilds the game files. */
   plays: string;
@@ -43,7 +43,7 @@ export interface PublishState {
  * Raise this when a file gains something every night needs, without changing
  * `STUDIO_FILES_FORMAT`. The updater's next hourly check then builds every night again.
  */
-export const PUBLISH_BUILD = 6;
+export const PUBLISH_BUILD = 7;
 
 export const NEW_STATE: PublishState = { format: STUDIO_FILES_FORMAT, inputs: null, manifest: null, uploaded: [], unused: [], fullAt: 0, snapshotAt: 0 };
 
@@ -78,11 +78,11 @@ export function publishInputs(saved: SavedNba, tapes: readonly SavedPlayGame[] =
     }
   };
   collect(own, [saved.lines, saved.bdlLines, saved.props, saved.lineups]);
-  collect(played, [saved.schedule, saved.logs, saved.zones, saved.advanced]);
+  collect(played, [saved.schedule, saved.logs, saved.zones, saved.advanced, saved.tracking]);
   const dates = new Set([...own.keys(), ...played.keys()]);
   return {
     nights: Object.fromEntries([...dates].map((date) => [date, { own: digest(own.get(date) ?? []), played: digest(played.get(date) ?? []) }])),
-    current: digest([saved.injuries.entries, saved.averages, saved.standings, saved.rosters]),
+    current: digest([saved.injuries.entries, saved.averages, saved.standings, saved.rosters, saved.playTypes]),
     plays: nbaPlaysDigest(tapes),
   };
 }

@@ -26,8 +26,10 @@ import { statDefenseWindows } from "@/lib/research/statDefense";
 import { allowedAttemptNights, defenseRatingNights, paceNights, pullUpNights, zoneNights } from "@/lib/research/filterNights";
 import { EMPTY_FILTER_RANKS, FILTER_RANK_KEYS, RANK_WINDOW_SIZE, enteringValueRankWindows, packFilterRanks, rankBefore, type FilterRankKey, type FilterRanks, type RankWindow } from "@/lib/research/oppFilterRanks";
 import { isCoreStat, statValues, type BoxScoreStats, type ExtraStats } from "@/lib/research/stats";
+import { playTypeRanks } from "@/lib/research/playTypeRanks";
 import { teamProfiles } from "@/lib/research/teamProfiles";
 import type { SavedAdvanced, SavedProp, SavedShotZone, SavedTeamAverage, SavedTracking, ShotZone } from "./realGoatFeeds";
+import type { SavedPlayType } from "./nbaPlayTypes";
 import type { SavedPlayerGame } from "./realGoat";
 import type { RealScheduleRow } from "./realSchedule";
 import { played } from "./realGoat";
@@ -67,6 +69,7 @@ export interface RealResearchInput {
   advanced: readonly SavedAdvanced[];
   tracking: readonly SavedTracking[];
   schedule: readonly RealScheduleRow[];
+  playTypes: readonly SavedPlayType[];
 }
 
 const sourcesByGame = new WeakMap<RealResearchInput, Map<string, ReturnType<typeof buildRealMatchupSource>>>();
@@ -132,7 +135,7 @@ export function buildRealResearch(game: Game, playerId: string, input: RealResea
   const tonight = tonightRanks(input, season, game.date, opponent.abbr);
   const ranks: OppRanks = {
     ...EMPTY_RANKS,
-    dvp: dvpFor(input, season, group).get(`${game.date}|${opponent.abbr}`) ?? null,
+    dvp: pointsRankBefore(dvpNights(input, season, group), game.date, opponent.abbr),
     defRtg: tonight.defRtg,
     pace: tonight.pace,
     pullUp: tonight.pullUp,
@@ -168,6 +171,8 @@ export function buildRealResearch(game: Game, playerId: string, input: RealResea
       oppRanks: ranks,
       ...(def ? { def } : {}),
       ranks: packFilterRanks(tonight),
+      ...playRanksOf(input, season, opponent.abbr),
+      ...playRanksDate(input, season),
       rankWindows: tonightWindows(input, season, group, game.date, opponent.abbr),
       teammatesOut: outs.map((entry) => entry.id),
     },
@@ -495,7 +500,7 @@ function dvpFor(input: RealResearchInput, season: number, group: DefenseGroup, r
   }
   const hit = cache.get(key);
   if (hit) return hit;
-  const windows = enteringRankWindows(dvpNights(input, season, group));
+  const windows = enteringRankWindows(dvpNights(input, season, group), clubNights(input, season));
   for (const window of ["all", "l5", "l10", "l15"] as const) cache.set(`${season}|${group}|${window === "all" ? "all" : window.slice(1)}`, windows[window]);
   return cache.get(key) ?? windows[windowKey(recent)];
 }
@@ -587,6 +592,7 @@ function playerLog(vendorId: number, input: RealResearchInput, season: number, g
       ...(def ? { def } : {}),
       ...(packed ? { ranks: packed } : {}),
       ...(windows ? { rankWindows: windows } : {}),
+      ...(ranked ? playRanksOf(input, season, opponent) : {}),
       ...(game && typeof game.postseason === "boolean" ? { postseason: game.postseason } : {}),
       teamScore: game ? (home ? game.homeScore : game.awayScore) : null,
       oppScore: game ? (home ? game.awayScore : game.homeScore) : null,
@@ -596,6 +602,27 @@ function playerLog(vendorId: number, input: RealResearchInput, season: number, g
       teammatesWith: withHim.filter((id) => id !== self),
     };
   });
+}
+
+const playRanksByInput = new WeakMap<RealResearchInput, Map<number, Map<string, string>>>();
+
+/** The opponent's season ranks by play type. A playoff game reads that season's regular-season ranks. Empty when none were saved. */
+function playRanksOf(input: RealResearchInput, season: number, team: string): { playRanks?: string } {
+  let bySeason = playRanksByInput.get(input);
+  if (!bySeason) {
+    bySeason = new Map();
+    playRanksByInput.set(input, bySeason);
+  }
+  const ranks = bySeason.get(season) ?? playTypeRanks(input.playTypes, season);
+  bySeason.set(season, ranks);
+  const packed = ranks.get(team);
+  return packed ? { playRanks: packed } : {};
+}
+
+/** The oldest day any of the season's play types was read. */
+function playRanksDate(input: RealResearchInput, season: number): { playRanksAsOf?: string } {
+  const asOf = input.playTypes.flatMap((row) => (row.season === season ? [row.asOf] : [])).sort()[0];
+  return asOf ? { playRanksAsOf: asOf } : {};
 }
 
 const trackingByInput = new WeakMap<RealResearchInput, Map<string, Map<string, SavedTracking>>>();
@@ -694,6 +721,12 @@ function filterNightRows(input: RealResearchInput, season: number): Record<Filte
   return rows;
 }
 
+/** Both clubs in every saved game of a season, and the nights to rank them on. */
+function clubNights(input: RealResearchInput, season: number): { date: string; team: string }[] {
+  const games = input.schedule.length > 0 ? input.schedule.filter((row) => (row.season ?? DEFAULT_SEASON) === season && row.status === "final") : input.logs.filter((row) => row.season === season);
+  return games.flatMap(({ date, away, home }) => [{ date, team: away }, { date, team: home }]);
+}
+
 function filterRanksFor(input: RealResearchInput, season: number, recent?: number): Record<FilterRankKey, Map<string, number>> {
   let bySeason = filterNightsByInput.get(input);
   if (!bySeason) {
@@ -704,7 +737,7 @@ function filterRanksFor(input: RealResearchInput, season: number, recent?: numbe
   const hit = bySeason.get(key);
   if (hit) return hit;
   const nights = filterNightRows(input, season);
-  const windows = Object.fromEntries(FILTER_RANK_KEYS.map((name) => [name, enteringValueRankWindows(nights[name])])) as Record<FilterRankKey, Record<RankWindow, Map<string, number>>>;
+  const windows = Object.fromEntries(FILTER_RANK_KEYS.map((name) => [name, enteringValueRankWindows(nights[name], clubNights(input, season))])) as Record<FilterRankKey, Record<RankWindow, Map<string, number>>>;
   for (const window of ["all", "l5", "l10", "l15"] as const) {
     bySeason.set(`${season}|${window === "all" ? "all" : window.slice(1)}`, Object.fromEntries(FILTER_RANK_KEYS.map((name) => [name, windows[name][window]])) as Record<FilterRankKey, Map<string, number>>);
   }

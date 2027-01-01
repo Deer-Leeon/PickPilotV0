@@ -35,15 +35,17 @@ import { writeSavedNbaFiles } from "../Website/src/data/savedFiles.ts";
 import { supabaseWriter } from "../Website/src/data/supabaseClient.ts";
 import { holdUpdaterLock, releaseUpdaterLock } from "../Website/src/data/updaterLock.ts";
 import { saveBookProps } from "../Website/src/data/bookPropsFile.ts";
-import { advancedRows, bookProps, fanduelLines, propsUrl, shotZones, shownProps, trackingRows, trimPropsBody, teamAverages, type SavedProp, type SavedTracking } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
+import { advancedRows, bookProps, fanduelLines, propsUrl, shotZones, shownProps, trackingRows, trimPropsBody, teamAverages, type SavedAdvanced, type SavedProp, type SavedTracking } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
 import { nextCursor, reduceGoat, scheduleGames, vendorTeamIds, type GoatPage, type SavedGameId, type SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
-import { checkKey, dueChecks, espnScoreboardDates, fitChecks, liveOddsChecks, nbaLiveNow as nbaScheduleLive, nextOddsNight, openGameIds, publishEveryMs, unfilledOddsNights, unfinishedNights, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
+import { checkKey, dueChecks, espnScoreboardDates, fitChecks, liveOddsChecks, missingBoxNights, missingRatingNights, missingTrackingNights, nbaLiveNow as nbaScheduleLive, nextOddsNight, nightStatsDue, openGameIds, publishEveryMs, unfilledOddsNights, unfinishedNights, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
 import { mergeProps, pricedGame, startedGames } from "../Website/src/data/closingPrices.ts";
 import { fetchActiveRosters } from "../Website/src/data/nbaRostersPull.ts";
 import { addBackfilledProps, gamesToBackfill } from "../Website/src/data/nbaPropFill.ts";
-import { fetchNightStats, fillStats, keepFilledStats, needsFullStats, nightsToFill } from "../Website/src/data/nbaStatFill.ts";
+import { fetchNightStats, fillStats, mergeNightBox, needsFullStats, nightsToFill } from "../Website/src/data/nbaStatFill.ts";
 import { confirmGames, keepNights, NO_CHECKS, oldestCheck, readChecks, type DataChecks } from "../Website/src/data/dataChecks.ts";
+import { PLAY_TYPE_FILE, pullPlayTypes } from "./play-types.mts";
+import type { SavedPlayType } from "../Website/src/data/fixtures/nba/nbaPlayTypes.ts";
 import { nextPropGame, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
 import { publishWait } from "../Website/src/data/studioFiles/publishWait.ts";
 import { syncWait } from "../Website/src/data/syncWait.ts";
@@ -547,7 +549,7 @@ function applyBox(date: string, pages: readonly GoatPage[]): void {
   const fresh = reduceGoat(pages, null).playerGames.filter((row) => row.date === date);
   if (fresh.length === 0) return;
   const existing = readJson<SavedPlayerGame[]>("real-player-games.json");
-  writeIfChanged("real-player-games.json", [...existing.filter((row) => row.date !== date), ...keepFilledStats(existing.filter((row) => row.date === date), fresh)]);
+  writeIfChanged("real-player-games.json", [...existing.filter((row) => row.date !== date), ...mergeNightBox(existing.filter((row) => row.date === date), fresh)]);
   console.log(`Box ${date} ${fresh.length} rows.`);
 }
 
@@ -929,9 +931,15 @@ async function refreshStandings(): Promise<void> {
   console.log(`Standings ${rows.length}.`);
 }
 
-function advancedUrl(cursor?: number): string {
+/** One night when it is named, otherwise the whole season. */
+function nightOrSeason(url: URL, date: string | undefined): void {
+  if (date) url.searchParams.append("dates[]", date);
+  else url.searchParams.append("seasons[]", String(SEASON));
+}
+
+function advancedUrl(cursor?: number, date?: string): string {
   const url = new URL("https://api.balldontlie.io/nba/v1/stats/advanced");
-  url.searchParams.append("seasons[]", String(SEASON));
+  nightOrSeason(url, date);
   url.searchParams.set("per_page", "100");
   if (cursor) url.searchParams.set("cursor", String(cursor));
   return url.toString();
@@ -946,13 +954,43 @@ function shotsUrl(teamId: number, cursor?: number): string {
   return url.toString();
 }
 
-function trackingUrl(type: string, cursor?: number): string {
+function trackingUrl(type: string, cursor?: number, date?: string): string {
   const url = new URL("https://api.balldontlie.io/nba/v1/stats/tracking");
   url.searchParams.set("type", type);
-  url.searchParams.append("seasons[]", String(SEASON));
+  nightOrSeason(url, date);
   url.searchParams.set("per_page", "100");
   if (cursor) url.searchParams.set("cursor", String(cursor));
   return url.toString();
+}
+
+/** Every page of one list, or null when a page did not arrive. Nothing is kept in the page store. */
+async function pagesOf(kind: GoatPage["kind"], name: string, urlOf: (cursor?: number) => string): Promise<GoatPage[] | null> {
+  const pages: GoatPage[] = [];
+  let cursor: number | undefined;
+  for (let guard = 0; guard < 200; guard += 1) {
+    const body = await call(urlOf(cursor));
+    if (body === null) return null;
+    pages.push({ key: `${name}:${cursor ?? 0}`, kind, body });
+    const next = nextCursor(body);
+    if (!next) return pages;
+    cursor = next;
+  }
+  return null;
+}
+
+/** Drives, time of possession and pull-up shots, for one night or the whole season. */
+async function trackingPagesOf(date?: string): Promise<GoatPage[] | null> {
+  const pages: GoatPage[] = [];
+  for (const type of ["drives", "possessions", "pullupshot"] as const) {
+    const found = await pagesOf("tracking", `tracking:${type}`, (cursor) => trackingUrl(type, cursor, date));
+    if (!found) return null;
+    pages.push(...found);
+  }
+  return pages;
+}
+
+function savedTracking(): SavedTracking[] {
+  return existsSync(resolve(fixtureDir, "real-tracking.json")) ? readJson<SavedTracking[]>("real-tracking.json") : [];
 }
 
 /** The latest night whose games are all over and whose pace, usage or shot zones are not saved yet. */
@@ -964,7 +1002,7 @@ function statsNight(): string | null {
   if (!night) return null;
   const zones = readJson<{ date: string }[]>("real-shot-zones.json");
   const advanced = readJson<{ date: string }[]>("real-advanced.json");
-  const tracking = existsSync(resolve(fixtureDir, "real-tracking.json")) ? readJson<{ date: string }[]>("real-tracking.json") : [];
+  const tracking = savedTracking();
   const have = zones.some((row) => row.date === night) && advanced.some((row) => row.date === night) && tracking.some((row) => row.date === night);
   return have ? null : night;
 }
@@ -976,17 +1014,10 @@ function statsNight(): string | null {
 async function refreshNightStats(): Promise<boolean> {
   const night = statsNight();
   if (!night) return true;
+  nightStatsAt = Date.now();
   const ids = readJson<SavedGameId[]>("real-game-ids.json");
-  const advancedPages: GoatPage[] = [];
-  for (let cursor: number | undefined, guard = 0; ; guard += 1) {
-    if (guard >= 200) return false;
-    const body = await call(advancedUrl(cursor));
-    if (body === null) return false;
-    advancedPages.push({ key: `advanced:${cursor ?? 0}`, kind: "advanced", body });
-    const next = nextCursor(body);
-    if (!next) break;
-    cursor = next;
-  }
+  const advancedPages = await pagesOf("advanced", "advanced", (cursor) => advancedUrl(cursor));
+  if (!advancedPages) return false;
   const advanced = advancedRows(advancedPages).filter((row) => row.season === SEASON);
   if (!advanced.some((row) => row.date === night)) return false;
 
@@ -994,40 +1025,89 @@ async function refreshNightStats(): Promise<boolean> {
   const teams = vendorTeamIds([...live.values()]);
   if (teams.length === 0) return false;
   for (const teamId of teams) {
-    for (let cursor: number | undefined, guard = 0; ; guard += 1) {
-      if (guard >= 200) return false;
-      const body = await call(shotsUrl(teamId, cursor));
-      if (body === null) return false;
-      shotPages.push({ key: `shots:${SEASON}:${teamId}:${cursor ?? 0}`, kind: "shots", body });
-      const next = nextCursor(body);
-      if (!next) break;
-      cursor = next;
-    }
+    const pages = await pagesOf("shots", `shots:${SEASON}:${teamId}`, (cursor) => shotsUrl(teamId, cursor));
+    if (!pages) return false;
+    shotPages.push(...pages);
   }
   const zones = shotZones([...live.values(), ...shotPages], ids).filter((row) => row.season === SEASON);
   if (!zones.some((row) => row.date === night)) return false;
 
-  const trackingPages: GoatPage[] = [];
-  for (const type of ["drives", "possessions", "pullupshot"] as const) {
-    for (let cursor: number | undefined, guard = 0; ; guard += 1) {
-      if (guard >= 200) return false;
-      const body = await call(trackingUrl(type, cursor));
-      if (body === null) return false;
-      trackingPages.push({ key: `tracking:${type}:${cursor ?? 0}`, kind: "tracking", body });
-      const next = nextCursor(body);
-      if (!next) break;
-      cursor = next;
-    }
-  }
+  const trackingPages = await trackingPagesOf();
+  if (!trackingPages) return false;
   const tracking = trackingRows([...live.values(), ...trackingPages], ids).filter((row) => row.season === SEASON);
   if (!tracking.some((row) => row.date === night)) return false;
 
   writeIfChanged("real-advanced.json", [...readJson<{ season: number; date: string }[]>("real-advanced.json").filter((row) => row.season !== SEASON), ...advanced]);
   writeIfChanged("real-shot-zones.json", [...readJson<{ season: number; date: string }[]>("real-shot-zones.json").filter((row) => row.season !== SEASON), ...zones]);
-  const heldTracking = existsSync(resolve(fixtureDir, "real-tracking.json")) ? readJson<SavedTracking[]>("real-tracking.json") : [];
-  writeIfChanged("real-tracking.json", [...heldTracking.filter((row) => row.season !== SEASON), ...tracking]);
+  writeIfChanged("real-tracking.json", [...savedTracking().filter((row) => row.season !== SEASON), ...tracking]);
   console.log(`Night stats ${night}: ${advanced.length} pace rows, ${zones.length} shot zones, ${tracking.length} tracking rows.`);
   return true;
+}
+
+/** The last try at a finished night's pace, usage and shot zones. */
+let nightStatsAt = 0;
+
+const PLAY_TYPES_RETRY_MS = 60 * 60_000;
+let playTypesAt = 0;
+
+/** NBA.com's play-type defense, once a day after the night's games are counted. A refusal waits an hour and keeps the save. */
+async function refreshPlayTypes(today: string): Promise<void> {
+  if (easternHour() < 6 || Date.now() - playTypesAt < PLAY_TYPES_RETRY_MS) return;
+  playTypesAt = Date.now();
+  const saved = existsSync(resolve(fixtureDir, PLAY_TYPE_FILE)) ? readJson<SavedPlayType[]>(PLAY_TYPE_FILE) : [];
+  const { rows, read, left } = await pullPlayTypes(saved, today);
+  if (read === 0) return;
+  writeIfChanged(PLAY_TYPE_FILE, rows);
+  console.log(`Play types ${read} tables read, ${left} left.`);
+}
+
+const GAP_NIGHTS = 3;
+/** The last try at each past night that lacks box scores, tracking or a defensive rating. */
+const gapTries = { box: new Map<string, number>(), tracking: new Map<string, number>(), rating: new Map<string, number>() };
+
+/** Tracking for one past night. A club the answer left out keeps its saved rows. */
+async function refillTracking(date: string): Promise<void> {
+  const pages = await trackingPagesOf(date);
+  if (!pages) return;
+  const fresh = trackingRows([...live.values(), ...pages], readJson<SavedGameId[]>("real-game-ids.json")).filter((row) => row.date === date);
+  const answered = new Set(fresh.map((row) => row.team));
+  if (answered.size > 0) writeIfChanged("real-tracking.json", [...savedTracking().filter((row) => row.date !== date || !answered.has(row.team)), ...fresh]);
+  console.log(`Tracking refill ${date} ${fresh.length} rows.`);
+}
+
+/** Pace, usage and defensive rating for one past night. A player the answer left out keeps his saved row. */
+async function refillAdvanced(date: string): Promise<void> {
+  const pages = await pagesOf("advanced", "advanced", (cursor) => advancedUrl(cursor, date));
+  if (!pages) return;
+  const fresh = advancedRows(pages).filter((row) => row.date === date);
+  const keyOf = (row: { date: string; team: string; playerId: number }) => `${row.date}|${row.team}|${row.playerId}`;
+  const answered = new Set(fresh.map(keyOf));
+  if (answered.size > 0) writeIfChanged("real-advanced.json", [...readJson<SavedAdvanced[]>("real-advanced.json").filter((row) => !answered.has(keyOf(row))), ...fresh]);
+  console.log(`Rating refill ${date} ${fresh.length} rows.`);
+}
+
+/** Goes back for past nights saved as final without their box scores, then tracking, then ratings. A few a round. */
+async function refreshGaps(today: string): Promise<void> {
+  if (limit < 60) return;
+  const now = Date.now();
+  const games = readJson<ScheduleRow[]>("real-schedule.json");
+  const box = readJson<SavedPlayerGame[]>("real-player-games.json");
+  const boxNights = missingBoxNights(games.filter((game) => (game.season ?? SEASON) === SEASON), box, { today, now, tries: gapTries.box });
+  for (const date of boxNights.slice(0, GAP_NIGHTS)) {
+    gapTries.box.set(date, now);
+    await refreshNight(date);
+  }
+  if (boxNights.length > 0) return;
+  for (const date of missingTrackingNights(games, savedTracking(), { today, now, tries: gapTries.tracking }).slice(0, GAP_NIGHTS)) {
+    gapTries.tracking.set(date, now);
+    // The night's games name the club ids tracking rows carry.
+    await refreshGames(date);
+    await refillTracking(date);
+  }
+  for (const date of missingRatingNights(box, readJson<SavedAdvanced[]>("real-advanced.json"), { today, now, tries: gapTries.rating }).slice(0, GAP_NIGHTS)) {
+    gapTries.rating.set(date, now);
+    await refillAdvanced(date);
+  }
 }
 
 async function refreshAverages(): Promise<void> {
@@ -1467,6 +1547,7 @@ function takeLock(): void {
   process.on("SIGTERM", stop);
 }
 
+/** A file missing here restores the whole save. The play-type file is left out, because one missing file the next round reads again must not roll the rest back. */
 const SAVE_FILES = [
   "real-schedule.json",
   "real-lines.json",
@@ -1701,12 +1782,16 @@ while (true) {
     if (index >= head.length) tailCursor += 1;
   }
 
-  if (!nbaLiveNow() && !currentChecksDue(today)) await refreshBackfill();
+  if (!nbaLiveNow() && !currentChecksDue(today)) {
+    await refreshGaps(today);
+    await refreshPlayTypes(today);
+    await refreshBackfill();
+  }
   if (!nbaLiveNow()) await refreshNbaTapes();
+  if (!nbaLiveNow() && nightStatsDue(readJson<ScheduleRow[]>("real-schedule.json"), { now: Date.now(), triedAt: nightStatsAt }) && statsNight()) await refreshNightStats();
 
   if (quiet()) {
     if (averagesFor !== today && finalsToday() > 0) await refreshAverages();
-    if (statsNight()) await refreshNightStats();
     publishDaily();
   } else publishRebuild();
 

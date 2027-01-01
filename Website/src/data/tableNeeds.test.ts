@@ -3,7 +3,7 @@ import type { SavedNba } from "./savedNba";
 import { tableNeeds, withClosingLookups } from "./tableNeeds";
 
 const none: SavedNba = {
-  revision: 0, schedule: [], lines: [], bdlLines: [], logs: [], lineups: [], injuries: { savedAt: null, entries: [] }, props: [], zones: [], averages: [], advanced: [], tracking: [], standings: [], gameIds: [], rosters: [],
+  revision: 0, schedule: [], lines: [], bdlLines: [], logs: [], lineups: [], injuries: { savedAt: null, entries: [] }, props: [], zones: [], averages: [], advanced: [], tracking: [], standings: [], gameIds: [], rosters: [], playTypes: [],
 };
 /** Rows with only the fields the lookup reads. */
 const rows = <K extends keyof SavedNba>(value: unknown): SavedNba[K] => value as SavedNba[K];

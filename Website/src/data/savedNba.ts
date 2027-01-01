@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { nbaDir } from "./dataPaths";
 import type { SavedAdvanced, SavedProp, SavedShotZone, SavedTeamAverage, SavedTracking } from "./fixtures/nba/realGoatFeeds";
+import type { SavedPlayType } from "./fixtures/nba/nbaPlayTypes";
 import type { SavedGameId, SavedInjuryReport, SavedLineup, SavedPlayerGame } from "./fixtures/nba/realGoat";
 import type { SavedRosterPlayer } from "./fixtures/nba/realRosters";
 import type { SavedGameLine } from "./fixtures/nba/realLines";
@@ -29,6 +30,8 @@ export interface SavedNba {
   standings: SavedStanding[];
   gameIds: SavedGameId[];
   rosters: SavedRosterPlayer[];
+  /** How each club defends each kind of play, by season. */
+  playTypes: SavedPlayType[];
 }
 
 let snapshot: SavedNba | null = null;
@@ -43,21 +46,10 @@ function readJson<T>(name: string): T {
   return JSON.parse(readFileSync(fixturePath(name), "utf8")) as T;
 }
 
-/** An older save with no roster file lists nobody extra. */
-function readRosters(): SavedRosterPlayer[] {
+/** A file added after the first saves. An older save without it has no rows. */
+function readLater<T>(name: string): T[] {
   try {
-    const rows = readJson<SavedRosterPlayer[]>("real-rosters.json");
-    return Array.isArray(rows) ? rows : [];
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  }
-}
-
-/** An older save with no tracking file lists nobody. */
-function readTracking(): SavedTracking[] {
-  try {
-    const rows = readJson<SavedTracking[]>("real-tracking.json");
+    const rows = readJson<T[]>(name);
     return Array.isArray(rows) ? rows : [];
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
@@ -79,10 +71,11 @@ export function readSavedNbaFromFiles(): SavedNba {
     zones: readJson("real-shot-zones.json"),
     averages: readJson("real-team-averages.json"),
     advanced: readJson("real-advanced.json"),
-    tracking: readTracking(),
+    tracking: readLater<SavedTracking>("real-tracking.json"),
     standings: readJson("real-standings.json"),
     gameIds: readJson("real-game-ids.json"),
-    rosters: readRosters(),
+    rosters: readLater<SavedRosterPlayer>("real-rosters.json"),
+    playTypes: readLater<SavedPlayType>("real-play-type-defense.json"),
   };
 }
 
@@ -104,6 +97,7 @@ export function readSavedNbaLiveFromFiles(): SavedNba {
     standings: [],
     gameIds: [],
     rosters: [],
+    playTypes: [],
   };
 }
 

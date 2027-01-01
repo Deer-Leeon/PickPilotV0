@@ -38,7 +38,8 @@ export function unpackNbaSnapshot(bytes: Uint8Array): SavedNba | null {
       if (parsed[key] === undefined) return null;
     }
     if (!Array.isArray(parsed.schedule) || !Array.isArray(parsed.logs) || !Array.isArray(parsed.props)) return null;
-    return { ...parsed, rosters: Array.isArray(parsed.rosters) ? parsed.rosters : [], tracking: Array.isArray(parsed.tracking) ? parsed.tracking : [] } as SavedNba;
+    const listed = <T,>(rows: T[] | undefined): T[] => (Array.isArray(rows) ? rows : []);
+    return { ...parsed, rosters: listed(parsed.rosters), tracking: listed(parsed.tracking), playTypes: listed(parsed.playTypes) } as SavedNba;
   } catch {
     return null;
   }

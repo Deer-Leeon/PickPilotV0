@@ -15,6 +15,7 @@ const sample: SavedNba = {
   averages: [],
   advanced: [],
   tracking: [],
+  playTypes: [],
   standings: [],
   gameIds: [],
   rosters: [],

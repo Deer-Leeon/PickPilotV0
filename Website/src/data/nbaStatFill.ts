@@ -210,3 +210,9 @@ export function keepFilledStats(saved: readonly SavedPlayerGame[], fresh: readon
     };
   });
 }
+
+/** One night's box scores after a new answer. A game the answer left out, or sent with no players, keeps its saved rows. */
+export function mergeNightBox(saved: readonly SavedPlayerGame[], fresh: readonly SavedPlayerGame[]): SavedPlayerGame[] {
+  const answered = new Set(fresh.map(gameKey));
+  return [...saved.filter((row) => !answered.has(gameKey(row))), ...keepFilledStats(saved, fresh)];
+}

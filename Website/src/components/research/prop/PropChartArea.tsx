@@ -2,18 +2,16 @@
 
 import type { RefObject } from "react";
 import { LazySheet } from "@/components/ui/LazySheet";
-import type { PlayerResearch, UpcomingGameContext } from "@/data/types";
+import type { PlayerResearch } from "@/data/types";
 import { cn } from "@/lib/cn";
 import type { StudioTrend } from "@/lib/research/chart";
 import type { ChartLine } from "@/lib/research/chartMarket";
-import { DEFAULT_LOG_FILTER, isDefaultLogFilter, rankWindowOf, type LogFilterChoice } from "@/lib/research/logFilters";
-import { unpackFilterRanks, type RankWindow } from "@/lib/research/oppFilterRanks";
+import { DEFAULT_LOG_FILTER, isDefaultLogFilter, rankWindowOf, tonightRanks, type LogFilterChoice } from "@/lib/research/logFilters";
 import { defenseGroup, defenseGroupLabel } from "@/lib/research/oppRanks";
 import { filterTeammates } from "@/lib/research/teammates";
 import { reflectChoice, reflectWindow } from "./drawerSync";
 import { FilterDrawer } from "./FilterDrawer";
 import { PropLogChart } from "./PropLogChart";
-import type { TonightRanks } from "./RankChips";
 
 export interface ChartAreaProps {
   research: PlayerResearch;
@@ -23,23 +21,6 @@ export interface ChartAreaProps {
   onChoice: (choice: LogFilterChoice) => void;
   onTrend: (trend: StudioTrend | null) => void;
   trends?: readonly StudioTrend[];
-}
-
-function tonightRanksOf(upcoming: UpcomingGameContext, window: RankWindow): TonightRanks {
-  const pack = window === "all" ? null : upcoming.rankWindows?.[window];
-  const packed = unpackFilterRanks(window === "all" ? upcoming.ranks : pack?.ranks);
-  return {
-    dvp: window === "all" ? upcoming.oppRanks.dvp : (pack?.dvp ?? null),
-    defRtg: packed.defRtg,
-    pullUp: packed.pullUp,
-    pace: packed.pace,
-    fg3aAllow: packed.fg3a,
-    ftaAllow: packed.fta,
-    atb3: packed.atb3,
-    mid: packed.mid,
-    paint: packed.paint,
-    ra: packed.ra,
-  };
 }
 
 /** The chart and the filters beside it, which rise as a sheet on a phone. */
@@ -67,7 +48,7 @@ export function PropChartArea({
   const { player, gameLog, upcoming, opponent } = research;
   const teammates = research.game.leagueId === "nba" ? filterTeammates(research) : [];
   const defense = defenseGroupLabel(defenseGroup(player.position));
-  const tonightRanks = tonightRanksOf(upcoming, rankWindowOf(choice));
+  const ranks = tonightRanks(upcoming, rankWindowOf(choice));
   return (
     <>
       <div className="relative" data-prop-filters>
@@ -102,7 +83,7 @@ export function PropChartArea({
               teammates={teammates}
               stat={prop.stat}
               defense={defense}
-              tonightRanks={tonightRanks}
+              tonightRanks={ranks} playRanksAsOf={upcoming.playRanksAsOf}
               hideClear
               onChange={onChoice}
               className="h-full bg-inset"
@@ -157,7 +138,7 @@ export function PropChartArea({
           filtersToggle.current?.focus();
         }}
       >
-        <FilterDrawer current={gameLog} prior={research.priorLog} older={research.olderLog} choice={choice} tonight={opponent.abbr} teammates={teammates} stat={prop.stat} defense={defense} tonightRanks={tonightRanks} onChange={onChoice} />
+        <FilterDrawer current={gameLog} prior={research.priorLog} older={research.olderLog} choice={choice} tonight={opponent.abbr} teammates={teammates} stat={prop.stat} defense={defense} tonightRanks={ranks} playRanksAsOf={upcoming.playRanksAsOf} onChange={onChoice} />
       </LazySheet>
     </>
   );

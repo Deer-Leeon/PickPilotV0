@@ -23,6 +23,7 @@ export function loadRealResearchInput(): RealResearchInput {
       advanced: saved.advanced,
       tracking: saved.tracking,
       schedule: saved.schedule,
+      playTypes: saved.playTypes,
     };
     inputRevision = revision;
     profilesBySeason.clear();

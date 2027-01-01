@@ -112,3 +112,12 @@ it("builds every night again soon after the build number is raised", () => {
 it("waits longer after each failed publish", () => {
   expect([0, 1, 2, 9].map((failures) => publishWait(failures) / 1000)).toEqual([0, 15, 30, 300]);
 });
+
+it("rebuilds the night whose tracking arrived", () => {
+  const saved = ensureSavedNbaFromFiles();
+  const last = saved.tracking.at(-1)!;
+  const before = publishInputs({ ...saved, tracking: saved.tracking.slice(0, -1) }, []);
+  const after = publishInputs(saved, []);
+  expect(after.nights[last.date]!.played).not.toBe(before.nights[last.date]!.played);
+  expect(after.nights[last.date]!.own).toBe(before.nights[last.date]!.own);
+});

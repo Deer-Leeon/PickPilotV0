@@ -18,6 +18,7 @@ const FILES: readonly [keyof SavedNba, string][] = [
   ["standings", "real-standings.json"],
   ["gameIds", "real-game-ids.json"],
   ["rosters", "real-rosters.json"],
+  ["playTypes", "real-play-type-defense.json"],
 ];
 
 /** Write a whole save as the JSON files the updater and the pages read. */

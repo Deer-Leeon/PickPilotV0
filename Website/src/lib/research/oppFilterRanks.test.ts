@@ -54,3 +54,21 @@ describe("enteringValueRanks", () => {
     expect(windows.all.get("2026-11-06|BOS")).toBe(enteringValueRanks(rows).get("2026-11-06|BOS"));
   });
 });
+
+describe("ranks entering a night with no figure", () => {
+  const clubs = Array.from({ length: 16 }, (_, index) => `T${index}`);
+  const nights = Array.from({ length: 5 }, (_, day) => clubs.map((team, index) => ({ date: `2026-11-0${day + 1}`, team, value: index }))).flat();
+
+  it("still ranks a club from its earlier nights", () => {
+    const games = clubs.map((team) => ({ date: "2026-11-08", team }));
+    const own = clubs.slice(1).map((team) => ({ date: "2026-11-08", team, value: 0 }));
+    expect(enteringValueRankWindows([...nights, ...own], games).all.get("2026-11-08|T0")).toBe(1);
+    expect(enteringValueRankWindows([...nights, ...own]).all.has("2026-11-08|T0")).toBe(false);
+  });
+
+  it("shares a rank when two averages are the same figure", () => {
+    const tied = nights.map((night, index) => (night.team === "T1" ? { ...night, value: [0.1, 0.2, 0.3, 0.4, 0.5][Math.floor(index / 16)]! } : night.team === "T2" ? { ...night, value: [0.5, 0.4, 0.3, 0.2, 0.1][Math.floor(index / 16)]! } : night));
+    const ranks = enteringValueRankWindows(tied, clubs.map((team) => ({ date: "2026-11-08", team }))).all;
+    expect(ranks.get("2026-11-08|T1")).toBe(ranks.get("2026-11-08|T2"));
+  });
+});

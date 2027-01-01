@@ -67,7 +67,7 @@ describe("real research", () => {
     { savedAt: "2026-12-10T00:00:00.000Z", entries: [] },
   );
   const props: SavedProp[] = [{ vendorGameId: 1, date: "2026-12-08", away: "BOS", home: "ATL", playerId: 7, stat: "PTS", line: 26.5, over: -110, under: -110 }];
-  const input = { index, logs, props, zones: [], averages: [], advanced: [], tracking: [], schedule: [] };
+  const input = { index, logs, props, zones: [], averages: [], advanced: [], tracking: [], schedule: [], playTypes: [] };
 
   it("ranks a night by hit rate and leaves the grade blank", () => {
     const rows = buildRealLeaders([GAME], input);

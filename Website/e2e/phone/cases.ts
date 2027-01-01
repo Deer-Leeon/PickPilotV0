@@ -112,6 +112,7 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Players filters opp rankings", path: PLAYER, open: "Filters" },
   { name: "Players filters challenging", path: `${PLAYER}&filters=dvp:1~10`, open: "Filters" },
   { name: "Players filters L10 ranks", path: `${PLAYER}&filters=rw:l10,dvp:1~10`, open: "Filters" },
+  { name: "Players filters stacked", path: `${PLAYER}&filters=s:2024,2025,2026,n:20,away,defRtg:21~30,transition:1~20`, open: "Filters" },
   { name: "Players seasons", path: `${PLAYER}&filters=s:2024,2026` },
   { name: "Players more stats", path: PLAYER, click: "[data-stat-tabs] > button" },
   { name: "Players custom line", path: `${PLAYER}&stat=FSPP&tab=log` },

@@ -163,6 +163,16 @@ async function visibleNights(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * Where the current night belongs: third. The menu lists one month, so on the
+ * 1st and 2nd there are fewer nights above it and the list starts at the top.
+ */
+async function pinnedPlace(page: Page, night: string): Promise<number> {
+  const nights = await page.locator("[data-choice]").filter({ visible: true }).evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.choice ?? ""));
+  expect(nights).toContain(night);
+  return Math.min(2, nights.indexOf(night));
+}
+
 test("the date menu opens with the current slate night as the third row", async ({ page }) => {
   expect(await openCase(page, PAGES[0])).toEqual([]);
   await page.locator('nav[aria-label="Context"]').getByRole("button").filter({ visible: true }).first().click();
@@ -170,7 +180,8 @@ test("the date menu opens with the current slate night as the third row", async 
   await expect(menu.first()).toBeVisible();
   const anchor = await page.locator("[data-autofocus]").filter({ visible: true }).getAttribute("data-choice");
   expect(anchor).toBeTruthy();
-  await expect.poll(() => visibleNights(page).then((rows) => rows[2] ?? "")).toBe(anchor);
+  const place = await pinnedPlace(page, anchor!);
+  await expect.poll(() => visibleNights(page).then((rows) => rows[place] ?? "")).toBe(anchor);
 });
 
 test("the date menu still puts the current slate night third from another night", async ({ page }) => {
@@ -178,5 +189,6 @@ test("the date menu still puts the current slate night third from another night"
   await page.locator('nav[aria-label="Context"]').getByRole("button").filter({ visible: true }).first().click();
   const anchor = await page.locator("[data-autofocus]").filter({ visible: true }).getAttribute("data-choice");
   expect(anchor).toBeTruthy();
-  await expect.poll(() => visibleNights(page).then((rows) => rows[2] ?? "")).toBe(anchor);
+  const place = await pinnedPlace(page, anchor!);
+  await expect.poll(() => visibleNights(page).then((rows) => rows[place] ?? "")).toBe(anchor);
 });

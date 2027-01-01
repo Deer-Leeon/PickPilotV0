@@ -4,7 +4,7 @@ import { useId } from "react";
 import { cn } from "@/lib/cn";
 import { RANK_WINDOWS, type RankWindow } from "@/lib/research/oppFilterRanks";
 import { rankWindowOf, type LogFilterChoice } from "@/lib/research/logFilters";
-import { chipClass, picked } from "./FilterChips";
+import { chipClass, picked } from "./FilterChip";
 
 const LABELS: Record<RankWindow, string> = { all: "All", l5: "L5", l10: "L10", l15: "L15" };
 

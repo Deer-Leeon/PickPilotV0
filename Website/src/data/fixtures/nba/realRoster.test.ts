@@ -60,7 +60,7 @@ const entries = [
 const lineup = { date: "2026-12-08", away: "BOS", home: "ATL", source: "projected", lineupStatus: "projected", awayPlayers: [{ playerId: 1, name: "Starter One", position: "G", starter: true }], homePlayers: [] } as const;
 
 function input(lineups = true, posted = props, report = entries, played = logs, rosters: readonly SavedRosterPlayer[] = []) {
-  return { index: indexGoat(lineups ? [{ ...lineup, awayPlayers: [...lineup.awayPlayers], homePlayers: [] }] : [], played, { savedAt: "2026-12-08T12:00:00Z", entries: report }, rosters), logs: played, props: posted, zones: [], averages: [], advanced: [], tracking: [], schedule: [] };
+  return { index: indexGoat(lineups ? [{ ...lineup, awayPlayers: [...lineup.awayPlayers], homePlayers: [] }] : [], played, { savedAt: "2026-12-08T12:00:00Z", entries: report }, rosters), logs: played, props: posted, zones: [], averages: [], advanced: [], tracking: [], schedule: [], playTypes: [] };
 }
 
 const listed = (game: Game, data = input()) => {

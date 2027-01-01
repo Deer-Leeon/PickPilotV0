@@ -95,7 +95,7 @@ function defenseColumns(sides: readonly Side[], limits?: { minGames: number; min
     const nights: GroupPointsNight[] = sides.flatMap((side) =>
       side.unknown[index] || (PERIODS.has(index) && !side.seen[index]) ? [] : [{ date: side.date, team: side.team, points: side.totals[index]! }],
     );
-    return nights.length === 0 ? null : enteringRankWindows(nights, limits?.minGames, limits?.minTeams);
+    return nights.length === 0 ? null : enteringRankWindows(nights, [], limits?.minGames, limits?.minTeams);
   });
 }
 
