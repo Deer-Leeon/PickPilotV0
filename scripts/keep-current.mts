@@ -1680,15 +1680,17 @@ function nextDueAt(today: string): number | null {
   return dues.length > 0 ? Math.min(...dues) : null;
 }
 
+/** Keeps the publishing lock, which lapses after three minutes. A long round renews it again before a rebuild. */
+async function renewLock(): Promise<void> {
+  const client = publishing ? supabaseWriter() : null;
+  if (!client || (await holdUpdaterLock(client, holder))) return;
+  console.log("Another updater holds the lock.");
+  process.exit(1);
+}
+
 async function finishRound(startedAt: number, live: boolean): Promise<void> {
   if (process.env.PICKPILOT_DATA) startCollegeWork();
-  if (publishing) {
-    const client = supabaseWriter();
-    if (client && !(await holdUpdaterLock(client, holder))) {
-      console.log("Another updater holds the lock.");
-      process.exit(1);
-    }
-  }
+  await renewLock();
   await publishNba();
   await publishChecks();
   await publishCbb();
@@ -1715,13 +1717,7 @@ while (true) {
   const today = easternDay(0);
   await refreshEspnScoreboards(today);
   if (nbaLiveNow()) {
-    if (publishing) {
-      const client = supabaseWriter();
-      if (client && !(await holdUpdaterLock(client, holder))) {
-        console.log("Another updater holds the lock.");
-        process.exit(1);
-      }
-    }
+    await renewLock();
     await refreshNbaTapes(true);
     await refreshLiveOdds(today);
     await finishRound(startedAt, true);
@@ -1790,6 +1786,7 @@ while (true) {
   if (!nbaLiveNow()) await refreshNbaTapes();
   if (!nbaLiveNow() && nightStatsDue(readJson<ScheduleRow[]>("real-schedule.json"), { now: Date.now(), triedAt: nightStatsAt }) && statsNight()) await refreshNightStats();
 
+  await renewLock();
   if (quiet()) {
     if (averagesFor !== today && finalsToday() > 0) await refreshAverages();
     publishDaily();
