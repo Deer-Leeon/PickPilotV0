@@ -177,15 +177,22 @@ export async function publishStudioFiles(ask: StudioPublishAsk = {}): Promise<nu
         .catch((error: Error) => console.log(`Fallback save not written: ${error.message}`));
     }
     if (full) {
-      const stored = await retry(30_000, () => listStudioFiles(client));
-      const unused = stored.filter((file) => !reached.has(file.hash)).map((file) => file.hash);
-      const rested = fullPassDue(state, started);
-      const expired = rested ? expiredFiles(state.unused, unused) : [];
-      if (expired.length > 0) await removeStudioFiles(client, expired);
-      for (const hash of expired) uploaded.delete(hash);
-      done = { ...done, unused: rested ? unused : state.unused, fullAt: started };
+      // Every night is built and sent. Clearing old files can fail without asking for all of it again.
+      done = { ...done, fullAt: started };
       keep();
-      if (expired.length > 0) console.log(`Removed ${expired.length} unused files.`);
+      try {
+        const stored = await retry(30_000, () => listStudioFiles(client));
+        const unused = stored.filter((file) => !reached.has(file.hash)).map((file) => file.hash);
+        const rested = fullPassDue(state, started);
+        const expired = rested ? expiredFiles(state.unused, unused) : [];
+        if (expired.length > 0) await removeStudioFiles(client, expired);
+        for (const hash of expired) uploaded.delete(hash);
+        done = { ...done, unused: rested ? unused : state.unused };
+        keep();
+        if (expired.length > 0) console.log(`Removed ${expired.length} unused files.`);
+      } catch (error) {
+        console.log(`Unused files kept: ${(error as Error).message}`);
+      }
     }
     return 0;
   } catch (error) {
