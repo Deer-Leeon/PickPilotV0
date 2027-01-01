@@ -915,10 +915,14 @@ html[data-reading-section="matchup-game"] [data-section-nav] a[href="#matchup-ga
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  /* Width 0 clips the 18rem panel. Left-aligned, the panel rides the growing slot and slides in from the right. */
+  /* Width 0 clips the 18rem panel. Left-aligned, the panel rides the growing slot and slides in from the right.
+     The chart sets the row height. The panel fills that height and scrolls, so extra filters do not stretch the card.
+     The top inset keeps Clear all and Filters clear of the scrolling panel. */
   [data-prop-filters] [data-filter-drawer] {
     display: flex;
+    position: relative;
     justify-content: flex-start;
+    align-self: stretch;
     width: 0;
     min-width: 0;
     min-height: 0;
@@ -927,8 +931,13 @@ html[data-reading-section="matchup-game"] [data-section-nav] a[href="#matchup-ga
     visibility: hidden;
   }
   [data-prop-filters] [data-filter-drawer] > * {
+    position: absolute;
+    top: 3rem;
+    bottom: 0;
+    left: 0;
     width: 18rem;
-    flex: 0 0 18rem;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
   [data-prop-filters]:has(input[data-filter-open]:checked) [data-filter-drawer] {
     width: 18rem;

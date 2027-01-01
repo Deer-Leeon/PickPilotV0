@@ -86,7 +86,7 @@ export function PropChartArea({
               tonightRanks={ranks} playRanksAsOf={upcoming.playRanksAsOf}
               hideClear
               onChange={onChoice}
-              className="h-full bg-inset"
+              className="bg-inset"
             />
           </div>
         </div>

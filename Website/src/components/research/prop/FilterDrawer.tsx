@@ -138,7 +138,7 @@ export function FilterDrawer({
   };
 
   return (
-    <div data-filter-body="" data-filtering={searching ? "" : undefined} className={cn("flex min-h-0 flex-col gap-3 overflow-y-auto", hideClear ? "px-3 pt-12 pb-3" : "p-3", className)}>
+    <div data-filter-body="" data-filtering={searching ? "" : undefined} className={cn("flex min-h-0 flex-col gap-3 overflow-y-auto", hideClear ? "px-3 pt-2 pb-3" : "p-3", className)}>
       {hideClear ? null : (
         <div className="flex justify-end">
           <button type="button" data-clear-filters="" onClick={clear} className={cn("rounded-md px-2 py-1 text-caption font-medium max-sm:h-11", clean ? "text-fg-subtle" : "bg-control text-fg-soft hover:bg-control-hover active:bg-control-hover")}>
