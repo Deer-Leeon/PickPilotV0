@@ -29,6 +29,7 @@ function game(value: number, out: readonly string[]): PlayerGameLogEntry {
     usg: 20,
     oppRanks: {} as OppRanks,
     teammatesOut: [...out],
+    teammatesWith: ["porzingis", "robinson"].filter((id) => !out.includes(id)),
   };
 }
 
@@ -72,6 +73,17 @@ describe("teammateAbsences", () => {
     expect(lines.map((line) => line.name)).toEqual(["Robinson", "Porzingis"]);
     expect(lines[0]).toMatchObject({ games: 2, without: 18, together: 10, tone: "good" });
     expect(lines[1]).toMatchObject({ games: 2, without: 12, together: 13, tone: null });
+  });
+
+  it("leaves a game outside his tenure off both sides", () => {
+    const log = [
+      ...Array.from({ length: 4 }, () => game(20, ["porzingis"])),
+      ...Array.from({ length: 4 }, () => game(10, [])),
+      { ...game(40, []), teammatesOut: [], teammatesWith: [] },
+    ];
+    expect(teammateAbsences(log, "PTS", [porzingis])).toEqual([
+      { id: "porzingis", name: "Porzingis", games: 4, without: 20, together: 10, noun: "points", tone: "good" },
+    ]);
   });
 
   it("has nothing to say about a double-double", () => {

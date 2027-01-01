@@ -1,9 +1,12 @@
 import type { PlayerResearch, StatId } from "@/data/types";
 import { formatAverage, formatPercent, formatSigned, lastName } from "@/lib/format";
 import { gradeTone, isTopGrade } from "../grades";
-import { propWindowGames, type PropWindow } from "../propWindows";
+import { PROP_WINDOWS, propWindowGames, type PropWindow } from "../propWindows";
 import { summarizeComps } from "../similar";
-import { STAT_FAMILIES, formatPropLine, getStatValue, hasAverage } from "../stats";
+import { chartResearch, chartStat, offeredChartStats } from "../chartMarket";
+import { chartWindow } from "../logFilters";
+import { pickLabel } from "../propWording";
+import { STAT_FAMILIES, hasForm, statValues } from "../stats";
 import { POSITION_GROUP_NAMES, splitName } from "../studio/breakdownLabels";
 import { computeHitRate } from "../hitRate";
 import { recentForm, teammateSplit } from "./signals";
@@ -41,19 +44,23 @@ export interface PlayerMarketStandOutInput {
  * fared, and the schedule. Only what the page `shows` is called out, and each
  * finding points at the spot that shows it.
  */
-export function playerMarketStandOuts({ research, stat, window }: PlayerMarketStandOutInput, shows: PlayerPageShows): StandOut[] {
+export function playerMarketStandOuts({ research: whole, stat, window }: PlayerMarketStandOutInput, shows: PlayerPageShows): StandOut[] {
+  if (!whole.props.some((entry) => entry.stat === stat)) return [];
+  const research = chartResearch(whole, stat);
   const { player, opponent, gameLog, priorLog, upcoming, teammateOut } = research;
+  const olderLog = research.olderLog ?? [];
   const prop = research.props.find((entry) => entry.stat === stat);
   if (!prop) return [];
   const statLabel = STAT_FAMILIES[stat].shortLabel;
-  const games = propWindowGames(gameLog, priorLog, opponent.abbr, window);
-  const values = games.map((game) => getStatValue(game, stat));
+  const games = propWindowGames(gameLog, priorLog, opponent.abbr, window, olderLog);
+  const values = statValues(games, stat);
+  const worded = { milestone: prop.milestone, book: prop.over.book };
   const hit = computeHitRate(values, prop.line);
   const phrase = samplePhrase(window, games.length);
   const record =
     hit.total >= MIN_STAND_OUT_SAMPLE
-      ? overRecord(prop.line, stat, hit.hits, hit.total, phrase)
-      : `Over ${formatPropLine(prop.line, stat)} · ${hit.total > 0 ? phrase : `no games ${phrase}`}`;
+      ? overRecord(prop.line, stat, hit.hits, hit.total, phrase, worded)
+      : `${pickLabel({ stat, line: prop.line, ...worded })} · ${hit.total > 0 ? phrase : `no games ${phrase}`}`;
   const kinds: StandOut[][] = [];
 
   // The same games and the same count as the chart. No decided games means nothing to say, never 0%.
@@ -72,7 +79,7 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
   }
 
   const dvp = upcoming.oppRanks.dvp;
-  const dvpTone = typeof dvp === "number" && Number.isFinite(dvp) ? defenseTone(dvp) : null;
+  const dvpTone = !STAT_FAMILIES[stat].lowerIsBetter && typeof dvp === "number" && Number.isFinite(dvp) ? defenseTone(dvp) : null;
   kinds.push([
     ...(dvpTone
       ? [
@@ -90,7 +97,7 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
     ...splitStandOuts(research, stat, splitName, shows.splits),
   ]);
 
-  const form = hasAverage(stat) && window !== "h2h" && window !== "prior" ? recentForm(values) : null;
+  const form = hasForm(stat) && window !== "h2h" && window !== "prior" ? recentForm(values) : null;
   if (form) {
     kinds.push([
       {
@@ -105,7 +112,8 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
     ]);
   }
 
-  const split = teammateOut && hasAverage(stat) ? teammateSplit(gameLog, stat, teammateOut.id) : null;
+  const mateId = teammateOut?.playerId ?? null;
+  const split = mateId && hasForm(stat) ? teammateSplit(gameLog, stat, mateId) : null;
   if (teammateOut && split) {
     kinds.push([
       {
@@ -152,4 +160,17 @@ export function playerMarketStandOuts({ research, stat, window }: PlayerMarketSt
   }
 
   return pickStandOuts(kinds);
+}
+
+/** The findings for the market a Players address charts. A custom line has none. */
+export function addressedStandOuts(
+  research: PlayerResearch,
+  query: { stat?: string | string[] | null; cat?: string | string[] | null; window?: string | string[] | null },
+  offered: readonly StatId[],
+  featured: StatId | null,
+): StandOut[] {
+  const one = (value: string | string[] | null | undefined) => (typeof value === "string" ? value : null);
+  const stat = chartStat({ stat: one(query.stat), cat: one(query.cat) }, offeredChartStats(research, offered), featured);
+  const window = chartWindow(PROP_WINDOWS.find((entry) => entry === query.window), research.gameLog, research.priorLog, research.olderLog);
+  return playerMarketStandOuts({ research, stat, window }, STUDIO_PLAYER_SHOWS);
 }

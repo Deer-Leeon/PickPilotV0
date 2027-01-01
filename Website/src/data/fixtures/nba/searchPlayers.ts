@@ -1,5 +1,8 @@
+import { hasMark } from "@/lib/research/injuryMark";
 import { headshotFor } from "./headshots";
+import type { GoatIndex } from "./realMatchup";
 import { loadGoatIndex } from "./realMatchupLoad";
+import { loadSearchAppearances } from "./searchAppearances";
 import type { SearchPlayer } from "@/lib/search/catalog";
 import { savedNbaRevision } from "../../savedNba";
 
@@ -18,7 +21,12 @@ export function loadSearchPlayers(): SearchPlayer[] {
   const revision = savedNbaRevision();
   if (cached && cachedRevision === revision) return cached;
   cachedRevision = revision;
-  const index = loadGoatIndex();
+  cached = searchPlayers(loadGoatIndex(), (id) => loadSearchAppearances().players[id] !== undefined);
+  return cached;
+}
+
+/** `listed` says whether any Players night lists a player. */
+export function searchPlayers(index: GoatIndex, listed: (id: string) => boolean): SearchPlayer[] {
   const seen = new Map<number, Sighting>();
   const put = (id: number, name: string, team: string, position: string, date: string) => {
     const have = seen.get(id);
@@ -32,6 +40,15 @@ export function loadSearchPlayers(): SearchPlayer[] {
     for (const player of lineup.awayPlayers) put(player.playerId, player.name, lineup.away, player.position, lineup.date);
     for (const player of lineup.homePlayers) put(player.playerId, player.name, lineup.home, player.position, lineup.date);
   }
+  for (const row of [...index.rosters.values()].flat()) put(row.playerId, row.name, row.team, row.position, "9999");
+  // The report names his club now. A player known only from it counts when a night lists him.
+  for (const entry of [...index.injuries.values()].flat()) {
+    if (!hasMark(entry.status)) continue;
+    const have = seen.get(entry.playerId);
+    const slug = index.slugs.get(entry.playerId);
+    if (have) seen.set(entry.playerId, { ...have, team: entry.team });
+    else if (slug && listed(slug)) put(entry.playerId, entry.name, entry.team, entry.position, "");
+  }
   const players: SearchPlayer[] = [];
   for (const [id, row] of seen) {
     const slug = index.slugs.get(id);
@@ -44,7 +61,5 @@ export function loadSearchPlayers(): SearchPlayer[] {
       headshotKey: headshotFor(id, row.name),
     });
   }
-  players.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  cached = players;
-  return players;
+  return players.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }

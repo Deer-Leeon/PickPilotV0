@@ -76,6 +76,26 @@ describe("scheduleGames", () => {
     ]);
   });
 
+  it("keeps the playoff flag when the feed gives one", () => {
+    const pages = [
+      page("games:2025:0", "games", [
+        {
+          id: 3,
+          date: "2026-04-20",
+          season: 2025,
+          datetime: "2026-04-20T23:30:00.000Z",
+          status_state: "final",
+          postseason: true,
+          visitor_team_score: 110,
+          home_team_score: 104,
+          visitor_team: { abbreviation: "BOS" },
+          home_team: { abbreviation: "NYK" },
+        },
+      ]),
+    ];
+    expect(scheduleGames(pages, 2025)[0]?.postseason).toBe(true);
+  });
+
   it("keeps the score of a game in progress, and lets a later page replace it", () => {
     const early = page("games:2026:0", "games", [
       {

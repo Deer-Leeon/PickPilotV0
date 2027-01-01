@@ -1,7 +1,7 @@
 import type { MatchupSample, StatId, StatWindow } from "@/data/types";
 import type { LeaderWindow } from "../leaders";
 import type { SampleWindow } from "../sample";
-import { formatPropLine } from "../stats";
+import { pickLabel, type WordedLine } from "../propWording";
 
 /**
  * Stand Outs say what every percentage and grade covers: the market and the
@@ -9,9 +9,9 @@ import { formatPropLine } from "../stats";
  * its records through these, so a finding reads the same wherever it shows.
  */
 
-type AnyWindow = StatWindow | SampleWindow | LeaderWindow | MatchupSample;
+type AnyWindow = StatWindow | SampleWindow | LeaderWindow | MatchupSample | "l15";
 
-const WINDOW_GAMES = { l3: 3, l5: 5, l10: 10, l20: 20 } as const;
+const WINDOW_GAMES = { l3: 3, l5: 5, l10: 10, l15: 15, l20: 20 } as const;
 
 /**
  * "last 5", "last 10", "this season", "last season", "head to head".
@@ -31,6 +31,6 @@ export function sampleRecord(hits: number, total: number, phrase: string): strin
 }
 
 /** "Over 28.5 PTS · 8 of 12 this season" */
-export function overRecord(line: number, stat: StatId, hits: number, total: number, phrase: string): string {
-  return `Over ${formatPropLine(line, stat)} · ${sampleRecord(hits, total, phrase)}`;
+export function overRecord(line: number, stat: StatId, hits: number, total: number, phrase: string, how: Pick<WordedLine, "milestone" | "book"> = {}): string {
+  return `${pickLabel({ stat, line, ...how })} · ${sampleRecord(hits, total, phrase)}`;
 }

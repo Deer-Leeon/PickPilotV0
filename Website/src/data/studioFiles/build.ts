@@ -17,6 +17,7 @@ import { loadRealLeaders, loadRealMatchups, loadRealProfiles, loadRealResearch, 
 import { loadRealGames } from "../fixtures/nba/realSchedule";
 import type { SavedPlayGame } from "../fixtures/nba/realPlays";
 import { nbaDir } from "../dataPaths";
+import { loadSearchAppearances } from "../fixtures/nba/searchAppearances";
 import { loadSearchPlayers } from "../fixtures/nba/searchPlayers";
 import { loadSearchTrends } from "../fixtures/nba/searchTrends";
 import { slimLog } from "../shareSeasonCards";
@@ -66,7 +67,7 @@ export function buildPlayerNight(date: string): BuiltNight {
     if (partner) partners[player.id] = partner.id;
   }
   const players = new Map(
-    research.map((item) => [item.player.id, toPlayerFile({ ...item, gameLog: slimLog(item.gameLog), priorLog: slimLog(item.priorLog) })]),
+    research.map((item) => [item.player.id, toPlayerFile({ ...item, gameLog: slimLog(item.gameLog), priorLog: slimLog(item.priorLog), olderLog: slimLog(item.olderLog ?? []) })]),
   );
   return { board: { games, matchups: matchups.map(nightMatchup), rows: packBoardRows(rows), partners }, players };
 }
@@ -98,7 +99,7 @@ const sharedBuilders: { [K in SharedKey]: () => SharedFiles[K] } = {
       playerNights: [...savedPlayerNightDates()].sort(),
     };
   },
-  search: () => ({ players: loadSearchPlayers(), trends: loadSearchTrends() }),
+  search: () => ({ players: loadSearchPlayers(), trends: loadSearchTrends(), appearances: loadSearchAppearances() }),
   // The best last-10 hit rates in the league, from each club's latest final.
   performers: () => {
     const games = latestTeamGames(loadRealGames(DEFAULT_SEASON));

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
+import { InjuryMark } from "@/components/research/InjuryMark";
 import type { BroadcastPropPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { cn } from "@/lib/cn";
 import { formatAverage } from "@/lib/format";
@@ -21,7 +22,7 @@ interface PropPlayerHeaderProps {
   hideMatchup?: boolean;
 }
 
-/** Who is on the chart: his full name, team, matchup, tip time, and the games without a teammate who is out. */
+/** Who is on the chart: his full name, injury mark, team, matchup, tip time, and the games without a teammate who is out. */
 export function PropPlayerHeader({ player, tip, display = false, absences = [], action, game, hideMatchup = false }: PropPlayerHeaderProps) {
   const matchup = `${player.teamAbbr} ${player.isHome ? "vs" : "@"} ${player.opponentAbbr}`;
   return (
@@ -34,11 +35,16 @@ export function PropPlayerHeader({ player, tip, display = false, absences = [], 
             <h2 className={cn("min-w-0", display ? "font-display text-title font-bold tracking-tight break-words text-fg" : "text-title font-semibold break-words text-fg")}>{player.name}</h2>
             {action}
           </div>
-          <p className="text-label text-fg-muted">
+          <p className={cn("text-label text-fg-muted", player.injury && "max-sm:py-3")}>
             {player.position}
+            {player.injury ? (
+              <>
+                {player.position ? " · " : ""}
+                <InjuryMark mark={player.injury} written />
+              </>
+            ) : null}
             {hideMatchup ? "" : ` · ${matchup}`}
             {!hideMatchup && tip ? ` · ${tip}` : ""}
-            {player.out ? " · Out" : ""}
           </p>
           {absences.length > 0 ? (
             <div className="mt-1 space-y-0.5">

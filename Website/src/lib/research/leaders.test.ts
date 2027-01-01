@@ -33,7 +33,7 @@ describe("leader rows", () => {
     const { stat } = leader.target;
     const prop = SAMPLE_TATUM.props.find((candidate) => candidate.stat === stat);
     if (!prop) throw new Error("Leader points at a missing prop");
-    const hits = SAMPLE_TATUM.gameLog.filter((game) => getStatValue(game, stat) > prop.line).length;
+    const hits = SAMPLE_TATUM.gameLog.filter((game) => (getStatValue(game, stat) ?? 0) > prop.line).length;
     expect(leader.hits).toBe(hits);
     expect(leader.sample).toBe(SAMPLE_TATUM.gameLog.length);
   });

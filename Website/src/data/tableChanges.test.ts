@@ -4,7 +4,7 @@ import { syncWait } from "./syncWait";
 import { tableChanges } from "./tableChanges";
 
 const base: SavedNba = {
-  revision: 0, schedule: [], lines: [], bdlLines: [], logs: [], lineups: [], injuries: { savedAt: null, entries: [] }, props: [], zones: [], averages: [], advanced: [], standings: [], gameIds: [],
+  revision: 0, schedule: [], lines: [], bdlLines: [], logs: [], lineups: [], injuries: { savedAt: null, entries: [] }, props: [], zones: [], averages: [], advanced: [], tracking: [], standings: [], gameIds: [], rosters: [],
 };
 const prop = (date: string, line: number) => ({ date, line }) as SavedNba["props"][number];
 const save = (...props: SavedNba["props"]): SavedNba => ({ ...base, props });

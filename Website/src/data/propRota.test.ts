@@ -59,9 +59,11 @@ describe("nextPropGame", () => {
 });
 
 describe("propChecks", () => {
-  it("spends two of five on props, one during live games, and more on the paid plan", () => {
+  it("spends two of five on props, one during live games, and only the due games on the paid plan", () => {
     expect(propChecks(5, 1)).toBe(2);
     expect(propChecks(5, 3)).toBe(1);
-    expect(propChecks(600, 3)).toBe(10);
+    expect(propChecks(600, 3, 4)).toBe(4);
+    expect(propChecks(600, 3, 0)).toBe(0);
+    expect(propChecks(600, 3)).toBeGreaterThanOrEqual(15);
   });
 });

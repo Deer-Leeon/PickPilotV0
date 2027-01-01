@@ -6,14 +6,19 @@
  * last page of the projection list. Books post those later, so a blank page
  * is asked again. Requests wait on the key's own rate-limit headers.
  *
- *   node --experimental-strip-types scripts/pull-goat.mts
- *   node --experimental-strip-types scripts/pull-goat.mts 2025
+ *   node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/pull-goat.mts
+ *   node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/pull-goat.mts 2025
+ *   node --experimental-strip-types --import ./Website/scripts/node-ts.mjs scripts/pull-goat.mts 2024
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lineGame, mergePrices, propGame, startedGames } from "../Website/src/data/closingPrices.ts";
-import { reduceFeeds, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
+import { lineGame, mergePrices, mergeProps, startedGames } from "../Website/src/data/closingPrices.ts";
+import { mergeKeepingBackfill } from "../Website/src/data/nbaPropFill.ts";
+import { keepFilledStats } from "../Website/src/data/nbaStatFill.ts";
+import { saveBookProps } from "../Website/src/data/bookPropsFile.ts";
+import { fetchActiveRosters } from "../Website/src/data/nbaRostersPull.ts";
+import { advancedRows, bookProps, propsUrl, reduceFeeds, shotZones, trimPropsBody, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
 import type { SavedGameLine } from "../Website/src/data/fixtures/nba/realLines.ts";
 import {
   boxDates,
@@ -26,6 +31,7 @@ import {
   vendorTeamIds,
   type GoatKind,
   type GoatPage,
+  type SavedPlayerGame,
 } from "../Website/src/data/fixtures/nba/realGoat.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -36,6 +42,7 @@ const GAP_MS = 12_500;
 const LINEUP_BATCH = 15;
 const CURRENT_SEASON = 2026;
 const PRIOR_SEASON = 2025;
+const OLDER_SEASON = 2024;
 /** How many Eastern days ahead an empty live prop or projection is still asked for. */
 const LIVE_HORIZON_DAYS = 7;
 const averageFeeds: readonly (readonly [string, string])[] = [
@@ -133,7 +140,7 @@ function injuryStamp(): string | null {
 function publish(injuriesSavedAt: string | null = injuryStamp()): ReturnType<typeof reduceGoat> {
   const snapshot = reduceGoat([...saved.values()], injuriesSavedAt);
   writeFileSync(resolve(fixtureDir, "real-game-ids.json"), `${JSON.stringify(snapshot.ids)}\n`);
-  writeFileSync(resolve(fixtureDir, "real-player-games.json"), `${JSON.stringify(snapshot.playerGames)}\n`);
+  writeFileSync(resolve(fixtureDir, "real-player-games.json"), `${JSON.stringify(keepFilledStats(savedList<SavedPlayerGame>("real-player-games.json"), snapshot.playerGames))}\n`);
   writeFileSync(resolve(fixtureDir, "real-lineups.json"), `${JSON.stringify(snapshot.lineups)}\n`);
   writeFileSync(resolve(fixtureDir, "real-injuries.json"), `${JSON.stringify(snapshot.injuries)}\n`);
   writeFileSync(resolve(fixtureDir, "real-goat-gaps.json"), `${JSON.stringify(snapshot.gaps)}\n`);
@@ -158,7 +165,8 @@ function publishFeeds(ids: ReturnType<typeof reduceGoat>["ids"]): void {
   const feeds = reduceFeeds([...saved.values()], ids);
   const started = startedGames(savedList("real-schedule.json"), Date.now());
   const lines = mergePrices(savedList<SavedGameLine>("real-bdl-lines.json"), feeds.lines, lineGame, started);
-  const props = mergePrices(savedList<SavedProp>("real-props.json"), feeds.props, propGame, started);
+  const held = savedList<SavedProp>("real-props.json");
+  const props = mergeKeepingBackfill(held, mergeProps(held, feeds.props, started));
   writeFileSync(resolve(fixtureDir, "real-team-averages.json"), `${JSON.stringify(feeds.averages)}\n`);
   writeFileSync(resolve(fixtureDir, "real-advanced.json"), `${JSON.stringify(feeds.advanced)}\n`);
   writeFileSync(resolve(fixtureDir, "real-bdl-lines.json"), `${JSON.stringify(lines)}\n`);
@@ -291,18 +299,10 @@ function oddsUrl(date: string, opening: boolean, cursor?: number): string {
   return url.toString();
 }
 
-function propsUrl(vendorId: number, opening: boolean): string {
-  const url = new URL(opening ? "https://api.balldontlie.io/nba/v2/odds/player_props/opening" : "https://api.balldontlie.io/v2/odds/player_props");
-  url.searchParams.set("game_id", String(vendorId));
-  url.searchParams.append("vendors[]", "fanduel");
-  return url.toString();
-}
-
 function shotsUrl(teamId: number, season: number, cursor?: number): string {
   const url = new URL("https://api.balldontlie.io/nba/v1/shot_charts");
   url.searchParams.append("seasons[]", String(season));
   url.searchParams.append("team_ids[]", String(teamId));
-  url.searchParams.set("season_type", "regular");
   url.searchParams.set("per_page", "100");
   if (cursor) url.searchParams.set("cursor", String(cursor));
   return url.toString();
@@ -341,6 +341,14 @@ async function walk(kind: GoatKind, urlFor: (cursor?: number) => string, keyFor:
 loadCheckpoint();
 writeSchedule(PRIOR_SEASON);
 
+// `node scripts/pull-goat.mts 2024` fetches 2024-25 schedule, boxes, advanced stats and shot zones.
+// It merges into the saved files. The checkpoint does not hold 2025-26 or 2026-27, so a full rewrite would drop them.
+if (process.argv[2] === "2024") {
+  await pullOlderSeason();
+  console.log("Feeds saved.");
+  process.exit(0);
+}
+
 // `node scripts/pull-goat.mts 2025` fetches only last season. A full run still does it at the end.
 if (process.argv[2] === "2025") {
   await walkSeason(PRIOR_SEASON, reduceGoat([...saved.values()], injuryStamp()));
@@ -376,6 +384,14 @@ await walk("injuries", (cursor) => injuriesUrl(cursor), (cursor) => `injuries:${
 snapshot = publish(savedAt);
 console.log(`Gaps: ${snapshot.gaps.boxDates.length} box dates, ${snapshot.gaps.lineupIds.length} lineups.`);
 
+const rosters = await fetchActiveRosters((url) => callOptional(url));
+if (rosters && rosters.length > 0) {
+  writeFileSync(resolve(fixtureDir, "real-rosters.json"), `${JSON.stringify(rosters)}\n`);
+  console.log(`Saved ${rosters.length} active players.`);
+} else {
+  console.log("Active roster: no full answer.");
+}
+
 for (const date of scheduledDates(snapshot.ids, CURRENT_SEASON)) {
   if (inLiveWindow(date)) dropEmptyLive(`projected:date:${date}:`);
   await walk("projected", (cursor) => projectedDateUrl(date, cursor), (cursor) => `projected:date:${date}:${cursor ?? 0}`, true);
@@ -406,9 +422,12 @@ for (const game of snapshot.ids) {
   const savedPage = saved.get(pageKey);
   const stillOpen = !opening && game.state === "scheduled" && inLiveWindow(game.date) && savedPage !== undefined && listIsEmpty(savedPage.body);
   if (savedPage && !stillOpen) continue;
-  const body = await callOptional(propsUrl(game.vendorId, opening));
+  // Games already played keep the FanDuel lines the rest of the history has.
+  const body = await callOptional(propsUrl(game.vendorId, opening, { fanduelOnly: opening }));
   if (body === null) continue;
-  remember({ key: pageKey, kind: "props", body });
+  const page: GoatPage = { key: pageKey, kind: "props", body: trimPropsBody(body) };
+  remember(page);
+  if (!opening) saveBookProps(bookProps([page], [game]), startedGames(savedList("real-schedule.json"), Date.now()), resolve(dirname(liveFile), "prop-books"));
   const count = Array.isArray((body as { data?: unknown }).data) ? (body as { data: unknown[] }).data.length : 0;
   console.log(`${pageKey} ${count}`);
 }
@@ -445,7 +464,7 @@ function writeSchedule(season: number): void {
   const refreshed = existing.map((row) => {
     const fresh = incoming.get(`${row.date}|${row.away}|${row.home}`);
     if (!fresh) return row;
-    const rowSeason = row.season ?? (row.date < "2026-08-01" ? 2025 : 2026);
+    const rowSeason = row.season ?? (row.date < "2025-08-01" ? 2024 : row.date < "2026-08-01" ? 2025 : 2026);
     if (rowSeason !== season) return row;
     const clockChanged = (row.period ?? null) !== (fresh.period ?? null) || (row.clock ?? null) !== (fresh.clock ?? null) || (row.gameStatus ?? null) !== (fresh.gameStatus ?? null);
     const same =
@@ -485,6 +504,64 @@ function writeSchedule(season: number): void {
   console.log(`Schedule updated ${updated} and added ${added.length} games for ${season}.`);
 }
 
+/**
+ * 2024-25 history for the Players chart: schedule, box scores, advanced stats
+ * and shot zones. Lineups, odds and props stay off, because those feeds are
+ * empty or unused for that season. Rows already saved for later seasons stay.
+ */
+async function pullOlderSeason(): Promise<void> {
+  await walk("games", (cursor) => gamesUrl(OLDER_SEASON, cursor), (cursor) => `games:${OLDER_SEASON}:${cursor ?? 0}`);
+  writeSchedule(OLDER_SEASON);
+  const pages = [...saved.values()];
+  const incoming = reduceGoat(pages, injuryStamp());
+  const ids = mergeBy(
+    savedList<ReturnType<typeof reduceGoat>["ids"][number]>("real-game-ids.json").filter((game) => game.season !== OLDER_SEASON),
+    incoming.ids.filter((game) => game.season === OLDER_SEASON),
+    (game) => String(game.vendorId),
+  ).sort((a, b) => a.date.localeCompare(b.date) || a.away.localeCompare(b.away) || a.home.localeCompare(b.home));
+  writeFileSync(resolve(fixtureDir, "real-game-ids.json"), `${JSON.stringify(ids)}\n`);
+
+  for (const date of boxDates(ids).filter((date) => ids.some((game) => game.date === date && game.season === OLDER_SEASON))) {
+    const pageKey = `box:${date}`;
+    if (saved.has(pageKey)) continue;
+    const body = await callOptional(boxUrl(date));
+    if (body === null) continue;
+    remember({ key: pageKey, kind: "box", body });
+    console.log(pageKey);
+  }
+  const boxes = reduceGoat([...saved.values()], injuryStamp()).playerGames.filter((row) => row.season === OLDER_SEASON);
+  const held = savedList<SavedPlayerGame>("real-player-games.json");
+  const logs = [...held.filter((row) => row.season !== OLDER_SEASON), ...keepFilledStats(held.filter((row) => row.season === OLDER_SEASON), boxes)].sort(
+    (a, b) => a.season - b.season || a.date.localeCompare(b.date) || a.away.localeCompare(b.away) || a.home.localeCompare(b.home) || a.playerId - b.playerId,
+  );
+  writeFileSync(resolve(fixtureDir, "real-player-games.json"), `${JSON.stringify(logs)}\n`);
+  console.log(`Saved ${ids.length} game ids and ${logs.length} player games.`);
+
+  await walk("advanced", (cursor) => advancedUrl(OLDER_SEASON, cursor), (cursor) => `advanced:${OLDER_SEASON}:${cursor ?? 0}`, true);
+  const advanced = [
+    ...savedList<{ season: number }>("real-advanced.json").filter((row) => row.season !== OLDER_SEASON),
+    ...advancedRows([...saved.values()]).filter((row) => row.season === OLDER_SEASON),
+  ];
+  writeFileSync(resolve(fixtureDir, "real-advanced.json"), `${JSON.stringify(advanced)}\n`);
+  console.log(`Advanced rows ${advanced.length}.`);
+
+  for (const teamId of vendorTeamIds([...saved.values()])) {
+    await walk("shots", (cursor) => shotsUrl(teamId, OLDER_SEASON, cursor), (cursor) => `shots:${OLDER_SEASON}:${teamId}:${cursor ?? 0}`, true);
+  }
+  const zones = [
+    ...savedList<{ season: number }>("real-shot-zones.json").filter((row) => row.season !== OLDER_SEASON),
+    ...shotZones([...saved.values()], ids).filter((row) => row.season === OLDER_SEASON),
+  ];
+  writeFileSync(resolve(fixtureDir, "real-shot-zones.json"), `${JSON.stringify(zones)}\n`);
+  console.log(`Shot zones ${zones.length}. Season ${OLDER_SEASON} saved.`);
+}
+
+function mergeBy<T>(held: readonly T[], incoming: readonly T[], keyOf: (row: T) => string): T[] {
+  const next = new Map(held.map((row) => [keyOf(row), row]));
+  for (const row of incoming) next.set(keyOf(row), row);
+  return [...next.values()];
+}
+
 /** Lineups, opening lines, props, averages, advanced stats, and regular-season shot charts for one season. Pages already saved are skipped. */
 async function walkSeason(season: number, snapshot: ReturnType<typeof reduceGoat>): Promise<void> {
   for (const group of chunk(startedVendorIds(snapshot.ids, season), LINEUP_BATCH)) {
@@ -516,7 +593,7 @@ async function walkSeason(season: number, snapshot: ReturnType<typeof reduceGoat
     if (game.season !== season || (game.state !== "final" && game.state !== "in_progress")) continue;
     const pageKey = `props:opening:${game.vendorId}`;
     if (saved.has(pageKey)) continue;
-    const body = await callOptional(propsUrl(game.vendorId, true));
+    const body = await callOptional(propsUrl(game.vendorId, true, { fanduelOnly: true }));
     if (body === null) continue;
     remember({ key: pageKey, kind: "props", body });
     const count = Array.isArray((body as { data?: unknown }).data) ? (body as { data: unknown[] }).data.length : 0;

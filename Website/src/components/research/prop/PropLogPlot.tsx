@@ -4,6 +4,7 @@ import type { CSSProperties, HTMLAttributes } from "react";
 import { teamLogoUrl } from "@/components/media/imageUrls";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import { useImageStatus } from "@/components/media/useImageStatus";
+import { CheckIcon } from "@/components/shell/icons";
 import { SideScroller } from "@/components/ui/SideScroller";
 import { cn } from "@/lib/cn";
 import { formatMonthDay } from "@/lib/format";
@@ -85,6 +86,17 @@ export interface TrendLayer {
   tonight: { caption: string; favorable: boolean } | null;
 }
 
+/** A hit or a miss on a yes or no. */
+function Mark({ bar }: { bar: LogColumn }) {
+  if (!bar.played) return <span className="self-center text-caption font-medium text-fg-subtle">Out</span>;
+  const word = bar.hit ? "Yes" : "No";
+  return (
+    <span role="img" aria-label={word} title={word} data-mark={bar.hit ? "hit" : "miss"} className={cn("flex size-6 items-center justify-center rounded-full text-label font-semibold @md:size-8", bar.hit ? "bg-good text-on-good" : "bg-control text-fg-muted")}>
+      {bar.hit ? <CheckIcon className="size-4" /> : <span aria-hidden="true">×</span>}
+    </span>
+  );
+}
+
 /** The bars, the line, and the dates. A short row stays centered in the plot. */
 export function PropLogPlot({
   bars,
@@ -92,7 +104,10 @@ export function PropLogPlot({
   ratio,
   layers,
   resetKey,
+  marks = false,
 }: {
+  /** A hit or a miss for each game in place of bars and a line. */
+  marks?: boolean;
   bars: readonly LogColumn[];
   peak: number;
   ratio: number;
@@ -119,19 +134,25 @@ export function PropLogPlot({
           })}
         </div>
       ))}
-      <div data-bar-values="" className={cn(row, "mt-4")}>
-        {bars.map((bar) => (
-          <span key={bar.id} {...marked(bar, "block")} className={cn(column, "text-center text-label font-semibold tabular-nums", bar.played ? "text-fg" : "text-caption font-medium text-fg-subtle")}>
+      <div data-bar-values="" data-mark-row={marks ? "" : undefined} className={cn(row, "mt-4")}>
+        {marks ? bars.map((bar) => (
+          <span key={bar.id} {...marked(bar, "flex")} className={cn(column, "flex justify-center")}>
+            <Mark bar={bar} />
+          </span>
+        )) : bars.map((bar) => (
+          <span key={bar.id} {...marked(bar, "block")} className={cn(column, "text-center font-semibold whitespace-nowrap tabular-nums", !bar.played ? "text-caption font-medium text-fg-subtle" : Number.isInteger(bar.value) ? "text-label text-fg" : "text-caption tracking-tighter text-fg @md:text-label")}>
             {bar.played ? formatLogged(bar.value) : "Out"}
           </span>
         ))}
       </div>
-      <div className="relative mt-1 h-40 overflow-hidden">
-        <span className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-accent" style={{ bottom: `${ratio * 100}%` }} />
+      <div data-mark-plot={marks ? "" : undefined} className="relative mt-1 h-40 overflow-hidden">
+        {marks ? null : <span className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-accent" style={{ bottom: `${ratio * 100}%` }} />}
         <div className={cn(row, "relative mx-auto h-full items-end")}>
           {bars.map((bar) => (
-            <span key={bar.id} {...marked(bar, "flex")} className={cn(column, "flex h-full items-end justify-center")}>
-              {bar.played ? <span className={cn("w-6 rounded-md", bar.hit ? "bg-good" : "bg-bad/70")} style={{ height: `${Math.max(4, (bar.value / peak) * 100)}%` }} /> : null}
+            <span key={bar.id} {...marked(bar, "flex")} className={cn(column, "flex h-full justify-center", "items-end")}>
+              {marks || !bar.played || bar.value < 0 ? null : (
+                <span className={cn("w-6 rounded-md", bar.hit ? "bg-good" : "bg-bad/70")} style={{ height: `${Math.max(4, (bar.value / peak) * 100)}%` }} />
+              )}
             </span>
           ))}
           {layers.map((layer) =>

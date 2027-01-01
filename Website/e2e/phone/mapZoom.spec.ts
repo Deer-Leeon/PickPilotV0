@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./phoneTest";
+import { expect, test, waitForHydrated, type Page } from "./phoneTest";
 
 /**
  * The map on a phone: one tap on a flight chooses its game, and a pinch, a
@@ -16,6 +16,7 @@ async function open(page: Page) {
   await page.goto(MAP_VIEW, { waitUntil: "domcontentloaded" });
   await expect(card(page)).toHaveCount(1);
   await expect(mapSvg(page)).toHaveCount(1);
+  await waitForHydrated(page);
 }
 
 /** The curved flight, not the state or the arena that share its name. */
@@ -59,6 +60,7 @@ test("one tap on a college flight chooses its game", async ({ page }) => {
   await page.goto(COLLEGE_MAP_VIEW, { waitUntil: "domcontentloaded" });
   await expect(card(page)).toHaveCount(1);
   await expect(mapSvg(page)).toHaveCount(1);
+  await waitForHydrated(page);
   await card(page).getByRole("button", { name: "Close the game card" }).click();
   await expect(card(page)).toHaveCount(0);
   const { x, y } = await flightSpot(page, "ISU at IOWA");

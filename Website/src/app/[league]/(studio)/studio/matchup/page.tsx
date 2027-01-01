@@ -79,10 +79,12 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
   const night = games.filter((game) => game.date === selected);
   const requestedGame = typeof query.game === "string" ? query.game : null;
   const opened = night.find((game) => game.id === requestedGame) ?? night[0];
+  // The screen draws only the opened game. Changing the game asks for the page again.
+  const openedNight = opened ? [opened] : [];
 
   if (league.id === "cbb") {
-    const bundles = bundlesFor(night, []);
-    const forms = Object.fromEntries(night.map((game) => [game.id, matchupForm(game, games, conferences)]));
+    const bundles = bundlesFor(openedNight, []);
+    const forms = opened ? { [opened.id]: matchupForm(opened, games, conferences) } : {};
     let college = null;
     if (opened) {
       const awayLatest = latestFinalBefore(opened.away.team.id, games, opened);
@@ -113,19 +115,19 @@ export default async function StudioMatchupPage({ params, searchParams }: Props)
 
   const [profiles, sources, depth, share] = await Promise.all([
     getRealTeamProfiles(league.id),
-    getRealMatchupSources(night),
-    getBenchDepth(league.id, night),
-    getClubShare(league.id, night),
+    getRealMatchupSources(openedNight),
+    getBenchDepth(league.id, openedNight),
+    getClubShare(league.id, openedNight),
   ]);
-  const bundles = bundlesFor(night, sources).map((bundle, index) => {
-    const game = night.find((entry) => entry.id === bundle.gameId);
+  const bundles = bundlesFor(openedNight, sources).map((bundle, index) => {
+    const game = openedNight.find((entry) => entry.id === bundle.gameId);
     const away = game ? profiles.get(game.away.team.abbr) : undefined;
     const home = game ? profiles.get(game.home.team.abbr) : undefined;
     const withDepth = { ...bundle, depth: depth[index] ?? null, share: share[index] ?? null };
     return away && home ? { ...withDepth, awayTeam: { profile: away }, homeTeam: { profile: home } } : withDepth;
   });
 
-  const forms = Object.fromEntries(night.map((game) => [game.id, matchupForm(game, games, conferences)]));
+  const forms = opened ? { [opened.id]: matchupForm(opened, games, conferences) } : {};
   let live = null;
   if (opened && matchupHasGame("nba", opened.status)) {
     const tape = await getNbaGameTape(opened.date, opened.id);

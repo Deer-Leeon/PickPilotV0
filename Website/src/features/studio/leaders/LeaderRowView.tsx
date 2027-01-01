@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BookBadge } from "@/components/media/BookBadge";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { TeamWash } from "@/components/media/TeamWash";
 import { GradeBadge } from "@/components/ui/Badge";
@@ -9,17 +10,17 @@ import { propLeg } from "@/features/slip/legs";
 import { useSlip } from "@/features/slip/useSlip";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
-import { hitRateTone } from "@/lib/research/hitRate";
+import { rateToneClass } from "@/components/research/rateTone";
 import { leaderWindowRecord, type LeaderWindow } from "@/lib/research/leaders";
 import type { LeaderBoardRow } from "@/lib/research/studio/leaderBoard";
 import { formatOdds } from "@/lib/research/odds";
+import { isMilestoneLabel } from "@/lib/research/propWording";
+import { isCoreStat } from "@/lib/research/stats";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
 import { routes } from "@/lib/routes";
 import { useStampStudio } from "../studioParams";
 import { OddsButton } from "../shared/OddsButton";
 import { LEADER_COLUMNS } from "./leadersLayout";
-
-const RATE_TONE = { good: "text-good-fg", warn: "text-warn-fg", bad: "text-bad-fg" } as const;
 
 /**
  * One ranked prop. In a narrow list it is two lines: the player with the hit
@@ -41,7 +42,7 @@ export function LeaderRowView({ league, row, rank, window, date }: { league: str
       <TeamWash color={row.team.color} quiet />
       <span className="hidden text-right text-label font-semibold text-fg-subtle tabular-nums @2xl:block">#{rank}</span>
       <Link
-        href={stamp(routes.studioPlayers(league, playerId, date))}
+        href={stamp(routes.studioPlayers(league, playerId, date, undefined, isCoreStat(stat) ? undefined : { stat }))}
         aria-label={`Research ${row.name}`}
         className="group flex min-h-11 w-full min-w-0 items-center gap-3 self-stretch @2xl:min-h-0"
       >
@@ -55,7 +56,7 @@ export function LeaderRowView({ league, row, rank, window, date }: { league: str
         </span>
       </Link>
       <div className="flex flex-col items-end @2xl:contents">
-        <span className={cn("text-right text-body font-semibold tabular-nums", RATE_TONE[hitRateTone(rate)])}>{formatPercent(rate)}</span>
+        <span className={cn("text-right text-body font-semibold tabular-nums", rateToneClass(rate))}>{formatPercent(rate)}</span>
         <span className="text-right text-label text-fg-muted tabular-nums">
           {record.hits} of {record.sample}
         </span>
@@ -93,6 +94,7 @@ function SlipButton({
     line: row.line,
     side: "over",
     price: row.price,
+    milestone: isMilestoneLabel(row.propLabel),
     book: row.book,
     matchup: row.matchupLabel,
     hits,
@@ -103,16 +105,20 @@ function SlipButton({
     <OddsButton
       saved={saved}
       onToggle={() => toggle(leg)}
-      label={`${row.name} ${row.propLabel} at ${formatOdds(row.price)}`}
+      label={leg.price === null ? `${row.name} ${row.propLabel}` : `${row.name} ${row.propLabel} at ${formatOdds(leg.price)}`}
       className="min-h-11 min-w-0 flex-1 px-3 py-2 text-label @2xl:min-h-0 @2xl:w-full"
     >
       <span className="flex w-full items-center justify-between gap-3">
         <span data-fit="line" className="min-w-0 text-left font-semibold">
           {row.propLabel}
         </span>
-        <span data-fit="price" className="shrink-0 tabular-nums text-fg-muted">
-          {formatOdds(row.price)}
-        </span>
+        {leg.price === null ? (
+          row.book ? <BookBadge book={row.book} /> : null
+        ) : (
+          <span data-fit="price" className="shrink-0 tabular-nums text-fg-muted">
+            {formatOdds(leg.price)}
+          </span>
+        )}
       </span>
     </OddsButton>
   );

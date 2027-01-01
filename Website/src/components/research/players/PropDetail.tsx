@@ -1,25 +1,27 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { PropPanel } from "@/components/research/prop/PropPanel";
 import type { PriceLook } from "@/components/research/prop/PropSides";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ButtonTabs } from "@/components/ui/Tabs";
-import type { PlayerGameLogEntry, PlayerResearch } from "@/data/types";
+import type { PlayerGameLogEntry, PlayerResearch, StatId } from "@/data/types";
 import { useLocateStandOut } from "@/hooks/useLocateStandOut";
 import { lastName } from "@/lib/format";
-import { broadcastMarket, type BroadcastPropPlayer } from "@/lib/research/broadcast/broadcastProps";
+import { worded } from "@/lib/research/propWording";
+import type { BroadcastPropPlayer } from "@/lib/research/broadcast/broadcastProps";
 import { propLogBars, type PropLogGame } from "@/lib/research/broadcast/propLog";
-import { applyLogFilters, effectiveChoice, exactWindow, serializeLogFilters } from "@/lib/research/logFilters";
-import { propWindowGames } from "@/lib/research/propWindows";
-import type { PropCategory } from "@/lib/research/broadcast/propQueue";
+import { chartMarket, chartResearch, chartStat, defaultChartStat, offeredChartStats } from "@/lib/research/chartMarket";
+import { writeCustomLine } from "@/lib/research/customLine";
+import { applyLogFilters, chartAddress, choiceForWindow, effectiveChoice, openingChoice, openingWindow } from "@/lib/research/logFilters";
 import { POSITION_GROUP_NAMES } from "@/lib/research/studio/breakdownLabels";
 import { orderProps } from "@/lib/research/studio/studioPlayer";
-import { hasAverage } from "@/lib/research/stats";
+import { boxStats, hasForm, statNoun } from "@/lib/research/stats";
 import { routes, type BroadcastPlayerTab } from "@/lib/routes";
 import { teammateAbsences } from "@/lib/research/standOuts/signals";
 import { standOutTargets } from "@/lib/research/standOuts/targets";
+import { isCourtStat } from "./CourtCompareStage";
 import { PropLogSummary } from "./PropLogSummary";
 import { PropPlayerHeader } from "./PropPlayerHeader";
 import type { PropsParams } from "./propsParams";
@@ -30,12 +32,6 @@ const TABS: readonly { value: BroadcastPlayerTab; label: string }[] = [
   { value: "log", label: "Game log" },
 ];
 
-type CourtStat = Exclude<PropCategory, "ALL">;
-
-function isCourtStat(stat: string | null | undefined): stat is CourtStat {
-  return stat === "PTS" || stat === "REB" || stat === "AST" || stat === "3PM" || stat === "RA";
-}
-
 /** Tonight's points line and this season's games. Null when no points line is posted. */
 function ownPoints(research: PlayerResearch, name: string) {
   const line = research.props.find((item) => item.stat === "PTS")?.line;
@@ -43,11 +39,11 @@ function ownPoints(research: PlayerResearch, name: string) {
   return { games: research.gameLog, line, name: lastName(name) };
 }
 
-/** Teammates ruled out tonight, in the injury report's order. */
+/** Teammates ruled out tonight, in the injury report's order. The log packs site slugs, not injury ids. */
 function outTonight(research: PlayerResearch) {
   const side = research.isHome ? research.rosters.home : research.rosters.away;
   const ids = new Set(research.upcoming.teammatesOut);
-  return side.injuries.filter((entry) => entry.status === "OUT" && ids.has(entry.id));
+  return side.injuries.flatMap((entry) => (entry.status === "OUT" && ids.has(entry.id) && entry.playerId ? [{ id: entry.playerId, playerName: entry.playerName }] : []));
 }
 
 /** The log the chart's windows already understand: this season's row, plus the opponent abbreviation. */
@@ -58,10 +54,7 @@ function windowGame(item: PlayerGameLogEntry): PropLogGame & { opponentAbbr: str
     opp: item.opponentAbbr,
     opponentAbbr: item.opponentAbbr,
     isHome: item.isHome,
-    pts: item.pts,
-    reb: item.reb,
-    ast: item.ast,
-    threes: item.threes,
+    ...boxStats(item),
   };
 }
 
@@ -86,25 +79,38 @@ interface PropDetailProps {
   /** The lineup across from him is still expected, not locked. */
   expected?: boolean;
   state: PropsParams;
+  /** Takes over a change of charted stat, given the market the chart starts on. */
+  onStat: (stat: StatId, defaultStat: StatId | null) => void;
+  statHref: (stat: StatId, defaultStat: StatId | null) => string;
+  /** The stats the night offers. */
+  offered: readonly StatId[];
   onSwap: () => void;
+  swapHref: string;
 }
 
-export function PropDetail({ league, player, partner, tip, research, researchFor, state, look, displayName = false, changePlayer, hideMatchup = false, game, expected = false, onSwap }: PropDetailProps) {
+export function PropDetail({ league, player, partner, tip, research, researchFor, state, look, displayName = false, changePlayer, hideMatchup = false, game, expected = false, onStat, statHref, offered, onSwap, swapHref }: PropDetailProps) {
   const { params, setParams, sample, filters, tab } = state;
   const loaded = research && research.player.id === player.id ? research : null;
-  const ordered = loaded ? orderProps(loaded.props, loaded.gameLog) : [];
+  const ordered = useMemo(() => (loaded ? orderProps(loaded.props, loaded.gameLog) : []), [loaded]);
   const featured = player.prop?.stat ?? null;
-  const prop = broadcastMarket(ordered, featured, params.stat);
-  const defaultStat = broadcastMarket(ordered, featured, null)?.stat ?? null;
+  const stats = useMemo(() => (loaded ? offeredChartStats(loaded, offered) : offered), [loaded, offered]);
+  const stat = chartStat(params, stats, featured);
+  const defaultStat = defaultChartStat(featured);
+  const view = useMemo(() => (loaded ? chartResearch(loaded, stat) : null), [loaded, stat]);
+  const market = useMemo(() => (loaded ? chartMarket(loaded, stat, params.line) : null), [loaded, stat, params.line]);
+  const changeStat = (next: StatId) => {
+    if (next !== stat) onStat(next, defaultStat);
+  };
+  const linkTo = (next: StatId) => statHref(next, defaultStat);
   const tonight = loaded?.opponent.abbr ?? player.opponentAbbr;
-  const choice = effectiveChoice(sample, filters, tonight);
-  const currentLog = loaded ? loaded.gameLog.map(windowGame) : player.log.map((game) => ({ ...game, opponentAbbr: game.opp ?? "" }));
-  const priorLog = loaded ? loaded.priorLog.map(windowGame) : [];
-  const windowGames = loaded
-    ? applyLogFilters(loaded.gameLog, loaded.priorLog, loaded.missedLog, choice).games.map(windowGame)
-    : propWindowGames(currentLog, priorLog, tonight, sample);
-  const bars = prop ? propLogBars(windowGames, prop.stat, prop.line, "season") : [];
-  const absences = loaded && prop && hasAverage(prop.stat) ? teammateAbsences(loaded.gameLog, prop.stat, outTonight(loaded)) : [];
+  const opening = loaded ? openingWindow(loaded.gameLog, loaded.priorLog, loaded.olderLog) : "l10";
+  const choice = filters ? effectiveChoice(sample ?? "l10", filters, tonight) : sample ? choiceForWindow(sample, tonight) : loaded ? openingChoice(loaded.gameLog, loaded.priorLog, loaded.olderLog, tonight) : choiceForWindow("l10", tonight);
+  const currentLog = view ? view.gameLog.map(windowGame) : [];
+  const priorLog = view ? view.priorLog.map(windowGame) : [];
+  const olderLog = view ? (view.olderLog ?? []).map(windowGame) : [];
+  const windowGames = view ? applyLogFilters(view.gameLog, view.priorLog, view.missedLog, choice, view.olderLog ?? []).games.map(windowGame) : [];
+  const bars = market ? propLogBars(windowGames, market.stat, market.line, "season") : [];
+  const absences = view && market?.prop && hasForm(stat) ? teammateAbsences(view.gameLog, stat, outTonight(view)) : [];
   const hrefFor = (patch: Record<string, string | null>) =>
     routes.studioPlayersBoard(league, params as Record<string, string | null | undefined>, patch);
   useLocateStandOut((targets, event) => {
@@ -116,19 +122,26 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
   return (
     <div className={displayName ? "flex flex-col gap-6" : "flex flex-col gap-4"}>
       <PropPlayerHeader player={player} tip={tip} display={displayName} absences={absences} action={changePlayer} game={game} hideMatchup={hideMatchup} />
-      {loaded ? (
+      {loaded && view ? (
         <PropPanel
           league={league}
           look={look}
           research={loaded}
           ordered={ordered}
-          prop={prop}
+          prop={market?.prop ?? null}
+          open={{
+            stat,
+            offered: stats,
+            market,
+            view,
+            onLine: (line) => void setParams({ line: market?.start == null ? null : writeCustomLine(line, market.start) }),
+            hrefFor: linkTo,
+          }}
           choice={choice}
           trend={params.trend}
-          onStat={(stat) => void setParams({ stat: stat === defaultStat ? null : stat })}
+          onStat={changeStat}
           onChoice={(next) => {
-            const preset = exactWindow(next, tonight);
-            void setParams({ window: preset, filters: preset ? null : serializeLogFilters(next) });
+            void setParams(chartAddress(next, tonight, opening));
           }}
           onTrend={(trend) => void setParams({ trend })}
         />
@@ -151,14 +164,13 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
             league={league}
             player={player}
             partner={partner}
-            stat={isCourtStat(prop?.stat) ? prop.stat : null}
-            onStat={(stat) => {
-              if (!ordered.some((item) => item.stat === stat)) return;
-              void setParams({ stat: stat === defaultStat ? null : stat });
+            stat={isCourtStat(stat) ? stat : null}
+            onStat={(next) => {
+              if (stats.includes(next)) changeStat(next);
             }}
-            statHref={(stat) => hrefFor({ stat: !ordered.some((item) => item.stat === stat) || stat === defaultStat ? null : stat })}
+            statHref={(next) => (stats.includes(next) && next !== stat ? linkTo(next) : hrefFor({}))}
             onSwap={onSwap}
-            swapHref={partner ? hrefFor({ player: partner.id, game: null, stat: null }) : ""}
+            swapHref={swapHref}
             onShowLog={() => void setParams({ tab: "log" })}
             showLogHref={hrefFor({ tab: "log" })}
             onOpenPlayer={(id, playedOn) =>
@@ -166,6 +178,7 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
                 player: id,
                 date: playedOn,
                 game: null,
+                only: null,
                 stat: null,
                 window: null,
                 trend: null,
@@ -173,7 +186,12 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
                 tab: null,
                 q: null,
                 sort: null,
+                games: null,
+                cats: null,
+                sample: null,
+                find: null,
                 cat: null,
+                line: null,
                 compare: null,
               })
             }
@@ -189,10 +207,10 @@ export function PropDetail({ league, player, partner, tip, research, researchFor
                 : null
             }
           />
-        ) : prop ? (
-          <PropLogSummary log={currentLog} prior={priorLog} bars={bars} stat={prop.stat} line={prop.line} />
+        ) : market ? (
+          <PropLogSummary log={currentLog} prior={priorLog} older={olderLog} bars={bars} stat={market.stat} line={market.line} words={market.prop ? worded(market.prop) : undefined} />
         ) : loaded ? (
-          <EmptyState className="rounded-xl bg-card" title="No game log" description="The log appears once a line is posted." />
+          <EmptyState className="rounded-xl bg-card" title="No game log" description={`${player.name} has no games with ${statNoun(stat)} recorded.`} />
         ) : null}
       </div>
     </div>

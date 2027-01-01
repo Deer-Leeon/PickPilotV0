@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { expect, test } from "./phoneTest";
+import { expect, test, waitForHydrated } from "./phoneTest";
 import { openCase } from "./audit";
 import type { PhoneCase } from "./cases";
 import { injuriesMatchup, PINNED_FINAL, projectedMatchup, questionableMatchup, unpostedMatchup, upcomingMatchupPath } from "./savedMatchups";
@@ -258,6 +258,7 @@ test("going back to the list keeps the chosen game in view", async ({ page }) =>
 test("a desktop window keeps the list beside the map and the card on it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(MAP_VIEW.path, { waitUntil: "domcontentloaded" });
+  await waitForHydrated(page);
   await expect(page.getByRole("radiogroup", { name: "Show" })).toBeHidden();
   const list = await page.getByRole("complementary", { name: "Games" }).boundingBox();
   const map = await page.getByRole("img", { name: /on a map/ }).boundingBox();
@@ -330,7 +331,8 @@ test("each Leaders price shows the side, the line and the price", async ({ page 
   );
   expect(prices.length).toBeGreaterThan(0);
   for (const { line, price } of prices) {
-    expect(line).toMatch(/^(Over|Under) \d+(\.\d+)? \S/);
+    // A yes or no has only its name, and a milestone reads "2+ 1Q REB".
+    expect(line).toMatch(/^(?:(?:Over|Under) \d+(?:\.\d+)? \S|\d+\+ \S|(?:Double|Triple)-double$)/);
     expect(price).toMatch(/^[+-]?\d+$/);
   }
 });

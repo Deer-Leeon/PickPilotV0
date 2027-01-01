@@ -32,8 +32,12 @@ export interface BottomSheetProps {
   initialFocus?: string;
   /** Sits under the title and stays put while the body scrolls, such as the date menu's jumps. */
   banner?: ReactNode;
+  /** Sits under the body and stays put while it scrolls, such as a Done button. */
+  footer?: ReactNode;
   /** Where focus goes once the sheet has closed. */
   onCloseAutoFocus?: (event: Event) => void;
+  /** Runs before Escape closes the sheet. Preventing it keeps the sheet open. */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }
 
 /**
@@ -53,7 +57,9 @@ export function BottomSheet({
   className,
   initialFocus,
   onCloseAutoFocus,
+  onEscapeKeyDown,
   banner,
+  footer,
 }: BottomSheetProps) {
   const container = usePortalContainer();
   const { sheet, overlay, body, zone } = useSheetDrag(open, () => onOpenChange(false));
@@ -71,6 +77,7 @@ export function BottomSheet({
             target.focus({ preventScroll: true });
           }}
           onCloseAutoFocus={onCloseAutoFocus}
+          onEscapeKeyDown={onEscapeKeyDown}
           className={cn(
             "fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-hidden rounded-t-2xl bg-panel shadow-2xl outline-none animate-sheet-up",
             // Closing slides it back down, unless a swipe has already taken it away.
@@ -99,10 +106,11 @@ export function BottomSheet({
             </div>
           </div>
           {banner ? <div className="shrink-0 bg-panel">{banner}</div> : null}
-          <div ref={body} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-safe">
+          <div ref={body} className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain", !footer && "pb-safe")}>
             {description ? <Dialog.Description className="px-4 pt-3 text-label text-fg-muted">{description}</Dialog.Description> : null}
             {children}
           </div>
+          {footer ? <div className="shrink-0 bg-panel pb-safe">{footer}</div> : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

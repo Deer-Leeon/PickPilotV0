@@ -1,5 +1,4 @@
-import type { MatchupSample, StatId, StatWindow } from "@/data/types";
-import type { PropWindow } from "../../propWindows";
+import type { MatchupSample, StatWindow } from "@/data/types";
 import type { EdgeStat } from "../../studio/scoringEdge";
 
 /*
@@ -10,8 +9,4 @@ import type { EdgeStat } from "../../studio/scoringEdge";
 
 export function matchupViewKey(gameId: string, window: StatWindow | MatchupSample, stat: EdgeStat): string {
   return `${gameId}/${window}/${stat}`;
-}
-
-export function playerViewKey(stat: StatId, window: PropWindow): string {
-  return `${stat}/${window}`;
 }

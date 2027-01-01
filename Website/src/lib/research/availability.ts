@@ -91,7 +91,12 @@ export function rankRuledOut(entries: readonly InjuryReportEntry[]): InjuryRepor
 }
 
 /** The official report line, up to the date and the game it was filed for. */
-const REPORT_LINE = /^(.*?)\s*\(\d{4}-\d{2}-\d{2},\s*[A-Za-z]{2,3}@[A-Za-z]{2,3}\)/;
+const REPORT_LINE = /^(.*?)\s*\((\d{4}-\d{2}-\d{2}),\s*[A-Za-z]{2,3}@[A-Za-z]{2,3}\)/;
+
+/** The date of the game an official report line was filed for. Null for a write-up that names none. */
+export function reportDate(description: string): string | null {
+  return description.trim().match(REPORT_LINE)?.[2] ?? null;
+}
 
 /** Labels that name where he is, not an injury. Shown in a few words. */
 const SHORT_REASONS: Readonly<Record<string, string>> = {
@@ -101,12 +106,39 @@ const SHORT_REASONS: Readonly<Record<string, string>> = {
   "Return to Competition Reconditioning": "Reconditioning",
 };
 
+/** Whether the official line puts him in the G League, on a two-way deal or on assignment. A write-up that mentions it does not count. */
+export function isGLeague(description: string): boolean {
+  const line = description.trim().match(REPORT_LINE)?.[1];
+  return line !== undefined && /^G[ -]?League\b/i.test(line);
+}
+
 /**
  * A diagnosis buried in a write-up that has no official line.
  * A bare "surgery" is not enough: it has to name the injury.
  */
 const AILMENT =
   /\b(plantar plate tear|ac joint sprain|(?:torn|broken|fractured) (?:right |left )?[a-z0-9]+(?: [a-z]+){0,3}|(?:moderate-grade )?(?:left |right |lower |upper )?[a-z]+ (?:sprain|strain|tear|fracture|soreness|bursitis|impingement)|(?:left |right |lower |upper )[a-z]+ (?:surgery))\b/i;
+
+const SIDE = "(?:(?:left|right|lower|upper)[ -])?";
+const PART =
+  "(?:achilles|ankle|knee|hamstring|calf|foot|heel|toe|hip|groin|back|shoulder|elbow|wrist|hand|thumb|finger|quad|quadriceps?|thigh|adductor|oblique|abdomen|abdominal|neck|rib|ribs|shin|tibia|fibula|metatarsal|patellar|rotator cuff|labrum|meniscus|acl|mcl|pcl|lumbar spine|lower[ -]back|low back|it band)";
+
+/** Other ways a write-up names a diagnosis. Read when `AILMENT` finds none. */
+const OTHER_AILMENT = new RegExp(
+  `\\b((?:sprained|strained|ruptured|hyperextended|dislocated|bruised|tweaked) ${SIDE}${PART}(?: tendon)?|${SIDE}${PART}(?: tendon)? (?:hyperextension|tendinitis|tendinopathy|tendonitis|inflammation|contusion|bruise|tightness|spasms?|stress reaction|swelling|dislocation|rupture|bone bruise)|plantar fasciitis|concussion(?: protocol)?)\\b`,
+  "i",
+);
+
+/** The vaguest wording, read only when nothing nearer the start names the body part. */
+const VAGUE_AILMENT = new RegExp(`\\b(${SIDE}${PART} injury(?: management)?)\\b`, "i");
+const SIDED_PART = new RegExp(`\\b(?:his|her|their) ((?:left|right|lower)[ -]${PART})\\b`, "i");
+
+const NAME = "[A-Z][A-Za-z'.-]*";
+const NOTED = "\\(([A-Za-z][^)]{0,44})\\)";
+/** "Duren (right hamstring injury management) is out". */
+const LEADING_NOTE = new RegExp(`^${NAME}(?:\\s+${NAME})?\\s+${NOTED}`);
+/** "The Hawks announced Tuesday that McCollum (calf) ...". Only the first sentence, where it is about him. */
+const LATER_NOTE = new RegExp(`\\b${NAME}\\s+${NOTED}`);
 
 /**
  * The few words a row needs: the official reason, or a diagnosis from a write-up.
@@ -115,6 +147,21 @@ const AILMENT =
 export function injuryReason(description: string): string {
   const text = description.trim();
   if (!text) return "";
+  return namedReason(text) ?? phrase(text.split(/[.,]/)[0]?.trim(), false) ?? "";
+}
+
+/** `injuryReason` without the fallback to a write-up's opening words. Null when it names no reason. */
+export function shortInjuryReason(description: string): string | null {
+  const text = description.trim();
+  if (!text) return null;
+  const named = namedReason(text);
+  if (named !== null) return named;
+  // A bare label such as "Knee" or "Personal reasons" is a reason already.
+  const label = text.replace(/\.$/, "");
+  return label.length <= 30 && !/[.,;]/.test(label) && label.split(/\s+/).length <= 4 && !/\b(?:is|was|will|has|said|are|won't)\b/i.test(label) ? phrase(label) : null;
+}
+
+function namedReason(text: string): string | null {
   const dated = text.match(REPORT_LINE);
   if (dated?.[1]) {
     const line = dated[1].replace(/^Injury\/Illness\s*-\s*/i, "").trim();
@@ -123,30 +170,38 @@ export function injuryReason(description: string): string {
   return proseReason(text);
 }
 
-function proseReason(description: string): string {
-  const diagnosed = description.match(/diagnosed with (?:a |an )?([^.,]+)/i);
-  const fromDiagnosis = phrase(diagnosed?.[1]);
-  if (fromDiagnosis) return fromDiagnosis;
-  const ailment = description.match(AILMENT);
-  const fromAilment = phrase(ailment?.[1]);
-  if (fromAilment) return fromAilment;
-  const part = description.match(/^[A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*)?\s+\(([A-Za-z][^)]{0,24})\)/);
-  const fromPart = phrase(part?.[1]);
-  if (fromPart) return fromPart;
-  const clause = description.split(/[.,]/)[0]?.trim();
-  return phrase(clause) ?? "";
+function proseReason(description: string): string | null {
+  const opening = description.split(/(?<!\b(?:[A-Z][a-z]{2}|Jr|Sr|St))\.\s/)[0] ?? description;
+  const found = [
+    () => description.match(/diagnosed with (?:a |an )?([^.,]+)/i),
+    () => description.match(AILMENT),
+    () => description.match(OTHER_AILMENT),
+    () => description.match(LEADING_NOTE),
+    () => opening.match(LATER_NOTE),
+    () => description.match(VAGUE_AILMENT),
+    () => opening.match(SIDED_PART),
+  ];
+  for (const read of found) {
+    const reason = phrase(read()?.[1]);
+    if (reason) return reason;
+  }
+  return null;
 }
 
-/** A readable phrase, without the place in the body or the clause that follows it. */
-function phrase(value: string | undefined): string | null {
+const WEEKDAY = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+const TRAILING_TIME = new RegExp(`\\s+(?:(?:on|last|this|early|late)\\s+)?(?:${WEEKDAY}|yesterday|today|overnight|earlier|during|after|before|while|following|against|according|since|last|this|over|from|for|to|with|which|who|he|suffered|sustained)\\b.*$`, "i");
+
+/** A readable phrase, without the place in the body, the day or the clause that follows it. */
+function phrase(value: string | undefined, named = true): string | null {
   if (!value) return null;
   const cut = value
     .replace(/\s+in (?:his|her|their)\b.*$/i, "")
     .replace(/\s+that\b.*$/i, "")
     .replace(/\s+and\b.*$/i, "")
     .trim();
-  if (!cut || /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(cut) || /\bgame\b/i.test(cut)) return null;
-  return cut.charAt(0).toUpperCase() + cut.slice(1);
+  if (!cut || new RegExp(`^${WEEKDAY}\\b`, "i").test(cut) || /\bgame\b/i.test(cut)) return null;
+  const short = (named && cut.replace(TRAILING_TIME, "").trim()) || cut;
+  return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
 /** Each status in words, as a reader would say it. */

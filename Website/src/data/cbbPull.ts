@@ -739,7 +739,6 @@ export function cbbBoxesReady(saved: SavedCbb): boolean {
   return covered >= Math.ceil(finals.length * 0.8);
 }
 
-export function cbbFilesReady(): boolean {
-  const saved = readSavedCbbFromFiles();
+export function cbbFilesReady(saved: SavedCbb = readSavedCbbFromFiles()): boolean {
   return cbbSaveReady(saved) && cbbBoxesReady(saved);
 }

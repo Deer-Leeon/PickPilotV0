@@ -54,11 +54,11 @@ export function collectTapes(sink: StudioFileSink, liveOnly = false): Record<str
   return files;
 }
 
-/** The season scores and the live tapes. Night files wait for the next full round. */
-export function collectLive(sink: StudioFileSink): Record<string, string> {
+/** The season scores and, when the plays changed, the live tapes. Night files wait for the next full round. */
+export function collectLive(sink: StudioFileSink, tapes = true): Record<string, string> {
   const season = encodeStudioFile(buildSharedFile("season"));
   sink(season);
-  return { season: season.hash, ...collectTapes(sink, true) };
+  return tapes ? { season: season.hash, ...collectTapes(sink, true) } : { season: season.hash };
 }
 
 /** Every file of the season. */

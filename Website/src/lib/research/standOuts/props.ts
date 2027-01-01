@@ -2,7 +2,7 @@ import type { RotationPlayer } from "@/data/types";
 import { formatPercent } from "@/lib/format";
 import type { ResearchLinks } from "@/lib/routes";
 import { gradeRank, gradeTone, isTopGrade } from "../grades";
-import { formatPropLine } from "../stats";
+import { pickLabel } from "../propWording";
 import { hitRateTone, type StandOut, type StandOutTone } from "./standOut";
 import { standOutTargets } from "./targets";
 import { overRecord, samplePhrase } from "./wording";
@@ -54,7 +54,7 @@ export function featuredPropStandOuts(players: readonly RotationPlayer[], links:
         item: { ...base, tone: rateTone, figure: formatPercent(rate), text: `${overRecord(prop.line, prop.stat, hits.hits, hits.total, phrase)}${grade}` },
       });
     } else if (gradeTone && prop.grade) {
-      const text = hits && hits.total > 0 ? overRecord(prop.line, prop.stat, hits.hits, hits.total, phrase) : `Over ${formatPropLine(prop.line, prop.stat)} · no games on record`;
+      const text = hits && hits.total > 0 ? overRecord(prop.line, prop.stat, hits.hits, hits.total, phrase) : `${pickLabel(prop)} · no games on record`;
       graded.push({ rank: gradeRank(prop.grade), item: { ...base, tone: gradeTone, figure: prop.grade, text } });
     }
   }

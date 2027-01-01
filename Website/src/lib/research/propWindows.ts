@@ -3,7 +3,7 @@ import { formatPercent } from "@/lib/format";
 import { MIN_STAND_OUT_SAMPLE } from "./standOuts/standOut";
 import { samplePhrase } from "./standOuts/wording";
 import { computeHitRate } from "./hitRate";
-import { getStatValue, type BoxScoreStats } from "./stats";
+import { statGames, statValues, type BoxScoreStats } from "./stats";
 
 /** The Players chart's windows, in the order the row shows them. */
 export const PROP_WINDOWS = ["l5", "l10", "season", "prior", "h2h"] as const;
@@ -14,7 +14,7 @@ export const PROP_WINDOW_LABELS: Record<PropWindow, string> = {
   l5: "L5",
   l10: "L10",
   season: "Season",
-  prior: "2025",
+  prior: "25/26",
   h2h: "H2H",
 };
 
@@ -41,15 +41,16 @@ export interface PropWindowFigure<T> {
 /**
  * The games one window draws.
  *
- * `current` and `prior` are each one season, oldest first. Last 5, last 10
- * and this season stay inside `current`. 2025 is `prior` on its own. Head to
- * head is every game against tonight's opponent in either season.
+ * `current`, `prior` and `older` are each one season, oldest first. Last 5, last 10
+ * and this season stay inside `current`. 25/26 is `prior` on its own. Head to
+ * head is every game against tonight's opponent in every saved season.
  */
 export function propWindowGames<T extends { opponentAbbr: string }>(
   current: readonly T[],
   prior: readonly T[],
   opponentAbbr: string,
   window: PropWindow,
+  older: readonly T[] = [],
 ): T[] {
   switch (window) {
     case "l5":
@@ -61,7 +62,7 @@ export function propWindowGames<T extends { opponentAbbr: string }>(
     case "prior":
       return [...prior];
     case "h2h":
-      return [...prior, ...current].filter((game) => game.opponentAbbr === opponentAbbr);
+      return [...older, ...prior, ...current].filter((game) => game.opponentAbbr === opponentAbbr);
   }
 }
 
@@ -72,10 +73,14 @@ export function propWindows<T extends PropWindowGame>(
   opponentAbbr: string,
   stat: StatId,
   line: number,
+  older: readonly T[] = [],
 ): PropWindowFigure<T>[] {
+  const now = statGames(current, stat);
+  const before = statGames(prior, stat);
+  const oldest = statGames(older, stat);
   return PROP_WINDOWS.map((window) => {
-    const games = propWindowGames(current, prior, opponentAbbr, window);
-    const hit = computeHitRate(games.map((game) => getStatValue(game, stat)), line);
+    const games = propWindowGames(now, before, opponentAbbr, window, oldest);
+    const hit = computeHitRate(statValues(games, stat), line);
     return {
       window,
       label: PROP_WINDOW_LABELS[window],

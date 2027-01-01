@@ -17,11 +17,11 @@ export const GLOSSARY = {
   L3: { term: "L3", definition: "His last 3 games." },
   L5: { term: "L5", definition: "His last 5 games." },
   L10: { term: "L10", definition: "His last 10 games." },
-  SEASON: { term: "Season", definition: "Every game he has played this season. Games he missed are not counted." },
-  PRIOR: { term: "2025", definition: "Every game he played in 2025-26. Games he missed are not counted, and a player who did not play is left blank." },
+  SEASON: { term: "Season", definition: "Every game he has played in the seasons the chart has on. Games he missed are not counted." },
+  PRIOR: { term: "25/26", definition: "Every game he played in 2025-26. Games he missed are not counted, and a player who did not play is left blank." },
   SAMPLE: {
     term: "Sample",
-    definition: "Which games the numbers use: L3, L5 and L10 are the last 3, 5 or 10 games this season; Season is every game this season; 2025 is every game last season. Games a player missed are left out.",
+    definition: "Which games the numbers use: L5 and L10 are the last 5 or 10 games in the seasons the chart has on; Season is every game in those seasons; 25/26 is every game in 2025-26. Games a player missed are left out.",
   },
   MATCHUP_SAMPLE: {
     term: "Sample",
@@ -58,8 +58,11 @@ export function explain(key: GlossaryKey): Definition {
 /** "R+A" → "Rebounds + assists". */
 export function explainStat(stat: StatId): Definition {
   const family = STAT_FAMILIES[stat];
-  if (stat === "DD") {
-    return { term: family.shortLabel, definition: "Double-double: 10 or more in at least two of points, rebounds and assists." };
+  if (family.kind === "yesno") {
+    return { term: family.shortLabel, definition: `${family.label}: 10 or more in at least ${family.tens === 3 ? "three" : "two"} of points, rebounds, assists, steals and blocks.` };
+  }
+  if (family.kind === "weighted") {
+    return { term: family.shortLabel, definition: `${statNoun(stat)}: points 1, rebounds 1.2, assists 1.5, steals 3, blocks 3, turnovers -1.` };
   }
   const words = statNoun(stat);
   return { term: family.shortLabel, definition: words.charAt(0).toUpperCase() + words.slice(1) };

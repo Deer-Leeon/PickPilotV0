@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import type { Game, NightMatchup, PlayerResearch } from "@/data/types";
 import { broadcastPropBoard } from "@/lib/research/broadcast/broadcastProps";
 import { loadPlayerFiles, researchFrom } from "./nightRequests";
-import { mergePlayerResearch } from "./playerNightStore";
+import { mergePlayerResearch, researchOf } from "./playerNightStore";
 import { mergeVisitedResearch } from "./visitedNights";
 
 /**
- * Research for the night on screen: what the page came with, what was warmed,
- * then the named player's own file when neither has him. `settled` names the
+ * Research for the night on screen: what the page came with, what was warmed
+ * for the players `shown`, then the named player's own file when neither has
+ * him. `settled` names the
  * players who were asked for, so one with no research is not still loading.
  */
 export function useNightResearch({
@@ -21,6 +22,7 @@ export function useNightResearch({
   matchups,
   researchById,
   namedId,
+  shown,
   loadedPlayer,
   active,
 }: {
@@ -31,6 +33,8 @@ export function useNightResearch({
   matchups: readonly NightMatchup[];
   researchById: Readonly<Record<string, PlayerResearch>>;
   namedId: string | null;
+  /** The players whose research is drawn. Others wait in the held night until they are opened. */
+  shown: readonly string[];
   loadedPlayer: string | null;
   /** False while the address names another night, so nothing is loaded for this one. */
   active: boolean;
@@ -45,7 +49,7 @@ export function useNightResearch({
   let current = state;
   if (state.token !== token) current = { token, research: researchById, settled: new Set() };
   else {
-    const research = mergePlayerResearch(state.research, Object.values(researchById));
+    const research = mergePlayerResearch(state.research, researchOf(researchById, shown));
     if (research !== state.research) current = { ...state, research };
   }
   if (current !== state) setState(current);

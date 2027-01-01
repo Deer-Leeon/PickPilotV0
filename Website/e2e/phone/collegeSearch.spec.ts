@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./phoneTest";
+import { expect, test, waitForHydrated, type Page } from "./phoneTest";
 
 const tabBar = (page: Page) => page.locator("[data-tab-bar]");
 
@@ -6,6 +6,7 @@ async function open(page: Page, path: string) {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await expect(tabBar(page)).toBeVisible();
   await expect(page.locator('[role="status"][aria-label^="Loading"]')).toHaveCount(0);
+  await waitForHydrated(page);
 }
 
 test("college search finds a club and a player from the saved boxes", async ({ page }) => {

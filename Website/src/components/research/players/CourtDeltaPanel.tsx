@@ -1,6 +1,5 @@
 "use client";
 
-import type { PointerEvent } from "react";
 import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { touchClass, usePhoneLook } from "@/components/ui/phoneLook";
 import { cn } from "@/lib/cn";
@@ -11,6 +10,7 @@ import { expectedLineup } from "@/lib/research/expectedLineup";
 import { COURT_ZONES } from "@/lib/research/zones";
 import { OverButton, SwapAcross } from "./CourtDeltaActions";
 import { CourtDeltaStats } from "./CourtDeltaStats";
+import { zonePreview } from "./zonePreview";
 
 /** Player A against player B, from the shares and logs already loaded. */
 export function CourtDeltaPanel({
@@ -18,7 +18,6 @@ export function CourtDeltaPanel({
   playerA,
   playerB,
   zoneDomId,
-  onHover,
   onSwap,
   swapHref,
   onShowLog,
@@ -30,7 +29,6 @@ export function CourtDeltaPanel({
   playerB: BroadcastPropPlayer;
   /** The radio for that zone. */
   zoneDomId: (zone: CourtZoneId) => string;
-  onHover: (zone: CourtZoneId | null) => void;
   onSwap: () => void;
   /** The partner's page. */
   swapHref: string;
@@ -48,10 +46,6 @@ export function CourtDeltaPanel({
   });
   const words = expectedLineup(expected ? "projected" : "confirmed");
   const touch = touchClass(usePhoneLook(), "max-sm:min-h-11");
-  // A tap also fires the pointer's enter and leave, so only a mouse previews a zone by hovering.
-  const preview = (next: CourtZoneId | null) => (event: PointerEvent) => {
-    if (event.pointerType === "mouse") onHover(next);
-  };
 
   return (
     <aside className={cn("@container/delta flex w-full min-w-0 flex-col rounded-lg @xl:w-auto @xl:shrink-0 @xl:grow @xl:basis-[20rem]", words ? "bg-inset" : "bg-card")}>
@@ -76,8 +70,7 @@ export function CourtDeltaPanel({
                 data-zone-pick={item.id}
                 data-zone-hit={item.id}
                 data-hit-tone="tint"
-                onPointerEnter={preview(item.id)}
-                onPointerLeave={preview(null)}
+                {...zonePreview(item.id)}
                 className={cn("grid w-full cursor-pointer grid-cols-[6.5rem_minmax(0,1fr)_2.75rem] items-center gap-2 rounded px-1 py-1 text-caption", touch)}
               >
                 <span className="truncate text-left text-fg-muted">{item.label}</span>

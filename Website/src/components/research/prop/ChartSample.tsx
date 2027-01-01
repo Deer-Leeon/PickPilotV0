@@ -1,17 +1,16 @@
 "use client";
 
 import { memo } from "react";
-import type { MatchupPosition, MissedGame, PlayerGameLogEntry, PlayerProp, UpcomingGameContext } from "@/data/types";
+import type { MatchupPosition, MissedGame, PlayerGameLogEntry, UpcomingGameContext } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { STUDIO_TRENDS, studioTrend, type StudioTrendGame, type StudioTrendPoint } from "@/lib/research/chart";
 import { chartColumns } from "@/lib/research/chartTimeline";
-import { applyLogFilters, cellFlags, serializeLogFilters, type LogFilterChoice } from "@/lib/research/logFilters";
-import { getStatValue } from "@/lib/research/stats";
-import { LABEL_SLOT, PropLogPlot, type TrendLayer } from "./PropLogPlot";
-
-function formatLogged(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
+import { applyLogFilters, cellFlags, sameSeasons, serializeLogFilters, type LogFilterChoice } from "@/lib/research/logFilters";
+import { DEFAULT_SEASON, OLDER_SEASON, PRIOR_SEASON } from "@/lib/season";
+import type { ChartLine } from "@/lib/research/chartMarket";
+import { yesNoRate } from "@/lib/research/propWording";
+import { formatStatValue, getStatValue, isYesNo } from "@/lib/research/stats";
+import { LABEL_SLOT, PropLogPlot, type LogColumn, type TrendLayer } from "./PropLogPlot";
 
 /** Every overlay this sample can draw. The checked trend radio shows one of them. */
 function chartTrendLayers(
@@ -43,7 +42,7 @@ function chartTrendLayers(
 }
 
 function sameChoice(a: LogFilterChoice, b: LogFilterChoice): boolean {
-  return a.scope === b.scope && a.count === b.count && serializeLogFilters(a) === serializeLogFilters(b);
+  return sameSeasons(a.scope, b.scope) && a.count === b.count && serializeLogFilters(a) === serializeLogFilters(b);
 }
 
 /** One sample of the chart, already drawn. The checked window radio shows it. */
@@ -52,30 +51,32 @@ export const ChartSample = memo(function ChartSample({
   prop,
   log,
   priorLog,
+  olderLog = [],
   missedLog,
   choice,
   upcoming,
   position,
 }: {
   sampleId: string;
-  prop: PlayerProp;
+  prop: ChartLine;
   log: readonly PlayerGameLogEntry[];
   priorLog: readonly PlayerGameLogEntry[];
+  olderLog?: readonly PlayerGameLogEntry[];
   missedLog: readonly MissedGame[];
   choice: LogFilterChoice;
   upcoming: UpcomingGameContext;
   position: MatchupPosition;
 }) {
-  const drawn = applyLogFilters(log, priorLog, missedLog, choice);
-  const bars = chartColumns(drawn.games, drawn.missed, "season").map((column) => {
+  const drawn = applyLogFilters(log, priorLog, missedLog, choice, olderLog);
+  const bars = chartColumns(drawn.games, drawn.missed, "season").flatMap((column): LogColumn[] => {
     const flags = cellFlags(
-      column.played ? column : { isHome: column.isHome, opponentAbbr: column.opponentAbbr, restDays: 0, min: 0, fga: 0, usg: null, teammatesOut: [], oppRanks: { dvp: null } },
+      column.played ? column : { isHome: column.isHome, opponentAbbr: column.opponentAbbr, restDays: 0, teammatesOut: [] },
       !column.played,
     );
     const shared = { id: column.id, opponent: column.opponentAbbr, logoKey: column.opponentLogoKey, isHome: column.isHome, date: column.date, flags };
-    if (!column.played) return { ...shared, played: false as const, value: 0, hit: false };
+    if (!column.played) return [{ ...shared, played: false as const, value: 0, hit: false }];
     const value = getStatValue(column, prop.stat);
-    return { ...shared, played: true as const, value, hit: value > prop.line };
+    return value === null ? [] : [{ ...shared, played: true as const, value, hit: value > prop.line }];
   });
   if (bars.length === 0) {
     return (
@@ -93,14 +94,24 @@ export const ChartSample = memo(function ChartSample({
   const playedValues = bars.flatMap((bar) => (bar.played ? [bar.value] : []));
   const peak = Math.max(prop.line, ...playedValues, 1);
   const ratio = prop.line / peak;
-  const seasonLog = choice.scope === "prior" ? priorLog : choice.scope === "both" ? [...priorLog, ...log] : log;
+  const seasonLog = [
+    ...(choice.scope.includes(OLDER_SEASON) ? olderLog : []),
+    ...(choice.scope.includes(PRIOR_SEASON) ? priorLog : []),
+    ...(choice.scope.includes(DEFAULT_SEASON) ? log : []),
+  ];
   const layers = chartTrendLayers(drawn.games, bars, seasonLog, upcoming, position);
   const lineHigh = ratio > 0.5;
-  const lineLabel = `Line ${formatLogged(prop.line)}`;
+  const marks = isYesNo(prop.stat);
+  const lineLabel = `Line ${formatStatValue(prop.line)}`;
   return (
     <div data-window-sample={sampleId}>
+      {marks ? (
+        <p data-yes-no-rate="" className="pt-3 text-center text-name font-semibold text-fg tabular-nums">
+          {yesNoRate(playedValues.filter((value) => value > prop.line).length, playedValues.length)}
+        </p>
+      ) : null}
       <div className="grid grid-cols-[minmax(0,1fr)_auto]">
-        <PropLogPlot bars={bars} peak={peak} ratio={ratio} layers={layers} resetKey={`${sampleId}/${prop.stat}/${serializeLogFilters(choice) ?? "l10"}/${bars.at(-1)?.id}`} />
+        <PropLogPlot marks={marks} bars={bars} peak={peak} ratio={ratio} layers={layers} resetKey={`${sampleId}/${prop.stat}/${serializeLogFilters(choice) ?? "l10"}/${bars.at(-1)?.id}`} />
         <div data-line-gutter="" className="relative col-start-2 row-start-2 mt-1 hidden w-20 @md:block">
           {layers.map((layer) =>
             layer.tonight ? (
@@ -115,18 +126,22 @@ export const ChartSample = memo(function ChartSample({
               </span>
             ) : null,
           )}
-          <span
-            className="absolute right-0 -translate-y-1/2 rounded-md bg-accent-soft px-1.5 py-0.5 text-caption whitespace-nowrap font-semibold text-accent-fg tabular-nums"
-            style={{ bottom: `${ratio * 100}%` }}
-          >
-            {lineLabel}
-          </span>
+          {marks ? null : (
+            <span
+              className="absolute right-0 -translate-y-1/2 rounded-md bg-accent-soft px-1.5 py-0.5 text-caption whitespace-nowrap font-semibold text-accent-fg tabular-nums"
+              style={{ bottom: `${ratio * 100}%` }}
+            >
+              {lineLabel}
+            </span>
+          )}
         </div>
         <div className="col-start-1 mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-soft @md:hidden">
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className="w-4 border-t-2 border-dashed border-accent" />
-            <span className="font-semibold text-accent-fg tabular-nums">{lineLabel}</span>
-          </span>
+          {marks ? null : (
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="w-4 border-t-2 border-dashed border-accent" />
+              <span className="font-semibold text-accent-fg tabular-nums">{lineLabel}</span>
+            </span>
+          )}
           {layers.map((layer) =>
             layer.tonight ? (
               <span key={layer.id} data-trend-layer={layer.id} data-trend-show="inline" className="hidden">
@@ -140,9 +155,11 @@ export const ChartSample = memo(function ChartSample({
   );
 }, (prev, next) =>
   prev.sampleId === next.sampleId &&
-  prev.prop === next.prop &&
+  prev.prop.stat === next.prop.stat &&
+  prev.prop.line === next.prop.line &&
   prev.log === next.log &&
   prev.priorLog === next.priorLog &&
+  prev.olderLog === next.olderLog &&
   prev.missedLog === next.missedLog &&
   prev.upcoming === next.upcoming &&
   prev.position === next.position &&

@@ -4,6 +4,7 @@ import type { DataChecks } from "../dataChecks";
 import { withTimeout } from "../nbaLoadPolicy";
 import { supabaseReader } from "../supabaseClient";
 import { decodeStudioFile, newerManifest, type StudioManifest, type StudioRevision } from "./format";
+import { MISSED_FILE_LIFE, patientDownload, storageWaits, studioFileReader } from "./fileDownload";
 import { lookForManifest } from "./lookForManifest";
 import { manifestDue } from "./manifestDue";
 import { openStudioPack, STUDIO_PACK_DIR, type StudioPack } from "./pack";
@@ -11,17 +12,11 @@ import { downloadManifest, downloadRevision, downloadStudioFile } from "./storag
 
 /** How long a manifest is used before Storage is asked again. */
 const MANIFEST_FRESH_MS = 3_000;
-/** A slow manifest must not hold a page. The last one stays, and the new one is kept when it lands. */
-const MANIFEST_WAIT_MS = 800;
-/** The same wait for a page that refreshes because newer data was published. */
-const BEHIND_WAIT_MS = 2_500;
-/** When a check is given up. The page that started it stays open until then. */
-const MANIFEST_LIMIT_MS = 4_000;
+/** The dev server is one process on a slower connection. It waits longer and keeps files in its own memory. */
+const LOCAL = process.env.NODE_ENV === "development";
+const WAITS = storageWaits(LOCAL);
 /** How long pages go without asking a Storage that did not answer. */
 const STORAGE_DOWN_MS = 15_000;
-const FILE_WAIT_MS = 5_000;
-/** Decoded files kept in this server's memory. */
-const MEMORY_LIMIT = 60;
 
 let pack: StudioPack | null | undefined;
 let stored: StudioManifest | null = null;
@@ -33,7 +28,6 @@ let freshUntil = 0;
 let downUntil = 0;
 let askedAt = 0;
 let checking: Promise<void> | null = null;
-const memory = new Map<string, unknown>();
 
 function studioPack(): StudioPack | null {
   if (pack === undefined) pack = openStudioPack(resolve(/* turbopackIgnore: true */ process.cwd(), STUDIO_PACK_DIR));
@@ -51,7 +45,7 @@ function checkManifest(behind: boolean): Promise<void> {
     if (!client) return;
     askedAt = Date.now();
     try {
-      const signal = AbortSignal.timeout(MANIFEST_LIMIT_MS);
+      const signal = AbortSignal.timeout(WAITS.manifestLimit);
       const found = await lookForManifest({ held: heldManifest()?.revision ?? 0, behind, revision: () => downloadRevision(client, signal), manifest: () => downloadManifest(client, signal) });
       stored = newerManifest(stored, found.manifest);
       latest = found.revision ?? latest;
@@ -79,7 +73,7 @@ export async function currentManifest(seen = 0): Promise<StudioManifest | null> 
     const held = heldManifest()?.revision ?? 0;
     if (!manifestDue({ now: Date.now(), arrived, freshUntil, downUntil, askedAt, held, seen })) break;
     // A reader who is ahead of this server has a page on screen already, so the wait can be longer.
-    const answered = await withTimeout(checkManifest(held < seen).then(() => true), held < seen ? BEHIND_WAIT_MS : MANIFEST_WAIT_MS);
+    const answered = await withTimeout(checkManifest(held < seen).then(() => true), held < seen ? WAITS.behind : WAITS.manifest);
     if (!answered) {
       // It ran past its wait. It carries on, and the next pages do not wait for it.
       downUntil = Date.now() + STORAGE_DOWN_MS;
@@ -99,32 +93,41 @@ export function packedManifest(): StudioManifest | null {
   return studioPack()?.manifest ?? null;
 }
 
+/** One file from Storage, or null when Storage does not give it. */
+function fetchFile(hash: string): Promise<Uint8Array | null> {
+  const client = supabaseReader();
+  if (!client) return Promise.resolve(null);
+  return patientDownload((signal) => downloadStudioFile(client, hash, signal), WAITS);
+}
+
 /**
  * A file from Storage, kept in the cache every server shares. Its name is its
  * content, so it never goes stale. It is kept compressed, because that cache
- * limits how large one entry can be.
+ * limits how large one entry can be. A miss comes back as null and is not kept.
  */
-async function storedFile(hash: string): Promise<string> {
+async function storedFile(hash: string): Promise<string | null> {
   "use cache: remote";
+  const bytes = await fetchFile(hash);
+  if (!bytes) {
+    cacheLife(MISSED_FILE_LIFE);
+    return null;
+  }
   cacheLife("max");
-  const client = supabaseReader();
-  if (!client) throw new Error("Supabase is not set up.");
-  const bytes = await withTimeout(downloadStudioFile(client, hash), FILE_WAIT_MS);
-  if (!bytes) throw new Error(`Studio file ${hash} did not download.`);
   return Buffer.from(bytes).toString("base64");
 }
 
-export async function readStudioFile<T>(hash: string): Promise<T> {
-  const held = memory.get(hash);
-  if (held !== undefined) {
-    memory.delete(hash);
-    memory.set(hash, held);
-    return held as T;
-  }
-  const bytes = studioPack()?.read(hash) ?? Buffer.from(await storedFile(hash), "base64");
-  const value = decodeStudioFile<T>(bytes);
-  memory.set(hash, value);
-  const oldest = memory.keys().next();
-  if (memory.size > MEMORY_LIMIT && !oldest.done) memory.delete(oldest.value);
-  return value;
+/** One of many files read for a part of it. It stays out of the caches, so the files pages open next keep their place. */
+export async function readStudioFileOnce<T>(hash: string): Promise<T> {
+  const bytes = studioPack()?.read(hash) ?? (await fetchFile(hash));
+  if (!bytes) throw new Error(`Studio file ${hash} did not download.`);
+  return decodeStudioFile<T>(bytes);
 }
+
+// The dev server would hold a missed file in that cache for minutes, so it reads Storage itself.
+export const readStudioFile = studioFileReader({
+  label: "Studio file",
+  packed: (hash) => studioPack()?.read(hash) ?? null,
+  download: fetchFile,
+  shared: LOCAL ? null : storedFile,
+  waits: WAITS,
+});

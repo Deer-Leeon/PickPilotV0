@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Term } from "@/components/ui/Term";
 import type { Game, League, SlateDate } from "@/data/types";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
@@ -10,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { explain } from "@/lib/glossary";
 import { routes } from "@/lib/routes";
 import { unpackLeaderBoard, type PackedLeaderBoard } from "@/lib/research/studio/leaderBoard";
-import { filterStudioLeaders, rankStudioLeaders } from "@/lib/research/studio/studioLeaders";
+import { filterStudioLeaders, leaderMarketOffer, rankStudioLeaders } from "@/lib/research/studio/studioLeaders";
 import { StudioPageHeader } from "../shell/StudioPageHeader";
 import { card, fieldLabel, pageTitle } from "../shared/styles";
 import { useMatchupHref } from "../shared/useMatchupHref";
@@ -20,6 +21,7 @@ import { LeaderRowView } from "./LeaderRowView";
 import { LeadersControls } from "./LeadersControls";
 import { useLeaderRows } from "./leaderRowsStore";
 import { LEADER_COLUMNS } from "./leadersLayout";
+import { useLeaderBatches } from "./useLeaderBatches";
 
 /** The rows in the first HTML. The rest are added once the page has started. */
 const FIRST_ROWS = 40;
@@ -52,7 +54,10 @@ export function StudioLeadersScreen({
     publish(rows);
     return () => publish(null);
   }, [publish, rows]);
-  const ranked = rankStudioLeaders(filterStudioLeaders(rows, { date: selectedDate, gameId, market, gradeA, query }), window);
+  const ranked = useMemo(() => rankStudioLeaders(filterStudioLeaders(rows, { date: selectedDate, gameId, market, gradeA, query }), window), [rows, selectedDate, gameId, market, gradeA, query, window]);
+  const nba = league.id === "nba";
+  const offer = useMemo(() => (nba ? leaderMarketOffer(rankStudioLeaders(filterStudioLeaders(rows, { date: selectedDate, gameId, market: "ALL", gradeA }), window), market) : undefined), [nba, rows, selectedDate, gameId, gradeA, window, market]);
+  const batches = useLeaderBatches(ranked, [selectedDate, gameId, market, gradeA, query, window].join("|"));
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useScrollMemory(page);
@@ -86,6 +91,7 @@ export function StudioLeadersScreen({
           <LeadersControls
             window={window}
             market={market}
+            offer={offer}
             gradeA={gradeA}
             query={query}
             onWindow={setWindow}
@@ -107,10 +113,11 @@ export function StudioLeadersScreen({
                 <span className="text-right">Price</span>
               </div>
               <ol className="flex flex-col">
-                {(started ? ranked : ranked.slice(0, FIRST_ROWS)).map((row, index) => (
+                {(started ? (nba ? batches.drawn : ranked) : ranked.slice(0, FIRST_ROWS)).map((row, index) => (
                   <LeaderRowView key={row.id} league={league.id} row={row} rank={index + 1} window={window} date={selectedDate} />
                 ))}
               </ol>
+              {nba && started && batches.left > 0 ? <LoadMore drawn={batches.drawn.length} onMore={batches.more} /> : null}
             </div>
           </div>
         )}

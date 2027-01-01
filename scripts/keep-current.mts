@@ -1,7 +1,7 @@
 /**
- * Keeps the saved NBA files current, using every request this key is allowed.
- * The response headers set the pace. A GOAT trial allows 5 a minute; the paid
- * plan allows 600, and this loop speeds up on its own when the header does.
+ * Keeps the saved NBA files current, spending the requests the clocks need.
+ * The response headers set the allowance. A GOAT trial allows 5 a minute; the
+ * paid plan allows 600. A paid round asks only for checks that are due.
  *
  * A game in progress is written as live, with the score and the clock. While a
  * game is live, scores and the live tapes go first and are published before
@@ -25,17 +25,24 @@ import { cbbFinalsMissingBox, cbbFinalsMissingTape, cbbHorizonDates, cbbOddsKey,
 import type { CbbRefreshKind } from "../Website/src/data/cbbKeep.ts";
 import { readCbbSnapshot } from "../Website/src/data/cbbSnapshot.ts";
 import { CBB_SAVE_FILES, writeSavedCbbFiles } from "../Website/src/data/savedCbbFiles.ts";
-import { readSavedCbbFromFiles } from "../Website/src/data/savedCbbLoad.ts";
+import { readSavedCbbFromFiles, type SavedCbb } from "../Website/src/data/savedCbbLoad.ts";
+import { roundWaitMs } from "../Website/src/data/keepPace.ts";
+import { publishCbbFiles } from "../Website/src/data/cbbStudioFiles/publishRun.ts";
+import { publishStudioFiles } from "../Website/src/data/studioFiles/publishRun.ts";
 import { keepLivePage, LIVE_KEEP_DAYS } from "../Website/src/data/livePages.ts";
 import { readNbaSnapshot } from "../Website/src/data/nbaSnapshot.ts";
 import { writeSavedNbaFiles } from "../Website/src/data/savedFiles.ts";
 import { supabaseWriter } from "../Website/src/data/supabaseClient.ts";
 import { holdUpdaterLock, releaseUpdaterLock } from "../Website/src/data/updaterLock.ts";
-import { advancedRows, fanduelLines, fanduelProps, shotZones, teamAverages, type SavedProp } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
-import { nextCursor, reduceGoat, scheduleGames, vendorTeamIds, type GoatPage, type SavedGameId } from "../Website/src/data/fixtures/nba/realGoat.ts";
+import { saveBookProps } from "../Website/src/data/bookPropsFile.ts";
+import { advancedRows, bookProps, fanduelLines, propsUrl, shotZones, shownProps, trackingRows, trimPropsBody, teamAverages, type SavedProp, type SavedTracking } from "../Website/src/data/fixtures/nba/realGoatFeeds.ts";
+import { nextCursor, reduceGoat, scheduleGames, vendorTeamIds, type GoatPage, type SavedGameId, type SavedPlayerGame } from "../Website/src/data/fixtures/nba/realGoat.ts";
 import { savedStandingsFromResponse } from "../Website/src/data/fixtures/nba/realStandings.ts";
 import { checkKey, dueChecks, espnScoreboardDates, fitChecks, liveOddsChecks, nbaLiveNow as nbaScheduleLive, nextOddsNight, openGameIds, publishEveryMs, unfilledOddsNights, unfinishedNights, type Check, type CheckTry } from "../Website/src/data/checkRota.ts";
-import { mergePrices, pricedGame, propGame, startedGames } from "../Website/src/data/closingPrices.ts";
+import { mergeProps, pricedGame, startedGames } from "../Website/src/data/closingPrices.ts";
+import { fetchActiveRosters } from "../Website/src/data/nbaRostersPull.ts";
+import { addBackfilledProps, gamesToBackfill } from "../Website/src/data/nbaPropFill.ts";
+import { fetchNightStats, fillStats, keepFilledStats, needsFullStats, nightsToFill } from "../Website/src/data/nbaStatFill.ts";
 import { confirmGames, keepNights, NO_CHECKS, oldestCheck, readChecks, type DataChecks } from "../Website/src/data/dataChecks.ts";
 import { nextPropGame, propChecks, type PropCheck } from "../Website/src/data/propRota.ts";
 import { publishWait } from "../Website/src/data/studioFiles/publishWait.ts";
@@ -167,8 +174,22 @@ function easternHour(): number {
   return Number(hour);
 }
 
+const nbaText = new Map<string, string>();
+const nbaParsed = new Map<string, unknown>();
+
+function forgetNbaFiles(): void {
+  nbaText.clear();
+  nbaParsed.clear();
+}
+
 function readJson<T>(name: string): T {
-  return JSON.parse(readFileSync(resolve(fixtureDir, name), "utf8")) as T;
+  const held = nbaParsed.get(name);
+  if (held !== undefined) return held as T;
+  const text = readFileSync(resolve(fixtureDir, name), "utf8");
+  const value = JSON.parse(text) as T;
+  nbaText.set(name, text);
+  nbaParsed.set(name, value);
+  return value;
 }
 
 /** A publish at the start picks up whatever changed while this was stopped. */
@@ -178,13 +199,20 @@ function writeIfChanged(name: string, value: unknown): boolean {
   const path = resolve(fixtureDir, name);
   const next = `${JSON.stringify(value)}\n`;
   try {
-    if (readFileSync(path, "utf8") === next) return false;
+    const current = nbaText.get(name) ?? readFileSync(path, "utf8");
+    if (current === next) {
+      nbaText.set(name, current);
+      nbaParsed.set(name, value);
+      return false;
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   // Moved into place whole, because the table sync can be reading it.
   writeFileSync(`${path}.part`, next);
   renameSync(`${path}.part`, path);
+  nbaText.set(name, next);
+  nbaParsed.set(name, value);
   nbaDirty = true;
   tablesBehind = true;
   return true;
@@ -252,12 +280,36 @@ function oldestNote(kind: "odds" | "props"): string {
 let publishFailures = 0;
 let publishedAt = 0;
 
-function runPublish(extra: string[], timeout: number): boolean {
+async function withPublishTimeout(ms: number, work: Promise<number>): Promise<{ status: number; timedOut: boolean }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<{ status: number; timedOut: boolean }>((resolve) => {
+    timer = setTimeout(() => resolve({ status: 1, timedOut: true }), ms);
+  });
+  try {
+    return await Promise.race([work.then((status) => ({ status, timedOut: false })), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function notePublish(status: number | null): boolean {
+  publishFailures = status === 0 ? 0 : publishFailures + 1;
+  if (publishFailures > 0) console.log(`Publish exited ${status ?? "missing"}. Next try in ${publishWait(publishFailures) / 1000} seconds.`);
+  return status === 0;
+}
+
+/** Daily, rebuild and full passes stay in a child, so a long rebuild does not stall a live round. */
+function runPublishChild(extra: string[], timeout: number): boolean {
   publishedAt = Date.now();
   const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-studio-files.mts", ...extra], { cwd: websiteDir, stdio: "inherit", timeout, env: { ...process.env, PICKPILOT_HOLDER: holder } });
-  publishFailures = result.status === 0 ? 0 : publishFailures + 1;
-  if (publishFailures > 0) console.log(`Publish exited ${result.status ?? "missing"}. Next try in ${publishWait(publishFailures) / 1000} seconds.`);
-  return result.status === 0;
+  return notePublish(result.status);
+}
+
+async function runPublish(ask: { live?: boolean; checked?: boolean }, timeout: number): Promise<boolean> {
+  publishedAt = Date.now();
+  const { status, timedOut } = await withPublishTimeout(timeout, publishStudioFiles({ ...ask, holder }));
+  if (timedOut) console.log(`Publish timed out after ${timeout / 1000} seconds.`);
+  return notePublish(status);
 }
 
 function nbaLiveNow(): boolean {
@@ -265,9 +317,9 @@ function nbaLiveNow(): boolean {
 }
 
 /** Publish what changed. A failed run keeps its place, and the files stay marked as changed. */
-function publishNba(): void {
+async function publishNba(): Promise<void> {
   if (!publishing || !nbaDirty || Date.now() - publishedAt < Math.max(publishEveryMs(nbaLiveNow()), publishWait(publishFailures))) return;
-  nbaDirty = !runPublish(nbaLiveNow() ? ["--live"] : [], 5 * 60_000);
+  nbaDirty = !(await runPublish(nbaLiveNow() ? { live: true } : {}, 5 * 60_000));
   checksSent = checks;
   checksSentAt = Date.now();
 }
@@ -276,12 +328,12 @@ function publishNba(): void {
  * Send only the check times, once a minute, when nothing else went up. Never
  * while a change waits to be published: the pages still show the old price then.
  */
-function publishChecks(): void {
+async function publishChecks(): Promise<void> {
   if (!publishing || nbaDirty || checks === checksSent || Date.now() - checksSentAt < 55_000) return;
   checksSentAt = Date.now();
-  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-studio-files.mts", "--checked"], { cwd: websiteDir, stdio: "inherit", timeout: 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
-  if (result.status === 0) checksSent = checks;
-  else console.log(`Check times not sent (${result.status ?? "missing"}).`);
+  const { status } = await withPublishTimeout(60_000, publishStudioFiles({ checked: true, holder }));
+  if (status === 0) checksSent = checks;
+  else console.log(`Check times not sent (${status ?? "missing"}).`);
 }
 
 let dailyAt = 0;
@@ -290,7 +342,17 @@ let dailyAt = 0;
 function publishDaily(): void {
   if (!publishing || Date.now() - dailyAt < 60 * 60_000) return;
   dailyAt = Date.now();
-  runPublish(["--daily"], 20 * 60_000);
+  runPublishChild(["--daily"], 20 * 60_000);
+}
+
+let rebuildAt = 0;
+
+/** After a deploy that raised the publisher's build number, build every night again without waiting for quiet hours. */
+function publishRebuild(): void {
+  if (!publishing || Date.now() - rebuildAt < 60 * 60_000 || nbaLiveNow()) return;
+  rebuildAt = Date.now();
+  runPublishChild(["--rebuild"], 20 * 60_000);
+  progressedAt = Date.now();
 }
 
 const live = new Map<string, GoatPage>();
@@ -386,13 +448,6 @@ function oddsUrl(date: string, cursor?: number): string {
   return url.toString();
 }
 
-function propsUrl(vendorId: number, opening: boolean): string {
-  const url = new URL(opening ? "https://api.balldontlie.io/nba/v2/odds/player_props/opening" : "https://api.balldontlie.io/v2/odds/player_props");
-  url.searchParams.set("game_id", String(vendorId));
-  url.searchParams.append("vendors[]", "fanduel");
-  return url.toString();
-}
-
 function projectedUrl(date: string, cursor?: number): string {
   const url = new URL("https://api.balldontlie.io/nba/v1/projected_lineups");
   url.searchParams.append("dates[]", date);
@@ -434,6 +489,7 @@ interface ScheduleRow {
   awayScore?: number | null;
   homeScore?: number | null;
   season?: number;
+  postseason?: boolean;
   period?: number;
   clock?: string;
   gameStatus?: string;
@@ -451,9 +507,11 @@ function applySchedule(dates: readonly string[]): void {
     const fresh = byKey.get(`${row.date}|${row.away}|${row.home}`);
     if (!fresh || (row.season ?? SEASON) !== SEASON) return row;
     const clockChanged = (row.period ?? null) !== (fresh.period ?? null) || (row.clock ?? null) !== (fresh.clock ?? null) || (row.gameStatus ?? null) !== (fresh.gameStatus ?? null);
-    if (row.startsAt === fresh.startsAt && row.status === fresh.status && (row.awayScore ?? null) === fresh.awayScore && (row.homeScore ?? null) === fresh.homeScore && !clockChanged) return row;
+    const flagSame = typeof fresh.postseason !== "boolean" || row.postseason === fresh.postseason;
+    if (row.startsAt === fresh.startsAt && row.status === fresh.status && (row.awayScore ?? null) === fresh.awayScore && (row.homeScore ?? null) === fresh.homeScore && !clockChanged && flagSame) return row;
     changed += 1;
     const next = { ...row, startsAt: fresh.startsAt, status: fresh.status, awayScore: fresh.awayScore, homeScore: fresh.homeScore };
+    if (typeof fresh.postseason === "boolean") next.postseason = fresh.postseason;
     if (fresh.status === "live" && fresh.clock) {
       next.period = fresh.period;
       next.clock = fresh.clock;
@@ -488,8 +546,8 @@ function applyIds(pages: readonly GoatPage[]): SavedGameId[] {
 function applyBox(date: string, pages: readonly GoatPage[]): void {
   const fresh = reduceGoat(pages, null).playerGames.filter((row) => row.date === date);
   if (fresh.length === 0) return;
-  const existing = readJson<{ date: string }[]>("real-player-games.json");
-  writeIfChanged("real-player-games.json", [...existing.filter((row) => row.date !== date), ...fresh]);
+  const existing = readJson<SavedPlayerGame[]>("real-player-games.json");
+  writeIfChanged("real-player-games.json", [...existing.filter((row) => row.date !== date), ...keepFilledStats(existing.filter((row) => row.date === date), fresh)]);
   console.log(`Box ${date} ${fresh.length} rows.`);
 }
 
@@ -526,12 +584,19 @@ function hasStarted(game: SavedGameId): boolean {
   return startedGames(readJson<ScheduleRow[]>("real-schedule.json"), Date.now()).has(pricedGame(game.date, game.away, game.home));
 }
 
-/** Saves a game's props. A started game keeps its last prices before tip. */
+/** Saves every book's props for a game, and the one shown for each player and stat. A started game keeps its last prices before tip. */
 function applyProps(pages: readonly GoatPage[], ids: readonly SavedGameId[]): number {
-  const fresh = fanduelProps(pages, ids);
-  if (fresh.length === 0) return 0;
+  const offers = bookProps(pages, ids);
+  if (offers.length === 0) return 0;
+  const fresh = shownProps(offers);
   const started = startedGames(readJson<ScheduleRow[]>("real-schedule.json"), Date.now());
-  writeIfChanged("real-props.json", mergePrices(readJson<SavedProp[]>("real-props.json"), fresh, propGame, started));
+  writeIfChanged("real-props.json", mergeProps(readJson<SavedProp[]>("real-props.json"), fresh, started));
+  try {
+    saveBookProps(offers, started);
+  } catch (error) {
+    // The pages read the shown props. The rest can wait for the next check.
+    console.log(`Every book's props were not saved: ${error instanceof Error ? error.message : String(error)}`);
+  }
   return fresh.length;
 }
 
@@ -542,7 +607,7 @@ const propsChecked = new Map<number, PropCheck>();
 let preTip = new Set<number>();
 
 function loadPreTip(): void {
-  preTip = new Set(readJson<SavedProp[]>("real-props.json").flatMap((prop) => (prop.live ? [prop.vendorGameId] : [])));
+  preTip = new Set(readJson<SavedProp[]>("real-props.json").flatMap((prop) => (prop.live && !prop.feed ? [prop.vendorGameId] : [])));
 }
 /** The last try at each past night with a game not saved as over. */
 const nightTries = new Map<string, number>();
@@ -678,10 +743,16 @@ async function refreshEspnLive(date: string): Promise<void> {
   console.log(`ESPN live ${changed}.`);
 }
 
-/** Today, then every unfinished night of the last week. A leftover live row is closed when ESPN says the game is over. */
+/** The last ESPN ask for each unfinished night. Last night's live game stays every round. */
+const espnNightTries = new Map<string, number>();
+
+/** Today, then every unfinished night of the last week whose turn it is. A leftover live row is closed when ESPN says the game is over. */
 async function refreshEspnScoreboards(today: string): Promise<void> {
-  const unfinished = unfinishedNights(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now(), new Map());
-  for (const date of espnScoreboardDates(today, unfinished)) await refreshEspnLive(date);
+  const unfinished = unfinishedNights(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now(), espnNightTries);
+  for (const date of espnScoreboardDates(today, unfinished)) {
+    await refreshEspnLive(date);
+    espnNightTries.set(date, Date.now());
+  }
 }
 
 async function refreshBox(date: string): Promise<void> {
@@ -749,7 +820,7 @@ function laterOddsNight(laterNights: readonly string[]): string | null {
 /** One check of tonight's odds, the next night's or the injury list. */
 async function runCheck(check: Check): Promise<void> {
   const before = oldestNote("odds");
-  const ok = check.kind === "odds" ? await refreshOdds(check.date) : await refreshInjuries();
+  const ok = check.kind === "odds" ? await refreshOdds(check.date) : (await refreshInjuries()) && (await refreshRosters());
   tries.set(checkKey(check), { at: Date.now(), ok });
   if (check.kind === "odds") console.log(`Odds ${check.date}${ok ? "" : " no full answer"}.${check.date === easternDay(0) ? before : ""}`);
 }
@@ -773,7 +844,7 @@ async function refreshProp(game: SavedGameId): Promise<number | null> {
   const opening = game.state === "final" || game.state === "in_progress";
   const body = await call(propsUrl(game.vendorId, opening));
   if (body === null || (!opening && hasStarted(game))) return null;
-  const page: GoatPage = { key: `props:${opening ? "opening" : "live"}:${game.vendorId}`, kind: "props", body };
+  const page: GoatPage = { key: `props:${opening ? "opening" : "live"}:${game.vendorId}`, kind: "props", body: trimPropsBody(body) };
   remember(page);
   const found = applyProps([page], readJson<SavedGameId[]>("real-game-ids.json"));
   if (!opening && found > 0) preTip.add(game.vendorId);
@@ -794,6 +865,18 @@ async function refreshInjuries(): Promise<boolean> {
   const age = checks.injuries === undefined ? "" : ` Last confirmed ${((Date.now() / 1000 - checks.injuries) / 60).toFixed(1)} minutes before.`;
   saveChecks({ ...checks, injuries: Math.floor(Date.now() / 1000) });
   console.log(`Injuries ${report.entries.length}.${age}`);
+  return true;
+}
+
+/** A list that stopped half way is not saved: the players missing from it would look off the roster. */
+async function refreshRosters(): Promise<boolean> {
+  const rows = await fetchActiveRosters(call);
+  if (!rows || rows.length === 0) {
+    console.log("Rosters: no full answer.");
+    return false;
+  }
+  writeIfChanged("real-rosters.json", rows);
+  console.log(`Rosters ${rows.length}.`);
   return true;
 }
 
@@ -858,7 +941,15 @@ function shotsUrl(teamId: number, cursor?: number): string {
   const url = new URL("https://api.balldontlie.io/nba/v1/shot_charts");
   url.searchParams.append("seasons[]", String(SEASON));
   url.searchParams.append("team_ids[]", String(teamId));
-  url.searchParams.set("season_type", "regular");
+  url.searchParams.set("per_page", "100");
+  if (cursor) url.searchParams.set("cursor", String(cursor));
+  return url.toString();
+}
+
+function trackingUrl(type: string, cursor?: number): string {
+  const url = new URL("https://api.balldontlie.io/nba/v1/stats/tracking");
+  url.searchParams.set("type", type);
+  url.searchParams.append("seasons[]", String(SEASON));
   url.searchParams.set("per_page", "100");
   if (cursor) url.searchParams.set("cursor", String(cursor));
   return url.toString();
@@ -873,7 +964,8 @@ function statsNight(): string | null {
   if (!night) return null;
   const zones = readJson<{ date: string }[]>("real-shot-zones.json");
   const advanced = readJson<{ date: string }[]>("real-advanced.json");
-  const have = zones.some((row) => row.date === night) && advanced.some((row) => row.date === night);
+  const tracking = existsSync(resolve(fixtureDir, "real-tracking.json")) ? readJson<{ date: string }[]>("real-tracking.json") : [];
+  const have = zones.some((row) => row.date === night) && advanced.some((row) => row.date === night) && tracking.some((row) => row.date === night);
   return have ? null : night;
 }
 
@@ -915,9 +1007,26 @@ async function refreshNightStats(): Promise<boolean> {
   const zones = shotZones([...live.values(), ...shotPages], ids).filter((row) => row.season === SEASON);
   if (!zones.some((row) => row.date === night)) return false;
 
+  const trackingPages: GoatPage[] = [];
+  for (const type of ["drives", "possessions", "pullupshot"] as const) {
+    for (let cursor: number | undefined, guard = 0; ; guard += 1) {
+      if (guard >= 200) return false;
+      const body = await call(trackingUrl(type, cursor));
+      if (body === null) return false;
+      trackingPages.push({ key: `tracking:${type}:${cursor ?? 0}`, kind: "tracking", body });
+      const next = nextCursor(body);
+      if (!next) break;
+      cursor = next;
+    }
+  }
+  const tracking = trackingRows([...live.values(), ...trackingPages], ids).filter((row) => row.season === SEASON);
+  if (!tracking.some((row) => row.date === night)) return false;
+
   writeIfChanged("real-advanced.json", [...readJson<{ season: number; date: string }[]>("real-advanced.json").filter((row) => row.season !== SEASON), ...advanced]);
   writeIfChanged("real-shot-zones.json", [...readJson<{ season: number; date: string }[]>("real-shot-zones.json").filter((row) => row.season !== SEASON), ...zones]);
-  console.log(`Night stats ${night}: ${advanced.length} pace rows, ${zones.length} shot zones.`);
+  const heldTracking = existsSync(resolve(fixtureDir, "real-tracking.json")) ? readJson<SavedTracking[]>("real-tracking.json") : [];
+  writeIfChanged("real-tracking.json", [...heldTracking.filter((row) => row.season !== SEASON), ...tracking]);
+  console.log(`Night stats ${night}: ${advanced.length} pace rows, ${zones.length} shot zones, ${tracking.length} tracking rows.`);
   return true;
 }
 
@@ -946,6 +1055,101 @@ function upcomingProps(): SavedGameId[] {
   return readJson<SavedGameId[]>("real-game-ids.json")
     .filter((game) => game.season === SEASON && game.date >= today && game.date <= end && ((game.state === "scheduled" && !started.has(pricedGame(game.date, game.away, game.home))) || game.state === "in_progress" || game.state === "final"))
     .sort((a, b) => a.date.localeCompare(b.date) || a.vendorId - b.vendorId);
+}
+
+/** What the backfill has tried, kept across restarts. */
+interface Backfill {
+  /** When each night was last asked, and how often. */
+  nights: Record<string, { at: number; tries: number }>;
+  /** Past games whose opening props were asked. */
+  games: number[];
+  /** Older nights were filled and every night has to be built again. */
+  rebuild?: boolean;
+}
+
+const backfillFile = resolve(balldontlieDir(), "backfill.json");
+const BACKFILL_RETRY_MS = 60 * 60_000;
+const BACKFILL_TRIES = 3;
+let backfill: Backfill | null = null;
+let backfillAt = 0;
+let backfillIdle = false;
+
+function loadBackfill(): Backfill {
+  if (backfill) return backfill;
+  try {
+    backfill = { nights: {}, games: [], ...(JSON.parse(readFileSync(backfillFile, "utf8")) as Partial<Backfill>) };
+  } catch {
+    backfill = { nights: {}, games: [] };
+  }
+  return backfill;
+}
+
+function saveBackfill(state: Backfill): void {
+  writeFileSync(`${backfillFile}.part`, JSON.stringify(state));
+  renameSync(`${backfillFile}.part`, backfillFile);
+}
+
+/** Saves filled history. Older nights wait for one rebuild at the end. */
+function writeBackfill(state: Backfill, name: string, value: unknown, recent: boolean): void {
+  const dirty = nbaDirty;
+  const behind = tablesBehind;
+  if (!writeIfChanged(name, value) || recent) return;
+  nbaDirty = dirty;
+  tablesBehind = behind;
+  state.rebuild = true;
+}
+
+/** A few nights of steals, blocks and quarters, then a few past games' added props. */
+async function refreshBackfill(): Promise<void> {
+  if (limit < 60 || Date.now() - backfillAt < (backfillIdle ? 10 * 60_000 : 5_000)) return;
+  backfillAt = Date.now();
+  const state = loadBackfill();
+  const recent = (date: string) => date >= easternDay(-2);
+  const ids = readJson<SavedGameId[]>("real-game-ids.json");
+  const open = new Set(ids.filter((game) => game.state !== "final").map((game) => pricedGame(game.date, game.away, game.home)));
+  let rows = readJson<SavedPlayerGame[]>("real-player-games.json");
+  const nights = nightsToFill(rows, open).filter((date) => {
+    const tried = state.nights[date];
+    return !tried || (Date.now() - tried.at >= BACKFILL_RETRY_MS && (recent(date) || tried.tries < BACKFILL_TRIES));
+  });
+  let filled = 0;
+  for (const date of nights.slice(0, 3)) {
+    const stats = await fetchNightStats(call, date, needsFullStats(rows, date));
+    state.nights[date] = { at: Date.now(), tries: (state.nights[date]?.tries ?? 0) + 1 };
+    if (!stats) continue;
+    const result = fillStats(rows, stats);
+    rows = result.rows;
+    filled += result.filled;
+    if (result.rejected.length > 0) console.log(`Quarters left out for ${result.rejected.join(", ")}.`);
+  }
+  if (filled > 0) {
+    writeBackfill(state, "real-player-games.json", rows, nights.slice(0, 3).some(recent));
+    console.log(`Filled steals, blocks and quarters on ${filled} rows. ${Math.max(0, nights.length - 3)} nights left.`);
+  }
+
+  const asked = new Set(state.games);
+  let props = readJson<SavedProp[]>("real-props.json");
+  const games = nights.length > 0 ? [] : gamesToBackfill(ids, props, SEASON).filter((game) => !asked.has(game.vendorId) && !recent(game.date));
+  const before = props.length;
+  for (const game of games.slice(0, 10)) {
+    const body = await call(propsUrl(game.vendorId, true));
+    if (body === null) break;
+    state.games.push(game.vendorId);
+    props = addBackfilledProps(props, shownProps(bookProps([{ key: `props:opening:${game.vendorId}`, kind: "props", body }], [game])));
+  }
+  if (props.length > before) {
+    writeBackfill(state, "real-props.json", props, false);
+    console.log(`Added ${props.length - before} opening props. ${Math.max(0, games.length - 10)} games left.`);
+  }
+  backfillIdle = nights.length === 0 && games.length === 0;
+  if (nights.length > 0 || games.length > 0) saveBackfill(state);
+  if (!backfillIdle || !state.rebuild) return;
+  tablesBehind = true;
+  if (!publishing || runPublishChild(["--full"], 20 * 60_000)) {
+    delete state.rebuild;
+    saveBackfill(state);
+  }
+  progressedAt = Date.now();
 }
 
 const nbaTapeFailedAt = new Map<number, number>();
@@ -1081,8 +1285,24 @@ function collegeBusy(): boolean {
   return collegePull !== null || collegePropsPull !== null;
 }
 
+/** The college save, held until a college child writes new files. */
+let collegeSave: SavedCbb | null = null;
+
+function currentCollege(): SavedCbb {
+  collegeSave ??= readSavedCbbFromFiles();
+  return collegeSave;
+}
+
+function forgetCollege(): void {
+  collegeSave = null;
+}
+
+function collegeReady(): boolean {
+  return cbbFilesReady(currentCollege());
+}
+
 function collegeGames() {
-  return readSavedCbbFromFiles().games;
+  return currentCollege().games;
 }
 
 function collegeIsQuiet(): boolean {
@@ -1106,7 +1326,7 @@ function collegeNextNight(): string | null {
 }
 
 function collegeBoxesDue(): boolean {
-  const saved = readSavedCbbFromFiles();
+  const saved = currentCollege();
   const dates = cbbHorizonDates();
   return cbbFinalsMissingBox(saved.games, saved.logs, dates).length > 0 || cbbFinalsMissingTape(saved.games, saved.plays, dates).length > 0;
 }
@@ -1132,6 +1352,7 @@ function startCollegePull(full: boolean, kind?: CbbRefreshKind, dates?: readonly
   });
   collegePull.on("exit", (code) => {
     collegePull = null;
+    forgetCollege();
     if (kind === "scores" || full) collegeScoresAt = Date.now();
     if (kind === "slow") collegeSlowAt = Date.now();
     if (kind === "odds" && dates) {
@@ -1143,14 +1364,14 @@ function startCollegePull(full: boolean, kind?: CbbRefreshKind, dates?: readonly
     else {
       tablesBehind = true;
       collegeDirty = true;
-      publishCbb();
+      void publishCbb();
     }
   });
 }
 
 function startCollegeWork(): void {
   if (!process.env.PICKPILOT_DATA || collegeBusy()) return;
-  if (!cbbFilesReady()) {
+  if (!collegeReady()) {
     startCollegePull(true);
     return;
   }
@@ -1176,7 +1397,7 @@ function startCollegeWork(): void {
 
 /** Odds API college props, after the schedule is current. A missing key skips. */
 function startCollegePropsPull(): void {
-  if (!process.env.PICKPILOT_DATA || collegePull || collegePropsPull || !cbbFilesReady()) return;
+  if (!process.env.PICKPILOT_DATA || collegePull || collegePropsPull || !collegeReady()) return;
   if (!readSecret("ODDS_API_KEY")) return;
   console.log("Pulling college player props.");
   collegePropsPull = spawn(process.execPath, ["--no-warnings", "--experimental-strip-types", "--import", "./Website/scripts/node-ts.mjs", "scripts/pull-cbb-props.mts"], {
@@ -1187,22 +1408,22 @@ function startCollegePropsPull(): void {
   });
   collegePropsPull.on("exit", (code) => {
     collegePropsPull = null;
+    forgetCollege();
     collegePropsAt = Date.now();
     if (code !== 0) console.log(`College prop pull exited ${code ?? "missing"}.`);
     else tablesBehind = true;
   });
 }
 
-function publishCbb(): void {
-  if (!publishing || collegePull || collegePropsPull || !cbbFilesReady()) return;
-  const extra = collegeDirty ? [] : ["--checked"];
-  if (!collegeDirty && Date.now() - collegeChecksAt < 55_000) return;
+async function publishCbb(): Promise<void> {
+  if (!publishing || collegePull || collegePropsPull || !collegeReady()) return;
+  const checked = !collegeDirty;
+  if (checked && Date.now() - collegeChecksAt < 55_000) return;
   const started = Date.now();
-  const result = spawnSync(process.execPath, [...scriptArgs, "./scripts/publish-cbb.mts", ...extra], { cwd: websiteDir, stdio: "inherit", timeout: 10 * 60_000, env: { ...process.env, PICKPILOT_HOLDER: holder } });
+  const { status, timedOut } = await withPublishTimeout(10 * 60_000, publishCbbFiles({ checked, holder }));
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  if (result.status !== 0) {
-    const timedOut = result.error && "code" in result.error && result.error.code === "ETIMEDOUT";
-    console.log(`College publish exited ${timedOut ? "timeout" : (result.status ?? "missing")} after ${seconds}s.`);
+  if (status !== 0) {
+    console.log(`College publish exited ${timedOut ? "timeout" : (status ?? "missing")} after ${seconds}s.`);
   } else {
     collegeDirty = false;
     collegeChecksAt = Date.now();
@@ -1253,10 +1474,12 @@ const SAVE_FILES = [
   "real-player-games.json",
   "real-lineups.json",
   "real-injuries.json",
+  "real-rosters.json",
   "real-props.json",
   "real-shot-zones.json",
   "real-team-averages.json",
   "real-advanced.json",
+  "real-tracking.json",
   "real-standings.json",
   "real-game-ids.json",
 ];
@@ -1267,6 +1490,7 @@ async function recoverSave(): Promise<void> {
   const saved = client ? await readNbaSnapshot(client) : null;
   if (!saved) throw new Error("The data folder is empty and the full save could not be read.");
   writeSavedNbaFiles(saved);
+  forgetNbaFiles();
   console.log("Restored the saved files from the full save.");
 }
 
@@ -1276,12 +1500,14 @@ async function recoverCbbSave(): Promise<void> {
   const files = CBB_SAVE_FILES.filter((name) => name !== "props.json");
   if (files.every((name) => existsSync(resolve(cbbDir(), name))) && cbbFilesReady()) {
     if (!existsSync(resolve(cbbDir(), "props.json"))) writeSavedCbbFiles(readSavedCbbFromFiles());
+    forgetCollege();
     return;
   }
   const client = supabaseWriter();
   const saved = client ? await readCbbSnapshot(client) : null;
   if (!saved) return;
   writeSavedCbbFiles(saved);
+  forgetCollege();
   console.log("Restored the college save from the full save.");
 }
 
@@ -1312,7 +1538,99 @@ if (!process.env.PICKPILOT_DATA) {
   writeFileSync(readyFile, `${process.pid}\n`);
 }
 
+function duePropCount(): number {
+  const games = upcomingProps();
+  const today = easternDay(0);
+  const opened = new Set(games.filter((game) => preTip.has(game.vendorId) || live.has(`props:opening:${game.vendorId}`)).map((game) => game.vendorId));
+  const seen = new Map(propsChecked);
+  let turn = propTurn;
+  let count = 0;
+  for (let guard = 0; guard < games.length + 5; guard += 1) {
+    const game = nextPropGame(games, { today, now: Date.now(), checks: seen, opened, turn });
+    if (!game) break;
+    seen.set(game.vendorId, { at: Date.now(), empty: false });
+    turn += 1;
+    count += 1;
+  }
+  return count;
+}
+
+function currentChecksDue(today: string): boolean {
+  const projectedDates = scheduledHorizonDates();
+  const nextNight = projectedDates.find((date) => date > today) ?? null;
+  const tonight = openGameIds(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now()).size > 0 ? today : null;
+  return dueChecks({ now: Date.now(), limit, tonight, nextNight, tries }).length > 0 || duePropCount() > 0;
+}
+
+function nextDueAt(today: string): number | null {
+  const now = Date.now();
+  const dues: number[] = [];
+  const oddsEvery = limit >= 60 ? 60_000 : 4 * 60_000;
+  const injuriesEvery = limit >= 60 ? 4 * 60_000 : 9 * 60_000;
+  const retry = 60_000;
+  const tonight = openGameIds(readJson<ScheduleRow[]>("real-schedule.json"), today, Date.now()).size > 0 ? today : null;
+  const projectedDates = scheduledHorizonDates();
+  const nextNight = projectedDates.find((date) => date > today) ?? null;
+  const dueAt = (key: string, every: number) => {
+    const last = tries.get(key);
+    dues.push((last?.at ?? 0) + (last && !last.ok ? retry : every));
+  };
+  if (tonight) dueAt(`odds:${tonight}`, oddsEvery);
+  dueAt("injuries", injuriesEvery);
+  if (nextNight) dueAt(`odds:${nextNight}`, 30 * 60_000);
+  if (duePropCount() > 0) dues.push(now);
+  else {
+    const games = upcomingProps().filter((game) => game.date === today && game.state === "scheduled");
+    for (const game of games) {
+      const last = propsChecked.get(game.vendorId);
+      dues.push((last?.at ?? 0) + 60_000);
+    }
+  }
+  if (process.env.PICKPILOT_DATA && collegeReady() && !collegeBusy()) {
+    dues.push(collegeScoresAt + collegeScoreEveryMs(collegeIsQuiet()));
+    dues.push(collegeSlowAt + 30 * 60_000);
+    dues.push(collegePropsAt + 20 * 60_000);
+    if (collegeBoxesDue()) dues.push(now);
+    const oddsDates = collegeOddsDue();
+    if (oddsDates.length > 0) dues.push(now);
+  }
+  const unfinished = unfinishedNights(readJson<ScheduleRow[]>("real-schedule.json"), today, now, espnNightTries);
+  for (const date of unfinished) dues.push((espnNightTries.get(date) ?? 0) + (date === easternDay(-1) ? 0 : 10 * 60_000));
+  return dues.length > 0 ? Math.min(...dues) : null;
+}
+
+async function finishRound(startedAt: number, live: boolean): Promise<void> {
+  if (process.env.PICKPILOT_DATA) startCollegeWork();
+  if (publishing) {
+    const client = supabaseWriter();
+    if (client && !(await holdUpdaterLock(client, holder))) {
+      console.log("Another updater holds the lock.");
+      process.exit(1);
+    }
+  }
+  await publishNba();
+  await publishChecks();
+  await publishCbb();
+  startTableSync();
+  flushLive();
+  progressedAt = Date.now();
+  const today = easternDay(0);
+  await sleep(
+    roundWaitMs({
+      live,
+      quiet: quiet(),
+      limit,
+      remaining,
+      resetAt,
+      now: Date.now(),
+      startedAt,
+      nextDueAt: nextDueAt(today),
+    }),
+  );
+}
+
 while (true) {
+  const startedAt = Date.now();
   const today = easternDay(0);
   await refreshEspnScoreboards(today);
   if (nbaLiveNow()) {
@@ -1324,9 +1642,8 @@ while (true) {
       }
     }
     await refreshNbaTapes(true);
-    publishNba();
     await refreshLiveOdds(today);
-    publishNba();
+    await finishRound(startedAt, true);
     continue;
   }
   await refreshGames(today);
@@ -1338,7 +1655,7 @@ while (true) {
   const liveGames = inProgress(today);
   const lineup = liveGames[Math.floor(Date.now() / 60_000) % Math.max(1, liveGames.length)];
   if (lineup) head.push(() => refreshLineups(lineup));
-  for (let count = propChecks(limit, head.length + 1); count > 0; count -= 1) head.push(refreshNextProp);
+  for (let count = propChecks(limit, head.length + 1, duePropCount()); count > 0; count -= 1) head.push(refreshNextProp);
 
   const tail: Array<() => Promise<void>> = [];
   if (finalsToday() !== standingsFinals || Date.now() - standingsAt > 30 * 60_000) tail.push(() => refreshStandings());
@@ -1371,7 +1688,8 @@ while (true) {
   for (const check of take) head.push(() => runCheck(check));
 
   const extra: Array<() => Promise<void>> = [];
-  for (let index = 0; index < Math.min(room, tail.length); index += 1) extra.push(tail[(tailCursor + index) % tail.length]!);
+  const tailRoom = limit >= 60 ? tail.length : room;
+  for (let index = 0; index < Math.min(tailRoom, tail.length); index += 1) extra.push(tail[(tailCursor + index) % tail.length]!);
 
   const liveTrial = nbaLiveNow() && limit < 60;
   for (const [index, job] of [...head, ...extra].entries()) {
@@ -1383,31 +1701,15 @@ while (true) {
     if (index >= head.length) tailCursor += 1;
   }
 
+  if (!nbaLiveNow() && !currentChecksDue(today)) await refreshBackfill();
   if (!nbaLiveNow()) await refreshNbaTapes();
 
   if (quiet()) {
     if (averagesFor !== today && finalsToday() > 0) await refreshAverages();
     if (statsNight()) await refreshNightStats();
     publishDaily();
-  }
+  } else publishRebuild();
 
-  if (process.env.PICKPILOT_DATA) startCollegeWork();
-
-  if (publishing) {
-    const client = supabaseWriter();
-    if (client && !(await holdUpdaterLock(client, holder))) {
-      console.log("Another updater holds the lock.");
-      process.exit(1);
-    }
-  }
   if (nbaLiveNow()) await refreshEspnScoreboards(today);
-  publishNba();
-  publishChecks();
-  publishCbb();
-  startTableSync();
-  flushLive();
-  progressedAt = Date.now();
-
-  const wait = remaining <= 0 ? Math.max(250, resetAt - Date.now() + 250) : limit >= 60 ? 1_000 : 5_000;
-  await sleep(wait);
+  await finishRound(startedAt, nbaLiveNow());
 }

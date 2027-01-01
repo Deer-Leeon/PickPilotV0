@@ -16,6 +16,11 @@ export function propGame(prop: Pick<SavedProp, "date" | "away" | "home">): strin
   return pricedGame(prop.date, prop.away, prop.home);
 }
 
+/** One provider's props for one game, so a merge replaces only that provider's. */
+export function propFeedGame(prop: Pick<SavedProp, "date" | "away" | "home" | "feed">): string {
+  return `${propGame(prop)}|${prop.feed ?? "bdl"}`;
+}
+
 /** The games that are under way, over, or past their tip time, as "2026-12-23|CHA|ORL". */
 export function startedGames(rows: readonly NightGame[], now: number): Set<string> {
   return new Set(
@@ -43,6 +48,12 @@ export function mergePrices<T extends { live?: true }>(saved: readonly T[], fres
   return [...saved.filter((row) => !replaced.has(gameOf(row))), ...taken];
 }
 
+/** `mergePrices` for props: each provider replaces only its own rows of a game. */
+export function mergeProps(saved: readonly SavedProp[], fresh: readonly SavedProp[], started: ReadonlySet<string>): SavedProp[] {
+  const both = new Set([...started].flatMap((game) => [`${game}|bdl`, `${game}|odds`]));
+  return mergePrices(saved, fresh, propFeedGame, both);
+}
+
 /**
  * The time to record a price move at, or null when it is not one. After the
  * start only a `live` price still counts. It was seen before tip and is being
@@ -58,7 +69,8 @@ export function moveTime(live: boolean, game: { status: string | undefined; star
 export interface PricedSide {
   side: string;
   line: number;
-  price: number;
+  /** Null on a side that has no price. */
+  price: number | null;
 }
 
 /** A saved line as the three markets the tables keep. A moneyline has no number, which the tables hold as 0. */
@@ -71,6 +83,12 @@ export function lineMarkets({ spread, moneyline, total }: SavedGameLine): { type
   ];
 }
 
+/** The sides a prop offers. */
 export function propSides({ line, over, under }: SavedProp): PricedSide[] {
-  return [{ side: "over", line, price: over }, { side: "under", line, price: under }];
+  return [{ side: "over", line, price: over || null }, ...(under === null ? [] : [{ side: "under", line, price: under || null }])];
+}
+
+/** The provider a prop came from, as the tables name it. */
+export function propFeed(prop: Pick<SavedProp, "feed">): "bdl" | "odds" {
+  return prop.feed ?? "bdl";
 }

@@ -32,10 +32,10 @@ export function withClosingLookups(needs: TableNeeds, saved: SavedNba): TableNee
 
 /** What has to be looked up in the tables before these rows can be written. */
 export function tableNeeds(changed: SavedNba): TableNeeds {
-  const { schedule, gameIds, logs, lineups, lines, bdlLines, props, advanced, zones, injuries } = changed;
-  const nights = new Set([schedule, gameIds, logs, lineups, lines, bdlLines, props, advanced, zones].flatMap((rows) => rows.map((row) => row.date)));
+  const { schedule, gameIds, logs, lineups, lines, bdlLines, props, advanced, zones, tracking, injuries, rosters } = changed;
+  const nights = new Set([schedule, gameIds, logs, lineups, lines, bdlLines, props, advanced, zones, tracking].flatMap((rows) => rows.map((row) => row.date)));
   const players = [
-    ...[logs, props, advanced, zones, injuries.entries].flatMap((rows) => rows.map((row) => row.playerId)),
+    ...[logs, props, advanced, zones, tracking, injuries.entries, rosters].flatMap((rows) => rows.map((row) => row.playerId)),
     ...lineups.flatMap((lineup) => [...lineup.awayPlayers, ...lineup.homePlayers].map((player) => player.playerId)),
   ];
   const pricedGames = new Set([...props.map(propGame), ...lines.map(lineGame), ...bdlLines.map(lineGame)]);

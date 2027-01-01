@@ -104,6 +104,14 @@ describe("espnScoreboardDates", () => {
     expect(espnScoreboardDates(today, [])).toEqual([today]);
   });
 
+  it("asks a stuck night again only when unfinishedNights says its turn has come", () => {
+    const rows = [row("2026-12-25", "live"), row("2026-12-26", "live")];
+    const tried = new Map([["2026-12-25", now - MINUTE], ["2026-12-26", now - MINUTE]]);
+    const unfinished = unfinishedNights(rows, today, now, tried);
+    expect(unfinished).toEqual(["2026-12-26"]);
+    expect(espnScoreboardDates(today, unfinished)).toEqual(["2026-12-27", "2026-12-26"]);
+  });
+
   it("leaves out a night older than 7 days, matching unfinishedNights", () => {
     const unfinished = unfinishedNights([row("2026-12-19", "live"), row("2026-12-20", "live")], today, now, new Map());
     expect(unfinished).toEqual(["2026-12-20"]);
@@ -189,9 +197,22 @@ function night(limit: number, live: number) {
     oldest.injuries = Math.max(oldest.injuries, age(tries.get("injuries")?.at));
     for (const game of games.slice(live)) oldest.props = Math.max(oldest.props, age(props.get(game.vendorId)?.at));
   };
+  const dueProps = () => {
+    const seen = new Map(props);
+    let nextTurn = turn;
+    let count = 0;
+    for (let guard = 0; guard < games.length + later.length; guard += 1) {
+      const game = nextPropGame([...games, ...later], { today: tonight, now: clock, checks: seen, opened, turn: nextTurn });
+      if (!game) break;
+      seen.set(game.vendorId, { at: clock, empty: false });
+      nextTurn += 1;
+      count += 1;
+    }
+    return count;
+  };
   while (clock < now + 240 * MINUTE) {
     const before = live > 0 ? 3 : 1;
-    const checks = propChecks(limit, before);
+    const checks = propChecks(limit, before, dueProps());
     spend(before);
     for (let index = 0; index < checks; index += 1) {
       const game = nextPropGame([...games, ...later], { today: tonight, now: clock, checks: props, opened, turn });
@@ -207,7 +228,7 @@ function night(limit: number, live: number) {
       look();
       tries.set(checkKey(check), { at: clock, ok: true });
     }
-    spend(Math.min(left, 3));
+    if (limit < 60) spend(Math.min(left, 3));
     clock += used >= limit ? Math.max(250, window + MINUTE - clock) : limit >= 60 ? 1_000 : 5_000;
   }
   return oldest;

@@ -16,7 +16,8 @@ export interface SlipLeg {
   id: string;
   title: string;
   subtitle: string;
-  price: number;
+  /** Null on a pick'em site, which posts no price. */
+  price: number | null;
   book: BookId | null;
   /** Hits and sample behind the pick, when the screen that added it knew them. */
   hits: number | null;

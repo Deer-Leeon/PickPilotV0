@@ -2,7 +2,7 @@ import type { StatId } from "@/data/types";
 import { formatAverage } from "@/lib/format";
 import { computeHitRate } from "./hitRate";
 import type { SampleWindow } from "./sample";
-import { hasAverage, statNoun } from "./stats";
+import { hasAverage, STAT_FAMILIES, statNoun } from "./stats";
 
 export interface LogSummary {
   rate: number | null;
@@ -45,6 +45,6 @@ export function logHeadline(summary: LogSummary | null, line: number, stat: Stat
   const games = `${lead}${summary.hits} of ${summary.total} ${summary.total === 1 ? "game" : "games"}`;
   const filters = scope.filterCount ? ` · ${scope.filterCount} ${scope.filterCount === 1 ? "filter" : "filters"}` : "";
   const span = `${window === "season" ? "this season" : `last ${scope.windowGames ?? summary.games}`}${filters}`;
-  if (!hasAverage(stat)) return `${games} with a double-double · ${span}`;
+  if (!hasAverage(stat)) return `${games} with a ${STAT_FAMILIES[stat].label.toLowerCase()} · ${span}`;
   return `${games} over ${line} ${statNoun(stat)} · ${span} · average ${formatAverage(summary.avg)}`;
 }

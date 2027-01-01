@@ -1,4 +1,4 @@
-import type { GameCount, LogFilterChoice, SeasonScope } from "@/lib/research/logFilters";
+import { chipOn, rankWindowOf, teammateSide, type GameCount, type LogFilterChoice, type RankWindow, type SeasonScope } from "@/lib/research/logFilters";
 
 type TrackedInput = HTMLInputElement & { _valueTracker?: { setValue: (value: string) => void } };
 
@@ -30,26 +30,39 @@ function checkRadios(attr: string, value: string) {
 /** Every copy of these chips, including the drawer's hidden desktop copy, shows this set. */
 export function reflectChips(chips: readonly string[]) {
   if (typeof document === "undefined") return;
-  const on = new Set(chips);
   document.querySelectorAll<HTMLInputElement>("input[data-chip]").forEach((node) => {
-    node.checked = on.has(node.dataset.chip ?? "");
+    node.checked = chipOn(chips, node.dataset.chip ?? "");
+    remember(node);
+  });
+  document.querySelectorAll<HTMLInputElement>("input[data-teammate-any]").forEach((node) => {
+    node.checked = teammateSide(chips, node.dataset.teammateAny ?? "") === "any";
     remember(node);
   });
 }
 
 export function reflectScope(scope: SeasonScope) {
-  checkRadios("data-scope", scope);
+  if (typeof document === "undefined") return;
+  const on = new Set(scope.map(String));
+  document.querySelectorAll<HTMLInputElement>("input[data-season]").forEach((node) => {
+    node.checked = on.has(node.dataset.season ?? "");
+    remember(node);
+  });
 }
 
 export function reflectCount(count: GameCount) {
-  const value = count === 10 || count === 20 || count === "all" ? String(count) : "custom";
+  const value = count === 10 || count === 20 ? String(count) : "custom";
   checkRadios("data-count", value);
 }
 
-/** The season, the game count, and the chips, written onto the controls that draw the chart. */
+export function reflectRankWindow(window: RankWindow) {
+  checkRadios("data-rank-window", window);
+}
+
+/** The season, the game count, the ranking window, and the chips, written onto the controls that draw the chart. */
 export function reflectChoice(choice: LogFilterChoice) {
   reflectScope(choice.scope);
   reflectCount(choice.count);
+  reflectRankWindow(rankWindowOf(choice));
   reflectChips(choice.chips);
 }
 

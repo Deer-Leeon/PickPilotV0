@@ -12,7 +12,7 @@ export function useWarmPlayers({ league, date, today, rows, active }: { league: 
   }, [league, date, today, rows, active]);
 }
 
-function whenIdle(run: () => void): () => void {
+export function whenIdle(run: () => void): () => void {
   if (typeof requestIdleCallback === "function") {
     const id = requestIdleCallback(run, { timeout: 1500 });
     return () => cancelIdleCallback(id);

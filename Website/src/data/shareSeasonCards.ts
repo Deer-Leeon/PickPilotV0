@@ -76,6 +76,7 @@ export function sharePlayerNight<T extends { games: Game[]; matchups: NightMatch
     rosters: rostersOf(item.rosters),
     gameLog: slimLog(item.gameLog),
     priorLog: slimLog(item.priorLog),
+    olderLog: slimLog(item.olderLog ?? []),
   });
 
   return {

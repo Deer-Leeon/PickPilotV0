@@ -8,7 +8,8 @@ import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
 import { explainGrade, explainStat } from "@/lib/glossary";
 import { computeHitRate } from "@/lib/research/hitRate";
-import { STAT_FAMILIES, getStatValue } from "@/lib/research/stats";
+import { hitCount, pickLabel, worded } from "@/lib/research/propWording";
+import { statValues } from "@/lib/research/stats";
 import { FormTicks } from "@/components/research/FormTicks";
 import { PropSides, type PriceLook } from "./PropSides";
 
@@ -42,7 +43,7 @@ export function MarketsList({
   return (
     <ul className="space-y-1">
       {props.map((prop) => {
-        const values = log.map((game) => getStatValue(game, prop.stat));
+        const values = statValues(log, prop.stat);
         const rate = computeHitRate(values, prop.line);
         const recent = values.slice(-RECENT);
         const selected = prop.stat === stat;
@@ -50,11 +51,11 @@ export function MarketsList({
           <li key={`${prop.stat}-${prop.line}`} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2.5 transition-colors", selected ? "bg-raised" : "hover:bg-tint")}>
             <button type="button" aria-pressed={selected} onClick={() => onSelect(prop.stat)} className="min-w-36 flex-1 text-left">
               <span className={cn("block text-body font-semibold", selected ? "text-accent-fg" : "text-fg")}>
-                Over {prop.line} {STAT_FAMILIES[prop.stat].shortLabel}
+                {pickLabel(worded(prop))}
                 <span className="sr-only">, {explainStat(prop.stat).definition}</span>
               </span>
               <span className="mt-0.5 block text-label text-fg-muted tabular-nums">
-                {rate.rate !== null ? `Over in ${rate.hits} of ${rate.total} · ${formatPercent(rate.rate)}` : "No matching games"}
+                {rate.rate !== null ? `${hitCount(worded(prop), rate.hits, rate.total)} · ${formatPercent(rate.rate)}` : "No matching games"}
               </span>
               <span className="mt-1.5 flex">
                 <FormTicks results={recent.map((value) => (value > prop.line ? "over" : value === prop.line ? "push" : "under"))} />

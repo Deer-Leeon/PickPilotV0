@@ -1,4 +1,5 @@
 import type { StatId } from "@/data/types";
+import { isStatId } from "@/lib/research/stats";
 import { isStudioMatchupSection, routes, type Rotation } from "@/lib/routes";
 
 /** Studio's pages, and Broadcast: the full map. */
@@ -10,10 +11,8 @@ export function previewStyle(pathname: string): PreviewStyle {
   return pathname.includes("/studio/map") ? "broadcast" : "studio";
 }
 
-const STATS: readonly StatId[] = ["PTS", "AST", "REB", "3PM", "PA", "PR", "RA", "PRA", "DD"];
-
 function isStat(value: string | null): value is StatId {
-  return STATS.includes(value as StatId);
+  return isStatId(value);
 }
 
 type Place = "games" | "map" | "matchup" | "players" | "leaders" | "team" | "other";

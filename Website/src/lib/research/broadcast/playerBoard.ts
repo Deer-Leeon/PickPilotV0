@@ -1,13 +1,12 @@
-import type { Grade, OppRanks, PlayerResearch, StatId } from "@/data/types";
-import { gradeRank } from "@/lib/research/grades";
-import { computeHitRate, isHit } from "@/lib/research/hitRate";
-import { getStatValue } from "@/lib/research/stats";
+import type { BookId, Grade, OppRanks, PlayerResearch, StatId } from "@/data/types";
+import { isOut, type InjuryMark } from "@/lib/research/injuryMark";
+import { isCoreStat, STAT_IDS, statValues } from "@/lib/research/stats";
+import { boardFigures, boardValues, hasExtraStats, packBoardLog, packExtraLog } from "./boardSample";
 import type { BroadcastPropGame, BroadcastPropPlayer } from "./broadcastProps";
 import type { PropLogGame } from "./propLog";
 import { opponentPropRank } from "./propLog";
-import type { PropCategory, PropSort } from "./propQueue";
 
-/** How many games the board's bars and hit rate look at. */
+/** How many games the stored bars and hit rate look at. */
 export const BOARD_SAMPLE = 10;
 
 /** How many headshots the strip keeps. */
@@ -25,11 +24,11 @@ export const LEAGUE_PERFORMER_COUNT = PERFORMER_FEATURED + PERFORMER_FOLLOWING;
 /** A performer needs this many played games. A shorter run stays in the list. */
 export const PERFORMER_MIN_SAMPLE = 5;
 
-/** The chips under the search. All uses the featured market. */
-export const BOARD_STATS = ["PTS", "REB", "AST", "3PM", "RA"] as const satisfies readonly StatId[];
-
-/** Every chip, in the order the board draws it. */
-export const BOARD_CATS = ["ALL", ...BOARD_STATS] as const satisfies readonly PropCategory[];
+/** The stats each row carries a view for. Packed rows follow this order, so a new stat goes at the end. */
+export const BOARD_STATS = ["PTS", "REB", "AST", "3PM", "RA", "PA", "PR", "PRA"] as const satisfies readonly StatId[];
+/** The stats whose views are worked out from the log when a row is read. */
+export const EXTRA_BOARD_STATS: readonly StatId[] = STAT_IDS.filter((stat) => !isCoreStat(stat));
+export type BoardStat = StatId;
 
 /**
  * One game: its total against the tallest in the strip, from 0 to 1, then
@@ -44,6 +43,12 @@ export interface BoardView {
   line: number | null;
   /** The over price. Missing, and a stored 0, stay empty. */
   overPrice: number | null;
+  /** The under price, empty on the same terms. Absent when the file was packed before it was carried. */
+  underPrice?: number | null;
+  /** The sportsbook the line and both prices come from. Null without a line. Absent when the file was packed before it was carried. */
+  book?: BookId | null;
+  /** A milestone, stored half a point under the number to reach. */
+  milestone?: true;
   grade: Grade | null;
   /** Hits in the last 10. Pushes are not in the count. Null when nothing qualifies. */
   hits: number | null;
@@ -64,15 +69,23 @@ export interface BoardRow extends BoardView {
   /** "@ CHI" or "vs HOU". */
   matchup: string;
   gameId: string;
-  out: boolean;
+  /** His mark from the injury report. Worked out when a night is read, and never packed. */
+  injury?: InjuryMark;
   /** A view for each stat chip, including a log when that market was not posted. */
   byStat: Partial<Record<StatId, BoardView>>;
+  /** This season's played games, oldest first, one packed number each. Absent in older files and on league performers. */
+  log?: number[];
+  /** The same games' other counts. Absent in older files. */
+  more?: string;
+  /** The opponent's packed rank against each of those stats. */
+  def?: string;
 }
 
 /** A posted line the board can switch to. The page already holds these on the research. */
 export interface BoardPosting {
-  props: readonly { stat: StatId; line: number; overPrice: number; grade: Grade | null }[];
+  props: readonly ({ stat: StatId } & PostedLine)[];
   ranks: OppRanks | null;
+  def?: string;
 }
 
 /** The lines and opponent ranks the board reads, one entry per player id. */
@@ -80,7 +93,8 @@ export function postedBoardProps(researchById: Readonly<Record<string, PlayerRes
   const posted = new Map<string, BoardPosting>();
   for (const [id, item] of Object.entries(researchById)) {
     posted.set(id, {
-      props: item.props.map((prop) => ({ stat: prop.stat, line: prop.line, overPrice: prop.over.price, grade: prop.grade })),
+      props: item.props.map((prop) => ({ stat: prop.stat, line: prop.line, overPrice: prop.over.price, underPrice: prop.under?.price ?? 0, book: prop.over.book, grade: prop.grade, ...(prop.milestone ? { milestone: true as const } : {}) })),
+      ...(item.upcoming.def ? { def: item.upcoming.def } : {}),
       ranks: item.upcoming.oppRanks,
     });
   }
@@ -90,6 +104,9 @@ export function postedBoardProps(researchById: Readonly<Record<string, PlayerRes
 interface PostedLine {
   line: number;
   overPrice: number;
+  underPrice: number;
+  book?: BookId;
+  milestone?: true;
   grade: Grade | null;
 }
 
@@ -97,48 +114,69 @@ function linesFor(player: BroadcastPropPlayer, posting: BoardPosting | undefined
   const lines = new Map<StatId, PostedLine>();
   for (const prop of posting?.props ?? []) lines.set(prop.stat, prop);
   if (player.prop && !lines.has(player.prop.stat)) {
-    lines.set(player.prop.stat, { line: player.prop.line, overPrice: player.prop.overPrice, grade: player.prop.grade });
+    lines.set(player.prop.stat, { line: player.prop.line, overPrice: player.prop.overPrice, underPrice: player.prop.underPrice, book: player.prop.overBook, grade: player.prop.grade });
   }
   return lines;
 }
 
-function viewFor(log: readonly PropLogGame[], stat: StatId, posted: PostedLine | undefined, ranks: OppRanks | null, fallbackRank: number | null): BoardView {
+const postedPrice = (price: number | undefined) => (price ? price : null);
+
+function viewFor(log: readonly PropLogGame[], stat: StatId, posted: PostedLine | undefined, defenseRank: number | null): BoardView {
   const line = posted?.line ?? null;
-  const sample = log.slice(-BOARD_SAMPLE);
-  const values = sample.map((game) => getStatValue(game, stat));
-  const result = line === null ? null : computeHitRate(values, line);
-  const peak = values.reduce((max, value) => Math.max(max, value), 0);
+  const values = statValues(log, stat).slice(-BOARD_SAMPLE);
   return {
-    stat: line === null && sample.length === 0 ? null : stat,
+    stat: line === null && values.length === 0 ? null : stat,
     line,
-    overPrice: posted && posted.overPrice !== 0 ? posted.overPrice : null,
+    overPrice: postedPrice(posted?.overPrice),
+    underPrice: postedPrice(posted?.underPrice),
+    book: posted?.book ?? null,
+    ...(posted?.milestone ? { milestone: true as const } : {}),
     grade: posted?.grade ?? null,
-    hits: result && result.total > 0 ? result.hits : null,
-    total: result && result.total > 0 ? result.total : null,
-    rate: result?.rate ?? null,
-    bars: values.map((value): BoardBar => [peak > 0 ? Math.round((value / peak) * 100) / 100 : 0, line === null ? null : isHit(value, line) ? 1 : 0]),
-    defenseRank: ranks ? (opponentPropRank(stat, ranks)?.rank ?? null) : fallbackRank,
+    ...boardFigures(values, line, stat),
+    defenseRank,
+  };
+}
+
+export type ExtraLine = Pick<BoardView, "line" | "overPrice" | "underPrice" | "book" | "milestone">;
+
+/** The view of a stat that is not stored, from the packed logs. */
+export function extraView(log: readonly number[], more: string, stat: StatId, posted: ExtraLine | undefined, defenseRank: number | null): BoardView {
+  const line = posted?.line ?? null;
+  const values = boardValues(log, more, stat, BOARD_SAMPLE);
+  return {
+    stat: line === null && values.length === 0 ? null : stat,
+    line,
+    overPrice: posted?.overPrice || null,
+    underPrice: posted?.underPrice || null,
+    book: posted?.book ?? null,
+    ...(posted?.milestone ? { milestone: true as const } : {}),
+    grade: null,
+    ...boardFigures(values, line, stat),
+    defenseRank,
   };
 }
 
 /** One row per player, in the slate's order. Each stat chip has its own line, or the log when no line was posted. */
-export function boardRows(games: readonly BroadcastPropGame[], posted?: ReadonlyMap<string, BoardPosting>): BoardRow[] {
+export function boardRows(games: readonly BroadcastPropGame[], posted?: ReadonlyMap<string, BoardPosting>, { withLog = true }: { withLog?: boolean } = {}): BoardRow[] {
+  const extended = withLog && games.some((game) => game.players.some((player) => hasExtraStats(player.log)));
   return games.flatMap((game) =>
     game.players.map((player) => {
       const posting = posted?.get(player.id);
       const lines = linesFor(player, posting);
       const ranks = posting?.ranks ?? null;
       const byStat: Partial<Record<StatId, BoardView>> = {};
-      for (const stat of BOARD_STATS) {
-        const same = player.prop?.stat === stat;
-        byStat[stat] = viewFor(player.log, stat, lines.get(stat), ranks, same ? (player.oppRank?.rank ?? null) : null);
-      }
+      const def = posting?.def;
+      const rankOf = (stat: StatId) => (ranks ? (opponentPropRank(stat, ranks, def)?.rank ?? null) : player.prop?.stat === stat ? (player.oppRank?.rank ?? null) : null);
+      for (const stat of BOARD_STATS) byStat[stat] = viewFor(player.log, stat, lines.get(stat), rankOf(stat));
+      const log = withLog ? packBoardLog(player.log) : undefined;
+      const more = extended ? packExtraLog(player.log) : undefined;
+      if (log && more !== undefined) for (const stat of EXTRA_BOARD_STATS) byStat[stat] = extraView(log, more, stat, lines.get(stat), rankOf(stat));
       const featured = player.prop?.stat;
       const chosen =
         featured && byStat[featured]
           ? byStat[featured]
           : featured
-            ? viewFor(player.log, featured, lines.get(featured), ranks, player.oppRank?.rank ?? null)
+            ? viewFor(player.log, featured, lines.get(featured), rankOf(featured))
             : byStat.PTS!;
       return {
         id: player.id,
@@ -148,44 +186,32 @@ export function boardRows(games: readonly BroadcastPropGame[], posted?: Readonly
         teamAbbr: player.teamAbbr,
         matchup: `${player.isHome ? "vs" : "@"} ${player.opponentAbbr}`,
         gameId: game.id,
-        out: player.out,
+        ...(player.injury ? { injury: player.injury } : {}),
         byStat,
+        ...(log ? { log } : {}),
+        ...(more !== undefined ? { more } : {}),
+        ...(more !== undefined && def ? { def } : {}),
         ...chosen,
       };
     }),
   );
 }
 
-function gradeOf(row: BoardRow): number {
-  return row.grade ? gradeRank(row.grade) : 99;
-}
-
-function rateOf(row: BoardRow): number {
-  return row.rate ?? -1;
-}
-
-/** That player's row on one chip. All keeps the featured market. */
-export function rowForCategory(row: BoardRow, category: PropCategory): BoardRow {
-  if (category === "ALL") return row;
-  const view = row.byStat[category];
-  return view ? { ...row, ...view } : row;
-}
-
-/** Every player the search leaves, each on the chosen stat, in the chosen order. */
-export function visibleBoard(rows: readonly BoardRow[], query: string, category: PropCategory, sort: PropSort): BoardRow[] {
-  const needle = query.trim().toLowerCase();
-  const matched = rows.flatMap((row) => (needle && !row.name.toLowerCase().includes(needle) ? [] : [rowForCategory(row, category)]));
-  if (sort === "slate") return matched;
-  return [...matched].sort((a, b) => (sort === "grade" ? gradeOf(a) - gradeOf(b) : rateOf(b) - rateOf(a)));
+/** That player's row on one stat. A stat the row does not carry keeps his featured market. */
+export function rowForStat(row: BoardRow, stat: StatId): BoardRow {
+  const view = row.byStat[stat];
+  if (!view) return row;
+  // A partly filled older row must not lend its book to another stat.
+  return row.book && !view.book ? { ...row, ...view, book: null } : { ...row, ...view };
 }
 
 /**
  * The overs with the best last-10 hit rate and at least five played games.
- * The list's sort does not change this order. A player with no line is not here.
+ * The list's sort does not change this order. A player with no line, or ruled out, is not here.
  */
-export function topPerformers(rows: readonly BoardRow[], count = PERFORMER_COUNT): BoardRow[] {
+export function topPerformers<T extends BoardRow>(rows: readonly T[], count = PERFORMER_COUNT): T[] {
   return rows
-    .filter((row) => row.rate !== null && row.bars.length >= PERFORMER_MIN_SAMPLE)
+    .filter((row) => !isOut(row.injury) && row.rate !== null && row.bars.length >= PERFORMER_MIN_SAMPLE)
     .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0) || (b.total ?? 0) - (a.total ?? 0) || a.name.localeCompare(b.name))
     .slice(0, count);
 }
@@ -208,7 +234,7 @@ export function leaguePerformers(games: readonly BroadcastPropGame[], dateByGame
     return { ...game, players: game.players.filter((player) => date !== undefined && player.log.some((entry) => entry.date === date)) };
   });
   const byId = new Map<string, BoardRow>();
-  for (const row of boardRows(played)) byId.set(row.id, row);
+  for (const row of boardRows(played, undefined, { withLog: false })) byId.set(row.id, row);
   const rows = topPerformers([...byId.values()], LEAGUE_PERFORMER_COUNT);
   const dates: Record<string, string> = {};
   for (const row of rows) {

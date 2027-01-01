@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Grade, StatId } from "@/data/types";
-import type { BroadcastPropGame, BroadcastPropPlayer } from "./broadcastProps";
-import { comparedPlayer, isPropCategory, matchesQueue, queueGames, sidePlayers } from "./propQueue";
+import { injuryMark } from "../injuryMark";
+import { gameOpener, pickBroadcastPlayer, type BroadcastPropGame, type BroadcastPropPlayer } from "./broadcastProps";
+import { comparedPlayer } from "./propQueue";
 
 function player(id: string, team: string, stat: StatId | null, grade: Grade = "B", hits: [number, number] | null = [5, 10], opponentName: string | null = null): BroadcastPropPlayer {
   return {
@@ -20,7 +21,6 @@ function player(id: string, team: string, stat: StatId | null, grade: Grade = "B
     zones: [],
     opponentDefRank: null,
     opponentName,
-    out: false,
   };
 }
 
@@ -39,41 +39,24 @@ const game: BroadcastPropGame = {
   ],
 };
 
-describe("isPropCategory", () => {
-  it("accepts the stat filters and rejects anything else", () => {
-    expect(isPropCategory("RA")).toBe(true);
-    expect(isPropCategory("PRA")).toBe(false);
-    expect(isPropCategory(null)).toBe(false);
-  });
-});
-
-describe("matchesQueue and sidePlayers", () => {
-  it("matches the name search and the featured stat", () => {
-    expect(matchesQueue(game.players[0], " player A ", "ALL")).toBe(true);
-    expect(matchesQueue(game.players[0], "", "REB")).toBe(false);
-    expect(matchesQueue(game.players[3], "", "PTS")).toBe(false);
-  });
-
-  it("keeps one team's players, or both", () => {
-    expect(sidePlayers(game, "home").map((entry) => entry.id)).toEqual(["c", "d"]);
-    expect(sidePlayers(game, "both")).toHaveLength(4);
-    expect(sidePlayers(null, "away")).toEqual([]);
-  });
-});
-
-describe("queueGames", () => {
-  it("sorts by grade or by hit rate and drops a game with no match", () => {
-    expect(queueGames([game], "", "ALL", "grade")[0].players.map((entry) => entry.id)).toEqual(["b", "c", "a", "d"]);
-    expect(queueGames([game], "", "PTS", "hitRate")[0].players.map((entry) => entry.id)).toEqual(["c", "a"]);
-    expect(queueGames([game], "nobody", "ALL", "slate")).toEqual([]);
-  });
-});
-
 describe("comparedPlayer", () => {
   it("is the player lined up across from him, and no one when the lineup names none", () => {
     const [a, , c] = game.players;
     expect(comparedPlayer(a, [game])?.id).toBe(c.id);
     expect(comparedPlayer(game.players[1], [game])).toBeNull();
     expect(comparedPlayer(null, [game])).toBeNull();
+  });
+});
+
+describe("gameOpener", () => {
+  const injury = injuryMark({ status: "OUT", injury: "Ankle" }, { date: "2026-12-30", status: "scheduled" })!;
+
+  it("passes over players ruled out, unless everyone is", () => {
+    const hurt = { ...game, players: game.players.map((entry) => (entry.id === "b" ? { ...entry, injury } : entry)) };
+    expect(gameOpener(game)).toBe("b");
+    expect(gameOpener(hurt)).toBe("c");
+    expect(pickBroadcastPlayer([hurt], {}).fallback).toBe("c");
+    expect(pickBroadcastPlayer([hurt], { player: "b" }).playerId).toBe("b");
+    expect(gameOpener({ ...game, players: game.players.map((entry) => ({ ...entry, injury })) })).toBe("b");
   });
 });

@@ -13,14 +13,13 @@ import {
   matchCbbOddsEvents,
   mergeCbbProps,
   propsFromCbbEvent,
-  type OddsApiEvent,
-  type OddsApiEventOdds,
 } from "./cbbProps";
+import { askOddsApi, listOddsEvents, oddsApiUrl, type OddsApiEventOdds } from "./oddsApi";
 import { readSavedCbbFromFiles } from "./savedCbbLoad";
 import { writeSavedCbbProps } from "./savedCbbFiles";
 import type { SavedCbbProp } from "./fixtures/cbb/savedCbb";
 
-const ODDS = "https://api.the-odds-api.com/v4/sports/basketball_ncaab";
+const SPORT = "basketball_ncaab";
 
 export interface CbbPropsPullOptions {
   now?: Date;
@@ -43,12 +42,6 @@ function writeChecked(checked: Record<string, number>): void {
   renameSync(`${path}.part`, path);
 }
 
-async function readJson(fetchImpl: typeof fetch, url: URL): Promise<unknown> {
-  const response = await fetchImpl(url);
-  if (!response.ok) throw new Error(`Odds API responded ${response.status}`);
-  return response.json();
-}
-
 /** Pull, match, and save college player props. A missing key leaves the save alone. */
 export async function pullCbbProps(options: CbbPropsPullOptions = {}): Promise<SavedCbbProp[]> {
   if (!process.env.PICKPILOT_DATA?.trim()) {
@@ -63,11 +56,7 @@ export async function pullCbbProps(options: CbbPropsPullOptions = {}): Promise<S
   }
   const now = options.now ?? new Date();
   const fetchImpl = options.fetch ?? fetch;
-  const eventsUrl = new URL(`${ODDS}/events`);
-  eventsUrl.searchParams.set("apiKey", key);
-  const listed = await readJson(fetchImpl, eventsUrl);
-  if (!Array.isArray(listed)) throw new Error("Odds API events were not a list.");
-  const events = listed as OddsApiEvent[];
+  const { events } = await listOddsEvents(fetchImpl, SPORT, key);
   const matched = matchCbbOddsEvents(events, saved.games, saved.teams);
   const checked = readChecked();
   const asked = new Set<string>();
@@ -75,12 +64,7 @@ export async function pullCbbProps(options: CbbPropsPullOptions = {}): Promise<S
   for (const { event, game } of matched) {
     if (cbbGameStarted(game, now)) continue;
     if (!cbbPropDue(game, now, checked[game.id])) continue;
-    const oddsUrl = new URL(`${ODDS}/events/${event.id}/odds`);
-    oddsUrl.searchParams.set("apiKey", key);
-    oddsUrl.searchParams.set("regions", "us");
-    oddsUrl.searchParams.set("markets", CBB_PROP_MARKETS.join(","));
-    oddsUrl.searchParams.set("oddsFormat", "american");
-    const body = await readJson(fetchImpl, oddsUrl);
+    const { body } = await askOddsApi(fetchImpl, oddsApiUrl(SPORT, `events/${event.id}/odds`, key, { regions: "us", markets: CBB_PROP_MARKETS.join(","), oddsFormat: "american" }));
     asked.add(game.id);
     checked[game.id] = now.getTime();
     if (!body || typeof body !== "object") continue;

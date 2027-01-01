@@ -3,11 +3,9 @@
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
-import { hitRateTone } from "@/lib/research/hitRate";
+import { rateToneClass } from "@/components/research/rateTone";
 import { propWindowName, type PropWindow, type PropWindowFigure } from "@/lib/research/propWindows";
 import { touchClass, usePhoneLook } from "@/components/ui/phoneLook";
-
-const TONE = { good: "text-good-fg", warn: "text-warn-fg", bad: "text-bad-fg" } as const;
 
 /**
  * The five sample windows under the line. The chosen one is filled, and each
@@ -59,7 +57,7 @@ export function WindowRates<T>({
           />
           <span className="pointer-events-none text-caption whitespace-nowrap text-fg-muted">{figure.label}</span>
           {figure.rate !== null ? (
-            <span className={cn("pointer-events-none text-label font-semibold tabular-nums", TONE[hitRateTone(figure.rate)])}>{formatPercent(figure.rate)}</span>
+            <span className={cn("pointer-events-none text-label font-semibold tabular-nums", rateToneClass(figure.rate))}>{formatPercent(figure.rate)}</span>
           ) : null}
         </label>
       ))}

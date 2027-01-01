@@ -26,10 +26,8 @@ const listeners = new Set<() => void>();
 let versions: Readonly<Record<string, string>> = {};
 /** The night on screen. It is never dropped from under the reader. */
 let painted: string | null = null;
-let generation = 0;
 
 function notify() {
-  generation += 1;
   for (const listener of listeners) listener();
 }
 
@@ -114,9 +112,15 @@ export function clearVisitedNights(): void {
   notify();
 }
 
-/** The cache generation, for a screen that paints when a prefetch lands. */
-export function visitedNightGeneration(): number {
-  return generation;
+/**
+ * What a screen draws from the held nights, as one comparable value: which
+ * night is held for this date and which of `ids` it has research for. Another
+ * player or another night landing leaves it unchanged, so the screen stays put.
+ */
+export function visitedNightMark(date: string, ids: readonly string[]): string {
+  const night = nights.get(date);
+  if (!night) return "";
+  return [night.version, ...ids.map((id) => (night.research[id] ? "1" : "0"))].join("|");
 }
 
 /** Tell a screen the cache changed. */

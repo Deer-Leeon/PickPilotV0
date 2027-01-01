@@ -17,8 +17,10 @@ const sample: SavedNba = {
   zones: [],
   averages: [],
   advanced: [],
+  tracking: [],
   standings: [],
   gameIds: [],
+  rosters: [],
 };
 
 describe("writeSavedNbaFiles", () => {
@@ -27,5 +29,6 @@ describe("writeSavedNbaFiles", () => {
     writeSavedNbaFiles(sample, dir);
     expect(JSON.parse(readFileSync(join(dir, "real-schedule.json"), "utf8"))).toEqual([]);
     expect(JSON.parse(readFileSync(join(dir, "real-game-ids.json"), "utf8"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(dir, "real-rosters.json"), "utf8"))).toEqual([]);
   });
 });

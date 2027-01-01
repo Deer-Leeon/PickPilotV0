@@ -60,7 +60,14 @@ export function nextPropGame(games: readonly SavedGameId[], { today, now, checks
   return turn % OTHER_SHARE === OTHER_SHARE - 1 ? (other ?? tonight) : (tonight ?? other);
 }
 
-/** How many props checks a round makes: two on the trial's 5 requests a minute, more on a larger allowance, and one while live games fill the round. */
-export function propChecks(limit: number, before: number): number {
-  return Math.max(1, Math.min(Math.max(2, Math.floor(limit / 60)), limit - before - 1));
+/**
+ * How many props checks a round makes. The trial spends two of five, and one
+ * while live games fill the round. A paid round asks only for games that are due,
+ * enough to keep tonight inside a minute.
+ */
+export function propChecks(limit: number, before: number, due = Number.POSITIVE_INFINITY): number {
+  const room = Math.max(0, limit - before - 1);
+  if (limit < 60) return Math.max(1, Math.min(Math.max(2, Math.floor(limit / 60)), room || 1));
+  if (due <= 0) return 0;
+  return Math.min(due, Math.max(1, room));
 }

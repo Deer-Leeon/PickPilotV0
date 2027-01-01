@@ -62,12 +62,24 @@
 
   const MATCHUP = "/nba/studio/matchup?date=2026-12-10&game=chi-orl";
   const PLAYER = "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl";
+  const BOARD = "/nba/studio/players?date=2026-12-10";
   const TEAM = "/nba/studio/team?team=bos&date=2026-12-10";
   const PAGES = [
     "/nba/studio",
     MATCHUP,
     ...["court", "lineups", "players", "share", "injuries"].map((section) => `${MATCHUP}&section=${section}`),
+    BOARD,
+    `${BOARD}&games=chi-orl`,
+    `${BOARD}&games=chi-orl,por-dal&cats=PTS,AST,REB,3PM,PA,PR,RA,PRA&sample=season&sort=hitRate`,
+    `${BOARD}&find=bulls+guards+l5`,
+    `${BOARD}&find=bulls`,
+    `${BOARD}&find=gideyy`,
+    `${BOARD}&find=zzzzzzzz`,
     PLAYER,
+    `${PLAYER}&only=1&cat=REB`,
+    `${PLAYER}&cat=PRA&stat=PRA`,
+    `${PLAYER}&q=celtics+guards`,
+    `${PLAYER}&q=tadom`,
     `${PLAYER}&tab=log`,
     `${PLAYER}&trend=min`,
     "/nba/studio/leaders",
@@ -85,11 +97,16 @@
 
   const SETS = {
     pages: PAGES,
-    docked: PANEL_PAGES.flatMap((path) => ["standOuts", "slip"].map((panel) => ({ path, panel, widths: DOCKED }))),
+    docked: [...PANEL_PAGES, `${PLAYER}&cat=PRA&stat=PRA`].flatMap((path) => ["standOuts", "slip"].map((panel) => ({ path, panel, widths: DOCKED }))),
     sheets: [
       ...PANEL_PAGES.flatMap((path) => Object.values(PANEL_TRIGGER).map((click) => ({ path, click, widths: BELOW_DOCK }))),
+      { path: `${PLAYER}&q=celtics+guards`, open: "Change player", widths: BELOW_LG },
+      { path: `${PLAYER}&q=tadom`, open: "Change player", widths: BELOW_LG },
       { path: PLAYER, open: "Change player", widths: BELOW_LG },
+      { path: `${PLAYER}&cat=PRA&stat=PRA`, open: "Change player", widths: BELOW_LG },
       { path: PLAYER, open: "All markets", widths: WIDTHS },
+      ...["games", "stats", "sample"].map((menu) => ({ path: BOARD, click: `[data-board-menu="${menu}"] > button`, widths: WIDTHS })),
+      { path: BOARD, click: '[data-board-menu="sort"] > button', widths: [360, 390, 430] },
     ],
     menus: [MATCHUP, PLAYER, "/nba/studio/leaders"].map((path) => ({ path, click: TERM, widths: [390, 1280] })),
   };
@@ -104,7 +121,7 @@
     while (Date.now() < end) {
       const value = test();
       if (value) return value;
-      await sleep(150);
+      await sleep(16);
     }
     return null;
   }
@@ -149,6 +166,8 @@
     const doc = win.document;
     if (doc.readyState !== "complete") return false;
     if (doc.querySelector(loadingSelector)) return false;
+    // The page slot marks <html> once its tree has hydrated. A fiber on main can exist while the skeleton is still up.
+    if (doc.querySelector("main") && !doc.documentElement.hasAttribute("data-hydrated")) return false;
     const frame = doc.querySelector("main");
     if (!frame) return true;
     return Object.keys(frame).some((key) => key.startsWith("__reactFiber"));
@@ -165,8 +184,10 @@
    * What stays put while the page scrolls: the main area that scrolls up and down is scrolled a
    * little, then the centre line is probed from the top and from the bottom until it reaches content
    * that moves with it. Returns the heights above and below that content, or null for a page with
-   * no such area (the map). Waits after each scroll, so a header that folds on a scroll down has
-   * folded when it is measured. Runs before the audit reads any box, and puts the scroll back.
+   * no such area (the map). Waits two frames after each scroll, so a header that folds on a scroll
+   * down has folded when it is measured. Motion is already stilled, so the fold does not need the
+   * longer quiet wait the rest of the check uses. Runs before the audit reads any box, and puts
+   * the scroll back.
    */
   async function measureChrome(win) {
     const doc = win.document;
@@ -176,11 +197,15 @@
       .sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0];
     if (!scroller) return null;
 
+    const paint = async () => {
+      for (let i = 0; i < 2; i++) await Promise.race([new Promise((resolve) => win.requestAnimationFrame(resolve)), sleep(1000)]);
+    };
+
     const before = scroller.scrollTop;
     const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
     // Always move down. A scroll up opens the folding header, so the reading would count the row the rule folds away.
     scroller.scrollTop = Math.min(max, Math.max(before + 400, Math.min(400, max)));
-    await settle(win, 100, 1000);
+    await paint();
     const stays = (el) => {
       for (let node = el; node && node !== scroller; node = node.parentElement) {
         if (/^(sticky|fixed)$/.test(win.getComputedStyle(node).position)) return true;
@@ -197,7 +222,7 @@
     let bottom = 0;
     while (bottom < height - top && !moves(height - 1 - bottom)) bottom += 2;
     scroller.scrollTop = before;
-    await settle(win, 100, 1000);
+    await paint();
     return { top, bottom };
   }
 
@@ -253,9 +278,25 @@
       return rects;
     };
 
-    /** The part of a rect left after every box above it that clips or scrolls. */
+    const scrollerOf = memo((el) => {
+      for (let node = el.parentElement; node && node !== doc.body; node = node.parentElement) if (scrolls(css(node).overflowY)) return node;
+      return null;
+    });
+    const opaque = (color) => /^rgb\(/.test(color) || /^rgba\(.*,\s*1\)$/.test(color);
+    /** Solid headers stuck to the top of a scrolled list. What has scrolled under them is out of sight. */
+    const covers = [...scope.querySelectorAll("*")].filter((el) => {
+      if (!(el instanceof win.HTMLElement) || css(el).position !== "sticky" || !opaque(css(el).backgroundColor)) return false;
+      const scroller = scrollerOf(el);
+      return !!scroller && scroller.scrollTop > 0 && Math.abs(boxOf(el).top - boxOf(scroller).top) < 1;
+    });
+
+    /** The part of a rect left after every box above it that clips or scrolls, and any header it scrolled under. */
     const visiblePart = (el, rect) => {
       let { left, right, top, bottom } = rect;
+      for (const cover of covers) {
+        const box = boxOf(cover);
+        if (!cover.contains(el) && scrollerOf(el) === scrollerOf(cover) && left >= box.left - 1 && right <= box.right + 1) top = Math.max(top, box.bottom);
+      }
       for (let node = el.parentElement; node && node !== doc.body; node = node.parentElement) {
         const style = css(node);
         const box = boxOf(node);

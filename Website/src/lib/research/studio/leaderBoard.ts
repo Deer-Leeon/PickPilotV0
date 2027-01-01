@@ -1,4 +1,5 @@
 import type { LeaderRow, StatId, Team } from "@/data/types";
+import { isPickem } from "@/lib/research/propBooks";
 
 /** The part of a leader row the board and its Stand Outs read. */
 export type LeaderBoardRow = Pick<
@@ -34,13 +35,18 @@ export interface PackedLeaderBoard {
 
 const RECENT = 5;
 
-/** Leaves out team lines and props with no price, which the board never lists. */
+/** Whether the board lists a row. Team lines and props with no price stay off, except on a pick'em site. */
+export function listedLeader(row: Pick<LeaderRow, "kind" | "price" | "book">): boolean {
+  return row.kind === "player" && (row.price !== 0 || isPickem(row.book));
+}
+
+/** Leaves out the rows the board never lists. */
 export function packLeaderBoard(date: string, rows: readonly LeaderRow[]): PackedLeaderBoard {
   const board: PackedLeaderBoard = { date, teams: [], players: [], props: [] };
   const teams = new Map<string, number>();
   const players = new Map<string, number>();
   for (const row of rows) {
-    if (row.target.kind !== "player" || row.kind !== "player" || row.price === 0) continue;
+    if (row.target.kind !== "player" || !listedLeader(row)) continue;
     const { playerId, stat } = row.target;
     const team = teams.get(row.team.id) ?? board.teams.push([row.team.abbr, row.team.color]) - 1;
     teams.set(row.team.id, team);

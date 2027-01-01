@@ -22,7 +22,8 @@ export function useStepKeys({ ids, selectedId, onSelect, wrap = false, digits = 
     if (!enabled) return;
     const order = list.split("\n").filter(Boolean);
     const onKey = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target)) return;
+      // A menu that moved through its own rows has already used the key.
+      if (event.defaultPrevented || isTypingTarget(event.target)) return;
       if (digits && /^[1-9]$/.test(event.key)) {
         const next = order[Number(event.key) - 1];
         if (!next) return;

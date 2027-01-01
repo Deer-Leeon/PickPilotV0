@@ -26,7 +26,7 @@ export function loadGoatIndex(): GoatIndex {
   const revision = savedNbaRevision();
   if (!cached || cachedRevision !== revision) {
     const saved = savedNba();
-    cached = indexGoat(saved.lineups, saved.logs, saved.injuries);
+    cached = indexGoat(saved.lineups, saved.logs, saved.injuries, saved.rosters);
     cachedRevision = revision;
   }
   return cached;

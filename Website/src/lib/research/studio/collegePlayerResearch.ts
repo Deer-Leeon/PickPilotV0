@@ -14,7 +14,7 @@ import type {
 import type { CollegeProp } from "@/data/types";
 import { computeHitRate } from "@/lib/research/hitRate";
 import { defenseGroup } from "@/lib/research/oppRanks";
-import { STAT_FAMILIES, getStatValue } from "@/lib/research/stats";
+import { STAT_FAMILIES, getStatValue, type StatPart } from "@/lib/research/stats";
 import { collegeEspnPlayerId, collegeStudioPlayerId, type CollegePlayerLogGame, type CollegeRosterPlayer } from "./collegePlayers";
 
 const EMPTY_RANKS: OppRanks = {
@@ -59,14 +59,15 @@ function daysBetween(from: string, to: string): number {
 export function collegeStatValues(log: readonly CollegePlayerLogGame[], stat: StatId): number[] {
   const parts = STAT_FAMILIES[stat].components;
   return log.flatMap((game) => {
-    const box = {
+    const box: Partial<Record<StatPart, number | null>> = {
       pts: game.pts,
       reb: game.reb,
       ast: game.ast,
       threes: game.fg3m,
     };
-    if (parts.some((part) => box[part] === null)) return [];
-    return [getStatValue({ pts: box.pts!, reb: box.reb!, ast: box.ast!, threes: box.threes! }, stat)];
+    if (parts.some((part) => box[part] == null)) return [];
+    const value = getStatValue({ pts: box.pts!, reb: box.reb!, ast: box.ast!, threes: box.threes! }, stat);
+    return value === null ? [] : [value];
   });
 }
 
@@ -93,8 +94,8 @@ export function collegeChartLog(log: readonly CollegePlayerLogGame[]): PlayerGam
       fg3m: game.fg3m,
       fg3a: 0,
       ftm: 0,
-      fta: 0,
-      pf: 0,
+      fta: null,
+      pf: null,
       usg: null,
       oppRanks: EMPTY_RANKS,
       teammatesOut: [],
@@ -180,6 +181,7 @@ export function collegePlayerResearch(input: CollegeResearchInput): PlayerResear
     props,
     gameLog,
     priorLog: [],
+    olderLog: [],
     missedLog: [],
     upcoming: {
       gameId: input.game.id,

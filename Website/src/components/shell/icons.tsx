@@ -77,3 +77,19 @@ export const BasketballIcon = (props: IconProps) => (
     <path d="M18.4 6.4c-2.2 1.7-3.5 3.9-3.5 5.6s1.3 3.9 3.5 5.6" />
   </Icon>
 );
+
+export const SortIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4" />
+  </Icon>
+);
+
+export const BandageIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <g transform="rotate(-45 12 12)">
+      <rect x="1.5" y="7" width="21" height="10" rx="5" fill="currentColor" fillOpacity="0.25" />
+      <path d="M8 7v10M16 7v10" />
+      <path d="M12 10.5h.01M12 13.5h.01" />
+    </g>
+  </Icon>
+);

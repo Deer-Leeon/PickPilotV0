@@ -1,6 +1,6 @@
 import type { PlayerResearch, StatId } from "@/data/types";
 import { isSoftMatchup, isToughMatchup } from "../matchup";
-import { STAT_FAMILIES } from "../stats";
+import { isCoreStat, STAT_FAMILIES } from "../stats";
 import type { StandOut, StandOutTone } from "./standOut";
 import { standOutTargets, type SplitKind } from "./targets";
 
@@ -24,7 +24,7 @@ export function defenseTone(rank: number): StandOutTone | null {
 
 /** Which splits bear on a market: all of them when it counts points, the three-point ones for threes, none otherwise. */
 function splitApplies(stat: StatId, kind: SplitKind, id: string): boolean {
-  if (STAT_FAMILIES[stat].components.includes("pts")) return true;
+  if (stat === "Q1PTS" || stat === "H1PTS" || (isCoreStat(stat) && STAT_FAMILIES[stat].components.includes("pts"))) return true;
   return stat === "3PM" && THREE_POINT_SPLITS[kind].includes(id);
 }
 

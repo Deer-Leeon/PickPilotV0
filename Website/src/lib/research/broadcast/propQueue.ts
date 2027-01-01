@@ -1,47 +1,4 @@
-import { gradeRank } from "@/lib/research/grades";
 import type { BroadcastPropGame, BroadcastPropPlayer } from "./broadcastProps";
-
-export const PROP_CATEGORIES = ["ALL", "PTS", "REB", "AST", "3PM", "RA"] as const;
-export type PropCategory = (typeof PROP_CATEGORIES)[number];
-export type PropSort = "slate" | "grade" | "hitRate";
-export type RosterSide = "both" | "away" | "home";
-
-export function isPropCategory(value: string | null): value is PropCategory {
-  return PROP_CATEGORIES.includes(value as PropCategory);
-}
-
-/** The name contains the search, and the featured prop is the chosen stat. */
-export function matchesQueue(player: BroadcastPropPlayer, query: string, stat: PropCategory): boolean {
-  const needle = query.trim().toLowerCase();
-  if (needle && !player.name.toLowerCase().includes(needle)) return false;
-  return stat === "ALL" || player.prop?.stat === stat;
-}
-
-/** The game's players on one side, or both. */
-export function sidePlayers(game: BroadcastPropGame | null, side: RosterSide): BroadcastPropPlayer[] {
-  if (!game) return [];
-  if (side === "both") return game.players;
-  const abbr = side === "away" ? game.awayAbbr : game.homeAbbr;
-  return game.players.filter((player) => player.teamAbbr === abbr);
-}
-
-function gradeOf(player: BroadcastPropPlayer): number {
-  return player.prop?.grade ? gradeRank(player.prop.grade) : 99;
-}
-
-function rateOf(player: BroadcastPropPlayer): number {
-  if (!player.hits || player.hits.total <= 0) return -1;
-  return player.hits.hits / player.hits.total;
-}
-
-/** The games with the players that match the search and stat, in the chosen order. A game with no match is left out. */
-export function queueGames(games: readonly BroadcastPropGame[], query: string, stat: PropCategory, sort: PropSort): BroadcastPropGame[] {
-  return games.flatMap((game) => {
-    const matched = game.players.filter((player) => matchesQueue(player, query, stat));
-    const players = sort === "slate" ? matched : [...matched].sort((a, b) => (sort === "grade" ? gradeOf(a) - gradeOf(b) : rateOf(b) - rateOf(a)));
-    return players.length > 0 ? [{ ...game, players }] : [];
-  });
-}
 
 /** The player across from `player` in their game: the one named as their opponent. */
 export function opponentOf(player: BroadcastPropPlayer | null, games: readonly BroadcastPropGame[]): string | null {

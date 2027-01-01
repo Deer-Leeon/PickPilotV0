@@ -12,6 +12,8 @@ const SPLIT = "split";
 export const standOutTargets = {
   /** A player's row or tile. */
   player: (playerId: string) => `player:${playerId}`,
+  /** One prop's row on the Players board. */
+  boardProp: (playerId: string, stat: string) => `prop:${playerId}:${stat}`,
   /** A team's row or column: the fallback for a player the page does not list on their own. */
   team: (teamId: string) => `team:${teamId}`,
   /** A row of an injury report. */

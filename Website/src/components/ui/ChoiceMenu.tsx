@@ -23,6 +23,8 @@ interface ChoiceMenuProps {
   /** When set, that option is the third row. The date menu uses this for Tonight. */
   pin?: string | null;
   onSelect: (value: string) => void;
+  /** Choosing the current option again still calls `onSelect`. */
+  again?: boolean;
   /** A link shown above the options, e.g. to the game's matchup. */
   lead?: { label: string; href: string };
   /** What the trigger shows: the current choice. */
@@ -35,8 +37,10 @@ interface ChoiceMenuProps {
   align?: "start" | "center" | "end";
   /** Drawn above the list. The argument is true when the menu is the phone sheet. */
   jumpBar?: (roomy: boolean) => ReactNode;
-  /** Replaces the night list, e.g. while a team search is typed. Choosing here does not close the menu. */
-  body?: (roomy: boolean) => ReactNode;
+  /** Replaces the night list, e.g. while a team search is typed. Choosing here does not close the menu; `close` does. */
+  body?: (roomy: boolean, close: () => void) => ReactNode;
+  /** Stays under the list while it scrolls, such as a Done button. */
+  footer?: (roomy: boolean, close: () => void) => ReactNode;
   /** The heading at the top of the list, as the list scrolls. */
   onVisibleGroup?: (groupId: string) => void;
   /** The desktop row under the pointer or the keyboard. A phone sheet has no hover card. */
@@ -63,7 +67,7 @@ interface ChoiceMenuProps {
  * opens it before the page's scripts attach. On a phone, once the page has
  * hydrated, the list opens as a bottom sheet instead.
  */
-export function ChoiceMenu({ label, options, groups, value, pin = null, onSelect, lead, children, triggerLabel, wrap = false, align = "start", jumpBar, body, onVisibleGroup, onHighlight, aside, onOpenChange, menuClassName, sheetSize, sheetClassName, className, caret = true }: ChoiceMenuProps) {
+export function ChoiceMenu({ label, options, groups, value, pin = null, onSelect, again = false, lead, children, triggerLabel, wrap = false, align = "start", jumpBar, body, footer, onVisibleGroup, onHighlight, aside, onOpenChange, menuClassName, sheetSize, sheetClassName, className, caret = true }: ChoiceMenuProps) {
   const { anchor, id: rawId, arm, open, setOpen } = useAnchoredPopover();
   const menuId = `menu${rawId.replace(/[^a-zA-Z0-9]/g, "")}`;
   const anchorName = `--${menuId}`;
@@ -88,7 +92,7 @@ export function ChoiceMenu({ label, options, groups, value, pin = null, onSelect
   };
   const choose = (next: string) => {
     close();
-    if (next !== value) onSelect(next);
+    if (again || next !== value) onSelect(next);
   };
   const jumps = groups && groups.length > 1 ? groups : undefined;
   const bar = (roomy: boolean) =>
@@ -96,7 +100,7 @@ export function ChoiceMenu({ label, options, groups, value, pin = null, onSelect
   const hasBar = Boolean(jumpBar || jumps);
   const list = (roomy: boolean) =>
     body ? (
-      body(roomy)
+      body(roomy, close)
     ) : (
       <ChoiceList
         options={options}
@@ -185,7 +189,7 @@ export function ChoiceMenu({ label, options, groups, value, pin = null, onSelect
           )}
         >
           {/* Flex lives inside. A display on the popover itself beats the browser's hide and covers the page. */}
-          <div className={cn("flex h-full min-h-0 flex-col", hasBar ? "overflow-hidden" : "overflow-y-auto p-1.5")}>
+          <div className={cn("flex h-full min-h-0 flex-col", hasBar ? "max-h-[inherit] overflow-hidden" : "overflow-y-auto p-1.5")}>
             {hasBar ? (
               <>
                 {bar(false)}
@@ -194,6 +198,7 @@ export function ChoiceMenu({ label, options, groups, value, pin = null, onSelect
             ) : (
               list(false)
             )}
+            {footer?.(false, close)}
           </div>
         </div>
       ) : (
@@ -205,6 +210,7 @@ export function ChoiceMenu({ label, options, groups, value, pin = null, onSelect
           size={sheetSize}
           className={sheetClassName}
           banner={hasBar ? bar(true) : undefined}
+          footer={footer?.(true, close)}
           initialFocus="[data-autofocus]"
           onCloseAutoFocus={(event) => {
             event.preventDefault();

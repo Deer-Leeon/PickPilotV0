@@ -1,5 +1,7 @@
-import type { Game, NightMatchup, GameRoster, PlayerProp, PlayerResearch, BoardPlayer, StatId } from "@/data/types";
+import { boxStats } from "@/lib/research/stats";
+import type { BookId, Game, NightMatchup, GameRoster, PlayerProp, PlayerResearch, BoardPlayer, StatId } from "@/data/types";
 import { formatTipTime } from "@/lib/format";
+import { gameMarks, isOut, type InjuryMark } from "@/lib/research/injuryMark";
 import { defaultBroadcastPlayer, opponentPropRank, type PropLogGame } from "./propLog";
 import { comparedPlayer } from "./propQueue";
 
@@ -22,7 +24,7 @@ export interface BroadcastPropPlayer {
     overPrice: number;
     overBook: PlayerResearch["props"][number]["over"]["book"];
     underPrice: number;
-    underBook: PlayerResearch["props"][number]["under"]["book"];
+    underBook: BookId;
   } | null;
   hits: { hits: number; total: number } | null;
   log: PropLogGame[];
@@ -31,7 +33,8 @@ export interface BroadcastPropPlayer {
   zones: { zone: CourtZoneId; share: number; oppRank: number | null }[];
   opponentDefRank: number | null;
   opponentName: string | null;
-  out: boolean;
+  /** His mark from the injury report, before tip. */
+  injury?: InjuryMark;
 }
 
 export interface BroadcastPropGame {
@@ -56,9 +59,10 @@ export function broadcastPropBoard(
     if (!matchup) return [];
     const awayDef = matchup.comparison ? finiteRank(matchup.comparison.away.season.radar.def) : null;
     const homeDef = matchup.comparison ? finiteRank(matchup.comparison.home.season.radar.def) : null;
+    const marks = gameMarks(game, matchup.rosters);
     const players = [
-      ...sidePlayers(matchup.rosters.away, matchup.rosters.home, homeDef, false, research),
-      ...sidePlayers(matchup.rosters.home, matchup.rosters.away, awayDef, true, research),
+      ...sidePlayers(matchup.rosters.away, matchup.rosters.home, homeDef, false, research, marks),
+      ...sidePlayers(matchup.rosters.home, matchup.rosters.away, awayDef, true, research, marks),
     ];
     return [{
       id: game.id,
@@ -87,16 +91,21 @@ export interface BroadcastPlayerPick {
   partnerId: string | null;
 }
 
-/** The game's best featured grade, or its first player. */
+function opener(players: readonly BroadcastPropPlayer[]): string | null {
+  const able = players.filter((player) => !isOut(player.injury));
+  return defaultBroadcastPlayer((able.length > 0 ? able : players).map((player) => ({ id: player.id, grade: player.prop?.grade ?? null })));
+}
+
+/** The game's best featured grade, or its first player, passing over anyone ruled out. */
 export function gameOpener(game: BroadcastPropGame): string | null {
-  return defaultBroadcastPlayer(game.players.map((player) => ({ id: player.id, grade: player.prop?.grade ?? null })));
+  return opener(game.players);
 }
 
 /** Who the props page shows, worked out from the board alone. The page and its Stand Outs read the URL with this. */
 export function pickBroadcastPlayer(board: readonly BroadcastPropGame[], query: BroadcastPlayerQuery): BroadcastPlayerPick {
   const players = board.flatMap((game) => game.players);
   const namedGame = query.game ? board.find((game) => game.id === query.game) : undefined;
-  const fallback = (namedGame ? gameOpener(namedGame) : null) ?? defaultBroadcastPlayer(players.map((player) => ({ id: player.id, grade: player.prop?.grade ?? null })));
+  const fallback = (namedGame ? gameOpener(namedGame) : null) ?? opener(players);
   const playerId = query.player && players.some((player) => player.id === query.player) ? query.player : fallback;
   const selected = players.find((player) => player.id === playerId) ?? null;
   return { fallback, playerId, partnerId: comparedPlayer(selected, board)?.id ?? null };
@@ -138,12 +147,16 @@ function sidePlayers(
   opponentDefRank: number | null,
   isHome: boolean,
   research: ReadonlyMap<string, PlayerResearch>,
+  marks: ReadonlyMap<string, InjuryMark>,
 ): BroadcastPropPlayer[] {
   const starters = roster.starters.flatMap((entry, index) =>
     entry ? [toPlayer(entry, opponent.starters[index]?.player.name ?? null, roster, opponent.team.abbr, isHome, opponentDefRank, research)] : [],
   );
   const bench = roster.bench.map((entry) => toPlayer(entry, null, roster, opponent.team.abbr, isHome, opponentDefRank, research));
-  return [...starters, ...bench];
+  return [...starters, ...bench].map((player) => {
+    const injury = marks.get(player.id);
+    return injury ? { ...player, injury } : player;
+  });
 }
 
 function toPlayer(
@@ -173,8 +186,8 @@ function toPlayer(
           grade: featured.grade,
           overPrice: featured.over.price,
           overBook: featured.over.book,
-          underPrice: featured.under.price,
-          underBook: featured.under.book,
+          underPrice: featured.under?.price ?? 0,
+          underBook: featured.under?.book ?? featured.over.book,
         }
       : null,
     hits: entry.featuredHits,
@@ -183,17 +196,13 @@ function toPlayer(
       date: item.date,
       opp: item.opponentAbbr,
       isHome: item.isHome,
-      pts: item.pts,
-      reb: item.reb,
-      ast: item.ast,
-      threes: item.threes,
+      ...boxStats(item),
     })),
     impactNote: detail?.teammateOut?.impactNote ?? null,
-    oppRank: featured && detail ? opponentPropRank(featured.stat, detail.upcoming.oppRanks) : null,
+    oppRank: featured && detail ? opponentPropRank(featured.stat, detail.upcoming.oppRanks, detail.upcoming.def) : null,
     zones: courtZones(season, opponentDefRank),
     opponentDefRank,
     opponentName,
-    out: roster.injuries.some((injury) => injury.status === "OUT" && injury.playerName === entry.player.name),
   };
 }
 

@@ -41,7 +41,7 @@ export function fromPlayerFile(file: PlayerFile, night: { games: readonly Game[]
   const { gameId, ...rest } = file;
   const game = night.games.find((entry) => entry.id === gameId);
   const rosters = night.matchups.find((entry) => entry.rosters.gameId === gameId)?.rosters;
-  return game && rosters ? { ...rest, game, rosters } : null;
+  return game && rosters ? { ...rest, olderLog: rest.olderLog ?? [], game, rosters } : null;
 }
 
 /** The files one player's chart needs: his, then the player across from him. */

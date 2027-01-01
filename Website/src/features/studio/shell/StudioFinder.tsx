@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRecentStore, type RecentSearch } from "@/components/shell/recentStore";
 import { SearchIcon } from "@/components/shell/icons";
 import { Sheet } from "@/components/ui/Sheet";
 import { SEARCH_INPUT_PROPS } from "@/components/ui/searchInput";
+import { useListKeys } from "@/hooks/useListKeys";
 import { useSheetSide } from "@/hooks/useSheetSide";
 import { cn } from "@/lib/cn";
 import { buildCatalog, searchCatalog, type SearchHit, type SearchTeam } from "@/lib/search/catalog";
@@ -92,7 +93,6 @@ function FinderBox({ data, sheet = false, onNavigate }: { data: FinderData; shee
   const status = useSearchStatus();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(sheet);
-  const [active, setActive] = useState(0);
   const sections: FinderSection[] = query.trim()
     ? [{ heading: null, hits: searchCatalog(catalog, query).flatMap((hit) => link(hit) ?? []) }]
     : [
@@ -100,16 +100,9 @@ function FinderBox({ data, sheet = false, onNavigate }: { data: FinderData; shee
         ...(trending.length > 0 ? [{ heading: "Trending", hits: trending }] : []),
       ];
   const shown = open ? sections.flatMap((section) => section.hits) : [];
-  const highlighted = shown[active];
-  const highlightedHref = highlighted?.kind === "player" ? highlighted.href : null;
-
   useEffect(() => {
     if (open) void loadSearchIndex(data.leagueId, data.revision);
   }, [open, data.leagueId, data.revision]);
-
-  useEffect(() => {
-    if (highlightedHref) prefetchSearchHit(highlightedHref, { league: data.leagueId, today });
-  }, [highlightedHref, data.leagueId, today]);
 
   useEffect(() => {
     if (sheet || !open) return;
@@ -131,26 +124,21 @@ function FinderBox({ data, sheet = false, onNavigate }: { data: FinderData; shee
     router.push(hit.href);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      setOpen(true);
-      setActive((index) => {
-        if (shown.length === 0) return 0;
-        const next = event.key === "ArrowDown" ? index + 1 : index - 1;
-        return (next + shown.length) % shown.length;
-      });
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      const hit = shown[active];
-      if (hit) pick(hit);
-      else event.currentTarget.blur();
-    } else if (event.key === "Escape") {
+  const { active, setActive, reset, onKeyDown } = useListKeys({
+    items: shown,
+    onPick: pick,
+    onMove: () => setOpen(true),
+    onEscape: (event) => {
       setOpen(false);
       event.currentTarget.blur();
-    }
-  };
+    },
+  });
+  const highlighted = shown[active];
+  const highlightedHref = highlighted?.kind === "player" ? highlighted.href : null;
+
+  useEffect(() => {
+    if (highlightedHref) prefetchSearchHit(highlightedHref, { league: data.leagueId, today });
+  }, [highlightedHref, data.leagueId, today]);
 
   const list = shown.length > 0 ? (
     <HitList sections={sections} active={active} setActive={setActive} onPick={pick} listId={listId} />
@@ -184,7 +172,7 @@ function FinderBox({ data, sheet = false, onNavigate }: { data: FinderData; shee
           onPointerDown={() => setOpen(true)}
           onChange={(event) => {
             setQuery(event.target.value);
-            setActive(0);
+            reset();
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}

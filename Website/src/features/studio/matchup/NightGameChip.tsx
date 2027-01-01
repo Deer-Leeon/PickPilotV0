@@ -5,7 +5,7 @@ import { TeamLogo } from "@/components/media/TeamLogo";
 import { StarIcon } from "@/components/shell/icons";
 import { cn } from "@/lib/cn";
 import type { MockupNightGame } from "@/lib/research/studio/mockupNight";
-import { nightGameChipDetail, nightGameOpenLabel } from "./nightGameLabel";
+import { nightGameChipDetail, nightGameOpenLabel } from "@/lib/research/studio/nightGameLabel";
 
 /** One night game as a pair of logos. The opened game is filled. A starred game carries a small star. */
 export function NightGameChip({

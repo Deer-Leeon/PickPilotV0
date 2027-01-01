@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { advancedRows, fanduelLines, fanduelProps, reduceFeeds, shotZones, teamAverages } from "./realGoatFeeds";
+import { advancedRows, bookProps, fanduelLines, propsUrl, reduceFeeds, shownProps, trackingRows, trimPropsBody, shotZones, teamAverages } from "./realGoatFeeds";
 import type { GoatPage, SavedGameId } from "./realGoat";
 
 function page(key: string, kind: GoatPage["kind"], data: unknown[]): GoatPage {
   return { key, kind, body: { data } };
 }
+
+const propsOf = (pages: GoatPage[], games: SavedGameId[]) => shownProps(bookProps(pages, games));
 
 const GAME: SavedGameId = { vendorId: 11, date: "2026-12-10", away: "CHI", home: "ORL", season: 2026, state: "scheduled" };
 const FINAL: SavedGameId = { vendorId: 10, date: "2026-12-08", away: "BOS", home: "ATL", season: 2026, state: "final" };
@@ -36,7 +38,10 @@ describe("reduceFeeds", () => {
       game: { season: 2026, date: "2026-12-08" },
     };
     const pages = [page("advanced:0", "advanced", [row, { ...row, period: 1, usage_percentage: 0.9 }])];
-    expect(advancedRows(pages)).toEqual([{ season: 2026, date: "2026-12-08", team: "BOS", playerId: 7, pace: 99.4, usage: 28 }]);
+    expect(advancedRows(pages)).toEqual([{ season: 2026, date: "2026-12-08", team: "BOS", playerId: 7, pace: 99.4, usage: 28, defRating: null }]);
+    expect(advancedRows([page("advanced:0", "advanced", [{ ...row, defensive_rating: 108.4 }])])).toEqual([
+      { season: 2026, date: "2026-12-08", team: "BOS", playerId: 7, pace: 99.4, usage: 28, defRating: 108.4 },
+    ]);
   });
 
   it("keeps a complete FanDuel line and lets the live page replace the opening one", () => {
@@ -123,7 +128,7 @@ describe("reduceFeeds", () => {
       line_value: "26.5",
       market: { type: "over_under", over_odds: -115, under_odds: -105 },
     };
-    const props = fanduelProps(
+    const props = propsOf(
       [page("props:opening:10", "props", [over, { ...over, prop_type: "points_first3min", market: { type: "milestone", odds: 130 } }])],
       [FINAL],
     );
@@ -134,13 +139,70 @@ describe("reduceFeeds", () => {
       over,
       { ...over, line_value: "27.5", market: { type: "over_under", over_odds: -108, under_odds: -112 } },
     ]);
-    expect(fanduelProps([alt], [FINAL])[0]).toMatchObject({ line: 27.5, over: -108 });
-    expect(fanduelProps([alt], [FINAL])[0]).not.toHaveProperty("live");
+    expect(propsOf([alt], [FINAL])[0]).toMatchObject({ line: 27.5, over: -108 });
+    expect(propsOf([alt], [FINAL])[0]).not.toHaveProperty("live");
     const current = page("props:live:10", "props", [over]);
-    for (const pages of [[alt, current], [current, alt]]) expect(fanduelProps(pages, [FINAL])).toMatchObject([{ line: 26.5, over: -115, live: true }]);
+    for (const pages of [[alt, current], [current, alt]]) expect(propsOf(pages, [FINAL])).toMatchObject([{ line: 26.5, over: -115, live: true }]);
   });
 
-  it("adds the restricted area to the paint and counts a miss", () => {
+  describe("props from every book", () => {
+    const offer = (vendor: string, line: string, over = -110, under = -110, prop_type = "points") => ({
+      vendor, game_id: 11, player_id: 7, prop_type, line_value: line, market: { type: "over_under", over_odds: over, under_odds: under },
+    });
+    const live = (...rows: unknown[]) => page("props:live:11", "props", rows);
+
+    it("keeps one line a book and shows the first book's line with both its prices", () => {
+      const offers = bookProps([live(offer("betmgm", "22.5"), offer("draftkings", "23.5", -125, 105), offer("draftkings", "26.5", 160, -220), offer("betway", "4.5", -110, -110, "assists"))], [GAME]);
+      expect(offers.map((prop) => [prop.stat, prop.book, prop.line])).toEqual([["AST", "BW", 4.5], ["PTS", "DK", 23.5], ["PTS", "MGM", 22.5]]);
+      expect(shownProps(offers)).toMatchObject([{ stat: "AST", book: "BW" }, { stat: "PTS", book: "DK", line: 23.5, over: -125, under: 105, live: true }]);
+    });
+
+    it("knows every book BallDontLie lists and skips one it cannot name", () => {
+      const vendors = ["fanduel", "draftkings", "betmgm", "caesars", "fanatics", "betrivers", "betparx", "ballybet", "betway", "rebet", "newbook"];
+      const offers = bookProps([live(...vendors.map((vendor) => offer(vendor, "20.5")))], [GAME]);
+      expect(offers.map((prop) => prop.book ?? "FD").sort()).toEqual(["BAL", "BR", "BW", "CZR", "DK", "FAN", "FD", "MGM", "PRX", "RB"]);
+      expect(shownProps(offers)[0]).not.toHaveProperty("book");
+    });
+
+    it("takes no opening line for a game with current ones", () => {
+      const opening = page("props:opening:11", "props", [offer("fanduel", "20.5"), offer("fanduel", "3.5", -110, -110, "assists")]);
+      for (const pages of [[opening, live(offer("draftkings", "21.5"))], [live(offer("draftkings", "21.5")), opening]]) {
+        expect(propsOf(pages, [GAME])).toMatchObject([{ stat: "PTS", book: "DK", line: 21.5, live: true }]);
+      }
+      expect(propsOf([opening, live()], [GAME])).toHaveLength(2);
+    });
+
+    it("trims an answer to the rows it reads", () => {
+      const rows = [offer("fanduel", "20.5"), offer("rebet", "21.5", 100, -120)];
+      const body = { data: [...rows.map((row) => ({ ...row, id: 1, deeplinks: { event: null } })), { ...rows[0], market: { type: "milestone", odds: 120 } }, offer("fanduel", "1.5", -110, -110, "twos_made")] };
+      expect(trimPropsBody(body)).toEqual({ data: rows });
+      expect(trimPropsBody(null)).toEqual({ data: [] });
+    });
+
+    const rung = (vendor: string, line: string, odds: number, prop_type: string) => ({ vendor, game_id: 11, player_id: 7, prop_type, line_value: line, market: { type: "milestone", odds } });
+
+    it("reads a double-double as one Yes price", () => {
+      const rows = [rung("draftkings", "0.5", 150, "double_double"), rung("fanduel", "0.5", 900, "triple_double")];
+      expect(trimPropsBody({ data: rows })).toEqual({ data: rows });
+      expect(propsOf([live(...rows)], [GAME])).toMatchObject([{ stat: "DD", line: 0.5, over: 150, under: null }, { stat: "TD", line: 0.5, over: 900, under: null }]);
+    });
+
+    it("falls back to the milestone nearest even odds only when no book posts both sides", () => {
+      const ladder = [rung("fanduel", "2", -300, "rebounds_1q"), rung("fanduel", "3", 110, "rebounds_1q"), rung("fanduel", "4", 400, "rebounds_1q")];
+      expect(propsOf([live(...ladder)], [GAME])).toMatchObject([{ stat: "Q1REB", line: 2.5, over: 110, under: null, milestone: true }]);
+      const both = propsOf([live(...ladder, offer("betparx", "2.5", -120, 100, "rebounds_1q"))], [GAME]);
+      expect(both).toMatchObject([{ stat: "Q1REB", book: "PRX", under: 100 }]);
+      expect(both[0]).not.toHaveProperty("milestone");
+      expect(propsOf([live(rung("fanduel", "20", 110, "points"))], [GAME])).toEqual([]);
+    });
+
+    it("asks for every book unless told otherwise", () => {
+      expect(propsUrl(11, false)).toBe("https://api.balldontlie.io/v2/odds/player_props?game_id=11");
+      expect(propsUrl(11, true, { fanduelOnly: true })).toBe("https://api.balldontlie.io/nba/v2/odds/player_props/opening?game_id=11&vendors%5B%5D=fanduel");
+    });
+  });
+
+  it("keeps the restricted area apart from the rest of the paint and counts a miss", () => {
     const games = page("games:2026:0", "games", [{ visitor_team: { id: 2, abbreviation: "BOS" }, home_team: { id: 1, abbreviation: "ATL" } }]);
     const shot = (zone: string, made: boolean) => ({ game_id: 10, player_id: 7, team_id: 2, shot_zone_basic: zone, made });
     const zones = shotZones(
@@ -149,12 +211,27 @@ describe("reduceFeeds", () => {
     );
     expect(zones).toEqual([
       { season: 2026, date: "2026-12-08", team: "BOS", playerId: 7, zone: "atb3", fgm: 1, fga: 1 },
-      { season: 2026, date: "2026-12-08", team: "BOS", playerId: 7, zone: "paint", fgm: 1, fga: 2 },
+      { season: 2026, date: "2026-12-08", team: "BOS", playerId: 7, zone: "paint", fgm: 0, fga: 1 },
+      { season: 2026, date: "2026-12-08", team: "BOS", playerId: 7, zone: "ra", fgm: 1, fga: 1 },
     ]);
+  });
+
+  it("merges drives, time of possession and pull-up shooting onto one player game", () => {
+    const games = page("games:2026:0", "games", [{ visitor_team: { id: 2, abbreviation: "BOS" }, home_team: { id: 1, abbreviation: "ATL" } }]);
+    const rows = trackingRows(
+      [
+        games,
+        page("tracking:drives:0", "tracking", [{ game_id: 10, player_id: 7, team_id: 2, stats: { drives: 11 } }]),
+        page("tracking:possessions:0", "tracking", [{ game_id: 10, player_id: 7, team_id: 2, stats: { time_of_poss: 4.2 } }]),
+        page("tracking:pullupshot:0", "tracking", [{ game_id: 10, player_id: 7, team_id: 2, stats: { pull_up_fgm: 3, pull_up_fga: 8 } }]),
+      ],
+      [FINAL],
+    );
+    expect(rows).toEqual([{ season: 2026, date: "2026-12-08", team: "BOS", playerId: 7, drives: 11, timeOfPoss: 4.2, pullFgm: 3, pullFga: 8 }]);
   });
 
   it("reads every feed from one list of pages", () => {
     const feeds = reduceFeeds([], []);
-    expect(feeds).toEqual({ averages: [], advanced: [], lines: [], props: [], zones: [] });
+    expect(feeds).toEqual({ averages: [], advanced: [], lines: [], props: [], zones: [], tracking: [] });
   });
 });

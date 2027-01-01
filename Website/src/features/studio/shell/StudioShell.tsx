@@ -71,7 +71,7 @@ export function StudioShell({ league, leagues, dates, season, records, revision,
   return (
     <SportsbooksProvider books={books}>
       <PhoneLookProvider look="studio">
-        <StudioGamesProvider games={games} records={records}>
+        <StudioGamesProvider games={games} records={records} revision={revision}>
           <div className="flex h-full flex-col bg-canvas text-fg">
             <StudioHeader
               league={league}
@@ -83,7 +83,9 @@ export function StudioShell({ league, leagues, dates, season, records, revision,
               {map ? null : <StudioRail league={league.id} dates={dates} games={games} />}
               <PreviewLock>
                 <main ref={main} className={map ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
-                  <HoldSlot fallback={<StudioPageSkeleton />}>{children}</HoldSlot>
+                  <HoldSlot fallback={<StudioPageSkeleton />} hydratedMark>
+                    {children}
+                  </HoldSlot>
                 </main>
               </PreviewLock>
               {map ? (

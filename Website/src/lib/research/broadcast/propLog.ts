@@ -1,6 +1,7 @@
 import type { Grade, OppRanks, StatId } from "@/data/types";
 import { gradeRank } from "@/lib/research/grades";
-import { STAT_FAMILIES, getStatValue, type BoxScoreStats } from "@/lib/research/stats";
+import { defenseRank } from "@/lib/research/statDefense";
+import { STAT_FAMILIES, getStatValue, statGames, statValues, type BoxScoreStats } from "@/lib/research/stats";
 
 export type PropLogWindow = "l5" | "l10" | "season";
 
@@ -43,10 +44,14 @@ export function defaultBroadcastPlayer(players: readonly { id: string; grade: Gr
 }
 
 /**
- * The opponent rank that already exists for this stat.
- * Assists and double-doubles have no matching rank, so they are left out.
+ * The opponent's rank against this stat. Older files, without `def`, have a
+ * matching rank for only some stats.
  */
-export function opponentPropRank(stat: StatId, ranks: OppRanks): { rank: number; label: string } | null {
+export function opponentPropRank(stat: StatId, ranks: OppRanks, def?: string): { rank: number; label: string } | null {
+  if (def !== undefined) {
+    const rank = stat === "PTS" ? ranks.dvp : (defenseRank(def, stat) ?? null);
+    return rank === null ? null : { rank, label: "DEF" };
+  }
   const match =
     stat === "PTS"
       ? { rank: ranks.defRtg, label: "DEF" }
@@ -62,13 +67,14 @@ export function opponentPropRank(stat: StatId, ranks: OppRanks): { rank: number;
 /** Recent games for the chart. The window is a slice of the log, newest games last. */
 export function propLogBars(log: readonly PropLogGame[], stat: StatId, line: number, window: PropLogWindow): PropLogBar[] {
   const count = WINDOW_COUNT[window];
-  const sample = Number.isFinite(count) ? log.slice(-count) : log;
-  const components = STAT_FAMILIES[stat].components;
+  const known = statGames(log, stat);
+  const sample = Number.isFinite(count) ? known.slice(-count) : known;
+  const { components, kind } = STAT_FAMILIES[stat];
   return sample.map((game) => {
-    const total = getStatValue(game, stat);
+    const total = getStatValue(game, stat) ?? 0;
     const parts: PropLogPart[] =
-      components.length > 1
-        ? components.map((key) => ({ key, value: game[key] }))
+      components.length > 1 && kind !== "weighted"
+        ? components.map((key) => ({ key, value: game[key] ?? 0 }))
         : [{ key: components[0] ?? "pts", value: total }];
     const day = Number(game.date.slice(8, 10));
     const label = Number.isFinite(day) ? String(day) : game.date;
@@ -105,7 +111,7 @@ export interface PropLogAverages {
  */
 export function summarizePropLog(log: readonly PropLogGame[], stat: StatId, line: number): PropLogAverages {
   void line;
-  const totals = log.map((game) => getStatValue(game, stat));
+  const totals = statValues(log, stat);
   return {
     seasonAvg: sliceAverage(totals),
     l10Avg: sliceAverage(totals.slice(-10)),

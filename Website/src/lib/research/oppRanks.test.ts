@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defenseGroup, enteringRanks, type GroupPointsNight } from "./oppRanks";
+import { defenseGroup, enteringRankWindows, enteringRanks, pointsRankBefore, type GroupPointsNight } from "./oppRanks";
 
 describe("entering ranks", () => {
   it("reads a position group from the box-score label", () => {
@@ -39,5 +39,21 @@ describe("entering ranks", () => {
     expect(ranks.has("2026-11-05|T0")).toBe(false);
     expect(ranks.get("2026-11-06|T0")).toBe(1);
     expect(ranks.get("2026-11-06|T14")).toBe(15);
+  });
+
+  it("ranks L5 from the last five earlier games", () => {
+    const nights: GroupPointsNight[] = [];
+    for (let team = 0; team < 15; team++) {
+      for (let game = 0; game < 6; game++) {
+        nights.push({ date: `2026-11-${String(game + 1).padStart(2, "0")}`, team: `T${team}`, points: (team + 1) * 10 });
+      }
+    }
+    const ranks = enteringRanks(nights, 5, 15, 5);
+    expect(ranks.has("2026-11-05|T0")).toBe(false);
+    expect(ranks.get("2026-11-06|T0")).toBe(1);
+    expect(pointsRankBefore(nights, "2026-11-06", "T0", 5, 15, 5)).toBe(1);
+    const windows = enteringRankWindows(nights);
+    expect(windows.all.get("2026-11-06|T0")).toBe(enteringRanks(nights).get("2026-11-06|T0"));
+    expect(windows.l5.get("2026-11-06|T0")).toBe(1);
   });
 });

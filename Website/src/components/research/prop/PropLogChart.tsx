@@ -1,9 +1,10 @@
 "use client";
 
 import { startTransition, useEffect, useRef, useState, type RefObject } from "react";
-import type { MatchupPosition, MissedGame, PlayerGameLogEntry, PlayerProp, UpcomingGameContext } from "@/data/types";
+import type { MatchupPosition, MissedGame, PlayerGameLogEntry, UpcomingGameContext } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { flashKey, standOutTargets } from "@/lib/research/standOuts/targets";
+import type { ChartLine } from "@/lib/research/chartMarket";
 import type { StudioTrend } from "@/lib/research/chart";
 import { applyLogFilters, filteredRate, litWindow, previewChoice, serializeLogFilters, type LogFilterChoice } from "@/lib/research/logFilters";
 import { PROP_WINDOWS, PROP_WINDOW_LABELS } from "@/lib/research/propWindows";
@@ -26,6 +27,7 @@ export function PropLogChart({
   prop,
   log,
   priorLog,
+  olderLog = [],
   missedLog,
   opponentAbbr,
   upcoming,
@@ -40,10 +42,12 @@ export function PropLogChart({
   onTrend,
   trends,
 }: {
-  prop: PlayerProp;
+  prop: ChartLine;
   log: readonly PlayerGameLogEntry[];
-  /** 2025-26 games. Last 5, last 10 and this season do not use them. */
+  /** 2025-26 games. The 25/26 shortcut draws them. */
   priorLog: readonly PlayerGameLogEntry[];
+  /** 2024-25 games. Filters can add them. */
+  olderLog?: readonly PlayerGameLogEntry[];
   /** Team games he missed this season. Season keeps them after the last game he played. */
   missedLog: readonly MissedGame[];
   opponentAbbr: string;
@@ -63,7 +67,7 @@ export function PropLogChart({
 }) {
   const lit = litWindow(choice, opponentAbbr);
   // The chart on screen updates with the click. The other windows catch up after the page has painted, so Clear all does not rebuild every copy before it can respond.
-  const liveKey = `${choice.scope}|${String(choice.count)}|${serializeLogFilters(choice) ?? ""}`;
+  const liveKey = `${choice.scope.join(",")}|${String(choice.count)}|${serializeLogFilters(choice) ?? ""}`;
   const [background, setBackground] = useState(choice);
   const seen = useRef(liveKey);
   useEffect(() => {
@@ -89,7 +93,7 @@ export function PropLogChart({
     window === lit || window === "custom" ? choice : previewChoice(window, background, opponentAbbr);
   const shownWindows = priorLog.length === 0 ? PROP_WINDOWS.filter((window) => window !== "prior") : PROP_WINDOWS;
   const windows = shownWindows.map((window) => {
-    const sample = applyLogFilters(log, priorLog, missedLog, rated(window));
+    const sample = applyLogFilters(log, priorLog, missedLog, rated(window), olderLog);
     return {
       window,
       label: PROP_WINDOW_LABELS[window],
@@ -134,6 +138,7 @@ export function PropLogChart({
             prop={prop}
             log={log}
             priorLog={priorLog}
+            olderLog={olderLog}
             missedLog={missedLog}
             choice={sample.choice}
             upcoming={upcoming}

@@ -8,8 +8,10 @@ import { phoneSavedFiles, readSupabaseEnv } from "../supabaseEnv";
 import type { DataChecks } from "../dataChecks";
 import type { PlayerResearch } from "../types";
 import type { BuiltNight } from "./build";
+import { firstOfFiles } from "./fileDownload";
 import type { NbaGameTape, NightFiles, NightKind, SharedFiles, SharedKey, StudioFileKey, StudioManifest } from "./format";
-import { checksFor, currentManifest, packedManifest, readStudioFile } from "./source";
+import { olderNightPrices } from "./olderNightPrices";
+import { checksFor, currentManifest, packedManifest, readStudioFile, readStudioFileOnce } from "./source";
 
 /** The name a night has when it was worked out here instead of read from a file. */
 export const COMPUTED_VERSION = "saved";
@@ -23,6 +25,8 @@ function liveReads(): boolean {
  * One request keeps one answer, so a publish in the middle never mixes two saves.
  */
 export const studioManifest = cache(async (): Promise<StudioManifest | null> => {
+  // The phone build writes the pack from the saved JSON, then the test server reads that pack.
+  if (phoneSavedFiles()) return packedManifest();
   if (!liveReads()) return null;
   await connection();
   const seen = Number((await cookies()).get(REVISION_COOKIE)?.value);
@@ -67,14 +71,7 @@ async function compute<T>(key: string, build: (builders: typeof import("./build"
 }
 
 async function firstReadable<T>(key: StudioFileKey, read: (name: string) => Promise<T>): Promise<T | null> {
-  for (const name of await fileNames(key)) {
-    try {
-      return await read(name);
-    } catch (error) {
-      console.error(`Studio file ${key} (${name}) was not readable.`, error);
-    }
-  }
-  return null;
+  return firstOfFiles("Studio file", key, await fileNames(key), read);
 }
 
 export async function readShared<K extends SharedKey>(key: K): Promise<SharedFiles[K]> {
@@ -106,10 +103,16 @@ export async function readPlayerFiles(date: string, version: string, playerId: s
   return Promise.all(playerFileNames(night, playerId).map((name) => readStudioFile<PlayerFile>(name)));
 }
 
+const pricedRows = olderNightPrices({ read: (name) => readStudioFileOnce<PlayerFile>(name), wait: process.env.NODE_ENV === "development" ? 8_000 : 2_500 });
+
 /** A night's board by name. */
 export async function readNightBoard(date: string, version: string): Promise<Omit<PlayerNightFile, "players" | "partners">> {
-  const { games, matchups, rows } = version === COMPUTED_VERSION ? (await builtNight(date)).board : await readStudioFile<PlayerNightFile>(version);
-  return { games, matchups, rows };
+  if (version === COMPUTED_VERSION) {
+    const { games, matchups, rows } = (await builtNight(date)).board;
+    return { games, matchups, rows };
+  }
+  const night = await readStudioFile<PlayerNightFile>(version);
+  return { games: night.games, matchups: night.matchups, rows: await pricedRows(night) };
 }
 
 async function openNight(date: string, version: string, playerId: string | null): Promise<PlayerNightRead> {

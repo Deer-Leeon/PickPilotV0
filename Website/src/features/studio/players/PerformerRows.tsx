@@ -4,11 +4,9 @@ import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import type { BoardRow } from "@/lib/research/broadcast/playerBoard";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
-import { hitRateTone } from "@/lib/research/hitRate";
-import { formatPropLine } from "@/lib/research/stats";
+import { rateToneClass } from "@/components/research/rateTone";
+import { rowLineLabel } from "@/lib/research/propWording";
 import { PerformerLink } from "./PerformerLink";
-
-const RATE_TONE = { good: "text-good-fg", warn: "text-warn-fg", bad: "text-bad-fg" } as const;
 
 /** The same row the featured list and every list under it share. */
 export function PerformerRows({
@@ -45,7 +43,7 @@ export function PerformerRows({
               {row.rate !== null ? (
                 <span className="shrink-0 text-right">
                   <span className="block text-caption text-fg-subtle">L10</span>
-                  <span className={cn("block text-body font-semibold tabular-nums", RATE_TONE[hitRateTone(row.rate)])}>{formatPercent(row.rate)}</span>
+                  <span className={cn("block text-body font-semibold tabular-nums", rateToneClass(row.rate))}>{formatPercent(row.rate)}</span>
                 </span>
               ) : null}
             </PerformerLink>
@@ -58,7 +56,7 @@ export function PerformerRows({
 
 /** The posted line and how many of the last 10 cleared it. A missing sample stays off the row. */
 function playedLine(row: BoardRow): string | null {
-  const line = row.line !== null && row.stat ? formatPropLine(row.line, row.stat) : null;
+  const line = rowLineLabel(row);
   const sample = row.hits !== null && row.total !== null ? `${row.hits} of ${row.total}` : null;
   if (line && sample) return `${line} · ${sample}`;
   return line ?? sample;

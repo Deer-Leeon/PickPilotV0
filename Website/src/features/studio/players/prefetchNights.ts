@@ -1,5 +1,5 @@
 import type { PlayerFile, PlayerNightBoard } from "@/lib/research/broadcast/playerFile";
-import { unpackBoardRows } from "@/lib/research/broadcast/boardRowPack";
+import { readNightRows } from "@/lib/research/broadcast/playerNightView";
 import { loadNightBoard, loadPlayerFiles, researchFrom } from "./nightRequests";
 import { mergeVisitedResearch, nightVersion, peekVisitedNight, rememberVisitedNight } from "./visitedNights";
 
@@ -37,7 +37,7 @@ export function warmPlayer(target: PrefetchTarget): Promise<void> {
   const key = `${date}:${version}:${playerId}`;
   const running = inflight.get(key);
   if (running) return running;
-  const board = held ?? runtime.board(league, date, version).then((sent) => sent && { ...sent, rows: unpackBoardRows(sent.rows) });
+  const board = held ?? runtime.board(league, date, version).then((sent) => sent && { ...sent, rows: readNightRows(sent) });
   const work = Promise.all([board, runtime.player(league, date, version, playerId)])
     .then(([night, files]) => {
       if (!night) return;

@@ -9,7 +9,11 @@ import { SpatialCourt } from "./SpatialCourt";
 import { ZoneList } from "./ZoneList";
 
 const STATS = ["PTS", "REB", "AST", "3PM", "RA"] as const;
-type CourtStat = (typeof STATS)[number];
+export type CourtStat = (typeof STATS)[number];
+
+export function isCourtStat(stat: string | null | undefined): stat is CourtStat {
+  return (STATS as readonly string[]).includes(stat ?? "");
+}
 
 /** The half-court for player A, with player B layered on when chosen. A narrow stage lists the zones under the court. */
 export function CourtCompareStage({

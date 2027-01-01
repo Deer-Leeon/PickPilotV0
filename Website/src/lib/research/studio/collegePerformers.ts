@@ -27,7 +27,6 @@ export function collegePerformers(rows: readonly LeaderBoardRow[]): BoardRow[] {
           teamAbbr: row.team.abbr,
           matchup: row.matchupLabel,
           gameId: row.gameId,
-          out: false,
           stat: row.target.stat,
           line: row.line,
           overPrice: row.price,

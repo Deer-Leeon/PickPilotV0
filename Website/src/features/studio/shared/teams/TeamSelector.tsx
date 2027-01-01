@@ -5,8 +5,8 @@ import { useLayoutEffect, useRef } from "react";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import { SideScroller } from "@/components/ui/SideScroller";
 import { cn } from "@/lib/cn";
-import { formatTipTime } from "@/lib/format";
 import type { MockupNightGame } from "@/lib/research/studio/mockupNight";
+import { nightGameDetail, nightGameOpenLabel } from "@/lib/research/studio/nightGameLabel";
 import { StudioLiveMark } from "../StudioLiveMark";
 
 /** Every game on one night, as logo pairs. The current game is filled, and the row scrolls it into view. */
@@ -50,8 +50,8 @@ export function TeamSelector({
 }
 
 function Pair({ game, own, href }: { game: MockupNightGame; own: boolean; href: string }) {
-  const detail = gameDetail(game);
-  const label = `Open ${game.away.rank != null ? `${game.away.rank} ` : ""}${game.away.team.fullName} ${game.neutral === true ? "vs" : "at"} ${game.home.rank != null ? `${game.home.rank} ` : ""}${game.home.team.fullName}${game.neutral === true ? ", Neutral" : ""}, ${detail}`;
+  const detail = nightGameDetail(game);
+  const label = nightGameOpenLabel(game);
   return (
     <li data-current-pair={own ? "" : undefined}>
       <Link
@@ -78,15 +78,4 @@ function Pair({ game, own, href }: { game: MockupNightGame; own: boolean; href: 
       </Link>
     </li>
   );
-}
-
-function gameDetail(game: MockupNightGame): string {
-  if (game.status === "final") {
-    return game.away.score !== null && game.home.score !== null ? `Final ${game.away.score}–${game.home.score}` : "Final";
-  }
-  if (game.status === "postponed") return "Postponed";
-  if (game.status === "live") {
-    return game.away.score !== null && game.home.score !== null ? `Live ${game.away.score}–${game.home.score}` : "Live";
-  }
-  return formatTipTime(game.startsAt);
 }

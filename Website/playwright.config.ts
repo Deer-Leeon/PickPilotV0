@@ -16,21 +16,22 @@ const PORT = 3220;
  * saved JSON even when this machine has Supabase keys. The Playwright run
  * itself is capped at five minutes; the production build sits outside that.
  *
- * Each width keeps one browser for the whole run, and the three run together.
- * A wider pool launches a crowd of WebKits, and one that never connects used
- * to block every test behind it for three minutes, then again on the retry.
+ * The three widths run together, and each width uses two browsers so the
+ * suite finishes inside the five-minute cap. A browser that does not connect
+ * is given 20 seconds, and a stalled first paint is retried once.
  */
 const WIDTHS = [
   { name: "phone-360", use: { ...devices["Galaxy S8"] } },
   { name: "phone-390", use: { ...devices["iPhone 13"] } },
   { name: "phone-430", use: { ...devices["iPhone 14 Pro Max"] } },
 ];
+const WORKERS_PER_WIDTH = 2;
 
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/phone/recording.ts",
   fullyParallel: true,
-  workers: WIDTHS.length,
+  workers: WIDTHS.length * WORKERS_PER_WIDTH,
   timeout: 60_000,
   globalTimeout: 5 * 60_000,
   // A retry covers a browser that stalls before the page hydrates. A problem the check finds is the same on every run.
@@ -49,5 +50,5 @@ export default defineConfig({
     env: { PHONE_SAVED_FILES: "1" },
     gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
   },
-  projects: WIDTHS.map((width) => ({ ...width, workers: 1 })),
+  projects: WIDTHS.map((width) => ({ ...width, workers: WORKERS_PER_WIDTH })),
 });

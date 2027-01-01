@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./phoneTest";
+import { expect, test, waitForHydrated, type Page } from "./phoneTest";
 
 /**
  * Rules 12 to 16 in `docs/PHONE.md`: a tap answers at once, sheets move out as
@@ -16,6 +16,7 @@ async function open(page: Page, path: string) {
   await expect(tabBar(page)).toBeVisible();
   // The listeners that answer a tap are set once the page has hydrated.
   await expect(page.locator('[role="status"][aria-label^="Loading"]')).toHaveCount(0);
+  await waitForHydrated(page);
 }
 
 async function scrollTo(page: Page, top: number) {
@@ -35,6 +36,7 @@ test("a tapped tab is current at once, and a slow page shows the progress line",
   );
   await page.goto("/nba/studio", { waitUntil: "domcontentloaded" });
   await expect(tabBar(page)).toBeVisible();
+  await waitForHydrated(page);
   await page.waitForTimeout(500);
   const leaders = tabBar(page).getByRole("link", { name: "Leaders" });
   await leaders.click();

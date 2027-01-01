@@ -53,7 +53,7 @@ Contents:
 ### Numbers
 
 - American odds are `integer` (`-110`, `+164`). Decimal odds and implied probability are computed.
-- Lines are `numeric(6,1)` (`28.5`, `-4.5`, `224.5`).
+- Lines on offers, price changes and closing lines are `numeric(7,2)` (`28.5`, `-4.5`, `35.15`), widened by `supabase/migrations/0004_line_precision.sql` because Underdog posts fantasy lines with two decimals. Other lines are `numeric(6,1)`.
 - Counting stats are `smallint`. Minutes are `numeric(4,1)`.
 - Percentages are stored as the counts behind them wherever possible (`fgm`, `fga`) and computed on read. Where a percentage is itself the fact (usage rate), it is `numeric(5,2)` in percent.
 - Ranks are `smallint`, 1 to the number of teams in the league.
@@ -239,7 +239,7 @@ Index (`team_id`, `ends_on`), index (`player_id`, `starts_on`).
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `smallint` PK | |
-| `code` | `text` UQ | `FD`, `DK`, `MGM`, `CZR`, `PIN`. Shown next to prices. |
+| `code` | `text` UQ | `FD`, `DK`, `MGM`, `CZR`, `PIN`, `FAN`, `BR`, `PRX`, `BAL`, `BW`, `RB`, `PP`, `UD`. Shown next to prices. Ids 1 to 13 in that order (`src/data/sportsbookRows.ts`). The table sync adds missing rows before it writes a prop from a book other than FanDuel. |
 | `name` | `text` | `FanDuel` |
 | `logo_key` | `text` NULL | |
 | `brand_color` | `text` | Hex fill of the book's tile beside a price |
@@ -268,17 +268,17 @@ PK (`provider_id`, `entity_type`, `provider_key`). Index (`entity_type`, `entity
 
 #### `stat_definition` · Phase 1
 
-The stats a prop can be posted on, per league. Mirrors `STAT_FAMILIES` in `src/lib/research/stats.ts`.
+The stats a prop can be posted on, per league. Mirrors `STAT_FAMILIES` in `src/lib/research/stats.ts`. `src/data/statRows.ts` builds the rows. The seed writes them, and the table sync upserts them before it writes a prop for a stat beyond the first eight.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `league_id` | `smallint` FK → `league` | |
-| `code` | `text` | `PTS`, `AST`, `REB`, `3PM`, `PA`, `PR`, `RA`, `PRA`, `DD` |
+| `code` | `text` | `PTS`, `REB`, `AST`, `3PM`, `FTA`, `TOV`, `PR`, `PA`, `RA`, `PRA`, `DD`, `TD`, `STL`, `BLK`, `SB`, `PF`, `FSPP`, `FSUD`, `Q1PTS`, `Q1REB`, `Q1AST`, `H1PTS` |
 | `label` | `text` | `Points`, `Pts+Reb+Ast` |
 | `short_label` | `text` | `PTS`, `P+R+A` |
-| `kind` | `text` | `counting`, `combo`, `yes_no` |
-| `components` | `text[]` | Columns of `player_game` that are summed: `{pts,reb,ast}`. Empty for `yes_no`. |
-| `sort_order` | `smallint` | Order of the stat tabs |
+| `kind` | `text` | `counting`, `combo`, `weighted` (fantasy scores), `yes_no` |
+| `components` | `text[]` | The box score fields the stat reads: `{pts,reb,ast}`. A `yes_no` lists the five it counts. `q1p`, `q1r`, `q1a` and `h1p` come from the quarters in `player_game.stats`. |
+| `sort_order` | `smallint` | Order in the stat menus |
 | `is_active` | `boolean` | |
 
 PK (`league_id`, `code`).
@@ -362,11 +362,11 @@ One row per player per game **in which he played**. This is the table every char
 | `fgm`, `fga`, `fg3m`, `fg3a`, `ftm`, `fta` | `smallint` | `fg3m` is the "3PM" stat |
 | `plus_minus` | `smallint` NULL | |
 | `usg_pct` | `numeric(5,2)` NULL | Usage rate |
-| `stats` | `jsonb` | Other stats, validated by `sports-config` |
+| `stats` | `jsonb` | Other stats, validated by `sports-config`. The NBA sync writes `stl`, `blk`, `q1` and `q2` here. A quarter is `[pts, reb, ast]`, or `null` when he sat it out. A key is absent until it is known. |
 
 PK (`fixture_id`, `player_id`). Index (`player_id`, `game_date desc`), the game-log query. Index (`team_id`, `fixture_id`).
 
-Combination stats (Pts+Ast, Pts+Reb+Ast) and double-doubles are **not** stored. They are computed from these columns by `getStatValue` in `src/lib/research/stats.ts`.
+Combination stats (Pts+Ast, Pts+Reb+Ast, Stl+Blk), fantasy scores, first-half points, double-doubles and triple-doubles are **not** stored. They are computed from these fields by `getStatValue` in `src/lib/research/stats.ts`, which returns `null` when a field is missing.
 
 #### `participation` · Phase 1
 
@@ -383,7 +383,7 @@ One row per rostered player per game, whether he played or not. This is what mak
 
 PK (`fixture_id`, `player_id`). Index (`team_id`, `fixture_id`), index (`player_id`, `status`).
 
-The front-end field `PlayerGameLogEntry.teammatesOut` is the site ids of teammates on that team whose box-score minute is 0. A missing minute is not an absence. `opponentLogoKey` is that opponent's logo key, copied onto the log row from `team`. `PlayerResearch.gameLog` is the completed games in the season on screen. A game from the other season is not in it. None of these is its own column.
+The front-end fields `PlayerGameLogEntry.teammatesOut` and `PlayerGameLogEntry.teammatesWith` are the site ids of teammates inside tenure on that team who sat or played that night. A teammate played when he has a box row with minutes above 0. He sat when the team played and he did not: zero minutes, a blank minute, or no row on the sheet. Tenure on that team that season runs from his first box row to his last, including a 0-minute row. Games outside tenure sit on neither list. `opponentLogoKey` is that opponent's logo key, copied onto the log row from `team`. `PlayerResearch.gameLog` is the completed games in the season on screen. A game from another season is not in it. `priorLog` is 2025-26 and `olderLog` is 2024-25, each oldest first, missed games left out. None of these is its own column.
 
 #### `lineup_version` and `lineup_slot` · Phase 2
 
@@ -566,6 +566,7 @@ One thing that can be bet on in one game: Boston's spread, the game total, Jayso
 | `team_id` | `integer` FK → `team` NULL | For team markets |
 | `player_id` | `bigint` FK → `player` NULL | For player props |
 | `stat_code` | `text` NULL | FK → `stat_definition`. For player props. |
+| `line_feed` | `text` | The provider: `bdl` for BallDontLie, `odds` for the Odds API. |
 | `is_featured` | `boolean` | The prop shown beside the player in lineups and rotation tables. Set by the worker: points if posted, otherwise the player's most-bet market. |
 | `settlement_basis` | `text` NULL | Book rule that affects grading, such as "overtime included" |
 | `created_at` | `timestamptz` | |
@@ -581,14 +582,16 @@ The live price board: one row per market, book, side and line. Redis holds the h
 | `market_id` | `bigint` FK → `market` | |
 | `sportsbook_id` | `smallint` FK → `sportsbook` | |
 | `side` | `side_enum` | `over`, `under`, `home`, `away`, `yes`, `no` |
-| `line` | `numeric(6,1)` | 0 for moneylines and yes/no markets |
-| `price_american` | `integer` | |
+| `line` | `numeric(7,2)` | 0 for moneylines. A double-double or triple-double is 0.5. A milestone is half a point under its number (2+ is 1.5). |
+| `price_american` | `integer` NULL | NULL on a pick'em side, which has no price |
 | `is_primary` | `boolean` | The book's main line, as opposed to an alternate |
 | `is_suspended` | `boolean` | |
 | `deep_link` | `text` NULL | |
 | `quoted_at` | `timestamptz` | The provider's timestamp |
 
 PK (`market_id`, `sportsbook_id`, `side`, `line`). Index (`market_id`).
+
+For an NBA player prop the sync writes only the book the site shows. When that book changes, the earlier book's last rows stay beside the new one's. Only the sides offered are written, so a yes or no and a milestone have one `over` row.
 
 #### `offer_change` · Phase 1
 
@@ -611,8 +614,8 @@ The last primary line and price before the game started, per book, plus one cons
 | `market_id` | `bigint` FK → `market` | |
 | `sportsbook_id` | `smallint` FK → `sportsbook` NULL | NULL is the consensus row |
 | `side` | `side_enum` | |
-| `line` | `numeric(6,1)` | |
-| `price_american` | `integer` | |
+| `line` | `numeric(7,2)` | |
+| `price_american` | `integer` NULL | |
 | `captured_at` | `timestamptz` | |
 
 UQ (`market_id`, `sportsbook_id`, `side`).
@@ -767,8 +770,8 @@ One saved pick.
 | `position` | `smallint` | Order on the slip |
 | `market_id` | `bigint` FK → `market` | |
 | `side` | `side_enum` | |
-| `line` | `numeric(6,1)` | The exact line saved. It does not follow the market if the line moves. |
-| `price_american` | `integer` | Price when saved |
+| `line` | `numeric(7,2)` | The exact line saved. It does not follow the market if the line moves. |
+| `price_american` | `integer` NULL | Price when saved. NULL on a pick'em side |
 | `sportsbook_id` | `smallint` FK → `sportsbook` NULL | Book that offered it |
 | `research_state` | `jsonb` | Sample window, filters and threshold the user was looking at, so reopening restores them |
 | `added_at` | `timestamptz` | |
@@ -824,7 +827,8 @@ Listed for completeness; none of the screens in this project read them yet. See 
 | Matchup: Team comparison (Radar and Lines) | same | `team_rank_snapshot` for `l3`, `l5`, `l10`, `l20` and `season`, offense and defense, plus last season's `season` snapshot for '25-'26, through `getRealMatchupSources`. In the saved files this is `TeamProfile`: `season` always, and `l3`, `l5`, `l10`, `l20` and `prior` null when the club has fewer games than the window or last season is not saved |
 | Matchup: injuries | same | `player_availability_current`, `availability_event`, `player`; each row's minutes and points per game and the leading scorer's points with and without him from `player_game` and `team_game` (a club's final he has no `player_game` row for counts as missed). Each club shows its three players with the most minutes per game; the rest fold under "Show more". Each entry carries the `playerId` the lineups use, null when the report names someone with no `player` record |
 | Matchup: Game | same | A live or final NBA game reads that game's packed tape (`getNbaGameTape`) and turns it into the card with `nbaGameLive`. Starters are named only from an actual lineup (`lineup_version.source`). A tape that left the play names blank fills them from that lineup and the play text. A scheduled game has no Game section. Missing plays or spots stay missing |
-| Players: roster rail | `/nba/studio/players` | The rotation tables for the night's games (`getRealSlate`, `getRealMatchupSources`). The page reads the night's file: finished board rows for every roster player, the games and the rosters without averages. Research is one file per player, read when he is named, hovered or opened. The browser keeps six nights, each with its file's name, and a publish drops only the ones that changed; the tables do not change |
+| Players: board and games column | `/nba/studio/players` | The rotation tables for the night's games (`getRealSlate`, `getRealMatchupSources`). The page reads the night's file: finished board rows for every roster player, the games and the rosters without averages. Each packed row carries one view per stat in `BOARD_STATS` order: PTS, REB, AST, 3PM, RA, then PA, PR and PRA. An older row stops after five, and a featured stat past the fifth also keeps its own view. Each view goes on with an optional eighth value, the Under price (`underPrice`, from the same offer as the Over price), and a ninth, that offer's book code (`book`); null means none was posted. A view from an older publisher stops at seven. The server then fills the Under price and the book from the featured prop in the same file and from each player's file, matching line and Over price (`olderNightPrices.ts`). A view still without one shows the Over price alone. The publisher keeps `PUBLISH_BUILD` in its state, so raising it rebuilds every night at the updater's next hourly check outside live games, without a new `STUDIO_FILES_FORMAT`. Each row's optional `log` holds this season's played games from `player_game`, oldest first, one number a game: `((pts * 256 + reb) * 256 + ast) * 256 + fg3m`. The browser works out L5, L15, L20 and Season from it (`boardSample.ts`). A row from an older publisher has no `log`, and the board then offers L5 and L10 from the stored bars. League performers carry no `log`. A roster also holds each out, doubtful or questionable player from `player_availability_current` whom neither `lineup_slot` nor a prop lists, once his game has either (`realRoster.ts`). A scheduled game then lists every other player on that club's saved active roster (`real-rosters.json`). A live or final lists every player whose last appearance on or before that date was for that club, plus anyone with a box in that game. Today's roster is not used, so a later trade does not rewrite an old night. A missing roster file lists nobody extra. Such a player sits on the club that row names, in his research file and in search (`searchPlayers.ts`). A roster-only player with no games still gets a research file. The injury mark (`injury` on `BoardRow` and `BroadcastPropPlayer`) is not packed: the page works it out from the injury reports in the same file's rosters, by player id, for games not yet started (`readNightRows`, `injuryMark.ts`). The same reading gives the mark its place among players without lines: whether the official reason starts with "G League", and the entry's minutes. A packed row still carries `out`, now true for a player marked out, so an older site build reads it. This build ignores it. Research is one file per player, read when he is named, hovered or opened. A marked player with no `player_game` row for that club this season still gets one. The browser keeps six nights, each with its file's name, and a publish drops only the ones that changed; the tables do not change |
+| Players: search | same | The night's board rows, then the league-wide `search` file (`getSearchIndex`). Its optional `appearances` (`SearchAppearances` in `lib/search/searchTarget.ts`) lists every game with a roster once as `[date, awayId, homeId, startsAt]`, and for each player id `[average minutes, positions in that list]`. Minutes are null before he has played. `searchAppearances.ts` builds it with the same roster rules as the night files, marked players and the rest of the club included. A file without it, from an older publisher, searches the night in view only |
 | Players: header, prices and game log chart | same | The chart reads that player's file for the night (`getPlayerNightView`, then `getPlayerFiles` for the next player): `player`, `team`, `fixture`, `market`, `offer_current`, `stat_definition`, `player_game`, `participation`, `team_rank_snapshot` (as of each game date). A refresh swaps those numbers in place. A missing price or a missed game stays missing |
 | Players: shot zones, shot types, play types, similar players | same | `player_shot_zone_split`, `player_shot_type_split`, `player_play_type_split`, `team_rank_snapshot`, `player_similarity`, `closing_line` |
 | Leaders | `/nba/studio/leaders` | `player_game`, `team_game`, `market`, `offer_current`, `prop_grade`. Each row carries its season record and its last five and last ten results (`lastFive`, `lastTen`), from which the L5 and L10 samples (`?window`) are ranked and the Stand Outs worked out, with no further request |
@@ -846,7 +850,7 @@ Every page gets its data through `src/data/repository.ts`. When the API exists, 
 | `getPlayersSlate` | the night Players opens on for an address | `fixture` |
 | `getSavedPlayerNights` | dates with a saved roster or prop | `fixture`, `lineup_version`, `market` |
 | `getClubRecords` | wins and losses, for the date menu's order | `team_standing` |
-| `getSearchIndex` | players the search can open, and who has moved on each night. College names come from the saved boxes | `player`, `roster_membership`, `market` |
+| `getSearchIndex` | players the search can open, who has moved on each night, and the Players nights each one is listed on with his average minutes (`appearances`). College names come from the saved boxes | `player`, `roster_membership`, `market`, `lineup_slot`, `player_game` |
 | `getShellSeason` | tip and both clubs for every saved game, for the rail and the slip | `fixture`, `team` |
 | `getRealMatchupSources` | matchup bundle, read by Matchup and Players. Each source carries `lineupSource` from `lineup_version.source` | `lineup_version`, `lineup_slot`, `player_game`, `team_rank_snapshot`, `prop_grade` |
 | `getRealGames` | game lines bundle | `market`, `offer_current`, `team_game` |
@@ -904,13 +908,14 @@ A number is stored only when it is a fact from a provider or is expensive to reb
 | Value on screen | Stored or computed | From |
 | --- | --- | --- |
 | Box-score stats per game | Stored | `player_game`, `team_game` |
-| Pts+Ast, Pts+Reb, Reb+Ast, Pts+Reb+Ast, double-double | Computed in the browser | `player_game` columns |
+| Pts+Ast, Pts+Reb, Reb+Ast, Pts+Reb+Ast, Stl+Blk, fantasy scores, first-half points, double-double, triple-double | Computed in the browser | `player_game` columns and `stats` |
+| Custom line on a stat nobody posted | Computed in the browser, kept in the URL | The last 10 games, or last season's |
 | Hit rate, hits, sample size | Computed in the browser | Game log and the line |
 | The sentence over a player chart ("7 of 10 games over 28.5 points · last 10 · average 29.4") | Computed in the browser | Game log and the line |
 | Stat strip averages and their difference from the season | Computed in the browser | Game log |
 | Filter results and "10/12 Gms" badges | Computed in the browser | Game log, `participation`, rank snapshots |
 | L3, L5 and season averages in lineups and tables | Computed by the worker into the bundle | `player_game` |
-| Opponent rank on each past game | Stored | `team_rank_snapshot` |
+| Opponent rank on each past game | Stored | `team_rank_snapshot`. For now `statDefense.ts` computes one rank per stat from earlier box scores and packs them into the player file |
 | Team values and ranks (radar, stat bars) | Stored | `team_rank_snapshot` |
 | Team record (9-3) | Stored, derived | `team_standing`, rebuilt from `team_game` |
 | Against-the-spread and over/under records | Computed by the worker into the bundle | `team_game` result columns |
@@ -936,6 +941,7 @@ Rules the computed values follow (from the blueprint, tested in `research-engine
 
 - Over means strictly greater than the line. A result equal to the line is a push and leaves both the hits and the sample.
 - A game the player missed is not in the sample. It is never a zero. The chart still shows that night, with no bar, including a boxed team game that left him off the sheet.
+- A game missing a field the stat needs, or in which he sat out the stat's period, is not in that stat's sample.
 - If fewer games qualify than the window asks for, the smaller number is shown. Samples are never padded.
 - With no qualifying games the hit rate is "no matching games", never 0%.
 
@@ -945,7 +951,7 @@ Rules the computed values follow (from the blueprint, tested in `research-engine
 
 | When | Tables | What they unlock |
 | --- | --- | --- |
-| **Phase 1, Foundation** | `league`, `season`, `venue`, `team`, `player`, `roster_membership`, `sportsbook`, `provider`, `provider_entity_map`, `stat_definition`, `fixture`, `team_game`, `player_game`, `participation`, `team_standing`, `rank_metric`, `team_rank_snapshot` (box-score metrics), `market`, `offer_current`, `offer_change`, `closing_line`, `user_profile`, `user_preferences`, `user_sportsbook` | Ingestion of two NBA seasons, the odds board, sign-in and preferences |
+| **Phase 1, Foundation** | `league`, `season`, `venue`, `team`, `player`, `roster_membership`, `sportsbook`, `provider`, `provider_entity_map`, `stat_definition`, `fixture`, `team_game`, `player_game`, `participation`, `team_standing`, `rank_metric`, `team_rank_snapshot` (box-score metrics), `market`, `offer_current`, `offer_change`, `closing_line`, `user_profile`, `user_preferences`, `user_sportsbook` | Ingestion of three NBA seasons, the odds board, sign-in and preferences |
 | **Phase 2, Games** | `lineup_version`, `lineup_slot`, `availability_event`, `player_availability_current`, `share_snapshot`, `ai_overview` | Games board, a game's Odds, Lineups, Injuries and Team comparison tabs, slip sharing |
 | **Phase 3, Players** | `shot_event`, `player_shot_zone_split`, `player_shot_type_split`, `team_rank_snapshot` (zone and shot-type metrics), `filter_definition`, `player_similarity`, `prop_grade` | Player research page with every filter and module |
 | **Phase 4, Pilot** | `projection`, `conversation`, `message`, `usage_counter`, `entitlement` | Pilot, Ask Pilot, subscriptions |
@@ -966,9 +972,11 @@ The saved files in `src/data/fixtures/nba/` and the college slice in `src/data/f
 | In the saved files | In the real database |
 | --- | --- |
 | A game's id is `nyk-bos` | Fixture slugs include the date (`2026-11-13-nyk-bos`), because the same teams meet several times a season. `routes.studioMatchup()` in `src/lib/routes.ts` takes the slug as given, so nothing else changes. |
-| Games, Matchup, Players, Leaders and the map read small files worked out from the saved schedule, box scores, lineups, team averages, pace, FanDuel props and shot zones in `src/data/fixtures/nba/`. A packed matchup source carries `lineupSource` from the saved lineup. The Matchup night file also carries each club's Scoring share from boxes before tip, beside bench depth. A packed live or final game also has one `game/{date}/{gameId}` tape in `nba-read/studio/`, read with `getNbaGameTape`. Matchup Game reads that tape on a live or final NBA game. An open live Matchup also reads `/api/nba/live/matchup`, which returns the night's scores and that same tape. The local mockups Game tab still reads `real-plays.json`. The committed seed is the play-by-play for each of the five clubs' latest finals. On the updater, `nbaDir()` holds a tape for every 2026-27 live game and every final. A live tape is replaced as new plays arrive. A live refresh starts at the last saved BallDontLie page, so only the new plays are asked for. After the game goes final the updater pulls once more and freezes the tape. A frozen final is not requested again. Live games fill first, then last night. Those tapes stay off the NBA snapshot, which has a 20 MB limit. The College mockups read `src/data/fixtures/cbb/`: `clubs.json`, `teams.json`, `games.json` (the five gallery clubs and each opponent's schedule, with scores, halves, the neutral flag, and the ESPN venue), `player-games.json` (box-score rows with minutes, points, rebounds, assists, threes made, field goals made and attempted, and the starter flag, for every game of the five gallery clubs and every final of each club's next opponent), `standings.json`, `polls.json`, `odds.json`, `opening-odds.json`, `props.json`, and `plays.json`. The seed props are marked as seed prices for Jeremy Fears Jr. on 22 Dec 2026, not a live pull. A missing `props.json` reads as `[]`. The live save on Railway holds the full D-I season in the same file names, plus `team-ids.json`, `game-ids.json` and `player-ids.json`. `scripts/pull-cbb.mts` writes that live save. `scripts/pull-cbb-props.mts` writes `props.json` from the Odds API, one row per game id. A refresh of yesterday, today and tomorrow replaces a saved game when the date feed returns that id again, including a late tip from the previous Eastern night. A score is null unless the game is live or final. Each club's record going into a game counts its finals in `games.json` from earlier nights, as the NBA schedule does. An Odds API line wins; otherwise the saved BallDontLie opening line (FanDuel, then DraftKings, then BetMGM, then the first other book with a spread, moneyline and total); otherwise markets are null. The opening markets stay on the game as `openMarkets` when that BallDontLie line was saved, so Matchup can show the open under the latest price. The injury file is the current list, shown on a game that has not started. The odds row names the ruled-out player with the most minutes per game and counts the rest. The injuries list and a stand-out show the report's short reason, not the write-up. Headshot keys are the NBA.com person ids in `real-headshots.json`. A player with no match stays null. Grades, projected minutes, play types and shot types stay null | `fixture`, `player_game`, `lineup_version`, `lineup_slot`, `team_season_average`, `shot_zone` and `player_availability_current` from the provider. Prices come from `offer` |
-| One rank per team per metric for the whole season | A snapshot per date (`team_rank_snapshot`). The game-log field `oppRanks` already has the right shape: ranks "as they stood on the day of the game". On the saved log, `dvp` is points allowed to guards, forwards, or centers from box scores before that game. The other keys stay empty. |
-| Each price is a single best quote with a book code | Every book's quote is stored; the best among the user's books is chosen in the browser |
+| Games, Matchup, Players, Leaders and the map read small files worked out from the saved schedule, box scores, lineups, active roster, team averages, pace, player props, shot zones and tracking in `src/data/fixtures/nba/`. A packed matchup source carries `lineupSource` from the saved lineup. The Matchup night file also carries each club's Scoring share from boxes before tip, beside bench depth. A packed live or final game also has one `game/{date}/{gameId}` tape in `nba-read/studio/`, read with `getNbaGameTape`. Matchup Game reads that tape on a live or final NBA game. An open live Matchup also reads `/api/nba/live/matchup`, which returns the night's scores and that same tape. The local mockups Game tab still reads `real-plays.json`. The committed seed is the play-by-play for each of the five clubs' latest finals. On the updater, `nbaDir()` holds a tape for every 2026-27 live game and every final. A live tape is replaced as new plays arrive. A live refresh starts at the last saved BallDontLie page, so only the new plays are asked for. After the game goes final the updater pulls once more and freezes the tape. A frozen final is not requested again. Live games fill first, then last night. Those tapes stay off the NBA snapshot, which has a 20 MB limit. The College mockups read `src/data/fixtures/cbb/`: `clubs.json`, `teams.json`, `games.json` (the five gallery clubs and each opponent's schedule, with scores, halves, the neutral flag, and the ESPN venue), `player-games.json` (box-score rows with minutes, points, rebounds, assists, threes made, field goals made and attempted, and the starter flag, for every game of the five gallery clubs and every final of each club's next opponent), `standings.json`, `polls.json`, `odds.json`, `opening-odds.json`, `props.json`, and `plays.json`. The seed props are marked as seed prices for Jeremy Fears Jr. on 22 Dec 2026, not a live pull. A missing `props.json` reads as `[]`. The live save on Railway holds the full D-I season in the same file names, plus `team-ids.json`, `game-ids.json` and `player-ids.json`. `scripts/pull-cbb.mts` writes that live save. `scripts/pull-cbb-props.mts` writes `props.json` from the Odds API, one row per game id. A refresh of yesterday, today and tomorrow replaces a saved game when the date feed returns that id again, including a late tip from the previous Eastern night. A score is null unless the game is live or final. Each club's record going into a game counts its finals in `games.json` from earlier nights, as the NBA schedule does. An Odds API line wins; otherwise the saved BallDontLie opening line (FanDuel, then DraftKings, then BetMGM, then the first other book with a spread, moneyline and total); otherwise markets are null. The opening markets stay on the game as `openMarkets` when that BallDontLie line was saved, so Matchup can show the open under the latest price. The injury file is the current list, shown on a game that has not started. The active roster is `real-rosters.json`, one row per player as `{ playerId, name, team, position }`. An older snapshot with no `rosters` reads as `[]`. The odds row names the ruled-out player with the most minutes per game and counts the rest. The injuries list and a stand-out show the report's short reason, not the write-up. Headshot keys are the NBA.com person ids in `real-headshots.json`. A player with no match stays null. Grades, projected minutes, play types and shot types stay null | `fixture`, `player_game`, `lineup_version`, `lineup_slot`, `team_season_average`, `shot_zone` and `player_availability_current` from the provider. Prices come from `offer` |
+| A saved box score row may carry `stl`, `blk`, `q1` and `q2`. The game log in a player file carries `stl`, `blk`, `tov`, `q1p`, `q1r`, `q1a` and `h1p` when known. A packed board row carries a second log (`more`), tonight's ranks (`def`) and only the posted lines of the newer stats (`lines`), whose views are computed on read | `player_game` columns and `stats` |
+| A saved prop's `under` is null when only one side is offered. A pick'em price is 0. `milestone: true` marks a milestone and `feed: "odds"` an Odds API prop. The committed files hold no Odds API NBA props, and the live updater does not buy them, so turnovers, free throws attempted and both fantasy scores chart on a custom line | One row per offered side, a NULL price, and `market.line_feed` |
+| One rank per team per metric for the whole season | A snapshot per date (`team_rank_snapshot`). The game-log field `oppRanks` already has the right shape: ranks "as they stood on the day of the game". On the saved log, `dvp` is points allowed to guards, forwards, or centers from box scores before that game. The other keys stay empty. `def` packs the rank against every other stat, one character each. `ranks` packs DefRtg, Pace, Pull Up, 3PT attempts allowed, FT attempts allowed, Above the Break, Mid Range, Paint non-RA and Restricted Area, one character each. `rankWindows` packs the same three fields for L5, L10 and L15. All stays on `dvp`, `def` and `ranks`. A windowed rank needs that many earlier games, and a date with fewer than 15 ranked teams stays unranked. A schedule row carries `postseason` when the games feed said so. Advanced rows keep `defRating`. Shot zones save restricted area as `ra` and the rest of the paint as `paint`. `real-tracking.json` holds drives, time of possession, and pull-up makes and attempts, one row per player and game. An older save with no tracking file reads as `[]`. |
+| Each price is a single quote with a book code. A player prop's is from the first book in a fixed order (`PROP_BOOK_ORDER`), and a saved prop without `book` is FanDuel's. Every book's props stay on the updater in `prop-books/{date}.json` | Every book's quote is stored; the best among the user's books is chosen in the browser |
 | Trend records are generated per team | Counted from `team_game` result columns |
 | Team schedules are generated per player and are not consistent between two teams | One `fixture` row is shared by both teams |
 | Prop grades come from a seeded formula | A published grading model writes `prop_grade` |
@@ -983,9 +991,9 @@ The saved files in `src/data/fixtures/nba/` and the college slice in `src/data/f
 
 These affect the schema and should be settled before the Phase 1 migration is written.
 
-1. **Primary line policy.** When books disagree on a player's line, which line is "the" line on a card: the most common, or the user's first book? This decides how `offer_current.is_primary` and the consensus are computed.
+1. **Primary line policy.** When books disagree on a player's line, which line is "the" line on a card: the most common, or the user's first book? This decides how `offer_current.is_primary` and the consensus are computed. For now NBA player props take an over/under before a milestone, then the first book in a fixed order, FanDuel then DraftKings (`PROP_BOOK_ORDER` in `src/lib/research/propBooks.ts`).
 2. **Grade formula.** `prop_grade` needs a written, published method. Until it exists, grades should not be shown.
-3. **How far back history goes.** Two seasons of `player_game` is the working assumption. More seasons mostly cost storage in `shot_event` and `team_rank_snapshot`.
+3. **How far back history goes.** Three seasons of `player_game` are saved: 2026-27 on the slate, and 2025-26 and 2024-25 as a player's chart history. Matchup and Team still read 2025-26 as last season. More seasons mostly cost storage in `shot_event` and `team_rank_snapshot`.
 4. **Shot type source.** Whether BallDontLie play-by-play labels pull-up and catch-and-shoot attempts has to be checked in the Phase 0 coverage review. If it does not, the Shot Types module and two filters depend on a tracking feed, like Play Types.
 5. **Similarity method.** What makes two players comparable (position group, usage, shot profile) needs to be defined and versioned in `player_similarity.model_version`.
 6. **Images.** The NBA.com headshots and logos used during development are not licensed for a public product. A licensed source has to be chosen before launch.

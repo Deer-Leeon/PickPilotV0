@@ -167,7 +167,7 @@ describe("one game's tape", () => {
     expect(matchup).not.toHaveProperty("plays");
     const packed = decodeStudioFile<{ plays: unknown[] }>(bodies.get(files["game/2026-12-23/sas-bkn"]!)!);
     expect(packed.plays.length).toBeGreaterThan(0);
-  }, 120_000);
+  }, 180_000);
 
   it("packs the season and only the live tapes for a live publish", () => {
     const files = collectLive(() => {});

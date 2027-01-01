@@ -8,7 +8,8 @@ import {
   notePaintedNight,
   peekVisitedNight,
   rememberVisitedNight,
-  visitedNightGeneration,
+  subscribeVisitedNights,
+  visitedNightMark,
   type VisitedNight,
 } from "./visitedNights";
 
@@ -72,9 +73,24 @@ describe("visitedNights", () => {
   it("does not announce a write that changes nothing", () => {
     const held = night("2026-12-20", "v1", ["airious-bailey"]);
     rememberVisitedNight(held);
-    const before = visitedNightGeneration();
+    let calls = 0;
+    const stop = subscribeVisitedNights(() => (calls += 1));
     rememberVisitedNight(held);
-    expect(visitedNightGeneration()).toBe(before);
+    stop();
+    expect(calls).toBe(0);
+  });
+
+  it("marks a change only for the watched night and players", () => {
+    const mark = () => visitedNightMark("2026-12-20", ["airious-bailey"]);
+    expect(mark()).toBe("");
+    rememberVisitedNight(night("2026-12-20"));
+    const before = mark();
+    expect(before).not.toBe("");
+    rememberVisitedNight(night("2026-12-21"));
+    mergeVisitedResearch("2026-12-20", "v1", [research("james-harden")]);
+    expect(mark()).toBe(before);
+    mergeVisitedResearch("2026-12-20", "v1", [research("airious-bailey")]);
+    expect(mark()).not.toBe(before);
   });
 
   it("adds a player only to the version he was loaded for", () => {

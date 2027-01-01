@@ -40,6 +40,7 @@ interface SavedInjury {
   name: string;
   team: string;
   status: "OUT" | "DOUBTFUL" | "QUESTIONABLE" | "PROBABLE";
+  description: string;
 }
 
 interface InjuryFile {
@@ -281,4 +282,156 @@ export function questionableMatchup(): QuestionableMatchup {
     }
   }
   throw new Error("No scheduled game with a posted five and exactly one questionable starter.");
+}
+
+export interface MarkedPlayer {
+  name: string;
+  /** "Out", "Questionable" or "Doubtful". */
+  status: string;
+  gameId: string;
+  /** His club's nickname. */
+  club: string;
+  /** His chart. */
+  path: string;
+  /** The board, narrowed to his game. */
+  board: string;
+  /** The chart of a teammate the report leaves out. */
+  teammate: string;
+}
+
+export interface MarkedPlayers {
+  /** A questionable or doubtful player with a points line. */
+  listed: MarkedPlayer;
+  /** A questionable or doubtful player with no seat in the lineup and no prop, so only the report lists him. */
+  added: MarkedPlayer & { /** He played last season and not yet this one. */ onlyPrior: boolean };
+  /** A player ruled out, with games this season. */
+  out: MarkedPlayer;
+  /** A player ruled out who has no games in either season. */
+  idle: MarkedPlayer;
+  /** Everyone the report marks in the game of `out`. */
+  reported: { name: string; status: SavedInjury["status"] }[];
+}
+
+const slugOf = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+let marked: MarkedPlayers | null = null;
+
+/** Marked players from the saved report, on scheduled games with a lineup. */
+export function markedPlayers(): MarkedPlayers {
+  if (marked) return marked;
+  const report = readJson<InjuryFile>("real-injuries.json").entries;
+  const onReport = new Set(report.map((entry) => entry.playerId));
+  const seasons = new Map<number, Set<number>>();
+  for (const row of readJson<{ playerId: number; season: number; min: number | null }[]>("real-player-games.json")) {
+    if (!onReport.has(row.playerId) || !row.min || row.min <= 0) continue;
+    seasons.set(row.playerId, (seasons.get(row.playerId) ?? new Set()).add(row.season));
+  }
+  const lineups = lineupsByGame();
+  const props = new Map<string, { playerId: number; stat: string }[]>();
+  for (const prop of readJson<{ date: string; away: string; home: string; playerId: number; stat: string }[]>("real-props.json")) {
+    const key = `${prop.date}|${prop.away}|${prop.home}`;
+    if (!lineups.has(key)) continue;
+    const list = props.get(key);
+    if (list) list.push(prop);
+    else props.set(key, [prop]);
+  }
+  let listed: MarkedPlayer | null = null;
+  let added: MarkedPlayers["added"] | null = null;
+  let out: MarkedPlayer | null = null;
+  let idle: MarkedPlayer | null = null;
+  let reported: MarkedPlayers["reported"] = [];
+  for (const game of seasonGames()) {
+    const key = `${game.date}|${game.away}|${game.home}`;
+    const lineup = lineups.get(key);
+    if (game.status !== "scheduled" || !lineup) continue;
+    const posted = props.get(key) ?? [];
+    const points = new Set(posted.filter((prop) => prop.stat === "PTS").map((prop) => prop.playerId));
+    const seated = new Set([...lineup.awayPlayers, ...lineup.homePlayers].map((player) => player.playerId));
+    const id = gameId(game.away, game.home);
+    const night = `/nba/studio/players?date=${game.date}`;
+    const here = report.filter((entry) => {
+      if (entry.status === "PROBABLE" || (entry.team !== game.away && entry.team !== game.home)) return false;
+      const filed = /\((\d{4}-\d{2}-\d{2}),\s*[A-Za-z]{2,3}@[A-Za-z]{2,3}\)/.exec(entry.description)?.[1];
+      return !filed || filed === game.date;
+    });
+    for (const entry of here) {
+      const club = entry.team === game.away ? lineup.awayPlayers : lineup.homePlayers;
+      const mate = club.find((player) => points.has(player.playerId) && !onReport.has(player.playerId));
+      if (!mate) continue;
+      const found = { name: entry.name, status: STATUS_WORD[entry.status], gameId: id, club: NICKNAME[entry.team] ?? entry.team, path: `${night}&player=${slugOf(entry.name)}`, board: `${night}&games=${id}`, teammate: `${night}&player=${slugOf(mate.name)}` };
+      const played = seasons.get(entry.playerId) ?? new Set<number>();
+      if (entry.status === "OUT") {
+        if (played.size === 0) idle ??= found;
+        // The game with the most players on its report.
+        else if (played.has(SEASON) && here.length > reported.length) {
+          out = found;
+          reported = here.map(({ name, status }) => ({ name, status }));
+        }
+      } else if (points.has(entry.playerId)) listed ??= found;
+      else if (!seated.has(entry.playerId) && !posted.some((prop) => prop.playerId === entry.playerId)) added ??= { ...found, onlyPrior: !played.has(SEASON) && played.has(SEASON - 1) };
+    }
+  }
+  if (!listed || !added) throw new Error("The saved injury report needs one marked player with a points line and one with no lineup seat or prop.");
+  if (!out || !idle) throw new Error("The saved injury report needs one player ruled out with games this season and one with none.");
+  marked = { listed, added, out, idle, reported };
+  return marked;
+}
+
+export interface UnlinedRosterPlayer {
+  name: string;
+  slug: string;
+  club: string;
+  gameId: string;
+  path: string;
+  board: string;
+  teammate: string;
+}
+
+let unlined: UnlinedRosterPlayer | null = null;
+
+/** A scheduled-game roster player with no points line, whom the lineup, props and report left out. */
+export function unlinedRosterPlayer(): UnlinedRosterPlayer {
+  if (unlined) return unlined;
+  const rosters = readJson<{ playerId: number; name: string; team: string }[]>("real-rosters.json");
+  const report = new Set(readJson<InjuryFile>("real-injuries.json").entries.map((entry) => entry.playerId));
+  const played = new Set(
+    readJson<{ playerId: number; season: number; min: number | null }[]>("real-player-games.json")
+      .filter((row) => row.season === SEASON && row.min && row.min > 0)
+      .map((row) => row.playerId),
+  );
+  const lineups = lineupsByGame();
+  const props = readJson<{ date: string; away: string; home: string; playerId: number; stat: string }[]>("real-props.json");
+  const names = new Map<string, number>();
+  for (const row of rosters) names.set(slugOf(row.name), (names.get(slugOf(row.name)) ?? 0) + 1);
+  for (const game of seasonGames()) {
+    const key = `${game.date}|${game.away}|${game.home}`;
+    const lineup = lineups.get(key);
+    if (game.status !== "scheduled" || !lineup) continue;
+    const seated = new Set([...lineup.awayPlayers, ...lineup.homePlayers].map((player) => player.playerId));
+    const posted = props.filter((prop) => prop.date === game.date && prop.away === game.away && prop.home === game.home);
+    const points = new Set(posted.filter((prop) => prop.stat === "PTS").map((prop) => prop.playerId));
+    const lined = new Set(posted.map((prop) => prop.playerId));
+    const id = gameId(game.away, game.home);
+    const night = `/nba/studio/players?date=${game.date}`;
+    for (const row of rosters) {
+      if (row.team !== game.away && row.team !== game.home) continue;
+      if (seated.has(row.playerId) || lined.has(row.playerId) || report.has(row.playerId) || !played.has(row.playerId)) continue;
+      const slug = slugOf(row.name);
+      if ((names.get(slug) ?? 0) !== 1) continue;
+      const club = row.team === game.away ? lineup.awayPlayers : lineup.homePlayers;
+      const mate = club.find((player) => points.has(player.playerId));
+      if (!mate) continue;
+      unlined = {
+        name: row.name,
+        slug,
+        club: NICKNAME[row.team] ?? row.team,
+        gameId: id,
+        path: `${night}&player=${slug}&game=${id}`,
+        board: `${night}&games=${id}`,
+        teammate: `${night}&player=${slugOf(mate.name)}&game=${id}`,
+      };
+      return unlined;
+    }
+  }
+  throw new Error("The saved roster needs one scheduled player with games, no points line, and no lineup seat, prop or mark.");
 }

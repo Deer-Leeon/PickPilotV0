@@ -34,8 +34,16 @@ export interface PublishState {
   unused: string[];
   /** When every night was last built, and when the whole save was last uploaded. */
   fullAt: number;
+  /** The `PUBLISH_BUILD` of the last full pass. */
+  build?: number;
   snapshotAt: number;
 }
+
+/**
+ * Raise this when a file gains something every night needs, without changing
+ * `STUDIO_FILES_FORMAT`. The updater's next hourly check then builds every night again.
+ */
+export const PUBLISH_BUILD = 6;
 
 export const NEW_STATE: PublishState = { format: STUDIO_FILES_FORMAT, inputs: null, manifest: null, uploaded: [], unused: [], fullAt: 0, snapshotAt: 0 };
 
@@ -74,7 +82,7 @@ export function publishInputs(saved: SavedNba, tapes: readonly SavedPlayGame[] =
   const dates = new Set([...own.keys(), ...played.keys()]);
   return {
     nights: Object.fromEntries([...dates].map((date) => [date, { own: digest(own.get(date) ?? []), played: digest(played.get(date) ?? []) }])),
-    current: digest([saved.injuries.entries, saved.averages, saved.standings]),
+    current: digest([saved.injuries.entries, saved.averages, saved.standings, saved.rosters]),
     plays: nbaPlaysDigest(tapes),
   };
 }
@@ -144,6 +152,16 @@ const SNAPSHOT_EVERY_MS = 30 * 60_000;
 /** Every night is built again once a day, which also picks up anything the comparison cannot see. */
 export function fullPassDue(state: PublishState, now: number): boolean {
   return now - state.fullAt >= FULL_EVERY_MS;
+}
+
+/** Whether `PUBLISH_BUILD` was raised since every night was last built. */
+export function rebuildDue(state: PublishState): boolean {
+  return (state.build ?? 0) < PUBLISH_BUILD;
+}
+
+/** Whether a full pass is due: once a day, and soon after `PUBLISH_BUILD` is raised. */
+export function dailyPassDue(state: PublishState, now: number): boolean {
+  return rebuildDue(state) || fullPassDue(state, now);
 }
 
 /** The whole save is only a fallback, so it goes up now and then. */

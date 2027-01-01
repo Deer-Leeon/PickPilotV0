@@ -14,8 +14,10 @@ const sample: SavedNba = {
   zones: [],
   averages: [],
   advanced: [],
+  tracking: [],
   standings: [],
   gameIds: [],
+  rosters: [],
 };
 
 describe("NBA read snapshot", () => {
@@ -25,6 +27,12 @@ describe("NBA read snapshot", () => {
 
   it("rejects bytes that are not a snapshot", () => {
     expect(unpackNbaSnapshot(new Uint8Array([1, 2, 3]))).toBeNull();
+  });
+
+  it("reads an older snapshot that has no roster", () => {
+    const older = { ...sample };
+    delete (older as { rosters?: unknown }).rosters;
+    expect(unpackNbaSnapshot(packNbaSnapshot(older))?.rosters).toEqual([]);
   });
 
   it("reads the revision file a page checks before the snapshot", () => {

@@ -82,3 +82,12 @@ function collegeGame(): Game {
     markets: SAMPLE_GAME.markets ?? null,
   };
 }
+
+describe("propLeg on the new stats", () => {
+  const base = { league: "nba", playerId: "a", playerName: "A B", side: "over" as const, matchup: "@ BOS" };
+  it("words each kind and leaves a pick'em price empty", () => {
+    expect(propLeg({ ...base, stat: "Q1REB", line: 1.5, price: 120, book: "FD", milestone: true })).toMatchObject({ id: "prop:a:Q1REB:over:1.5", title: "A B 2+ 1Q REB", price: 120 });
+    expect(propLeg({ ...base, stat: "DD", line: 0.5, price: 150, book: "FD" }).title).toBe("A B Double-double");
+    expect(propLeg({ ...base, stat: "TOV", line: 2.5, price: 0, book: "PP" })).toMatchObject({ title: "A B More 2.5 TOV", price: null });
+  });
+});

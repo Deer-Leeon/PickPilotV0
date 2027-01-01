@@ -41,7 +41,7 @@ describe("propWindows", () => {
 
   it("lists the windows in row order", () => {
     expect(figures.map((figure) => figure.window)).toEqual(["l5", "l10", "season", "prior", "h2h"]);
-    expect(figures.map((figure) => figure.label)).toEqual(["L5", "L10", "Season", "2025", "H2H"]);
+    expect(figures.map((figure) => figure.label)).toEqual(["L5", "L10", "Season", "25/26", "H2H"]);
   });
 
   it("leaves a push out of the rate, and says nothing below five decided games", () => {
@@ -70,5 +70,10 @@ describe("propWindows", () => {
     expect(propWindowName("season", season.rate, season.games.length)).toBe(`this season, ${Math.round((season.rate ?? 0) * 100)}%`);
     expect(propWindowName("h2h", null, 0)).toBe("head to head, no matching games");
     expect(propWindowName("prior", null, 0)).toBe("last season, no matching games");
+  });
+
+  it("takes head to head from 2024-25 as well, oldest first", () => {
+    const older = [game("NYK", 6)];
+    expect(propWindowGames(current, prior, "NYK", "h2h", older).map((item) => item.pts)).toEqual([6, 8, 10, 30, 40, 30, 20, 40]);
   });
 });

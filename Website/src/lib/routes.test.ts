@@ -214,10 +214,14 @@ describe("routes.studioPlayers", () => {
     expect(routes.studioPlayersBoard("nba", { date: "2026-12-07", q: "white" }, { sort: "hitRate" })).toBe(
       "/nba/studio/players?date=2026-12-07&q=white&sort=hitRate",
     );
-    expect(routes.studioPlayersBoard("nba", { sort: "hitRate", cat: "PTS", player: "derrick-white" }, { sort: null, cat: "ALL" })).toBe(
+    expect(routes.studioPlayersBoard("nba", { sort: "hitRate", cat: "REB", player: "derrick-white" }, { sort: null, cat: "PTS" })).toBe(
       "/nba/studio/players?player=derrick-white",
     );
-    expect(routes.studioPlayersBoard("nba", { window: "l10", tab: "zones", cat: "REB" }, { cat: "REB" })).toBe("/nba/studio/players?cat=REB");
+    expect(routes.studioPlayersBoard("nba", { window: null, tab: "zones", cat: "REB" }, { cat: "REB" })).toBe("/nba/studio/players?cat=REB");
+    expect(routes.studioPlayersBoard("nba", { window: "l10" }, { tab: "log" })).toBe("/nba/studio/players?window=l10&tab=log");
+    expect(routes.studioPlayersBoard("nba", {}, { game: "bos-chi", only: "1" })).toBe("/nba/studio/players?game=bos-chi&only=1");
+    expect(routes.studioPlayersBoard("nba", { games: "bos-chi", cats: "PTS", sample: "l10", find: "tatum" }, { player: "a" })).toBe("/nba/studio/players?player=a&games=bos-chi&find=tatum");
+    expect(routes.studioPlayersBoard("nba", {}, { cats: "PTS,AST", sample: "l20" })).toBe("/nba/studio/players?cats=PTS%2CAST&sample=l20");
   });
 
   it("keeps the rest of the address when the night changes", () => {

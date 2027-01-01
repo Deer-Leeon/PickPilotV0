@@ -115,6 +115,7 @@ describe("sharePlayerNight", () => {
         props: [],
         gameLog: [{ id: `${id}-g`, date: "2026-12-20", opponentAbbr: "NYK", opponentLogoKey: null, isHome: false, restDays: 1, min: 30, pts: 10, reb: 2, ast: 3, threes: 1, fgm: 4, fga: 8, fg3m: 1, fg3a: 3, ftm: 1, fta: 1, pf: 1, usg: 20, oppRanks: { dvp: 4, pnr: null, defRtg: null, pace: null, iso: null, transition: null, ftRate: null, rebAllowed: null, zoneAtb3: null, zoneRim: null, paintPts: null, pullUp: null, catchShoot: null, corner3: null }, teammatesOut: [] }],
         priorLog: [],
+        olderLog: [],
         missedLog: [],
         upcoming: {} as never,
         shotProfile: {} as never,

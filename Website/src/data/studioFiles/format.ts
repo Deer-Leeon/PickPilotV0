@@ -4,6 +4,7 @@ import type { LeaguePerformers } from "@/lib/research/broadcast/playerBoard";
 import type { PlayerNightFile } from "@/lib/research/broadcast/playerFile";
 import type { TeamBoxLine } from "@/lib/research/team/teamLog";
 import type { SearchPlayer } from "@/lib/search/catalog";
+import type { SearchAppearances } from "@/lib/search/searchTarget";
 import type { SearchTrendNight } from "@/lib/search/trending";
 import type { PackedGames, ShellSeason } from "@/lib/shellSeason";
 import type { ClubRecord } from "@/lib/slateTeams";
@@ -27,6 +28,8 @@ export interface ShellFile {
 export interface SearchFile {
   players: SearchPlayer[];
   trends: SearchTrendNight[];
+  /** Optional, so files from an older publisher still open. */
+  appearances?: SearchAppearances;
 }
 
 export interface ClubsFile {

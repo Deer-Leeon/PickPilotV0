@@ -1,7 +1,8 @@
 import type { BookId, Game, StatId } from "@/data/types";
 import { formatTipTime } from "@/lib/format";
 import { formatSpread } from "@/lib/research/odds";
-import { STAT_FAMILIES } from "@/lib/research/stats";
+import { isPickem } from "@/lib/research/propBooks";
+import { pickLabel } from "@/lib/research/propWording";
 import type { SlateMarket, SlateSide } from "@/lib/research/studio/slateCell";
 import { routes } from "@/lib/routes";
 import type { SlipLeg } from "./slipStore";
@@ -20,7 +21,8 @@ interface PropLegInput {
   stat: StatId;
   line: number;
   side: "over" | "under";
-  price: number;
+  price: number | null;
+  milestone?: boolean;
   book: BookId | null;
   /** "vs NYK" or "@ BOS" */
   matchup: string;
@@ -29,12 +31,11 @@ interface PropLegInput {
 }
 
 export function propLeg(input: PropLegInput): SlipLeg {
-  const side = input.side === "over" ? "Over" : "Under";
   return {
     id: `prop:${input.playerId}:${input.stat}:${input.side}:${input.line}`,
-    title: `${input.playerName} ${side} ${input.line} ${STAT_FAMILIES[input.stat].shortLabel}`,
+    title: `${input.playerName} ${pickLabel(input, input.side)}`,
     subtitle: input.matchup,
-    price: input.price,
+    price: isPickem(input.book) ? null : input.price,
     book: input.book,
     hits: input.hits ?? null,
     sample: input.sample ?? null,

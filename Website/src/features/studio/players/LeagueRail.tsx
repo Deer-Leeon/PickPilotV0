@@ -19,13 +19,16 @@ function useOpenPerformer(dates: Readonly<Record<string, string>>, date: string,
       player: id,
       date: playedOn === undefined ? (date === today ? null : date) : playedOn === today ? null : playedOn,
       game: null,
+      only: null,
+      q: null,
+      cat: null,
       stat: null,
       compare: null,
     });
   };
 }
 
-/** The Players card's resting list. Search and the stat chips do not change it. */
+/** The Players card's resting list. The column's stat does not change it. */
 function performerHref(league: string, id: string, dates: Readonly<Record<string, string>>, date: string, today: string) {
   const playedOn = dates[id];
   const night = playedOn === undefined ? (date === today ? undefined : date) : playedOn === today ? undefined : playedOn;

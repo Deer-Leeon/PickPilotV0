@@ -64,6 +64,7 @@ export function useLiveMatchup({
     let stopped = false;
     let asking = false;
 
+    let last = "";
     const check = async () => {
       if (stopped || asking || document.visibilityState !== "visible") return;
       asking = true;
@@ -71,6 +72,9 @@ export function useLiveMatchup({
         asking = false;
       });
       if (stopped || !payload) return;
+      const stamp = JSON.stringify(payload);
+      if (stamp === last) return;
+      last = stamp;
       update.current(payload);
     };
 

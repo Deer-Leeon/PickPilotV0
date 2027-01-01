@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LeaderRow } from "@/data/types";
-import { filterStudioLeaders, rankStudioLeaders, studioLeadersQuery } from "./studioLeaders";
+import { filterStudioLeaders, LEADER_BATCH, leaderMarketLabel, leaderMarketOffer, leadersThrough, rankStudioLeaders, studioLeadersQuery } from "./studioLeaders";
 
 function row(partial: Pick<LeaderRow, "id" | "hits" | "sample" | "lastTen" | "grade" | "price">): LeaderRow {
   return {
@@ -47,7 +47,7 @@ describe("filterStudioLeaders", () => {
   const base = { hits: 8, sample: 10, lastTen: [true, true, true, true, true, true, true, true, false, false], price: -110 };
   const rows = [
     row({ id: "pts-a", ...base, grade: "A" }),
-    { ...row({ id: "reb-b", ...base, grade: "B" }), category: "REB" as const, gameId: "lal-den" },
+    { ...row({ id: "reb-b", ...base, grade: "B" }), category: "REB" as const, gameId: "lal-den", target: { kind: "player" as const, playerId: "reb-b", stat: "REB" as const } },
     row({ id: "unpriced", ...base, grade: "A", price: 0 }),
     { ...row({ id: "tomorrow", ...base, grade: "A" }), date: "2026-11-15" },
     { ...row({ id: "team", ...base, grade: "A" }), kind: "team" as const },
@@ -64,6 +64,22 @@ describe("filterStudioLeaders", () => {
     expect(ids({ market: "PTS" })).toEqual(["pts-a"]);
     expect(ids({ gradeA: true })).toEqual(["pts-a"]);
     expect(ids({ query: " REB " })).toEqual(["reb-b"]);
+  });
+
+  it("filters on each row's stat, keeps old combo links and lists pick'em rows", () => {
+    const on = (id: string, stat: "PRA" | "STL" | "FSPP", more: Partial<LeaderRow> = {}): LeaderRow => ({ ...row({ id, ...base, grade: null }), category: stat, target: { kind: "player", playerId: id, stat }, ...more });
+    const list = [on("pra", "PRA", { category: "COMBO" }), on("stl", "STL"), on("fs", "FSPP", { price: 0, book: "PP" })];
+    const pick = (market: "PRA" | "COMBO" | "STL" | "ALL") => filterStudioLeaders(list, { date: "2026-11-14", gameId: null, market, gradeA: false }).map((entry) => entry.id);
+    expect(pick("PRA")).toEqual(["pra"]);
+    expect(pick("COMBO")).toEqual(["pra"]);
+    expect(pick("STL")).toEqual(["stl"]);
+    expect(rankStudioLeaders(filterStudioLeaders(list, { date: "2026-11-14", gameId: null, market: "ALL", gradeA: false }), "l10").at(-1)?.id).toBe("fs");
+    const offer = leaderMarketOffer(list, "BLK");
+    expect(offer.stats).toEqual(["PRA", "STL", "BLK", "FSPP"]);
+    expect(offer.counts.get("STL")).toBe(1);
+    expect(leaderMarketLabel("STL")).toBe("Steals");
+    expect(studioLeadersQuery({ market: "STL" }, []).market).toBe("STL");
+    expect(leadersThrough(LEADER_BATCH)).toBe(LEADER_BATCH * 2);
   });
 });
 describe("studioLeadersQuery", () => {

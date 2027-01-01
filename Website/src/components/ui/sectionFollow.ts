@@ -33,6 +33,7 @@ export const SECTION_FOLLOW_SCRIPT = `(function () {
   var ownScroll = false;
   var scrollQueued = false;
   var bound = null;
+  var searched = false;
   var laid = false;
   var boxes = typeof WeakSet === "function" ? new WeakSet() : null;
 
@@ -76,9 +77,16 @@ export const SECTION_FOLLOW_SCRIPT = `(function () {
     return true;
   }
 
+  // Every scroll frame asks for the bar. Searching the whole page each time is wasted on pages without one.
+  function findBar() {
+    if (bound && bound.isConnected) return bound;
+    if (searched && !bound) return null;
+    return document.querySelector("[data-section-nav]");
+  }
+
   function read() {
     if (hashLock || pinned || Date.now() < holdUntil) return;
-    var bar = document.querySelector("[data-section-nav]");
+    var bar = findBar();
     if (!bar) return;
     var box = scrollerOf(bar);
     if (!box) return;
@@ -132,6 +140,7 @@ export const SECTION_FOLLOW_SCRIPT = `(function () {
     var box = event.target;
     if (!box || !box.matches || !box.matches("[data-page-scroller]")) return;
     pinned = false;
+    if (searched && !bound) return;
     if (Date.now() < holdUntil || scrollQueued) return;
     scrollQueued = true;
     requestAnimationFrame(function () {
@@ -173,11 +182,13 @@ export const SECTION_FOLLOW_SCRIPT = `(function () {
 
   var queued = false;
   var observer = new MutationObserver(function () {
+    searched = false;
     if (queued) return;
     queued = true;
     requestAnimationFrame(function () {
       queued = false;
       var bar = document.querySelector("[data-section-nav]");
+      searched = true;
       if (bar !== bound) {
         bound = bar;
         laid = false;

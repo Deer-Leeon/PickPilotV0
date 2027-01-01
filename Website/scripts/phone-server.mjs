@@ -6,11 +6,12 @@
 import { spawn } from "node:child_process";
 
 const PORT = process.env.PORT || "3220";
+process.env.PORT = PORT;
 process.env.PHONE_SAVED_FILES = "1";
 
 let shuttingDown = false;
 
-const child = spawn("npm", ["run", "start", "--", "-p", PORT], {
+const child = spawn("npm", ["run", "start"], {
   stdio: "inherit",
   env: process.env,
 });

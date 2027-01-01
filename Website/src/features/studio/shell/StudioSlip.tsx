@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BookBadge } from "@/components/media/BookBadge";
 import { TeamLogo } from "@/components/media/TeamLogo";
 import type { ShellGame } from "@/data/types";
 import { blurOnEnter } from "@/components/ui/searchInput";
@@ -10,12 +11,10 @@ import type { SlipLeg } from "@/features/slip/slipStore";
 import { useSlip } from "@/features/slip/useSlip";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
-import { hitRateTone } from "@/lib/research/hitRate";
+import { rateToneClass } from "@/components/research/rateTone";
 import { formatOdds } from "@/lib/research/odds";
 import { decimalToAmerican, parlayDecimal } from "@/lib/research/parlay";
 import { fieldLabel } from "../shared/styles";
-
-const RATE_TONE = { good: "text-good-fg", warn: "text-warn-fg", bad: "text-bad-fg" } as const;
 
 /**
  * The research slip's body inside the side panel, wired to the same store as
@@ -25,8 +24,9 @@ export function StudioSlip({ games }: { games: readonly ShellGame[] }) {
   const { legs, remove, clear } = useSlip();
   const [stake, setStake] = useState("10");
   const [copied, setCopied] = useState(false);
-  const prices = legs.map((leg) => leg.price);
-  const decimal = parlayDecimal(prices);
+  const prices = legs.flatMap((leg) => (leg.price === null ? [] : [leg.price]));
+  const unpriced = prices.length < legs.length;
+  const decimal = unpriced ? null : parlayDecimal(prices);
   const american = decimal === null ? null : decimalToAmerican(decimal);
   const amount = Number(stake);
   const stakeOk = stake.trim() !== "" && Number.isFinite(amount) && amount >= 0;
@@ -35,7 +35,7 @@ export function StudioSlip({ games }: { games: readonly ShellGame[] }) {
   const banner = correlation(legs);
 
   const copy = async () => {
-    const text = legs.map((leg) => [leg.title, leg.subtitle, formatOdds(leg.price)].filter(Boolean).join(" · ")).join("\n");
+    const text = legs.map((leg) => [leg.title, leg.subtitle, leg.price === null ? null : formatOdds(leg.price)].filter(Boolean).join(" · ")).join("\n");
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -67,7 +67,7 @@ export function StudioSlip({ games }: { games: readonly ShellGame[] }) {
                 <span className="mt-0.5 block text-label text-fg-muted">{leg.subtitle}</span>
                 <HitRate leg={leg} />
               </span>
-              <span className="shrink-0 rounded-md bg-inset px-2 py-1 text-body font-semibold text-fg tabular-nums">{formatOdds(leg.price)}</span>
+              {leg.price === null ? (leg.book ? <BookBadge book={leg.book} /> : null) : <span className="shrink-0 rounded-md bg-inset px-2 py-1 text-body font-semibold text-fg tabular-nums">{formatOdds(leg.price)}</span>}
               <button
                 type="button"
                 aria-label={`Remove ${leg.title}`}
@@ -86,6 +86,8 @@ export function StudioSlip({ games }: { games: readonly ShellGame[] }) {
             <span className={fieldLabel}>Parlay odds</span>
             <span className="text-name font-semibold text-accent-fg tabular-nums">{formatOdds(american)}</span>
           </p>
+        ) : unpriced ? (
+          <p className="text-label text-fg-muted">Parlay odds need a price on every pick.</p>
         ) : null}
         <label className={`mt-3 block ${fieldLabel}`}>
           Stake
@@ -124,7 +126,7 @@ function HitRate({ leg }: { leg: SlipLeg }) {
   const rate = leg.hits / leg.sample;
   return (
     <span className="mt-0.5 block text-label tabular-nums">
-      <span className={cn("font-semibold", RATE_TONE[hitRateTone(rate)])}>{formatPercent(rate)}</span>
+      <span className={cn("font-semibold", rateToneClass(rate))}>{formatPercent(rate)}</span>
       <span className="text-fg-muted">
         {" "}
         · {leg.hits} of {leg.sample}

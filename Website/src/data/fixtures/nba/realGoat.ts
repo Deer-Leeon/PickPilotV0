@@ -14,6 +14,9 @@ export interface SavedGameId {
   state: "scheduled" | "in_progress" | "final" | "postponed" | "other";
 }
 
+/** Points, rebounds and assists in one quarter. */
+export type SavedQuarter = [pts: number, reb: number, ast: number];
+
 export interface SavedPlayerGame {
   season: number;
   date: string;
@@ -37,6 +40,12 @@ export interface SavedPlayerGame {
   fta: number | null;
   tov: number | null;
   pf: number | null;
+  /** The fields below are absent until `nbaStatFill` has read them. */
+  stl?: number;
+  blk?: number;
+  /** Null when he sat out the quarter. */
+  q1?: SavedQuarter | null;
+  q2?: SavedQuarter | null;
 }
 
 export interface SavedLineupPlayer {
@@ -83,7 +92,7 @@ export interface GoatSnapshot {
   gaps: GoatGaps;
 }
 
-export type GoatKind = "games" | "box" | "lineups" | "projected" | "injuries" | "averages" | "advanced" | "odds" | "props" | "shots";
+export type GoatKind = "games" | "box" | "lineups" | "projected" | "injuries" | "averages" | "advanced" | "odds" | "props" | "shots" | "tracking";
 
 export interface GoatPage {
   key: string;
@@ -280,6 +289,7 @@ function pushSide(rows: SavedPlayerGame[], side: unknown, game: { season: number
       fta: finite(row.fta),
       tov: finite(row.turnover),
       pf: finite(row.pf),
+      ...(finite(row.stl) !== null && finite(row.blk) !== null ? { stl: row.stl as number, blk: row.blk as number } : {}),
     });
   }
 }
@@ -387,6 +397,8 @@ export interface SavedScheduleGame {
   awayScore: number | null;
   homeScore: number | null;
   season: number;
+  /** True for a playoff game. Absent on a row saved before the flag was kept. */
+  postseason?: boolean;
   /** Live period. Absent unless the game is in progress and the feed named one. */
   period?: number;
   /** Live clock, such as "6:37" or "53.4". Absent when the feed left it blank. */
@@ -433,6 +445,7 @@ export function scheduleGames(pages: readonly GoatPage[], season: number): Saved
         awayScore: state === "final" || live ? awayScore : null,
         homeScore: state === "final" || live ? homeScore : null,
         season,
+        ...(typeof game.postseason === "boolean" ? { postseason: game.postseason } : {}),
         ...(live && period !== null && period > 0 ? { period } : {}),
         ...(live && clock && clock !== "Final" ? { clock } : {}),
         ...(live && gameStatus ? { gameStatus } : {}),

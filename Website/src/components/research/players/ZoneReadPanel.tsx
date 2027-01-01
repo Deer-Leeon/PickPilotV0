@@ -12,13 +12,11 @@ import { ZoneList } from "./ZoneList";
 export function ZoneReadPanel({
   player,
   zoneDomId,
-  onHover,
   onShowLog,
   showLogHref,
 }: {
   player: BroadcastPropPlayer;
   zoneDomId: (zone: CourtZoneId) => string;
-  onHover: (zone: CourtZoneId | null) => void;
   onShowLog: () => void;
   showLogHref: string;
 }) {
@@ -37,7 +35,7 @@ export function ZoneReadPanel({
             comparing={false}
             opponentAbbr={player.opponentAbbr}
             zoneDomId={zoneDomId}
-            onHover={onHover}
+            previews
           />
         ) : null}
       </div>

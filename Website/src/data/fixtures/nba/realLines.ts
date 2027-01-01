@@ -78,7 +78,7 @@ export function slateDate(iso: string): string {
   }).format(new Date(iso));
 }
 
-function teamByOddsName(name: string, teams: readonly Team[]): Team | undefined {
+export function teamByOddsName(name: string, teams: readonly Team[]): Team | undefined {
   const abbr = ODDS_TEAM_ABBR[name];
   if (abbr) return teams.find((team) => team.abbr === abbr);
   return teams.find((team) => team.fullName === name);

@@ -5,6 +5,7 @@ import { REVISION_COOKIE } from "@/lib/revisionWatch";
 import { ensureSavedCbb, readSavedCbbFromFiles, savedCbbForStudio, type SavedCbb } from "../savedCbbLoad";
 import { phoneSavedFiles, readSupabaseEnv } from "../supabaseEnv";
 import type { DataChecks } from "../dataChecks";
+import { firstOfFiles } from "../studioFiles/fileDownload";
 import type { StudioManifest } from "../studioFiles/format";
 import {
   buildCbbClubFile,
@@ -34,6 +35,8 @@ function liveReads(): boolean {
  * One request keeps one answer, so a publish in the middle never mixes two saves.
  */
 export const cbbStudioManifest = cache(async (): Promise<StudioManifest | null> => {
+  // The phone build writes the pack from the saved JSON, then the test server reads that pack.
+  if (phoneSavedFiles()) return packedCbbManifest();
   if (!liveReads()) return null;
   await connection();
   const seen = Number((await cookies()).get(REVISION_COOKIE)?.value);
@@ -86,14 +89,7 @@ async function compute<K extends CbbSharedKey>(key: K): Promise<CbbSharedFiles[K
 }
 
 async function firstReadable<T>(key: string, read: (name: string) => Promise<T>): Promise<T | null> {
-  for (const name of await fileNames(key)) {
-    try {
-      return await read(name);
-    } catch (error) {
-      console.error(`College Studio file ${key} (${name}) was not readable.`, error);
-    }
-  }
-  return null;
+  return firstOfFiles("College Studio file", key, await fileNames(key), read);
 }
 
 export async function readCbbShared<K extends CbbSharedKey>(key: K): Promise<CbbSharedFiles[K]> {

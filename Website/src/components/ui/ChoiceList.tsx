@@ -1,23 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
-import { openPlayerClick } from "@/lib/openPlayerClick";
-import { CheckIcon } from "@/components/shell/icons";
 import { cn } from "@/lib/cn";
+import { moveFocus } from "./menuKeys";
+import { ChoiceRow, type ChoiceOption } from "./ChoiceRow";
 
-export interface ChoiceOption {
-  value: string;
-  label: string;
-  /** The right-hand side, e.g. "6 games" or the clubs playing that night. */
-  detail?: ReactNode;
-  /** The row's name when `detail` is not text, so the clubs are still read aloud. */
-  name?: string;
-  /** When set, the row is a link, so the choice works before the page's scripts attach. */
-  href?: string;
-  /** Which `ChoiceGroup` this option sits under. */
-  group?: string;
-}
+export type { ChoiceOption };
 
 /** A heading in a long menu. `phase` is named once, on the first group of that stretch. */
 export interface ChoiceGroup {
@@ -77,7 +66,7 @@ export function ChoiceJumps({
           <button
             key={group.id}
             type="button"
-            onClick={() => scrollToGroup(group.id)}
+            onClick={(event) => scrollToGroup(group.id, event.currentTarget)}
             className={cn(
               "rounded-full px-2.5 font-semibold whitespace-nowrap outline-none focus-visible:bg-active",
               roomy ? "min-h-11 min-w-11 text-label" : "h-7 text-caption",
@@ -129,6 +118,9 @@ export function ChoiceList({ options, groups, value, pin = null, open = true, on
       const hidden = top + selected.offsetHeight - scroller.clientHeight;
       if (hidden > 0) scroller.scrollTop = hidden;
       revealTop(scroller);
+      // Pulling the top row in can push the current choice out. Then the top row goes out instead.
+      const pushed = selected.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top - scroller.clientHeight;
+      if (pushed > 0.5) scroller.scrollTop += pushed + (parseFloat(getComputedStyle(scroller).paddingBottom) || 0);
     };
     if (!open) return;
     align();
@@ -205,69 +197,22 @@ export function ChoiceList({ options, groups, value, pin = null, open = true, on
           return (
             <div key={chunk.group?.id ?? chunk.options[0]?.value}>
               {chunk.group ? (
-                <div id={`date-group-${chunk.group.id}`} className="px-3 pt-3 pb-1">
+                <div data-choice-group={chunk.group.id} className="px-3 pt-3 pb-1">
                   {showPhase ? <p className="text-caption font-semibold text-fg-muted">{phase}</p> : null}
                   <p className="text-label font-semibold text-fg">{chunk.group.label}</p>
                 </div>
               ) : null}
-              {chunk.options.map((option) => {
-                const selected = option.value === value;
-                const focused = pin ? option.value === pin : selected;
-                const row = (
-                  <>
-                    <span className="flex min-w-0 flex-1 items-baseline justify-between gap-4">
-                      <span className={cn("min-w-0 text-body", selected ? "font-semibold" : "font-medium")}>{option.label}</span>
-                      {option.detail ? <span className="shrink-0 text-label text-fg-muted tabular-nums">{option.detail}</span> : null}
-                    </span>
-                    {selected ? <CheckIcon className="size-3.5 shrink-0 text-menu-check" /> : null}
-                  </>
-                );
-                const rowClass = cn(
-                  "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:bg-active",
-                  roomy ? "min-h-12" : "",
-                  selected ? "bg-active text-fg" : "text-fg-soft hover:bg-active hover:text-fg active:bg-active",
-                );
-                if (option.href) {
-                  return (
-                    <Link
-                      key={option.value}
-                      href={option.href}
-                      aria-label={option.name}
-                      aria-current={selected ? "true" : undefined}
-                      data-choice={option.value}
-                      data-night={onHighlight ? "" : undefined}
-                      data-autofocus={focused ? "" : undefined}
-                      onPointerEnter={onHighlight ? () => onHighlight(option.value) : undefined}
-                      onFocus={onHighlight ? () => onHighlight(option.value) : undefined}
-                      onClick={(event) => {
-                        const popover = event.currentTarget.closest("[popover]");
-                        if (popover instanceof HTMLElement && popover.matches(":popover-open")) popover.hidePopover();
-                        openPlayerClick(event, () => onChoose(option.value));
-                      }}
-                      className={rowClass}
-                    >
-                      {row}
-                    </Link>
-                  );
-                }
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-label={option.name}
-                    aria-current={selected ? "true" : undefined}
-                    data-choice={option.value}
-                    data-night={onHighlight ? "" : undefined}
-                    data-autofocus={focused ? "" : undefined}
-                    onPointerEnter={onHighlight ? () => onHighlight(option.value) : undefined}
-                    onFocus={onHighlight ? () => onHighlight(option.value) : undefined}
-                    onClick={() => onChoose(option.value)}
-                    className={rowClass}
-                  >
-                    {row}
-                  </button>
-                );
-              })}
+              {chunk.options.map((option) => (
+                <ChoiceRow
+                  key={option.value}
+                  option={option}
+                  selected={option.value === value}
+                  focused={option.value === (pin || value)}
+                  roomy={roomy}
+                  onChoose={onChoose}
+                  onHighlight={onHighlight}
+                />
+              ))}
             </div>
           );
         })}
@@ -312,9 +257,10 @@ function scrollingAncestor(start: HTMLElement): HTMLElement | null {
 function groupAtTop(scroller: HTMLElement): string | null {
   const edge = scroller.getBoundingClientRect().top + 8;
   let current: string | null = null;
-  for (const heading of scroller.querySelectorAll<HTMLElement>("[id^='date-group-']")) {
-    if (heading.getBoundingClientRect().top <= edge) current = heading.id.slice("date-group-".length);
-    else if (!current) return heading.id.slice("date-group-".length);
+  for (const heading of scroller.querySelectorAll<HTMLElement>("[data-choice-group]")) {
+    const id = heading.dataset.choiceGroup ?? null;
+    if (heading.getBoundingClientRect().top <= edge) current = id;
+    else if (!current) return id;
     else break;
   }
   return current;
@@ -323,7 +269,7 @@ function groupAtTop(scroller: HTMLElement): string | null {
 /** Pulls a half-shown top row fully into the frame. */
 function revealTop(scroller: HTMLElement) {
   const edge = scroller.getBoundingClientRect().top;
-  for (const row of scroller.querySelectorAll<HTMLElement>("button, [id^='date-group-']")) {
+  for (const row of scroller.querySelectorAll<HTMLElement>("button, [data-choice-group]")) {
     const rect = row.getBoundingClientRect();
     if (rect.bottom <= edge + 0.5) continue;
     const hidden = edge - rect.top;
@@ -333,12 +279,16 @@ function revealTop(scroller: HTMLElement) {
 }
 
 /** Moves the group's heading to the top of the menu's own scroller, fully in view. */
-export function scrollToGroup(id: string) {
-  const heading = document.getElementById(`date-group-${id}`);
+export function scrollToGroup(id: string, from: HTMLElement) {
+  // Several menus share group names, so the search starts beside the jump and widens.
+  let heading: HTMLElement | null = null;
+  for (let scope = from.parentElement; scope && !heading; scope = scope.parentElement) heading = scope.querySelector<HTMLElement>(`[data-choice-group="${CSS.escape(id)}"]`);
   if (!heading) return;
   const node = scrollingAncestor(heading);
   if (!node) return;
-  const top = heading.getBoundingClientRect().top - node.getBoundingClientRect().top + node.scrollTop;
+  const bar = from.closest<HTMLElement>("[data-date-jumps]");
+  const covered = bar && node.contains(bar) ? bar.offsetHeight : 0;
+  const top = heading.getBoundingClientRect().top - node.getBoundingClientRect().top + node.scrollTop - covered;
   node.scrollTo({ top: Math.max(0, Math.ceil(top)) });
 }
 
@@ -351,14 +301,4 @@ function chunkOptions(options: readonly ChoiceOption[], groups: ReadonlyMap<stri
     else chunks.push({ group, options: [option] });
   }
   return chunks;
-}
-
-/** Up and down move between the links and buttons in the list. */
-function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const items = [...event.currentTarget.querySelectorAll<HTMLElement>("a, button")];
-  const index = items.indexOf(document.activeElement as HTMLElement);
-  const step = event.key === "ArrowDown" ? 1 : -1;
-  items[(index + step + items.length) % items.length]?.focus();
-  event.preventDefault();
 }

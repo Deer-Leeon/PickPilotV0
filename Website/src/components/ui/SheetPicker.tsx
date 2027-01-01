@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useSheetSide } from "@/hooks/useSheetSide";
 import { cn } from "@/lib/cn";
+import { ChevronDownIcon } from "@/components/shell/icons";
 import type { BottomSheetSize } from "./BottomSheet";
 import { LazySheet } from "./LazySheet";
 
@@ -10,6 +11,8 @@ interface SheetPickerProps {
   /** What is chosen now, drawn to the left of the button. Left off when the page already names the choice. */
   summary?: ReactNode;
   actionLabel: string;
+  /** The button names the current choice and carries a chevron, like a menu. */
+  caret?: boolean;
   /** The sheet's heading. */
   title: string;
   disabled?: boolean;
@@ -31,7 +34,7 @@ interface SheetPickerProps {
  * as a sheet. For a list that would otherwise squeeze or bury the page on a
  * narrow screen. Focus returns to the button when the sheet closes.
  */
-export function SheetPicker({ summary, actionLabel, title, disabled = false, wide = "left", className, size, banner, sheetClassName, children }: SheetPickerProps) {
+export function SheetPicker({ summary, actionLabel, caret = false, title, disabled = false, wide = "left", className, size, banner, sheetClassName, children }: SheetPickerProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const side = useSheetSide(wide);
@@ -47,7 +50,14 @@ export function SheetPicker({ summary, actionLabel, title, disabled = false, wid
         onClick={() => setOpen(true)}
         className="tap-target max-sm:min-h-11 shrink-0 rounded-lg bg-raised px-3 py-1.5 text-label font-semibold whitespace-nowrap text-fg transition-colors hover:bg-active disabled:opacity-50"
       >
-        {actionLabel}
+        {caret ? (
+          <span className="flex items-center gap-1.5">
+            {actionLabel}
+            <ChevronDownIcon className="size-3.5 shrink-0 text-fg-subtle" />
+          </span>
+        ) : (
+          actionLabel
+        )}
       </button>
       <LazySheet
         open={open}

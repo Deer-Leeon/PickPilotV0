@@ -17,6 +17,8 @@ export interface RealScheduleRow {
   homeScore: number | null;
   /** Absent on the original 2026-27 rows. 2025-26 rows carry 2025. */
   season?: number;
+  /** True for a playoff game. Absent until the schedule save carries the flag. */
+  postseason?: boolean;
   /** Live period, saved while the game is in progress. */
   period?: number;
   /** Live clock, saved while the game is in progress. */

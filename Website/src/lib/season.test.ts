@@ -14,4 +14,10 @@ describe("seasonOfDate", () => {
     expect(seasonOfDate("2026-06-13")).toBe(2025);
     expect(seasonOfDate("2026-10-22")).toBe(2026);
   });
+
+  it("puts a night before the 2025-26 opener in 2024-25", () => {
+    expect(seasonOfDate("2025-04-13")).toBe(2024);
+    expect(seasonOfDate("2024-10-22")).toBe(2024);
+    expect(seasonOfDate("2025-10-21")).toBe(2025);
+  });
 });

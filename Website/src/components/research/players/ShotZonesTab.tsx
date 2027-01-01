@@ -1,18 +1,15 @@
 "use client";
 
-import { useId, useState, type MouseEvent } from "react";
+import { useId, type MouseEvent } from "react";
 import type { SimilarPlayerComp } from "@/data/types";
 import type { BroadcastPropPlayer, CourtZoneId } from "@/lib/research/broadcast/broadcastProps";
-import type { PropCategory } from "@/lib/research/broadcast/propQueue";
 import type { OwnPointsGame } from "@/lib/research/similar";
 import { COURT_ZONES } from "@/lib/research/zones";
-import { CourtCompareStage } from "./CourtCompareStage";
+import { CourtCompareStage, type CourtStat } from "./CourtCompareStage";
 import { CourtDeltaPanel } from "./CourtDeltaPanel";
 import { OwnPoints } from "./OwnPoints";
 import { SimilarDefense } from "./SimilarDefense";
 import { ZoneReadPanel } from "./ZoneReadPanel";
-
-type CourtStat = Exclude<PropCategory, "ALL">;
 
 /** The half-court for the player in front, his compare partner layered on, and the difference between them. */
 export function ShotZonesTab({
@@ -55,7 +52,6 @@ export function ShotZonesTab({
 }) {
   const uid = useId().replace(/:/g, "");
   const zoneDomId = (zone: CourtZoneId) => `${uid}-${zone}`;
-  const [hovered, setHovered] = useState<CourtZoneId | null>(null);
   // A second click on the chosen zone clears it. A court path is not a label, so it checks the radio itself.
   const pick = (event: MouseEvent<HTMLDivElement>) => {
     const node = (event.target as Element).closest("[data-zone-pick]");
@@ -71,7 +67,7 @@ export function ShotZonesTab({
     if (node.tagName.toLowerCase() === "path") input.click();
   };
   return (
-    <div className="@container" data-shot-zones="" data-hover={hovered ?? undefined} onClick={pick}>
+    <div className="@container" data-shot-zones="" onClick={pick}>
       <input type="radio" name={uid} data-zone-clear="" defaultChecked className="sr-only" />
       {COURT_ZONES.map((item) => (
         <input key={item.id} id={zoneDomId(item.id)} type="radio" name={uid} data-zone={item.id} className="sr-only" />
@@ -84,7 +80,6 @@ export function ShotZonesTab({
             playerA={player}
             playerB={partner}
             zoneDomId={zoneDomId}
-            onHover={setHovered}
             onSwap={onSwap}
             swapHref={swapHref}
             onShowLog={onShowLog}
@@ -92,7 +87,7 @@ export function ShotZonesTab({
             expected={expected}
           />
         ) : (
-          <ZoneReadPanel player={player} zoneDomId={zoneDomId} onHover={setHovered} onShowLog={onShowLog} showLogHref={showLogHref} />
+          <ZoneReadPanel player={player} zoneDomId={zoneDomId} onShowLog={onShowLog} showLogHref={showLogHref} />
         )}
       </div>
       {defense ? (

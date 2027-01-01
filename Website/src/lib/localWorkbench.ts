@@ -1,12 +1,15 @@
+/** The port `npm run dev` and a local `npm run start` listen on. */
+export const LOCAL_PORT = "3002";
+
 /**
- * The mockups page and its header control. True only for the dev server:
- * port 3000 on localhost, loopback, or a private IPv4 address. A public host,
+ * The mockups page and its header control. True only for the local server:
+ * port 3002 on localhost, loopback, or a private IPv4 address. A public host,
  * a missing port, and any other port are false, so the live site and the
  * phone suite (port 3220) never see it.
  */
 export function localWorkbench(host: string | null): boolean {
   const parsed = host ? splitHost(host.trim()) : null;
-  if (!parsed || parsed.port !== "3000") return false;
+  if (!parsed || parsed.port !== LOCAL_PORT) return false;
   const name = parsed.hostname.toLowerCase();
   return name === "localhost" || name === "127.0.0.1" || name === "::1" || isPrivateIPv4(name);
 }

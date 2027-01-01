@@ -10,7 +10,7 @@ import { EDGE_STATS } from "@/lib/research/studio/scoringEdge";
 import { DIST_STATS } from "@/lib/research/studio/collegeDist";
 import { SHARE_STATS } from "@/lib/research/studio/scoringShare";
 import { COMPARISON_VIEWS } from "@/lib/research/studio/teamLines";
-import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, STUDIO_MARKETS } from "@/lib/research/studio/studioLeaders";
+import { STUDIO_LEADERS_DEFAULTS, STUDIO_LEADER_WINDOWS, LEADER_MARKETS } from "@/lib/research/studio/studioLeaders";
 import { formatCollegeShows, parseCollegeShows, type CollegeShow } from "@/lib/research/studio/studioSlate";
 import type { SampleWindow } from "@/lib/research/sample";
 import type { ShotResultView, ShotView } from "@/lib/research/studio/mockupLive";
@@ -269,7 +269,7 @@ export function useStudioLeaders<T extends Pick<Game, "id" | "date" | "startsAt"
 
 const leadersViewParsers = {
   window: parseAsStringLiteral(STUDIO_LEADER_WINDOWS).withDefault(STUDIO_LEADERS_DEFAULTS.window),
-  market: parseAsStringLiteral(STUDIO_MARKETS).withDefault(STUDIO_LEADERS_DEFAULTS.market),
+  market: parseAsStringLiteral(LEADER_MARKETS).withDefault(STUDIO_LEADERS_DEFAULTS.market),
   grade: parseAsStringLiteral(["A"] as const),
 };
 

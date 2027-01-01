@@ -1,4 +1,4 @@
-import { injuriesMatchup, projectedMatchup } from "./savedMatchups";
+import { injuriesMatchup, markedPlayers, projectedMatchup, unlinedRosterPlayer } from "./savedMatchups";
 
 /**
  * The Studio and map pages the phone tests check, in the page check's case
@@ -30,6 +30,9 @@ const COLLEGE_PREGAME = "/cbb/studio/matchup?date=2026-12-21&game=cbb-2504-cbb-2
 /** Dec 10 keeps the rows. An unpinned Leaders follows the clock and can open a night with no props. */
 const LEADERS = "/nba/studio/leaders?date=2026-12-10";
 const PLAYER = "/nba/studio/players?player=jayson-tatum&date=2026-12-08&game=bos-atl";
+const BOARD = "/nba/studio/players?date=2026-12-10";
+/** Marked players from the saved report. */
+const MARKED = markedPlayers();
 /** Dec 10 keeps the next-game row on one night, the way Players pins its slate. */
 const TEAM = "/nba/studio/team?team=bos&date=2026-12-10";
 const STAND_OUTS = '[data-panel-trigger="standOuts"]';
@@ -76,15 +79,52 @@ export const PHONE_CASES: readonly PhoneCase[] = [
   { name: "Matchup star", path: MATCHUP, press: "[data-night-star]" },
 
   { name: "Players", path: PLAYER },
-  { name: "Players board", path: "/nba/studio/players?date=2026-12-10" },
+  { name: "Players board", path: BOARD },
+  { name: "Players board one game", path: `${BOARD}&games=chi-orl` },
+  { name: "Players board filtered", path: `${BOARD}&games=chi-orl,por-dal&cats=PTS,AST,REB,3PM,PA,PR,RA,PRA&sample=season&sort=hitRate` },
+  { name: "Players board games", path: BOARD, click: '[data-board-menu="games"] > button' },
+  { name: "Players board stat menu", path: `${BOARD}&cats=PTS,PRA`, click: '[data-board-menu="stats"] > button' },
+  { name: "Players board sample", path: BOARD, click: '[data-board-menu="sample"] > button' },
+  { name: "Players board sort", path: BOARD, click: '[data-board-menu="sort"] > button' },
+  { name: "Players board search idle", path: BOARD, press: '[role="search"][aria-label="Players"] [data-column-search]' },
+  { name: "Players board choose player", path: BOARD, open: "Choose a player" },
+  { name: "Players board column search", path: `${BOARD}&q=celtics`, open: "Choose a player" },
+  { name: "Players board search", path: `${BOARD}&find=bulls+guards+l5` },
+  { name: "Players board search games", path: `${BOARD}&find=bulls` },
+  { name: "Players board search player", path: `${BOARD}&find=giddey` },
+  { name: "Players board search elsewhere", path: "/nba/studio/players?date=2026-12-08&find=jokic" },
+  { name: "Players board no match", path: `${BOARD}&find=gideyy` },
+  { name: "Players board empty", path: `${BOARD}&cats=AST&find=zzzzzzzz` },
+  { name: "Players games menu", path: `${PLAYER}&only=1`, open: "Change player", then: '[data-column-menu="games"] > button' },
+  { name: "Players search", path: `${PLAYER}&q=celtics+guards`, open: "Change player" },
+  { name: "Players search games", path: `${PLAYER}&q=celtics`, open: "Change player" },
+  { name: "Players search no match", path: `${PLAYER}&q=tadom`, open: "Change player" },
   { name: "Players game log", path: `${PLAYER}&tab=log` },
   { name: "Players minutes overlay", path: `${PLAYER}&trend=min` },
   { name: "Players change player", path: PLAYER, open: "Change player" },
+  { name: "Players change player longest lines", path: `${PLAYER}&cat=PRA&stat=PRA`, open: "Change player" },
+  { name: "Players change player games", path: PLAYER, open: "Change player", then: "[data-column-tile] a[aria-expanded=true]" },
   { name: "Players all markets", path: PLAYER, open: "All markets" },
   { name: "Players filters", path: PLAYER, open: "Filters" },
+  { name: "Players teammates", path: "/nba/studio/players?player=jayson-tatum&date=2026-12-25&game=mia-bos", open: "Filters" },
+  { name: "Players filter search", path: "/nba/studio/players?player=jayson-tatum&date=2026-12-25&game=mia-bos", open: "Filters" },
+  { name: "Players filters old all", path: `${PLAYER}&filters=n:all`, open: "Filters" },
+  { name: "Players filters opp rankings", path: PLAYER, open: "Filters" },
+  { name: "Players filters challenging", path: `${PLAYER}&filters=dvp:1~10`, open: "Filters" },
+  { name: "Players filters L10 ranks", path: `${PLAYER}&filters=rw:l10,dvp:1~10`, open: "Filters" },
+  { name: "Players seasons", path: `${PLAYER}&filters=s:2024,2026` },
+  { name: "Players more stats", path: PLAYER, click: "[data-stat-tabs] > button" },
+  { name: "Players custom line", path: `${PLAYER}&stat=FSPP&tab=log` },
+  { name: "Players double-double", path: `${PLAYER}&stat=DD&tab=log` },
+  { name: "Players injury mark", path: MARKED.listed.path, click: "header [data-injury-mark]" },
+  { name: "Players injury mark column", path: MARKED.added.path, open: "Change player" },
+  { name: "Players injury mark board", path: MARKED.listed.board },
+  { name: "Players out without games", path: MARKED.idle.path },
+  { name: "Players unlined roster", path: unlinedRosterPlayer().path },
 
   { name: "Leaders", path: LEADERS },
   { name: "Leaders season", path: `${LEADERS}&window=season` },
+  { name: "Leaders market menu", path: LEADERS, click: 'button[aria-label^="Market:"]' },
 
   { name: "Team", path: TEAM },
 

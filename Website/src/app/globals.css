@@ -39,6 +39,7 @@
   --color-selected: #232732; /* selected segment fill */
   --color-selected-fg: #f8fafc; /* text on the selected fill */
   --color-indicator: #f8fafc; /* active tab underline */
+  --color-range: #3b82f6; /* the chosen span on a filter slider */
   --color-tint: rgb(255 255 255 / 0.04); /* neutral badge and chip fill, row hover */
   --color-control: rgb(255 255 255 / 0.08); /* quiet button, count pill */
   --color-control-hover: rgb(255 255 255 / 0.12);
@@ -411,6 +412,7 @@
     --color-selected: #f0b23e;
     --color-selected-fg: #1a1406;
     --color-indicator: #f0b23e;
+    --color-range: #5b9cf5;
     --color-tint: rgb(255 255 255 / 0.06);
     --color-control: rgb(255 255 255 / 0.06);
 
@@ -467,6 +469,7 @@
     --color-selected: #ffffff;
     --color-selected-fg: #09090b;
     --color-indicator: #f8fafc;
+    --color-range: #60a5fa;
 
     --color-accent: #f8fafc;
     --color-accent-fg: #f8fafc;
@@ -515,6 +518,7 @@
     --color-selected: #7f9cc4;
     --color-selected-fg: #0c121c;
     --color-indicator: #a8bdd6;
+    --color-range: #7f9cc4;
 
     --color-accent: #7f9cc4;
     --color-accent-fg: #a8bdd6;
@@ -675,21 +679,6 @@
     scale: 1.15;
   }
 }
-
-/* The player roster. The team, the stat and the sort are radios, so the list follows them before its scripts attach. */
-.roster-board:has([data-roster="side"][value="away"]:checked) .roster-row:not([data-side="away"]),
-.roster-board:has([data-roster="side"][value="home"]:checked) .roster-row:not([data-side="home"]) {
-  display: none;
-}
-.roster-board:has([data-filter="cat"][value="PTS"]:checked) .roster-row:not([data-stat="PTS"]),
-.roster-board:has([data-filter="cat"][value="REB"]:checked) .roster-row:not([data-stat="REB"]),
-.roster-board:has([data-filter="cat"][value="AST"]:checked) .roster-row:not([data-stat="AST"]),
-.roster-board:has([data-filter="cat"][value="3PM"]:checked) .roster-row:not([data-stat="3PM"]),
-.roster-board:has([data-filter="cat"][value="RA"]:checked) .roster-row:not([data-stat="RA"]) {
-  display: none;
-}
-.roster-board:has([data-filter="sort"][value="grade"]:checked) .roster-row { order: var(--g); }
-.roster-board:has([data-filter="sort"][value="hitRate"]:checked) .roster-row { order: var(--r); }
 
 /* A court zone. The checked radio shows that zone's read. A hover previews another. Nothing checked shows the first read. */
 [data-zone-read] { display: none; }
@@ -976,6 +965,10 @@ html[data-reading-section="matchup-game"] [data-section-nav] a[href="#matchup-ga
   flex-direction: column;
   gap: 0.5rem;
 }
+/* Opp Rankings already shows the ranking window, so the copy above the slider stays off that tab. */
+[data-filter-body]:not([data-filtering]):has(input[data-filter-tab="ranks"]:checked) [data-rank-window-slider] {
+  display: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   [data-markets-chevron] {
     transition: rotate 150ms ease;
@@ -1052,6 +1045,22 @@ html[data-reading-section="matchup-game"] [data-section-nav] a[href="#matchup-ga
 [data-prop-chart]:has(input[data-trend="usg"]:checked):has([data-trend-layer="usg"]) [data-bar-values] {
   margin-top: 0.125rem;
 }
+/* Hit and miss marks sit in the values row. The plot under them opens only for an overlay. */
+[data-prop-chart] [data-mark-row] {
+  min-height: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+[data-prop-chart] [data-mark-plot] {
+  margin-top: 0;
+  height: 0;
+}
+[data-prop-chart]:has(input[data-trend="oppDef"]:checked):has([data-trend-layer="oppDef"]) [data-mark-plot],
+[data-prop-chart]:has(input[data-trend="min"]:checked):has([data-trend-layer="min"]) [data-mark-plot],
+[data-prop-chart]:has(input[data-trend="fga"]:checked):has([data-trend-layer="fga"]) [data-mark-plot],
+[data-prop-chart]:has(input[data-trend="usg"]:checked):has([data-trend-layer="usg"]) [data-mark-plot] {
+  margin-bottom: 0.5rem;
+  height: 10rem;
+}
 
 /*
  * Sample windows. L5, L10, Season, 2025 and H2H are already drawn. The checked
@@ -1120,17 +1129,7 @@ html[data-reading-section="matchup-game"] [data-section-nav] a[href="#matchup-ga
 [data-prop-filters]:has(input[data-chip="b2b"]:checked) [data-log-cell]:not([data-rest="0"]),
 [data-prop-filters]:has(input[data-chip="b2b"]:checked) [data-log-cell][data-miss="1"],
 [data-prop-filters]:has(input[data-chip="rest1"]:checked) [data-log-cell]:not([data-rest="1"]),
-[data-prop-filters]:has(input[data-chip="rest2"]:checked) [data-log-cell]:not([data-rest="2"]),
-[data-prop-filters]:has(input[data-chip="min20"]:checked) [data-log-cell]:not([data-min20="1"]),
-[data-prop-filters]:has(input[data-chip="min25"]:checked) [data-log-cell]:not([data-min25="1"]),
-[data-prop-filters]:has(input[data-chip="min30"]:checked) [data-log-cell]:not([data-min30="1"]),
-[data-prop-filters]:has(input[data-chip="fga10"]:checked) [data-log-cell]:not([data-fga10="1"]),
-[data-prop-filters]:has(input[data-chip="fga15"]:checked) [data-log-cell]:not([data-fga15="1"]),
-[data-prop-filters]:has(input[data-chip="usg20"]:checked) [data-log-cell]:not([data-usg20="1"]),
-[data-prop-filters]:has(input[data-chip="usg25"]:checked) [data-log-cell]:not([data-usg25="1"]),
-[data-prop-filters]:has(input[data-chip="dvp10"]:checked) [data-log-cell]:not([data-dvp10="1"]),
-[data-prop-filters]:has(input[data-chip="dvp20"]:checked) [data-log-cell]:not([data-dvp20="1"]),
-[data-prop-filters]:has(input[data-chip="dvp30"]:checked) [data-log-cell]:not([data-dvp30="1"]) {
+[data-prop-filters]:has(input[data-chip="rest2"]:checked) [data-log-cell]:not([data-rest="2"]) {
   display: none !important;
 }
 

@@ -33,6 +33,9 @@ export const studioMapOddsLook: SlateCellLook = {
 /** Studio's tile for the shared prop prices: the price alone, with no book mark. */
 export const STUDIO_PRICE_LOOK: PriceLook = { tile: ODDS_TILE, books: false };
 
+/** The same on the NBA Players chart, with Over in green and Under in red. */
+export const STUDIO_TINTED_PRICE_LOOK: PriceLook = { ...STUDIO_PRICE_LOOK, tinted: true };
+
 /** Studio's price: a raised tile with the line and price in one row. The saved fill, check and Best tag come from PriceButton. */
 export function OddsButton({
   className,

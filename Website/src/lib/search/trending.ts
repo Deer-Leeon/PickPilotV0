@@ -4,6 +4,7 @@ import { average, takeSample } from "@/lib/research/sample";
 import { samplePhrase } from "@/lib/research/standOuts/wording";
 import { statNoun } from "@/lib/research/stats";
 import type { SearchPlayer } from "./catalog";
+import type { SearchAppearances } from "./searchTarget";
 
 /** How many trending rows the box shows, with or without Recent above them. */
 export const TREND_SHOW = 10;
@@ -55,6 +56,8 @@ export interface SearchTrendNight {
 export interface SearchIndex {
   players: SearchPlayer[];
   trends: SearchTrendNight[];
+  /** The Players nights each player is listed on. Missing from files an older publisher wrote, and for college. */
+  appearances?: SearchAppearances;
 }
 
 interface Ranked extends TrendPick {

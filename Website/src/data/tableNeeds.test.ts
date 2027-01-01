@@ -3,7 +3,7 @@ import type { SavedNba } from "./savedNba";
 import { tableNeeds, withClosingLookups } from "./tableNeeds";
 
 const none: SavedNba = {
-  revision: 0, schedule: [], lines: [], bdlLines: [], logs: [], lineups: [], injuries: { savedAt: null, entries: [] }, props: [], zones: [], averages: [], advanced: [], standings: [], gameIds: [],
+  revision: 0, schedule: [], lines: [], bdlLines: [], logs: [], lineups: [], injuries: { savedAt: null, entries: [] }, props: [], zones: [], averages: [], advanced: [], tracking: [], standings: [], gameIds: [], rosters: [],
 };
 /** Rows with only the fields the lookup reads. */
 const rows = <K extends keyof SavedNba>(value: unknown): SavedNba[K] => value as SavedNba[K];
@@ -35,8 +35,9 @@ describe("tableNeeds", () => {
       injuries: rows<"injuries">({ savedAt: null, entries: [{ playerId: 5 }] }),
       lineups: rows<"lineups">([{ date, awayPlayers: [{ playerId: 6 }], homePlayers: [{ playerId: 7 }] }]),
       gameIds: rows<"gameIds">([{ date, vendorId: 900 }]),
+      rosters: rows<"rosters">([{ playerId: 8 }]),
     });
-    expect([...needs.vendorIds].sort()).toEqual(["1", "2", "3", "4", "5", "6", "7", "900"]);
+    expect([...needs.vendorIds].sort()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "900"]);
   });
 
   it("writes a priced game the same way from a line and from a prop", () => {

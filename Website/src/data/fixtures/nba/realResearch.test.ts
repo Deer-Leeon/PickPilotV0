@@ -67,7 +67,7 @@ describe("real research", () => {
     { savedAt: "2026-12-10T00:00:00.000Z", entries: [] },
   );
   const props: SavedProp[] = [{ vendorGameId: 1, date: "2026-12-08", away: "BOS", home: "ATL", playerId: 7, stat: "PTS", line: 26.5, over: -110, under: -110 }];
-  const input = { index, logs, props, zones: [], averages: [], advanced: [] };
+  const input = { index, logs, props, zones: [], averages: [], advanced: [], tracking: [], schedule: [] };
 
   it("ranks a night by hit rate and leaves the grade blank", () => {
     const rows = buildRealLeaders([GAME], input);
@@ -75,6 +75,15 @@ describe("real research", () => {
     expect(rows[0]).toMatchObject({ name: "Jayson Tatum", grade: null, headshotKey: "1628369", line: 26.5, book: "FD" });
     expect(rows[0]?.sample).toBeGreaterThan(0);
     expect(rows[0]?.hits).toBeLessThanOrEqual(rows[0]?.sample ?? 0);
+  });
+
+  it("gives the chart, the roster and Leaders the same saved book", () => {
+    const other = { ...input, props: [{ ...props[0]!, book: "DK" as const }] };
+    const both = { over: { price: -110, book: "DK" }, under: { price: -110, book: "DK" } };
+    expect(buildRealLeaders([GAME], other)[0]?.book).toBe("DK");
+    expect(buildRealResearch(GAME, "jayson-tatum", other)?.props[0]).toMatchObject(both);
+    const open = indexGoat([], logs, { savedAt: "2026-12-10T00:00:00.000Z", entries: [] });
+    expect(buildRealMatchups([GAME], { ...other, index: open })[0]?.rosters.away.bench[0]?.featuredProp).toMatchObject(both);
   });
 
   it("ranks a player from the props when no lineup was posted", () => {
@@ -177,7 +186,37 @@ describe("real research", () => {
     );
     const research = buildRealResearch(GAME, "jayson-tatum", { ...input, index: indexed, logs: rows });
     expect(research?.gameLog.find((game) => game.date === "2026-10-24")?.teammatesOut).toEqual(["derrick-white"]);
+    expect(research?.gameLog.find((game) => game.date === "2026-10-24")?.teammatesWith).toEqual([]);
     expect(research?.gameLog.find((game) => game.date === "2026-10-22")?.teammatesOut).toEqual([]);
+    expect(research?.gameLog.find((game) => game.date === "2026-10-22")?.teammatesWith).toEqual([]);
+  });
+
+  it("counts a teammate missing from the box score as out, and leaves games outside his tenure off both sides", () => {
+    const white = (date: string, min: number): SavedPlayerGame => ({ ...log(date, 12), playerId: 8, name: "Derrick White", min });
+    const rows = [...logs, white("2026-10-24", 28), white("2026-10-28", 30)];
+    const indexed = indexGoat(
+      [
+        {
+          date: "2026-12-08",
+          away: "BOS",
+          home: "ATL",
+          source: "actual" as const,
+          lineupStatus: "confirmed" as const,
+          awayPlayers: [{ playerId: 7, name: "Jayson Tatum", position: "F", starter: true }],
+          homePlayers: [],
+        },
+      ],
+      rows,
+      { savedAt: "2026-12-10T00:00:00.000Z", entries: [] },
+    );
+    const research = buildRealResearch(GAME, "jayson-tatum", { ...input, index: indexed, logs: rows });
+    expect(research?.gameLog.find((game) => game.date === "2026-10-22")?.teammatesOut).toEqual([]);
+    expect(research?.gameLog.find((game) => game.date === "2026-10-22")?.teammatesWith).toEqual([]);
+    expect(research?.gameLog.find((game) => game.date === "2026-10-24")?.teammatesWith).toEqual(["derrick-white"]);
+    expect(research?.gameLog.find((game) => game.date === "2026-10-26")?.teammatesOut).toEqual(["derrick-white"]);
+    expect(research?.gameLog.find((game) => game.date === "2026-10-26")?.teammatesWith).toEqual([]);
+    expect(research?.gameLog.find((game) => game.date === "2026-10-30")?.teammatesOut).toEqual([]);
+    expect(research?.gameLog.find((game) => game.date === "2026-10-30")?.teammatesWith).toEqual([]);
   });
 
   it("charts the saved log, uses the checked headshot, and leaves minutes and grades blank", () => {

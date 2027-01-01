@@ -209,11 +209,22 @@ export const STUDIO_COLLEGE_PLAYER_DEFAULTS = { window: "l10" } as const;
 /** A lined college player uses the NBA chart windows, without 2025. Last 10 stays out of the URL. */
 export const STUDIO_COLLEGE_LINED_WINDOWS = ["l5", "l10", "season", "h2h"] as const;
 
-/** Choices the Players address leaves out. Lineup order and every stat are the board's defaults. */
+/** `?game=all` on Players: every game in the column is collapsed while a player stays open. Game ids always hold a hyphen. */
+export const PLAYERS_ALL_GAMES = "all";
+
+/** `?only=1` on Players: the column lists only the expanded game. */
+export const PLAYERS_ONLY = "1";
+
+/** The stat the Players column shows when `?cat=` names none, and the board when `?cats=` names none. */
+export const PLAYERS_DEFAULT_STAT = "PTS" satisfies StatId;
+
+/** The Players board's choices that stay out of the URL. Empty games is the whole night, empty search is none, and line is the biggest line first. */
+export const PLAYERS_BOARD_DEFAULTS = { games: "", cats: PLAYERS_DEFAULT_STAT, sample: "l10", find: "", sort: "line" } as const;
+
+/** Choices the Players address leaves out. `window` is kept as written, since the chart writes `l10` only where it is not the default. */
 const PLAYERS_OMIT: Record<string, string> = {
-  sort: "slate",
-  cat: "ALL",
-  window: "l10",
+  ...PLAYERS_BOARD_DEFAULTS,
+  cat: PLAYERS_DEFAULT_STAT,
   breakdown: "court",
   tab: "zones",
 };
@@ -269,13 +280,13 @@ export const routes = {
     return text ? `/${league}/studio/players?${text}` : `/${league}/studio/players`;
   },
   /**
-   * Players, keeping the address and applying `patch`. A default (lineup order,
-   * every stat, the plain last 10) is left out, and so is an empty value.
+   * Players, keeping the address and applying `patch`. A default (biggest line
+   * first, points, the plain last 10 on the board) is left out, and so is an empty value.
    */
   studioPlayersBoard: (league: string, current: Record<string, string | null | undefined>, patch: Record<string, string | null>) => {
     const merged: Record<string, string | null | undefined> = { ...current, ...patch };
     const params = new URLSearchParams();
-    for (const key of ["player", "game", "date", "q", "sort", "cat", "stat", "window", "breakdown", "trend", "filters", "tab"] as const) {
+    for (const key of ["player", "game", "only", "date", "q", "games", "cats", "sample", "find", "sort", "cat", "stat", "line", "window", "breakdown", "trend", "filters", "tab"] as const) {
       const value = merged[key];
       if (!value || value === PLAYERS_OMIT[key]) continue;
       params.set(key, value);
@@ -359,7 +370,8 @@ export const dataRoutes = {
  * calculations take one of these, so they link to the slate date in view.
  */
 export interface ResearchLinks {
-  player: (playerId: string, stat?: StatId) => string;
+  /** `keep` is the rest of the address the link carries along. */
+  player: (playerId: string, stat?: StatId, keep?: Record<string, string | null | undefined>) => string;
   game: (gameId: string, section: StudioMatchupSection, status?: GameStatus) => string;
 }
 
@@ -367,7 +379,8 @@ export interface ResearchLinks {
 export function studioLinks(league: string, date?: string, playerDate: string | undefined = date): ResearchLinks {
   const stamp = (href: string) => withStudioSeason(href);
   return {
-    player: (playerId, stat) => stamp(routes.studioPlayers(league, playerId, playerDate, undefined, { stat })),
+    player: (playerId, stat, keep) =>
+      stamp(keep ? routes.studioPlayersBoard(league, keep, { player: playerId, date: playerDate ?? null, stat: stat ?? null, line: null }) : routes.studioPlayers(league, playerId, playerDate, undefined, { stat })),
     game: (gameId, section, status) => stamp(routes.studioMatchup(league, gameId, date, { section, status })),
   };
 }

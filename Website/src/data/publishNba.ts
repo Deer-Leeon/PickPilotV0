@@ -1,25 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { lineMarkets, moveTime, propSides, type PricedSide } from "./closingPrices";
-import { NBA, SPORTSBOOKS } from "./fixtures/nba/league";
+import { lineMarkets, moveTime, propFeed, propSides, type PricedSide } from "./closingPrices";
+import { NBA } from "./fixtures/nba/league";
 import { NBA_TEAMS } from "./fixtures/nba/teams";
 import type { SavedGameLine } from "./fixtures/nba/realLines";
 import type { SavedNba } from "./savedNba";
+import { BOOK_ROW_ID, propBookRowId, sportsbookRows } from "./sportsbookRows";
 import { bumpDataRevision, readAllRows } from "./supabaseClient";
+import { gameStats, statRows } from "./statRows";
 import { withNbaDatabase } from "./applyNbaSchema";
 
-const BOOK_ID: Record<string, number> = { FD: 1, DK: 2, MGM: 3, CZR: 4, PIN: 5 };
-const STATS = [
-  ["PTS", "Points", "PTS", "counting", ["pts"]],
-  ["AST", "Assists", "AST", "counting", ["ast"]],
-  ["REB", "Rebounds", "REB", "counting", ["reb"]],
-  ["3PM", "Threes", "3PM", "counting", ["fg3m"]],
-  ["PA", "Pts+Ast", "P+A", "combo", ["pts", "ast"]],
-  ["PR", "Pts+Reb", "P+R", "combo", ["pts", "reb"]],
-  ["RA", "Reb+Ast", "R+A", "combo", ["reb", "ast"]],
-  ["PRA", "Pts+Reb+Ast", "P+R+A", "combo", ["pts", "reb", "ast"]],
-  ["DD", "Double-double", "DD", "yes_no", []],
-] as const;
-
+const BOOK_ID: Record<string, number> = BOOK_ROW_ID;
 function slugify(name: string): string {
   const slug = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return slug || "player";
@@ -118,19 +108,8 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     { id: 1, code: "balldontlie", name: "BallDontLie" },
     { id: 2, code: "the_odds_api", name: "The Odds API" },
   ]));
-  await must(await client.from("sportsbook").upsert(SPORTSBOOKS.map((book, index) => ({
-    id: BOOK_ID[book.id],
-    code: book.id,
-    name: book.name,
-    brand_color: book.color,
-    brand_on_color: book.onColor,
-    is_default: true,
-    is_active: true,
-    sort_order: index + 1,
-  }))));
-  await must(await client.from("stat_definition").upsert(STATS.map((stat, index) => ({
-    league_id: 1, code: stat[0], label: stat[1], short_label: stat[2], kind: stat[3], components: [...stat[4]], sort_order: index + 1, is_active: true,
-  }))));
+  await must(await client.from("sportsbook").upsert(sportsbookRows()));
+  await must(await client.from("stat_definition").upsert(statRows()));
   await must(await client.from("rank_metric").upsert({
     code: "def_vs_pos_pts", league_id: 1, label: "Def vs Position", side: "defense", dimension: "position", by_position: true, source: "box_score", unit: "per_game",
   }));
@@ -167,6 +146,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     for (const player of lineup.homePlayers) remember(player.playerId, player.name, player.position, lineup.home, lineup.date);
   }
   for (const entry of saved.injuries.entries) remember(entry.playerId, entry.name, entry.position, entry.team, "9999");
+  for (const row of saved.rosters) remember(row.playerId, row.name, row.position, row.team, "9999");
 
   const slugCount = new Map<string, number[]>();
   for (const [id, person] of people) {
@@ -269,7 +249,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     if (!fixture || !player || !team || !opponent) return [];
     return [{
       fixture_id: fixture, player_id: player, team_id: team, opponent_team_id: opponent, game_date: row.date, is_home: row.team === row.home,
-      min: row.min, pts: row.pts, reb: row.reb, ast: row.ast, fgm: row.fgm, fga: row.fga, fg3m: row.fg3m, fg3a: row.fg3a, ftm: row.ftm, fta: row.fta, tov: row.tov, pf: row.pf,
+      min: row.min, pts: row.pts, reb: row.reb, ast: row.ast, fgm: row.fgm, fga: row.fga, fg3m: row.fg3m, fg3a: row.fg3a, ftm: row.ftm, fta: row.fta, tov: row.tov, pf: row.pf, stats: gameStats(row),
     }];
   }));
   await insertChunks(client, "participation", saved.logs.flatMap((row) => {
@@ -371,7 +351,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     const fixture = fixtureId.get(gameKey(season, prop.date, prop.away, prop.home));
     const player = playerId.get(prop.playerId);
     if (!fixture || !player) return [];
-    return [{ fixture_id: fixture, market_type: "player_prop", player_id: player, stat_code: prop.stat, line_feed: "bdl", is_featured: prop.stat === "PTS" }];
+    return [{ fixture_id: fixture, market_type: "player_prop", player_id: player, stat_code: prop.stat, line_feed: propFeed(prop), is_featured: prop.stat === "PTS" }];
   });
   const createdProps = await insertReturning<{ id: number; fixture_id: number; player_id: number; stat_code: string }>(client, "market", propMarkets, "id,fixture_id,player_id,stat_code");
   const propMarketId = new Map(createdProps.map((row) => [`${row.fixture_id}|${row.player_id}|${row.stat_code}`, row.id]));
@@ -382,10 +362,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     if (!fixture || !player) return [];
     const id = propMarketId.get(`${fixture}|${player}|${prop.stat}`);
     if (!id) return [];
-    return [
-      { market_id: id, sportsbook_id: 1, side: "over", line: prop.line, price_american: prop.over, is_primary: true },
-      { market_id: id, sportsbook_id: 1, side: "under", line: prop.line, price_american: prop.under, is_primary: true },
-    ];
+    return propSides(prop).map((side) => ({ market_id: id, sportsbook_id: propBookRowId(prop), side: side.side, line: side.line, price_american: side.price, is_primary: true }));
   }));
   await insertChunks(client, "offer_change", saved.props.flatMap((prop) => {
     const season = seasonByVendor.get(prop.vendorGameId) ?? 2026;
@@ -396,7 +373,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     const game = scheduleByKey.get(gameKey(season, prop.date, prop.away, prop.home));
     const movedAt = game ? moveTime(prop.live === true, game, Date.now()) : null;
     if (!id || !movedAt) return [];
-    return propSides(prop).map((side) => ({ market_id: id, sportsbook_id: 1, side: side.side, line: side.line, price_american: side.price, changed_at: movedAt }));
+    return propSides(prop).map((side) => ({ market_id: id, sportsbook_id: propBookRowId(prop), side: side.side, line: side.line, price_american: side.price, changed_at: movedAt }));
   }));
   await insertChunks(client, "closing_line", saved.props.flatMap((prop) => {
     const season = seasonByVendor.get(prop.vendorGameId) ?? 2026;
@@ -405,10 +382,7 @@ export async function seedNbaDatabase(client: SupabaseClient, saved: SavedNba): 
     if (!fixture || !player || !prop.live || fixtureStatus.get(fixture) !== "final") return [];
     const id = propMarketId.get(`${fixture}|${player}|${prop.stat}`);
     if (!id) return [];
-    return [
-      { market_id: id, sportsbook_id: 1, side: "over", line: prop.line, price_american: prop.over },
-      { market_id: id, sportsbook_id: 1, side: "under", line: prop.line, price_american: prop.under },
-    ];
+    return propSides(prop).map((side) => ({ market_id: id, sportsbook_id: propBookRowId(prop), side: side.side, line: side.line, price_american: side.price }));
   }));
 
   const reportedAt = saved.injuries.savedAt ?? new Date().toISOString();

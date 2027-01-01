@@ -4,7 +4,7 @@ import { PlayerAvatar } from "@/components/media/PlayerAvatar";
 import { PropLogSummary } from "@/components/research/players/PropLogSummary";
 import { PropPanel } from "@/components/research/prop/PropPanel";
 import type { PlayerResearch, StatId, Team } from "@/data/types";
-import { applyLogFilters, effectiveChoice, exactWindow, serializeLogFilters } from "@/lib/research/logFilters";
+import { applyLogFilters, chartAddress, effectiveChoice } from "@/lib/research/logFilters";
 import { broadcastMarket } from "@/lib/research/broadcast/broadcastProps";
 import { propLogBars } from "@/lib/research/broadcast/propLog";
 import { orderProps } from "@/lib/research/studio/studioPlayer";
@@ -97,9 +97,9 @@ export function CollegeLinedPlayerDetail({
         trends={COLLEGE_TRENDS}
         onStat={(next: StatId) => setStat(next === defaultStat ? null : next)}
         onChoice={(next) => {
-          const preset = exactWindow(next, tonight);
-          setWindow(preset === "prior" ? "season" : preset);
-          setFilters(preset ? null : serializeLogFilters(next));
+          const address = chartAddress(next, tonight, "l10");
+          setWindow(address.window === "prior" ? "season" : address.window);
+          setFilters(address.filters);
         }}
         onTrend={() => undefined}
       />

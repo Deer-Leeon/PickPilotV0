@@ -5,6 +5,7 @@ import { averageLine, matchupSamples, type SampleGame } from "@/lib/research/mat
 import { DEFAULT_SEASON, PRIOR_SEASON, seasonOfDate } from "@/lib/season";
 import { headshotFor } from "./headshots";
 import type { SavedInjuryReport, SavedLineup, SavedLineupPlayer, SavedPlayerGame } from "./realGoat";
+import type { SavedRosterPlayer } from "./realRosters";
 import { played } from "./realGoat";
 
 const SLOTS = ["PG", "SG", "SF", "PF", "C"] as const;
@@ -15,10 +16,11 @@ export interface GoatIndex {
   injuries: ReadonlyMap<string, SavedInjuryReport["entries"][number][]>;
   slugs: ReadonlyMap<number, string>;
   injuriesSaved: boolean;
+  rosters: ReadonlyMap<string, readonly SavedRosterPlayer[]>;
 }
 
 /** One index for the whole schedule, so each game does not scan the files again. */
-export function indexGoat(lineups: readonly SavedLineup[], playerGames: readonly SavedPlayerGame[], injuries: SavedInjuryReport): GoatIndex {
+export function indexGoat(lineups: readonly SavedLineup[], playerGames: readonly SavedPlayerGame[], injuries: SavedInjuryReport, rosters: readonly SavedRosterPlayer[] = []): GoatIndex {
   const byLineup = new Map<string, SavedLineup>();
   for (const lineup of lineups) byLineup.set(`${lineup.date}|${lineup.away}|${lineup.home}`, lineup);
   const logs = new Map<number, SavedPlayerGame[]>();
@@ -34,7 +36,13 @@ export function indexGoat(lineups: readonly SavedLineup[], playerGames: readonly
     if (list) list.push(entry);
     else byTeam.set(entry.team, [entry]);
   }
-  return { lineups: byLineup, logs, injuries: byTeam, slugs: slugsFor(playerGames, lineups, injuries), injuriesSaved: injuries.savedAt !== null };
+  const byRoster = new Map<string, SavedRosterPlayer[]>();
+  for (const row of rosters) {
+    const list = byRoster.get(row.team);
+    if (list) list.push(row);
+    else byRoster.set(row.team, [row]);
+  }
+  return { lineups: byLineup, logs, injuries: byTeam, slugs: slugsFor(playerGames, lineups, injuries, rosters), injuriesSaved: injuries.savedAt !== null, rosters: byRoster };
 }
 
 /**
@@ -237,13 +245,14 @@ export function injuryEntry(entry: SavedInjuryReport["entries"][number], team: T
   };
 }
 
-function slugsFor(playerGames: readonly SavedPlayerGame[], lineups: readonly SavedLineup[], injuries: SavedInjuryReport): Map<number, string> {
+function slugsFor(playerGames: readonly SavedPlayerGame[], lineups: readonly SavedLineup[], injuries: SavedInjuryReport, rosters: readonly SavedRosterPlayer[]): Map<number, string> {
   const names = new Map<number, string>();
   for (const row of playerGames) names.set(row.playerId, row.name);
   for (const lineup of lineups) {
     for (const player of [...lineup.awayPlayers, ...lineup.homePlayers]) names.set(player.playerId, player.name);
   }
   for (const entry of injuries.entries) names.set(entry.playerId, entry.name);
+  for (const row of rosters) names.set(row.playerId, row.name);
   const groups = new Map<string, number[]>();
   for (const [id, name] of names) {
     const slug = slugify(name);

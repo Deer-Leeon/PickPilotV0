@@ -7,6 +7,8 @@ import {
   byMinutes,
   formatInjuryAverages,
   injuryReason,
+  isGLeague,
+  shortInjuryReason,
   INJURY_ROWS_SHOWN,
   INJURY_STATUS_LABELS,
   rankRuledOut,
@@ -143,6 +145,32 @@ describe("injuryReason", () => {
     expect(injuryReason("Grant (calf) has been ruled out for Tuesday's game. He will miss a ninth game due to a left calf strain.")).toBe("Left calf strain");
     expect(injuryReason("Gueye (foot) is ready to begin on-court activities and will be re-evaluated in four weeks.")).toBe("Foot");
     expect(injuryReason("Harris (calf) is out for Tuesday's game. He is still sidelined by the preseason calf strain.")).toBe("Calf strain");
+  });
+
+  it("reads more wordings and longer notes, and drops the day", () => {
+    expect(injuryReason("Johnson will be re-evaluated in 10-14 days due to a sprained left ankle, a reporter says.")).toBe("Sprained left ankle");
+    expect(injuryReason("Head coach Darko Rajakovic said Sunday that Barnes will miss a week due to a right knee hyperextension.")).toBe("Right knee hyperextension");
+    expect(injuryReason("Duren (right hamstring injury management) is out for Wednesday's game.")).toBe("Right hamstring injury management");
+    expect(injuryReason("The Hawks announced Tuesday that McCollum (calf) has progressed.")).toBe("Calf");
+    expect(injuryReason("Krejci underwent surgery on his fractured left ankle Wednesday and will be re-evaluated.")).toBe("Fractured left ankle");
+    expect(injuryReason("Murray will miss one more week as he recovers from a left ankle injury.")).toBe("Left ankle injury");
+  });
+
+  it("gives no short reason from a write-up's opening words", () => {
+    const vague = "Head coach Darko Rajakovic said Sunday that Barnes will miss at least one more week.";
+    expect(injuryReason(vague)).toBe("Head coach Darko Rajakovic said Sunday");
+    expect(shortInjuryReason(vague)).toBeNull();
+    expect(shortInjuryReason("Knee")).toBe("Knee");
+    expect(shortInjuryReason("Rest (2026-12-30, HOU@GSW).")).toBe("Rest");
+  });
+});
+
+describe("isGLeague", () => {
+  it("reads the official line alone", () => {
+    expect(isGLeague("G League - Two-Way (2026-12-10, CHI@ORL).")).toBe(true);
+    expect(isGLeague("G League - On Assignment (2026-12-10, CHI@ORL).")).toBe(true);
+    expect(isGLeague("Injury/Illness - Right Knee Sprain (2026-12-10, CHI@ORL). Prior reporting (2026-12-09): G League call-up.")).toBe(false);
+    expect(isGLeague("G League call-up Howard (knee) is out.")).toBe(false);
   });
 });
 

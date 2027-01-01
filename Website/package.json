@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --port 3002",
     "build": "npm run files && next build",
     "files": "node --no-warnings --experimental-strip-types --import ./scripts/node-ts.mjs scripts/build-studio-files.mts",
-    "start": "next start",
+    "start": "next start --port ${PORT:-3002}",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",

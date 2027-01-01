@@ -27,10 +27,17 @@ export const CLEAR_FILTERS_SCRIPT = `(function () {
       node.checked = false;
       remember(node);
     });
+    document.querySelectorAll("input[data-teammate-any]").forEach(function (node) {
+      node.checked = true;
+      remember(node);
+    });
     document.querySelectorAll('[aria-label="Search filters"]').forEach(function (node) {
       node.value = "";
     });
-    check('input[data-scope="season"]');
+    document.querySelectorAll("input[data-season]").forEach(function (node) {
+      node.checked = node.getAttribute("data-season") === "2026";
+      remember(node);
+    });
     check('input[data-count="10"]');
     check('input[data-window="l10"]');
     var url = new URL(location.href);

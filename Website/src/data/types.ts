@@ -70,7 +70,7 @@ export interface Player {
   headshotKey: string | null;
 }
 
-export type BookId = "FD" | "DK" | "MGM" | "CZR" | "PIN";
+export type BookId = "FD" | "DK" | "MGM" | "CZR" | "PIN" | "FAN" | "BR" | "PRX" | "BAL" | "BW" | "RB" | "PP" | "UD";
 
 /** One posted college player prop. `playerId` is the box-score id, without the `cbb-` prefix. */
 export interface CollegeProp {
@@ -259,12 +259,16 @@ export type TeamProfile = { season: TeamWindowProfile } & Record<Exclude<Compari
 // Player stats, props and research
 // ---------------------------------------------------------------------------
 
-export type StatId = "PTS" | "AST" | "REB" | "3PM" | "PA" | "PR" | "RA" | "PRA" | "DD";
+export type StatId =
+  | "PTS" | "AST" | "REB" | "3PM" | "PA" | "PR" | "RA" | "PRA"
+  | "FTA" | "TOV" | "DD" | "TD" | "STL" | "BLK" | "SB" | "PF"
+  | "FSPP" | "FSUD" | "Q1PTS" | "Q1REB" | "Q1AST" | "H1PTS";
 
 /** Letter grade for a prop. Always computed on the server, never in the UI. */
 export type Grade = "A" | "A-" | "B+" | "B" | "C" | "D+" | "D" | "F";
 
 export interface PriceQuote {
+  /** American odds. 0 on a pick'em site, which posts a line and no price. */
   price: number;
   book: BookId;
 }
@@ -276,7 +280,10 @@ export interface PlayerProp {
   line: number;
   /** Best over price among the user's books. */
   over: PriceQuote;
-  under: PriceQuote;
+  /** Null when only the over, or Yes, is offered. */
+  under: PriceQuote | null;
+  /** A milestone: reaching the whole number above `line`. */
+  milestone?: true;
   grade: Grade | null;
   /** The prop shown next to the player in lineups and rotation tables. */
   isFeatured: boolean;
@@ -304,6 +311,19 @@ export type OppRankMetric =
 
 export type OppRanks = Record<OppRankMetric, number | null>;
 
+/** One ranking window packed the same way as the season-to-date fields. */
+export interface RankWindowPack {
+  dvp: number | null;
+  ranks?: string;
+  def?: string;
+}
+
+export interface RankWindows {
+  l5: RankWindowPack;
+  l10: RankWindowPack;
+  l15: RankWindowPack;
+}
+
 export interface PlayerGameLogEntry {
   id: string;
   /** "2026-10-22" */
@@ -324,14 +344,40 @@ export interface PlayerGameLogEntry {
   fg3m: number;
   fg3a: number;
   ftm: number;
-  fta: number;
-  pf: number;
+  fta: number | null;
+  pf: number | null;
+  /** Absent or null when the box score did not give it, or he sat out that period. */
+  stl?: number | null;
+  blk?: number | null;
+  tov?: number | null;
+  q1p?: number | null;
+  q1r?: number | null;
+  q1a?: number | null;
+  h1p?: number | null;
   /** Usage rate, percent. Null when the feed did not give one. */
   usg: number | null;
   /** Opponent ranks as they stood on the day of the game. */
   oppRanks: OppRanks;
-  /** Injury-report ids of teammates who did not play. */
+  /** The opponent's rank against each other stat, packed by `statDefense`. */
+  def?: string;
+  /** The other F3 opponent ranks, packed by `packFilterRanks`. */
+  ranks?: string;
+  /** L5, L10 and L15 entering ranks. All stays on `oppRanks.dvp`, `def` and `ranks`. */
+  rankWindows?: RankWindows;
+  /** True for a playoff game. Absent when the schedule did not say. */
+  postseason?: boolean;
+  /** His team's final score. Null when the schedule had none. */
+  teamScore?: number | null;
+  /** The opponent's final score. Null when the schedule had none. */
+  oppScore?: number | null;
+  /** Drives to the basket. Null when tracking was not saved. */
+  drives?: number | null;
+  /** Minutes he held the ball. Null when tracking was not saved. */
+  timeOfPoss?: number | null;
+  /** Site ids of teammates inside tenure who did not play. */
   teammatesOut: string[];
+  /** Site ids of teammates inside tenure who played. Absent on a file packed before F5. */
+  teammatesWith?: string[];
 }
 
 /** A game his team played without him. The chart keeps the night and draws no bar. */
@@ -354,6 +400,11 @@ export interface UpcomingGameContext {
   projectedMin: number | null;
   projectedFga: number | null;
   oppRanks: OppRanks;
+  def?: string;
+  /** The other F3 opponent ranks, packed by `packFilterRanks`. */
+  ranks?: string;
+  /** L5, L10 and L15 entering ranks. All stays on `oppRanks.dvp`, `def` and `ranks`. */
+  rankWindows?: RankWindows;
   teammatesOut: string[];
 }
 
@@ -596,6 +647,8 @@ export interface PlayerResearch {
   gameLog: PlayerGameLogEntry[];
   /** Completed games in 2025-26, oldest first. Empty when the game is not in 2026-27. A game he missed is not here. */
   priorLog: PlayerGameLogEntry[];
+  /** Completed games in 2024-25, oldest first. Empty when the game is not in 2026-27. A game he missed is not here. */
+  olderLog: PlayerGameLogEntry[];
   /** Team games in the season on screen he did not play, oldest first. */
   missedLog: MissedGame[];
   upcoming: UpcomingGameContext;
@@ -606,7 +659,7 @@ export interface PlayerResearch {
   rosters: GameRosters<BoardPlayer>;
 }
 
-export type LeaderCategory = "PTS" | "REB" | "AST" | "3PM" | "COMBO" | "TEAM";
+export type LeaderCategory = StatId | "COMBO" | "TEAM";
 
 export interface LeaderRow {
   id: string;

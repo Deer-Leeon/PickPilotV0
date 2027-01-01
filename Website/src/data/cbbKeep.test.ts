@@ -3,6 +3,7 @@ import {
   cbbFinalsMissingBox,
   cbbHorizonDates,
   collegeQuiet,
+  collegeScoreEveryMs,
   dueCbbOddsDates,
   goatDatesForEastern,
   mergeCbbLatestOdds,
@@ -34,6 +35,13 @@ function odds(gameId: string, date: string, line: number): SavedCbbOdds {
     total: { over: { line: 140.5, price: -110 }, under: { line: 140.5, price: -110 } },
   };
 }
+
+describe("college scores", () => {
+  it("asks every minute while busy, and every five minutes when quiet", () => {
+    expect(collegeScoreEveryMs(false)).toBe(60_000);
+    expect(collegeScoreEveryMs(true)).toBe(5 * 60_000);
+  });
+});
 
 describe("college quiet", () => {
   it("stays fast while a college game is live, even when the NBA night is idle", () => {

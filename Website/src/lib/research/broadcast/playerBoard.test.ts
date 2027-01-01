@@ -3,8 +3,10 @@ import type { Grade, OppRanks, StatId } from "@/data/types";
 import { studioLinks } from "@/lib/routes";
 import type { PropLogGame } from "./propLog";
 import type { BroadcastPropGame, BroadcastPropPlayer } from "./broadcastProps";
-import { boardRows, leaguePerformers, topPerformers, visibleBoard } from "./playerBoard";
-import { playerBoardStandOuts } from "../standOuts/playerBoard";
+import type { PlayerResearch } from "@/data/types";
+import { boardRows, leaguePerformers, postedBoardProps, rowForStat, topPerformers, type BoardRow } from "./playerBoard";
+import { packBoardRows, unpackBoardRows, type PackedBoardRow } from "./boardRowPack";
+import { filteredBoardStandOuts, playerBoardStandOuts } from "../standOuts/playerBoard";
 import { FIGURE_MAX_LENGTH, MIN_STAND_OUT_SAMPLE } from "../standOuts/standOut";
 
 function log(values: number[]): PropLogGame[] {
@@ -22,7 +24,7 @@ function player(
   id: string,
   stat: StatId | null,
   values: number[],
-  options: { line?: number; grade?: Grade; home?: boolean; rank?: number | null; price?: number; name?: string } = {},
+  options: { line?: number; grade?: Grade; home?: boolean; rank?: number | null; price?: number; under?: number; name?: string } = {},
 ): BroadcastPropPlayer {
   const line = options.line ?? 10.5;
   return {
@@ -33,7 +35,7 @@ function player(
     teamAbbr: options.home ? "BOS" : "NYK",
     opponentAbbr: options.home ? "NYK" : "BOS",
     isHome: options.home ?? false,
-    prop: stat ? { stat, line, grade: options.grade ?? "B", overPrice: options.price ?? -110, overBook: "FD", underPrice: -110, underBook: "FD" } : null,
+    prop: stat ? { stat, line, grade: options.grade ?? "B", overPrice: options.price ?? -110, overBook: "FD", underPrice: options.under ?? -110, underBook: "FD" } : null,
     hits: null,
     log: log(values),
     impactNote: null,
@@ -41,7 +43,6 @@ function player(
     zones: [],
     opponentDefRank: null,
     opponentName: null,
-    out: false,
   };
 }
 
@@ -64,6 +65,8 @@ function ranks(partial: Partial<OppRanks> = {}): OppRanks {
     ...partial,
   };
 }
+
+const on = (rows: BoardRow[], stat: StatId) => rows.map((row) => rowForStat(row, stat));
 
 function slate(players: BroadcastPropPlayer[]): BroadcastPropGame[] {
   return [{ id: "nyk-bos", label: "NYK @ BOS", awayAbbr: "NYK", homeAbbr: "BOS", tip: "7:00 PM", lineup: "confirmed", players }];
@@ -113,8 +116,8 @@ describe("board rows", () => {
           "low",
           {
             props: [
-              { stat: "PTS", line: 9.5, overPrice: -110, grade: "B" },
-              { stat: "REB", line: 4.5, overPrice: -120, grade: "A" },
+              { stat: "PTS", line: 9.5, overPrice: -110, underPrice: -110, grade: "B" },
+              { stat: "REB", line: 4.5, overPrice: -120, underPrice: 100, grade: "A" },
             ],
             ranks: ranks({ defRtg: 28, rebAllowed: 4 }),
           },
@@ -122,28 +125,24 @@ describe("board rows", () => {
         ["open", { props: [], ranks: ranks({ defRtg: 12, rebAllowed: 22 }) }],
       ]),
     );
-    const reb = visibleBoard(rows, "", "REB", "slate");
+    const reb = on(rows, "REB");
     expect(reb.map((row) => row.id)).toEqual(["low", "open"]);
-    expect(reb[0]).toMatchObject({ stat: "REB", line: 4.5, overPrice: -120, grade: "A", defenseRank: 4, rate: 1, hits: 5, total: 5 });
+    expect(reb[0]).toMatchObject({ stat: "REB", line: 4.5, overPrice: -120, underPrice: 100, grade: "A", defenseRank: 4, rate: 1, hits: 5, total: 5 });
     expect(reb[1]).toMatchObject({ stat: "REB", line: null, rate: null, defenseRank: 22 });
     expect(reb[1]!.bars.every(([, hit]) => hit === null)).toBe(true);
-    expect(visibleBoard(rows, "", "PTS", "slate")[1]).toMatchObject({ line: null, defenseRank: 12 });
+    expect(on(rows, "PTS")[1]).toMatchObject({ line: null, defenseRank: 12 });
     expect(topPerformers(reb).map((row) => row.id)).toEqual(["low"]);
   });
 
-  it("filters by name and sorts a missing rate or grade last", () => {
-    const rows = boardRows(
-      slate([
-        player("low", "PTS", [12, 8, 8, 8, 8], { grade: "A", name: "Aaron Low" }),
-        player("high", "REB", [20, 20, 20, 20, 20], { grade: "C", name: "Zoe High" }),
-        player("none", null, [], { name: "Mia None" }),
-      ]),
-    );
-    expect(visibleBoard(rows, " high ", "ALL", "slate").map((row) => row.id)).toEqual(["high"]);
-    expect(visibleBoard(rows, "", "PTS", "slate").map((row) => row.id)).toEqual(["low", "high", "none"]);
-    expect(visibleBoard(rows, "", "PTS", "slate")[1]).toMatchObject({ id: "high", line: null, rate: null, stat: "PTS" });
-    expect(visibleBoard(rows, "", "ALL", "hitRate").map((row) => row.id)).toEqual(["high", "low", "none"]);
-    expect(visibleBoard(rows, "", "ALL", "grade").map((row) => row.id)).toEqual(["low", "high", "none"]);
+  it("carries both prices for every stat, and a stored 0 stays empty", () => {
+    const prop = (stat: StatId, over: number, under: number) => ({ stat, line: 5.5, over: { price: over, book: "FD" }, under: { price: under, book: "FD" }, grade: null });
+    const research = { props: [prop("PTS", -105, -115), prop("PRA", 120, -150), prop("AST", -110, 0)], upcoming: { oppRanks: null } } as unknown as PlayerResearch;
+    const [row, alone] = boardRows(slate([player("a", "PTS", [10]), player("b", "REB", [10], { under: 130 })]), postedBoardProps({ a: research }));
+    expect(row).toMatchObject({ overPrice: -105, underPrice: -115 });
+    expect(row!.byStat.PRA).toMatchObject({ overPrice: 120, underPrice: -150 });
+    expect(row!.byStat.AST!.underPrice).toBeNull();
+    expect(row!.byStat.REB!.underPrice).toBeNull();
+    expect(alone!.underPrice).toBe(130);
   });
 
   it("leaves a run shorter than five out of the strip", () => {
@@ -155,7 +154,7 @@ describe("board rows", () => {
       ]),
     );
     expect(topPerformers(rows).map((row) => row.id)).toEqual(["best", "long"]);
-    expect(topPerformers(visibleBoard(rows, "", "REB", "hitRate"))).toEqual([]);
+    expect(topPerformers(on(rows, "REB"))).toEqual([]);
   });
 
   it("returns every qualifier, in the same order, when the count covers the list", () => {
@@ -196,6 +195,7 @@ describe("league performers", () => {
     ]);
     const picked = leaguePerformers(games, dates);
     expect(picked.rows.map((row) => row.id)).toEqual(["best", "next", "third", "rest", "again"]);
+    expect(picked.rows.every((row) => row.log === undefined)).toBe(true);
     expect(picked.dates).toEqual({
       best: "2026-12-06",
       next: "2026-12-06",
@@ -225,7 +225,7 @@ describe("player board stand outs", () => {
       subject: "Hot Hand",
       figure: "80%",
       href: links.player("hot", "PTS"),
-      targets: ["player:hot"],
+      targets: ["prop:hot:PTS", "player:hot"],
     });
     expect(items[0]!.text).toBe("Over 10.5 PTS · 8 of 10 last 10");
     expect(items[1]).toMatchObject({ tone: "good", figure: "#26", text: "Soft matchup", subject: "Hot Hand" });
@@ -236,5 +236,76 @@ describe("player board stand outs", () => {
       const record = item.text.match(/(\d+) of (\d+)/);
       if (record) expect(Number(record[2])).toBeGreaterThanOrEqual(MIN_STAND_OUT_SAMPLE);
     }
+  });
+
+  it("follows the filters, names the sample and keeps one finding per player", () => {
+    const posting = { props: [{ stat: "PTS" as const, line: 10.5, overPrice: -110, underPrice: -110, grade: null }, { stat: "AST" as const, line: 5.5, overPrice: -110, underPrice: -110, grade: null }], ranks: null };
+    const rows = boardRows(slate([player("hot", "PTS", Array(30).fill(20))]), new Map([["hot", posting]]));
+    const items = filteredBoardStandOuts(rows, { cats: "PTS,AST", sample: "l15" }, links);
+    expect(items).toHaveLength(1);
+    expect(items[0]!.text).toBe("Over 10.5 PTS · 15 of 15 last 15");
+    expect(items[0]!.href).toContain("filters=n%3A15");
+    expect(items[0]!.href).toContain("sample=l15");
+    expect(filteredBoardStandOuts(rows, { cats: "AST", sample: "season" }, links)[0]!.text).toBe("Over 5.5 AST · 30 of 30 this season");
+    expect(filteredBoardStandOuts(rows, { cats: "REB" }, links)).toEqual([]);
+  });
+});
+
+describe("packed board rows", () => {
+  it("carries the combo stats and still reads a row packed before them", () => {
+    const rows = boardRows(slate([player("a", "PRA", [10, 20]), player("b", "PTS", [10, 20])]));
+    expect(rows[0]!.byStat.PRA).toMatchObject({ stat: "PRA", line: 10.5 });
+    expect(rows[1]!.byStat.PR).toMatchObject({ stat: "PR", line: null });
+    const packed = packBoardRows(rows);
+    expect(unpackBoardRows(packed)).toEqual(rows);
+    // A site from before the combo stats reads the featured one here.
+    expect(packed[0]!.own).toEqual(packed[0]!.views[7]);
+    const older = packed.map((row) => ({ ...row, views: row.views.slice(0, 5) }));
+    const [a, b] = unpackBoardRows(older);
+    expect(a).toMatchObject({ stat: "PRA", line: 10.5 });
+    expect(b!.byStat.PRA).toBeUndefined();
+    expect(rowForStat(b!, "PRA")).toBe(b);
+  });
+
+  it("carries each stat's own book through packing", () => {
+    const prop = (stat: StatId, book: string) => ({ stat, line: 5.5, over: { price: -110, book }, under: { price: -110, book }, grade: null });
+    const research = { props: [prop("PTS", "FD"), prop("AST", "DK")], upcoming: { oppRanks: null } } as unknown as PlayerResearch;
+    const rows = boardRows(slate([player("a", "PTS", [10]), player("b", "REB", [10])]), postedBoardProps({ a: research }));
+    expect(rows[1]!.book).toBe("FD");
+    const packed = packBoardRows(rows);
+    expect(packed[0]!.views[2]![8]).toBe("DK");
+    const [row] = unpackBoardRows(packed);
+    expect(row).toEqual(rows[0]);
+    expect(rowForStat(row!, "AST").book).toBe("DK");
+    expect(rowForStat(row!, "REB").book).toBeNull();
+
+    // An older row where only the featured stat was filled in.
+    const views = packed[0]!.views.map((view, at) => (at === 0 ? view : (view.slice(0, 7) as typeof view)));
+    const [partly] = unpackBoardRows([{ ...packed[0]!, views }]);
+    expect(partly!.book).toBe("FD");
+    expect(rowForStat(partly!, "AST").book).toBeNull();
+  });
+
+  it("carries the under price, and leaves it out of a row packed before it", () => {
+    const rows = boardRows(slate([player("a", "PRA", [10, 20], { under: 125 })]));
+    const [packed] = packBoardRows(rows);
+    expect(packed!.views[7]![7]).toBe(125);
+    expect(unpackBoardRows([packed!])).toEqual(rows);
+    const cut = (view: PackedBoardRow["views"][number]) => view.slice(0, 7) as typeof view;
+    const [older] = unpackBoardRows([{ ...packed!, views: packed!.views.map(cut), own: cut(packed!.own!) }]);
+    expect(older).toMatchObject({ stat: "PRA", overPrice: -110 });
+    expect(older).not.toHaveProperty("underPrice");
+    expect(older!.byStat.PTS).not.toHaveProperty("underPrice");
+  });
+
+  it("carries the whole season's log, and reads a row packed before it", () => {
+    const rows = boardRows(slate([player("a", "PTS", Array.from({ length: 30 }, (_, index) => index))]));
+    const [packed] = packBoardRows(rows);
+    expect(packed!.log).toHaveLength(30);
+    const older = { ...packed! };
+    delete older.log;
+    const [read] = unpackBoardRows([older]);
+    expect(read!.log).toBeUndefined();
+    expect(read!.bars).toHaveLength(10);
   });
 });

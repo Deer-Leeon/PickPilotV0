@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./phoneTest";
+import { expect, test, waitForHydrated, type Page } from "./phoneTest";
 
 /**
  * Rule 12: a Players tap shows the named person at once. A performer on
@@ -12,6 +12,7 @@ async function open(page: Page, path: string) {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await expect(tabBar(page)).toBeVisible();
   await expect(page.locator('[role="status"][aria-label^="Loading"]')).toHaveCount(0);
+  await waitForHydrated(page);
 }
 
 async function openPerformers(page: Page) {

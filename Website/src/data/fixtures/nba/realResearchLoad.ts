@@ -21,6 +21,8 @@ export function loadRealResearchInput(): RealResearchInput {
       zones: saved.zones,
       averages: saved.averages,
       advanced: saved.advanced,
+      tracking: saved.tracking,
+      schedule: saved.schedule,
     };
     inputRevision = revision;
     profilesBySeason.clear();

@@ -26,7 +26,7 @@ writeFileSync(
   wrapper,
   `#!/bin/zsh
 echo "start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-cd ${JSON.stringify(home)} || exit 1
+cd ${JSON.stringify(root)} || exit 1
 ${JSON.stringify(node)} --experimental-strip-types --import ${JSON.stringify(resolve(root, "Website/scripts/node-ts.mjs"))} ${JSON.stringify(resolve(root, "scripts/keep-current.mts"))} &
 child=$!
 trap 'kill -TERM $child 2>/dev/null; exit 0' TERM INT
@@ -41,7 +41,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   fi
   sleep 1
 done
-echo "macOS is not letting this login job read the external disk. In System Settings, Privacy and Security, Full Disk Access, add ${node} and run the installer again."
+echo "The updater did not start. See ${JSON.stringify(log)} and ${JSON.stringify(errors)}."
 kill -TERM $child 2>/dev/null
 exit 1
 `,
@@ -59,7 +59,7 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
     <string>${wrapper}</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>${home}</string>
+  <string>${root}</string>
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ensureSavedNbaFromFiles } from "../savedNba";
 import { readNbaPlayTapes } from "./build";
-import { changedNights, expiredFiles, mergeFiles, nextRevision, nbaPlaysDigest, parsePublishState, publishInputs, NEW_STATE, type PublishInputs } from "./publish";
+import { changedNights, dailyPassDue, expiredFiles, fullPassDue, PUBLISH_BUILD, mergeFiles, nextRevision, nbaPlaysDigest, parsePublishState, publishInputs, rebuildDue, NEW_STATE, type PublishInputs } from "./publish";
 import { publishWait } from "./publishWait";
 
 const NIGHTS = ["2026-12-20", "2026-12-22", "2026-12-23", "2026-12-28", "2027-01-05"];
@@ -95,6 +95,18 @@ it("changes when a live tape is rewritten", () => {
 it("starts over when the state is unreadable or from another format", () => {
   expect(parsePublishState("{")).toBe(NEW_STATE);
   expect(parsePublishState('{"format":-1}')).toBe(NEW_STATE);
+});
+
+it("builds every night again soon after the build number is raised", () => {
+  const now = 1_000_000_000;
+  const recent = { ...NEW_STATE, fullAt: now - 60_000 };
+  expect(rebuildDue(recent)).toBe(true);
+  expect(rebuildDue({ ...recent, build: PUBLISH_BUILD })).toBe(false);
+  expect(dailyPassDue(recent, now)).toBe(true);
+  expect(dailyPassDue({ ...recent, build: PUBLISH_BUILD }, now)).toBe(false);
+  expect(dailyPassDue({ ...recent, build: PUBLISH_BUILD }, now + 21 * 60 * 60_000)).toBe(true);
+  // An early pass must not clear out files a page may still be reading.
+  expect(fullPassDue(recent, now)).toBe(false);
 });
 
 it("waits longer after each failed publish", () => {

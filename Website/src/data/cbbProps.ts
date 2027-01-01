@@ -3,6 +3,7 @@
  * rows. Tests never call the vendor. The website reads the saved file.
  */
 
+import type { OddsApiEvent, OddsApiEventOdds, OddsApiMarket } from "./oddsApi";
 import type { BookId } from "./types";
 import type { SavedCbbGame, SavedCbbPlayerGame, SavedCbbProp, SavedCbbTeam } from "./fixtures/cbb/savedCbb";
 
@@ -41,33 +42,7 @@ const BOOK_ID: Record<string, BookId> = {
 
 const PREFERRED_BOOKS = ["fanduel", "draftkings", "betmgm"] as const;
 
-export interface OddsApiEvent {
-  id: string;
-  commence_time: string;
-  home_team: string;
-  away_team: string;
-}
-
-export interface OddsApiOutcome {
-  name: string;
-  description?: string;
-  price: number;
-  point?: number;
-}
-
-export interface OddsApiMarket {
-  key: string;
-  outcomes: readonly OddsApiOutcome[];
-}
-
-export interface OddsApiBookmaker {
-  key: string;
-  markets: readonly OddsApiMarket[];
-}
-
-export interface OddsApiEventOdds extends OddsApiEvent {
-  bookmakers: readonly OddsApiBookmaker[];
-}
+export type { OddsApiBookmaker, OddsApiEvent, OddsApiEventOdds, OddsApiMarket, OddsApiOutcome } from "./oddsApi";
 
 export interface CbbPropMatch {
   event: OddsApiEvent;

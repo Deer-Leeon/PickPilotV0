@@ -25,11 +25,16 @@ export function formatMonthDay(isoDate: string): { month: string; day: string } 
   return { month: MONTHS[month - 1] ?? "", day: String(day) };
 }
 
+/** "2026-11-14" -> "Sat" */
+export function formatWeekday(isoDate: string): string {
+  const { year, month, day } = parseIsoDate(isoDate);
+  return WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? "";
+}
+
 /** "2026-11-14" -> "Sat Nov 14" */
 export function formatWeekdayDate(isoDate: string): string {
-  const { year, month, day } = parseIsoDate(isoDate);
-  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  return `${WEEKDAYS[weekday]} ${MONTHS[month - 1]} ${day}`;
+  const { month, day } = parseIsoDate(isoDate);
+  return `${formatWeekday(isoDate)} ${MONTHS[month - 1]} ${day}`;
 }
 
 /** A night of the slate in a date menu: "Tonight" only for today, otherwise "Sat Nov 14". */

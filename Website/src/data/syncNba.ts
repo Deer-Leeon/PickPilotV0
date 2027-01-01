@@ -1,13 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { lineGame, lineMarkets, moveTime, pricedGame, propGame, propSides, type PricedSide } from "./closingPrices";
+import { isCoreStat } from "../lib/research/stats";
+import { gameStats, statRows } from "./statRows";
+import { lineGame, lineMarkets, moveTime, pricedGame, propFeed, propGame, propSides, type PricedSide } from "./closingPrices";
 import type { SavedGameLine } from "./fixtures/nba/realLines";
 import { seedNbaDatabase } from "./publishNba";
 import type { SavedNba } from "./savedNba";
+import { BOOK_ROW_ID, propBookRowId, sportsbookRows } from "./sportsbookRows";
 import { readAllRows, readRowsIn } from "./supabaseClient";
 import { tableNeeds, withClosingLookups, type TableNeeds } from "./tableNeeds";
 
-const BOOK_ID: Record<string, number> = { FD: 1, DK: 2, MGM: 3, CZR: 4, PIN: 5 };
-const FANDUEL = 1;
+const BOOK_ID: Record<string, number> = BOOK_ROW_ID;
 
 function gameKey(season: number, date: string, away: string, home: string): string {
   return `${season}|${date}|${away}|${home}`;
@@ -113,6 +115,7 @@ async function ensurePlayers(client: SupabaseClient, saved: SavedNba, maps: Maps
     for (const player of lineup.homePlayers) remember(player.playerId, player.name, player.position, lineup.home, lineup.date);
   }
   for (const entry of saved.injuries.entries) remember(entry.playerId, entry.name, entry.position, entry.team, "9999");
+  for (const row of saved.rosters) remember(row.playerId, row.name, row.position, row.team, "9999");
 
   const missing = [...people.entries()].filter(([vendorId]) => !maps.playerId.has(vendorId));
   if (missing.length === 0) return;
@@ -226,7 +229,7 @@ async function syncLogs(client: SupabaseClient, saved: SavedNba, maps: Maps): Pr
       if (!fixture || !player || !team || !opponent) return [];
       return [{
         fixture_id: fixture, player_id: player, team_id: team, opponent_team_id: opponent, game_date: row.date, is_home: row.team === row.home,
-        min: row.min, pts: row.pts, reb: row.reb, ast: row.ast, fgm: row.fgm, fga: row.fga, fg3m: row.fg3m, fg3a: row.fg3a, ftm: row.ftm, fta: row.fta, tov: row.tov, pf: row.pf,
+        min: row.min, pts: row.pts, reb: row.reb, ast: row.ast, fgm: row.fgm, fga: row.fga, fg3m: row.fg3m, fg3a: row.fg3a, ftm: row.ftm, fta: row.fta, tov: row.tov, pf: row.pf, stats: gameStats(row),
       }];
     }),
     "fixture_id,player_id",
@@ -327,7 +330,7 @@ interface OfferState {
   book: number;
   side: string;
   line: number;
-  price: number;
+  price: number | null;
 }
 
 interface OfferBook {
@@ -376,7 +379,7 @@ async function storedMarkets(client: SupabaseClient, fixtures: readonly number[]
 
 /** The prices stored for these markets, by market, book and side. */
 async function storedPrices(client: SupabaseClient, table: "offer_current" | "closing_line", markets: readonly number[]): Promise<Map<string, OfferState>> {
-  type PriceRow = { market_id: number; sportsbook_id: number | null; side: string; line: string | number; price_american: number };
+  type PriceRow = { market_id: number; sportsbook_id: number | null; side: string; line: string | number; price_american: number | null };
   const prices = new Map<string, OfferState>();
   for (const row of await readRowsIn<PriceRow>(client, table, "market_id,sportsbook_id,side,line,price_american", "market_id", markets)) {
     if (row.sportsbook_id === null) continue;
@@ -449,16 +452,20 @@ function propFixtures(saved: SavedNba, maps: Maps): (prop: SavedNba["props"][num
 
 async function syncProps(client: SupabaseClient, props: SavedNba["props"], saved: SavedNba, maps: Maps, book: OfferBook, ids: Map<string, number>): Promise<void> {
   const fixtureOf = propFixtures(saved, maps);
+  // A database seeded before a book was added has no row for it.
+  if (props.some((prop) => prop.book)) await upsertChunks(client, "sportsbook", sportsbookRows(), "id");
+  if (props.some((prop) => !isCoreStat(prop.stat))) await upsertChunks(client, "stat_definition", statRows(), "league_id,code");
   for (const prop of props) {
     const fixture = fixtureOf(prop);
     const player = maps.playerId.get(prop.playerId);
-    if (!fixture || !player) continue;
-    const key = `${fixture}|${player}|${prop.stat}|bdl`;
+    const sportsbook = propBookRowId(prop);
+    if (!fixture || !player || !sportsbook) continue;
+    const key = `${fixture}|${player}|${prop.stat}|${propFeed(prop)}`;
     let marketId = ids.get(key);
     if (!marketId) {
       const { data, error } = await client
         .from("market")
-        .insert({ fixture_id: fixture, market_type: "player_prop", player_id: player, stat_code: prop.stat, line_feed: "bdl", is_featured: prop.stat === "PTS" })
+        .insert({ fixture_id: fixture, market_type: "player_prop", player_id: player, stat_code: prop.stat, line_feed: propFeed(prop), is_featured: prop.stat === "PTS" })
         .select("id")
         .single();
       if (error || !data) throw new Error(error?.message ?? "prop market insert failed");
@@ -466,7 +473,7 @@ async function syncProps(client: SupabaseClient, props: SavedNba["props"], saved
       ids.set(key, marketId);
     }
     const moved = movedAt(maps, fixture, prop.live === true);
-    for (const side of propSides(prop)) await writeOffer(client, book, marketId, FANDUEL, side, moved);
+    for (const side of propSides(prop)) await writeOffer(client, book, marketId, sportsbook, side, moved);
   }
   await flushOffers(client, book);
 }
@@ -497,7 +504,7 @@ async function syncClosing(client: SupabaseClient, saved: SavedNba, maps: Maps, 
   for (const line of lines) {
     for (const market of lineMarkets(line)) close(game.get(`${lineFixture(line, saved, maps)}|${market.type}|bdl`), BOOK_ID[line.book], market.sides);
   }
-  for (const prop of props) close(propIds.get(`${fixtureOf(prop)}|${maps.playerId.get(prop.playerId)}|${prop.stat}|bdl`), FANDUEL, propSides(prop));
+  for (const prop of props) close(propIds.get(`${fixtureOf(prop)}|${maps.playerId.get(prop.playerId)}|${prop.stat}|${propFeed(prop)}`), propBookRowId(prop), propSides(prop));
   await upsertChunks(client, "closing_line", rows, "market_id,sportsbook_id,side");
 }
 

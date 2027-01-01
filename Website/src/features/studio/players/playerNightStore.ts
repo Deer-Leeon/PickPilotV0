@@ -16,9 +16,11 @@ export interface PlayerNight {
   fallbackId: string | null;
   research: Readonly<Record<string, PlayerResearch>>;
   featured: Readonly<Record<string, StatId>>;
+  /** The stats the night offers. */
+  offered?: readonly StatId[];
   /** Players asked for by name. One of them with no research has none. */
   settled: ReadonlySet<string>;
-  /** Board findings for this night, used when the address names no player. */
+  /** Board findings for this night, or the one game it is narrowed to, used when the address names no player. */
   board: readonly StandOut[];
 }
 
@@ -35,6 +37,11 @@ export function mergePlayerResearch(
     changed = true;
   }
   return changed ? research : current;
+}
+
+/** The research of these players alone. */
+export function researchOf(all: Readonly<Record<string, PlayerResearch>>, ids: readonly string[]): PlayerResearch[] {
+  return ids.flatMap((id) => all[id] ?? []);
 }
 
 /** The address still names this night. Tonight may be omitted or written out. */

@@ -25,8 +25,8 @@ export async function downloadRevision(client: SupabaseClient, signal?: AbortSig
   return data ? parseStudioRevision(await data.text()) : null;
 }
 
-export async function downloadStudioFile(client: SupabaseClient, hash: string, bucketName = NBA_SNAPSHOT_BUCKET): Promise<Uint8Array> {
-  const { data, error } = await bucket(client, bucketName).download(`${FILES}/${hash}`);
+export async function downloadStudioFile(client: SupabaseClient, hash: string, signal?: AbortSignal, bucketName = NBA_SNAPSHOT_BUCKET): Promise<Uint8Array> {
+  const { data, error } = await bucket(client, bucketName).download(`${FILES}/${hash}`, undefined, { signal });
   if (error || !data) throw new Error(error?.message ?? `Studio file ${hash} did not download.`);
   return new Uint8Array(await data.arrayBuffer());
 }

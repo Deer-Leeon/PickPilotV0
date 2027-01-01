@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Fresh clone checklist
 
-`DEVICES.md` at the repo root is the list of what a second machine still needs after `git clone`. Both devices share one copy on `home`; that file is how the list stays honest.
+`DEVICES.md` at the repo root is the list of what a second machine still needs after `git clone`. Each machine keeps its own clone; that file is how the list stays honest.
 
 Update `DEVICES.md` in the same change when you add any of these:
 

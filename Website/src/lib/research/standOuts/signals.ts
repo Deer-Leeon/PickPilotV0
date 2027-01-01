@@ -1,7 +1,8 @@
 import type { PlayerGameLogEntry, StatId } from "@/data/types";
 import { lastName } from "@/lib/format";
 import { average, takeSample } from "../sample";
-import { getStatValue, hasAverage, statNoun } from "../stats";
+import { hasForm, statNoun, statValues } from "../stats";
+import { teammatePlayed, teammateSat } from "../teammates";
 import { formSwing, type FormSwing, type StandOutTone } from "./standOut";
 
 /**
@@ -39,8 +40,8 @@ export interface TeammateSplit {
 
 /** How the player has done in the games a teammate missed against the games he played, when far enough apart to call. */
 export function teammateSplit(gameLog: readonly PlayerGameLogEntry[], stat: StatId, teammateId: string): TeammateSplit | null {
-  const without = gameLog.filter((game) => game.teammatesOut.includes(teammateId)).map((game) => getStatValue(game, stat));
-  const withHim = gameLog.filter((game) => !game.teammatesOut.includes(teammateId)).map((game) => getStatValue(game, stat));
+  const without = statValues(gameLog.filter((game) => teammateSat(game, teammateId)), stat);
+  const withHim = statValues(gameLog.filter((game) => teammatePlayed(game, teammateId)), stat);
   if (without.length < MIN_SPLIT_GAMES || withHim.length < MIN_SPLIT_GAMES) return null;
   const apart = average(without);
   const together = average(withHim);
@@ -79,11 +80,11 @@ export interface TeammateAbsence {
  * with no average, such as a double-double, returns nothing.
  */
 export function teammateAbsences(gameLog: readonly PlayerGameLogEntry[], stat: StatId, teammates: readonly AbsenceTeammate[]): TeammateAbsence[] {
-  if (!hasAverage(stat)) return [];
+  if (!hasForm(stat)) return [];
   const lines: TeammateAbsence[] = [];
   for (const teammate of teammates) {
-    const without = gameLog.filter((game) => game.teammatesOut.includes(teammate.id)).map((game) => getStatValue(game, stat));
-    const withHim = gameLog.filter((game) => !game.teammatesOut.includes(teammate.id)).map((game) => getStatValue(game, stat));
+    const without = statValues(gameLog.filter((game) => teammateSat(game, teammate.id)), stat);
+    const withHim = statValues(gameLog.filter((game) => teammatePlayed(game, teammate.id)), stat);
     if (without.length < MIN_SPLIT_GAMES || withHim.length < MIN_SPLIT_GAMES) continue;
     const apart = average(without);
     const together = average(withHim);

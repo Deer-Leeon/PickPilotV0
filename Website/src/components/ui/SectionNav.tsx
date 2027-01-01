@@ -43,7 +43,7 @@ export function SectionNav<T extends string>({ label, items, active, elementId, 
           href={`#${elementId(item.id)}`}
           aria-current={item.id === active ? "location" : undefined}
           onClick={(event) => select(event, item.id)}
-          className={cn(tabClass(item.id === active, size), "mb-0 inline-flex h-11 shrink-0 items-center py-0", stretch && "flex-1 justify-center px-2")}
+          className={cn(tabClass(item.id === active, size), "inline-flex h-11 shrink-0 items-center py-0", stretch && "flex-1 justify-center px-2")}
         >
           {item.label}
         </a>

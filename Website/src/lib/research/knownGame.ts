@@ -201,6 +201,7 @@ function research(player: Player, club: Team, opponent: Team, isHome: boolean, z
     props: [prop(player.id, "PTS", player.id === tatum.id ? 28.5 : 26.5, "B", true), prop(player.id, "AST", 5.5, "B", false)],
     gameLog: gameLog(player.id),
     priorLog: [],
+    olderLog: [],
     missedLog: [],
     upcoming: { gameId: SAMPLE_GAME.id, date: SAMPLE_GAME.date, opponentAbbr: opponent.abbr, isHome, restDays: 2, projectedMin: null, projectedFga: null, oppRanks: RANKS, teammatesOut: [] },
     shotProfile: profile(zones),

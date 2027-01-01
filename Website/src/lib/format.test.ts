@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGameCount, formatGamesBehind, formatMonthDay, formatOrdinal, formatSlateDate, formatStreak, formatWinPct } from "./format";
+import { formatGameCount, formatGamesBehind, formatMonthDay, formatOrdinal, formatSlateDate, formatStreak, formatWeekday, formatWeekdayDate, formatWinPct } from "./format";
 
 describe("formatStreak", () => {
   it("writes the side and the length", () => {
@@ -60,5 +60,13 @@ describe("formatSlateDate", () => {
   it("counts the games in the singular for one", () => {
     expect(formatGameCount({ gameCount: 1 })).toBe("1 game");
     expect(formatGameCount({ gameCount: 6 })).toBe("6 games");
+  });
+});
+
+describe("formatWeekday", () => {
+  it("names the day of the week, and the dated form starts with it", () => {
+    expect(formatWeekday("2026-11-14")).toBe("Sat");
+    expect(formatWeekday("2026-12-30")).toBe("Wed");
+    expect(formatWeekdayDate("2026-11-14")).toBe("Sat Nov 14");
   });
 });

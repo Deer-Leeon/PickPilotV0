@@ -56,6 +56,7 @@ describe("college Players seed", () => {
     });
     expect(research?.props.some((prop) => prop.stat === "PTS" && prop.line === 16.5 && prop.grade === null)).toBe(true);
     expect(research?.priorLog).toEqual([]);
+    expect(research?.olderLog).toEqual([]);
     expect(research?.gameLog.length).toBeGreaterThanOrEqual(8);
     expect(research?.player.headshotKey).toBeNull();
   });

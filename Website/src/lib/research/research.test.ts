@@ -24,17 +24,18 @@ describe("stats", () => {
   });
 
   it("counts a double-double only when two categories reach ten", () => {
-    expect(isDoubleDouble(game)).toBe(true);
-    expect(getStatValue(game, "DD")).toBe(1);
-    expect(isDoubleDouble({ pts: 37, reb: 4, ast: 9, threes: 8 })).toBe(false);
-    expect(getStatValue({ pts: 9, reb: 14, ast: 2, threes: 0 }, "DD")).toBe(0);
+    const full = { stl: 1, blk: 0 };
+    expect(isDoubleDouble({ ...game, ...full })).toBe(true);
+    expect(getStatValue({ ...game, ...full }, "DD")).toBe(1);
+    expect(isDoubleDouble({ pts: 37, reb: 4, ast: 9, threes: 8, ...full })).toBe(false);
+    expect(getStatValue({ pts: 9, reb: 14, ast: 2, threes: 0, ...full }, "DD")).toBe(0);
   });
 
   it("formats prop labels", () => {
     expect(formatPropLine(14.5, "RA")).toBe("14.5 R+A");
     expect(formatPropTitle("Jayson Tatum", "Over", 28.5, "PTS")).toBe("Jayson Tatum Over 28.5 PTS");
     expect(isStatId("PRA")).toBe(true);
-    expect(isStatId("STL")).toBe(false);
+    expect(isStatId("XYZ")).toBe(false);
   });
 
   it("lists the posted stats in tab order", () => {

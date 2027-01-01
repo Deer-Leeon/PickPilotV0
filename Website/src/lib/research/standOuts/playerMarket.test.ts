@@ -95,7 +95,12 @@ describe("playerMarketStandOuts", () => {
 
   it("compares the games a ruled-out teammate missed, pointing at the header", () => {
     const out = tatum.teammateOut!;
-    const gameLog = withPoints(tatum.gameLog, (index) => (index < 4 ? 36 : 24)).map((game, index) => ({ ...game, teammatesOut: index < 4 ? [out.id] : [] }));
+    const mate = out.playerId!;
+    const gameLog = withPoints(tatum.gameLog, (index) => (index < 4 ? 36 : 24)).map((game, index) => ({
+      ...game,
+      teammatesOut: index < 4 ? [mate] : [],
+      teammatesWith: index < 4 ? [] : [mate],
+    }));
     expect(find(studioPlayerStandOuts({ research: { ...tatum, gameLog }, stat: "PTS", window: "l10" }), "teammate-out")).toMatchObject({
       tone: "good",
       figure: "+12.0",

@@ -5,8 +5,9 @@ import { ToggleChip } from "@/components/ui/ToggleChip";
 import type { LeaderWindow } from "@/lib/research/leaders";
 import { LEADER_WINDOWS } from "@/lib/research/leaders";
 import { sampleOptions } from "@/lib/research/sample";
-import { STUDIO_MARKETS, STUDIO_MARKET_LABELS, type StudioMarket } from "@/lib/research/studio/studioLeaders";
+import { STUDIO_MARKETS, STUDIO_MARKET_LABELS, type LeaderMarketOffer, type StudioMarket } from "@/lib/research/studio/studioLeaders";
 import { StudioSearchField } from "../shared/StudioSearchField";
+import { LeadersMarketMenu } from "./LeadersMarketMenu";
 
 const WINDOWS = sampleOptions(LEADER_WINDOWS);
 
@@ -16,6 +17,7 @@ const MARKETS = STUDIO_MARKETS.map((value) => ({ value, label: STUDIO_MARKET_LAB
 export function LeadersControls({
   window,
   market,
+  offer,
   gradeA,
   query,
   onWindow,
@@ -25,6 +27,8 @@ export function LeadersControls({
 }: {
   window: LeaderWindow;
   market: StudioMarket;
+  /** Given, the market is chosen from a grouped menu of these stats. */
+  offer?: LeaderMarketOffer;
   gradeA: boolean;
   query: string;
   onWindow: (window: LeaderWindow) => void;
@@ -35,7 +39,11 @@ export function LeadersControls({
   return (
     <div className="flex flex-wrap items-center gap-3 max-sm:gap-x-4 max-sm:gap-y-4">
       <SegmentedControl label="Sample window" options={WINDOWS} value={window} onChange={onWindow} font="sans" />
-      <SegmentedControl label="Market" options={MARKETS} value={market} onChange={onMarket} font="sans" />
+      {offer ? (
+        <LeadersMarketMenu offer={offer} market={market} onMarket={onMarket} />
+      ) : (
+        <SegmentedControl label="Market" options={MARKETS} value={MARKETS.find((option) => option.value === market)?.value ?? "ALL"} onChange={onMarket} font="sans" />
+      )}
       <ToggleChip pressed={gradeA} onChange={onGradeA} className="max-sm:min-h-11">
         Grade A only
       </ToggleChip>

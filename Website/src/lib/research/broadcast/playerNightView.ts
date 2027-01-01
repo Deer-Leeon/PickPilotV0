@@ -1,4 +1,6 @@
 import type { Game, NightMatchup, PlayerResearch } from "@/data/types";
+import { gameMarks, type InjuryMark } from "../injuryMark";
+import { unpackBoardRows, type PackedBoardRow } from "./boardRowPack";
 import { broadcastPropBoard } from "./broadcastProps";
 import { boardRows, postedBoardProps, type BoardRow } from "./playerBoard";
 import { comparedPlayer } from "./propQueue";
@@ -40,4 +42,21 @@ export function playerNightView(
     rows,
     research: research.filter((item) => keep.has(item.player.id)),
   };
+}
+
+/** A packed night's rows, each with the injury mark its game's report gives him. */
+export function readNightRows({ games, matchups, rows }: { games: readonly Game[]; matchups: readonly NightMatchup[]; rows: readonly PackedBoardRow[] }): BoardRow[] {
+  const unpacked = unpackBoardRows(rows);
+  const marks = new Map<string, Map<string, InjuryMark>>();
+  for (const game of games) {
+    if (game.status !== "scheduled") continue;
+    const rosters = matchups.find((entry) => entry.rosters.gameId === game.id)?.rosters;
+    const found = rosters && gameMarks(game, rosters);
+    if (found?.size) marks.set(game.id, found);
+  }
+  if (marks.size === 0) return unpacked;
+  return unpacked.map((row) => {
+    const injury = marks.get(row.gameId)?.get(row.id);
+    return injury ? { ...row, injury } : row;
+  });
 }
